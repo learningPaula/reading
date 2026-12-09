@@ -1,0 +1,24 @@
+# Czytam z Sówką
+PWA do nauki czytania po polsku dla 5-latka. Specyfikacja: SPEC.md, uzasadnienie: ANALIZA.md, uwagi i decyzje do specyfikacji: docs/UWAGI-DO-SPECYFIKACJI.md, hosting: docs/HOSTING.md.
+
+Zasady:
+- Dziecko nie czyta poleceń: każda instrukcja dla dziecka jest audio.
+- Uczymy głosek, nie nazw liter. Nigdy nie używaj TTS do pojedynczych głosek.
+- Słowa w ćwiczeniach tylko z liter już poznanych (test walidacji curriculum musi przechodzić).
+- Brak kar, presji czasu, reklam, linków zewnętrznych, żądań sieciowych w runtime (CSP w buildzie to wymusza).
+- Logika w src/engine to czyste funkcje z testami; RNG i data wstrzykiwane.
+- Teksty UI tylko w src/content/strings.pl.ts; nazwa aplikacji, maskotki i kolory tylko w src/config/app.config.ts.
+- Przed commitem: npm run lint && npm run typecheck && npm test.
+
+Technicznie:
+- Ekrany to stan Reacta (bez routera, ścieżek URL i `history.pushState`), więc GitHub Pages nie potrzebuje przekierowań, a gest „wstecz” na iPadzie nie ma dokąd wrócić.
+- `BASE_PATH` ustawia ścieżkę bazową buildu (np. `/czytanie/`); e2e testują build z `/czytanie/` – w testach używaj `page.goto('./')`.
+- Odblokowanie audio, pełny ekran i blokadę orientacji wywołuj synchronicznie w handlerze `click`, przed pierwszym `await`; `requestFullscreen` jako ostatnie (może zużyć aktywację).
+- Pełny ekran (Fullscreen API) tylko na Androidzie; na iPadzie nigdy. Wykrywanie instalacji: `getDisplayMode()` (uwzględnia `display-mode: fullscreen`).
+- Na iPadzie nie da się zablokować orientacji: nakładka „obróć tablet” zostaje zawsze.
+- Żadnych przycisków w lewym górnym rogu (kontrolki okna iPadOS 26) i min. `max(env(safe-area-inset-top), 24px)` od górnej krawędzi.
+- Service worker w trybie `prompt`: aktualizację instaluje tylko rodzic z panelu, nigdy w trakcie sesji dziecka. Nigdy nie zmieniaj nazwy `sw.js`.
+- Prekeszowanie: lista w `workbox.globPatterns` (jedyne źródło). Nowe typy plików (np. mp3 w Etapie 3) dopisz tam; pliki > 2 MiB wymagają `maximumFileSizeToCacheInBytes`.
+- Czcionka: tylko podzbiory latin + latin-ext Andiki (`src/app/fonts.css`); teksty w treściach w NFC.
+- TypeScript zostaje na 6.0.x (TS 7 nie ma API dla typescript-eslint). Wersje zależności przypięte dokładnie.
+- Komendy: `npm run dev`, `npm test`, `npm run test:e2e`, `npm run check` (lint + typy + testy + build + budżet rozmiaru).
