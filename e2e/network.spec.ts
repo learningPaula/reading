@@ -3,6 +3,7 @@ import { holdParentLock } from './helpers';
 
 test('no request leaves the app origin and no CSP violations occur', async ({
   page,
+  context,
   baseURL,
   browserName,
 }) => {
@@ -13,10 +14,12 @@ test('no request leaves the app origin and no CSP violations occur', async ({
   const origin = new URL(baseURL ?? '').origin;
   const foreign: string[] = [];
   const cspErrors: string[] = [];
-  page.on('request', (request) => {
+  // The context also reports requests made by the service worker (precache downloads and its
+  // own fetches), which page.on('request') never sees and the page's meta CSP does not cover.
+  context.on('request', (request) => {
     const url = request.url();
     if (!url.startsWith(origin) && !url.startsWith('data:') && !url.startsWith('blob:'))
-      foreign.push(url);
+      foreign.push(`${request.serviceWorker() ? '[sw] ' : ''}${url}`);
   });
   page.on('console', (message) => {
     if (message.type() === 'error' && /Content[- ]Security[- ]Policy/i.test(message.text())) {
