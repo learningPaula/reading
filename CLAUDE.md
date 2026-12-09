@@ -17,7 +17,7 @@ Technicznie:
 - Pełny ekran (Fullscreen API) tylko na Androidzie; na iPadzie nigdy. Wykrywanie instalacji: `getDisplayMode()` (uwzględnia `display-mode: fullscreen`).
 - Na iPadzie nie da się zablokować orientacji: nakładka „obróć tablet” zostaje zawsze.
 - Żadnych przycisków w lewym górnym rogu (kontrolki okna iPadOS 26) i min. `max(env(safe-area-inset-top), 24px)` od górnej krawędzi.
-- Service worker w trybie `prompt`: aktualizację instaluje tylko rodzic z panelu, nigdy w trakcie sesji dziecka. Nigdy nie zmieniaj nazwy `sw.js`.
+- Service worker w trybie `prompt`: nowa wersja aktywuje się po „Zainstaluj aktualizację” w panelu rodzica albo sama przy następnym uruchomieniu, gdy wszystkie okna aplikacji zostały zamknięte – nigdy w trakcie działania. Migracje danych i przywracanie sesji muszą obsłużyć zmianę wersji przy starcie. Nigdy nie zmieniaj nazwy `sw.js`.
 - Prekeszowanie: lista w `workbox.globPatterns` (jedyne źródło). Nowe typy plików (np. mp3 w Etapie 3) dopisz tam; pliki > 2 MiB wymagają `maximumFileSizeToCacheInBytes`.
 - Czcionka: tylko podzbiory latin + latin-ext Andiki (`src/app/fonts.css`); teksty w treściach w NFC.
 - TypeScript zostaje na 6.0.x (TS 7 nie ma API dla typescript-eslint). Wersje zależności przypięte dokładnie.
