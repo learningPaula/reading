@@ -1,7 +1,76 @@
-import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+import { normalizeBase } from './src/config/base';
+import { createManifest } from './src/config/manifest';
+import { CONTENT_SECURITY_POLICY } from './src/config/csp';
+import { fillHtmlPlaceholders } from './src/config/html';
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
+const base = normalizeBase(process.env.BASE_PATH);
+
+/** Fills %APP_NAME% etc. in index.html from src/config/app.config.ts (dev and build). */
+function appConfigHtmlPlugin(): Plugin {
+  return {
+    name: 'czytanie:app-config-html',
+    transformIndexHtml: { order: 'pre', handler: (html) => fillHtmlPlaceholders(html) },
+  };
+}
+
+/** Adds the CSP <meta> right after <meta charset> in production builds only. */
+function cspMetaPlugin(): Plugin {
+  const anchor = '<meta charset="UTF-8" />';
+  return {
+    name: 'czytanie:csp-meta',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        if (!html.includes(anchor))
+          throw new Error(`CSP plugin: "${anchor}" not found in index.html`);
+        return html.replace(
+          anchor,
+          `${anchor}\n    <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}" />`,
+        );
+      },
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
-  server: { host: true },
+  base,
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_SHA__: JSON.stringify((process.env.GITHUB_SHA ?? 'local').slice(0, 7)),
+    __BUILD_DATE__: JSON.stringify(new Date().toISOString()),
+  },
+  plugins: [
+    react(),
+    appConfigHtmlPlugin(),
+    cspMetaPlugin(),
+    VitePWA({
+      registerType: 'prompt',
+      injectRegister: false,
+      manifest: createManifest(base),
+      // globPatterns below is the single source of the precache list. includeAssets /
+      // includeManifestIcons would add the same icons a second time (the plugin does not
+      // de-duplicate them against globPatterns).
+      includeManifestIcons: false,
+      workbox: {
+        // Workbox's default is only js/wasm/css/html. The plugin itself adds manifest.webmanifest,
+        // so "webmanifest" is deliberately not listed here.
+        // Etap 3 adds mp3 (and must raise maximumFileSizeToCacheInBytes for files > 2 MiB).
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        cleanupOutdatedCaches: true,
+      },
+      devOptions: { enabled: false },
+    }),
+  ],
+  // `host: true` exposes the server on the LAN; *.trycloudflare.com lets a cloudflared quick
+  // tunnel (temporary HTTPS for testing on a real iPad, see README) reach the server.
+  server: { host: true, allowedHosts: ['.trycloudflare.com'] },
+  preview: { host: true, allowedHosts: ['.trycloudflare.com'] },
 });
