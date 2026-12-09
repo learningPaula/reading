@@ -38,7 +38,10 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
+    # A job-level block replaces the workflow-level one: list contents: read again for checkout
+    # (needed when the repository is private).
     permissions:
+      contents: read
       pages: write
       id-token: write
     concurrency:
