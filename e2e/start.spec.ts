@@ -44,6 +44,8 @@ test('portrait shows the rotate overlay', async ({ page }) => {
 test('parent screen needs a 3 s hold, and "Wróć" returns to Start', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('parent-lock').tap();
+  // A short tap must not unlock: wait past the hold time before checking.
+  await page.waitForTimeout(3500);
   await expect(page.getByTestId('parent-screen')).toBeHidden();
   await holdParentLock(page);
   await expect(page.getByTestId('parent-screen')).toBeVisible();
