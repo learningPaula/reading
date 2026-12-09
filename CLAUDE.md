@@ -7,7 +7,7 @@ Zasady:
 - Słowa w ćwiczeniach tylko z liter już poznanych (test walidacji curriculum musi przechodzić).
 - Brak kar, presji czasu, reklam, linków zewnętrznych, żądań sieciowych w runtime (CSP w buildzie to wymusza).
 - Logika w src/engine to czyste funkcje z testami; RNG i data wstrzykiwane.
-- Teksty UI tylko w src/content/strings.pl.ts; nazwa aplikacji, maskotki i kolory tylko w src/config/app.config.ts.
+- Teksty UI tylko w src/content/strings.pl.ts. Nazwa aplikacji i maskotki oraz kolory manifestu (theme, background) tylko w src/config/app.config.ts; paleta interfejsu to zmienne --color-* w src/app/global.css, kolory rysunku sowy w src/ui/Mascot.tsx.
 - Przed commitem: npm run lint && npm run typecheck && npm test.
 
 Technicznie:

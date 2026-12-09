@@ -1,4 +1,5 @@
 :root {
+  /* = appConfig.colors.background (tło ekranu startowego Androida) – zmieniaj oba */
   --color-bg: #fff7e6;
   --color-sky-top: #bfe3ff;
   --color-sky-bottom: #e8f6ff;
