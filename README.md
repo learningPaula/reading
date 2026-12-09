@@ -59,11 +59,13 @@ Kolejno: lint (ESLint + Prettier), typy (`tsc`), testy jednostkowe, build i bud�
 1. Utwórz repozytorium na GitHubie. W planie GitHub Free strony Pages działają tylko z
    repozytoriów publicznych, więc **nigdy nie commituj danych osobowych** (imienia dziecka,
    nagrań, zdjęć).
-2. Wypchnij gałąź `main`.
-3. W repozytorium: **Settings → Pages → Source: GitHub Actions**.
+2. W repozytorium: **Settings → Pages → Source: GitHub Actions**.
+3. Wypchnij gałąź `main`.
 4. Workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) przy każdym pushu do
    `main` uruchamia testy, buduje aplikację i ją wdraża (pull requesty są tylko testowane).
    Adres aplikacji: `https://<użytkownik>.github.io/<repozytorium>/`.
+   Jeśli pierwsze wdrożenie się nie powiodło (Pages nie było jeszcze włączone), uruchom je
+   ponownie: **Actions → „CI & GitHub Pages” → Run workflow**.
 
 Własna domena działa bez zmian w kodzie: workflow pobiera ścieżkę bazową z
 `actions/configure-pages` (`/<repozytorium>` dla strony projektu, pustą dla własnej domeny)
