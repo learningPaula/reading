@@ -15,6 +15,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  /* Keep "Wróć" clear of the spot where the finger still rests after holding the padlock
+     (12–68 px from the right edge): its right edge sits 96 px in. Not top-left: iPadOS window
+     controls are there. */
+  padding-right: 64px;
 }
 
 .header h1 {

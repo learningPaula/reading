@@ -1,6 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { holdParentLock } from './helpers';
 
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
 test('Start screen: mascot and a big play button, nothing scrolls', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByTestId('start-screen')).toBeVisible();
@@ -47,8 +58,35 @@ test('parent screen needs a 3 s hold, and "Wróć" returns to Start', async ({ p
   // A short tap must not unlock: wait past the hold time before checking.
   await page.waitForTimeout(3500);
   await expect(page.getByTestId('parent-screen')).toBeHidden();
+  const lockBox = await page.getByTestId('parent-lock').boundingBox();
   await holdParentLock(page);
   await expect(page.getByTestId('parent-screen')).toBeVisible();
-  await page.getByRole('button', { name: 'Wróć' }).tap();
+  // The finger that held the lock is still down: no control of the new screen may sit under it.
+  const back = page.getByRole('button', { name: 'Wróć' });
+  const backBox = await back.boundingBox();
+  if (!lockBox || !backBox) throw new Error('parent lock or "Wróć" not visible');
+  expect(overlaps(lockBox, backBox)).toBe(false);
+  await back.tap();
   await expect(page.getByTestId('start-screen')).toBeVisible();
+});
+
+test('lifting the finger after the 3 s hold keeps the parent screen open', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'Raw touch input (CDP Input.dispatchTouchEvent) is Chromium-only',
+  );
+  await page.goto('./');
+  const box = await page.getByTestId('parent-lock').boundingBox();
+  if (!box) throw new Error('parent lock not visible');
+  const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] });
+  await page.waitForTimeout(3300);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('parent-screen')).toBeVisible();
 });

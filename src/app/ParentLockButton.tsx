@@ -19,8 +19,21 @@ export function ParentLockButton({
   badge = false,
   holdMs = 3000,
 }: ParentLockButtonProps) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const timerRef = useRef<number | null>(null);
   const [holding, setHolding] = useState(false);
+
+  // The parent screen replaces this button while the finger is still down. Cancelling touchstart
+  // stops the browser from turning the end of the hold into a click on whatever is under the
+  // finger then (the new screen). React's touch listeners are passive, hence a native one.
+  // Pointer events still fire, so the hold below keeps working.
+  useEffect(() => {
+    const element = buttonRef.current;
+    if (!element) return;
+    const block = (event: TouchEvent) => event.preventDefault();
+    element.addEventListener('touchstart', block, { passive: false });
+    return () => element.removeEventListener('touchstart', block);
+  }, []);
 
   const cancel = useCallback(() => {
     if (timerRef.current !== null) {
@@ -44,6 +57,7 @@ export function ParentLockButton({
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       className={styles.lock}
       style={{ '--hold-ms': `${holdMs}ms` } as CSSProperties}

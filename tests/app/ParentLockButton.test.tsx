@@ -39,6 +39,13 @@ describe('ParentLockButton', () => {
     expect(onUnlock).not.toHaveBeenCalled();
   });
 
+  it('cancels touchstart, so lifting the finger after the hold does not click the new screen', () => {
+    render(<ParentLockButton onUnlock={() => undefined} />);
+    const event = new Event('touchstart', { bubbles: true, cancelable: true });
+    screen.getByTestId('parent-lock').dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('a click alone never unlocks', () => {
     const onUnlock = vi.fn();
     render(<ParentLockButton onUnlock={onUnlock} />);
