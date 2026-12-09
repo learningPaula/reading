@@ -30,6 +30,12 @@ export default defineConfig([
     },
   },
   {
+    // Plain JavaScript (this file, scripts/) is Node-only tooling.
+    files: ['**/*.{js,mjs,cjs}'],
+    extends: [js.configs.recommended],
+    languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: globals.node },
+  },
+  {
     files: ['*.config.{ts,js}', 'scripts/**/*.{js,mjs}', 'e2e/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
