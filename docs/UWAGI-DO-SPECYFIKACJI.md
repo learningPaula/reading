@@ -1,0 +1,372 @@
+# Uwagi do specyfikacji (ANALIZA.md i SPEC.md)
+
+Stan na 2026-12-09; przegląd z weryfikacją faktów w źródłach pierwotnych. „Etap N” oznacza tu etap realizacji z §11 SPEC, a „poziom N” – etap programu z tabeli w §6 (np. poziom 2b).
+
+## Najważniejsze w skrócie
+
+- **Popraw algorytm powtórek przed Etapem 2 (G5, jedyna uwaga blokująca).** §5.3 podnosi pudełko Leitnera przy każdej poprawnej odpowiedzi. Nowa litera kończy więc pierwszy dzień w pudełku 3–5 i wraca dopiero po 4–14 dniach. Pudełko może rosnąć najwyżej raz dziennie.
+- **Wybierz adres aplikacji, zanim rodzic cokolwiek nagra (G17, decyzje 1–2).** Postęp i nagrania należą do adresu (origin), nie do serwera. GitHub Pages wystarcza; Cloudflare przyda się tylko przy prywatnym, darmowym repozytorium.
+- **Sprawdzaj słowa grafem po grafemie, nie litera po literze (G1–G3).** Reguły z §6 i §12 oraz kryterium 13.4 liczą litery. Na poziomie 5 przepuszczają słowa SZAFA i RZEKA; zatrzyma je tylko ręcznie spisana lista sylab. Słów takich jak PIES nie zatrzymuje żadna reguła. Słowa tylko słyszane (`cue`) oddziel od słów do czytania (`reading`).
+- **Zapisz kolejność i tempo nowych kroków programu (G6, G7, decyzja 5).** Spółgłoska wchodzi razem z rodziną sylab jako jeden krok. Następny krok wchodzi dopiero wtedy, gdy każdy wprowadzony element bieżącego poziomu ma co najmniej 80% poprawnych wśród ostatnich (co najmniej 5) pierwszych prób i poprawne odpowiedzi z co najmniej 2 różnych dni.
+- **Dopuszczaj ćwiczenia według dostępnych treści, nie według kolumny „Etapy” w §4 (G4, G8).** Inaczej pierwsze prawdziwe czytanie (E7) pojawi się dopiero po 14 literach, a pierwsze sesje nie mają z czego zbudować rozgrzewki ani dystraktorów.
+- **Składaj polecenia dla dziecka z kluczy audio (G19).** Piper czyta „M” jako „em”, a „Y” jako „igrek”. Zadanie bez potrzebnego dźwięku nie trafia do sesji (G9).
+- **Na iPadzie zainstalowana aplikacja ma pamięć oddzieloną od Safari (G22).** Nagrania z karty Safari do niej nie trafią, więc zainstaluj ją przed nagrywaniem. Eksport i import z nagraniami przenieś do Etapu 3 (decyzja 7).
+- **Odtwarzaj dźwięk własnym modułem Web Audio z `navigator.audioSession.type = "playback"` (G21).** Bez tego ustawienia tryb cichy najpewniej wyciszy dźwięk (WebKit 237322 opisuje to dla przełącznika dzwonka; dla iPada to założenie).
+- **Uwzględnij ograniczenia iPada.** Orientacji nie da się zablokować, Fullscreen API ma sens tylko na Androidzie, a lewy górny róg zajmują kontrolki okna. Przenieś przycisk 🔊 z §3.3.
+- **Przepisz kryteria 13.1–13.4, 13.7 i 13.8 oraz kryterium Etapu 2, a audyt Lighthouse PWA z Etapu 8 zastąp testami (G9, G23, G26).** Lighthouse usunął kategorię PWA w wersji 12.
+
+## Co zmieniono już w Etapie 1
+
+Decyzje z planu Etapu 1 (`docs/superpowers/plans/2026-12-09-etap-1-szkielet.md`). Obowiązują w kolejnych etapach.
+
+- **Hosting: GitHub Pages wdrażany przez GitHub Actions.** Ścieżkę bazową ustawia `BASE_PATH` (`/<repo>/` albo `/` przy własnym adresie). Ekrany przełącza stan Reacta, bez routera i ścieżek URL. Dzięki temu Pages nie potrzebuje reguł przepisywania adresów, a gest „wstecz” na iPadzie nie ma dokąd wrócić. Wybór adresu: G17 i `docs/HOSTING.md`.
+- **Dotknięcie ▶ (zdarzenie `click`) wykonuje po kolei:** odblokowanie dźwięku, `navigator.storage.persist()` i, tylko na Androidzie, pełny ekran. Powody opisuje rozdział „Ograniczenia platform”.
+- **Wykrywanie instalacji uznaje też `(display-mode: fullscreen)`.** Przy `display: "fullscreen"` w manifeście zainstalowana aplikacja zgłasza `fullscreen`, a nie `standalone`, na Androidzie i na iOS (WebKit 264218).
+- **Nakładka „obróć tablet” jest zawsze obecna w pionie:** animowana ikona dla dziecka i jedna linijka dla rodzica (G18).
+- **Przytrzymanie kłódki przez 3 s otwiera tymczasowy panel rodzica.** Panel pokazuje tryb uruchomienia, gotowość offline, trwałą pamięć, zajęte miejsce i stan dźwięku. W karcie Safari na iOS ostrzega, że dane karty i aplikacji z ekranu początkowego są oddzielne (G22). Pełna bramka przyjdzie w Etapie 7 (G31).
+- **Panel zawiera instrukcje dla rodzica:** instalacja (jedna ikona, nigdy jej nie usuwaj), test offline dopiero po komunikacie „gotowe” (M1), Dostęp nadzorowany z wyłączonym „Ruchem” (iPad), blokada obrotu i przypinanie aplikacji z PIN-em (Android).
+- **W lewym górnym rogu nie ma nic do dotykania.** Kłódka stoi w prawym górnym rogu, a elementy dotykowe trzymają odstęp od góry `max(env(safe-area-inset-top), 24px)`.
+- **Gesty blokuje skrypt i CSS:** szczypanie, menu długiego dotyku, zaznaczanie, przeciąganie, podwójne dotknięcie. Sam `meta viewport` nie wystarcza (M2).
+- **Prekeszowanie opiera się na jawnej liście `workbox.globPatterns`** (svg, png, ico, woff2), bo Workbox domyślnie bierze tylko js, wasm, css i html. Pliki mp3 dojdą w Etapie 3 (G21).
+- **Aktualizacje service workera działają w trybie `prompt`.** Nową wersję instaluje rodzic przyciskiem w panelu. Aplikacja sprawdza aktualizację po powrocie z tła (`visibilitychange`), bo iOS wznawia ją bez nawigacji. Plik `sw.js` nigdy nie zmienia nazwy: zainstalowana aplikacja sprawdza aktualizacje pod adresem, pod którym zarejestrowano service workera, więc po zmianie nazwy każde sprawdzenie kończyłoby się błędem 404, a aplikacja zostałaby na starej wersji (`docs/HOSTING.md`, rozdział 8).
+- **CSP w `<meta>` i test Playwright pilnują, żeby żadne żądanie nie wyszło poza adres aplikacji.** To podstawa nowego brzmienia 13.8 (G23).
+- **Testy Playwright w Chromium (manifest, service worker, offline), panel Application w DevTools i lista kontrolna na tablecie zastępują audyt Lighthouse PWA (G26).**
+- **Czcionka Andika jest ładowana tylko w podzbiorach latin i latin-ext** (Ó/ó są w latin, Ą–Ż w latin-ext), przez własne reguły `@font-face`, bez cyrylicy i wietnamskiego. Teksty treści zapisuj w NFC, bo podzbiory nie mają znaków łączących (ogonka, kropki).
+
+## Zmiany w stosie technologicznym
+
+| SPEC | Zmiana | Powód |
+|---|---|---|
+| Audio: Howler.js (albo własny wrapper) | Własny moduł Web Audio: `play`, `playSequence`, `stopAll`, `preload`; jeden `AudioContext`, osobne `GainNode` dla głosu i efektów | Howler też gra przez Web Audio; własny moduł jest potrzebny, bo musi sam sterować `audioSession` i wznawianiem po przerwach (G21, G25). Howler nie ma wydania nowszego niż 2.2.4 (2023-09-19; potem tylko zmiany README i BACKERS), a zgłoszenie „No sound on IOS 26” (#1767) jest otwarte. |
+| Przeciąganie: `@dnd-kit/core` | `@dnd-kit/react` 0.5.3 i `@dnd-kit/dom` 0.5.3, wersje przypięte; aktywacja dotykiem po ok. 4 px ruchu; `touch-action: none` na kafelkach | Dokumentacja dnd-kit nazywa `@dnd-kit/core` „legacy”, a jego ostatnie wydanie (6.3.1) pochodzi z 2024-12-05. Nowy pakiet jest rozwijany, ale ma wersję 0.x. Domyślna aktywacja dotykiem to opóźnienie 250 ms. Przeciąganie jest główną akcją tylko w E6; w E4 główną akcją jest dotknięcie strzałki, a przeciąganie zostaje opcjonalne (G29). |
+| Dane lokalne: idb-keyval lub Dexie | `idb` 8.0.4 | `createStore` z idb-keyval nie tworzy kilku magazynów w jednej bazie; autor odsyła do `idb` przy wielu magazynach, transakcjach i migracjach. SPEC potrzebuje magazynów na postęp, log, ustawienia i nagrania oraz migracji. Dexie też by zadziałał. |
+| Build: TypeScript (strict) | TypeScript 6.0.3, przypięty | Tag `latest` w npm wskazuje 7.0.2, które nie ma API kompilatora. typescript-eslint 8.75.0 wymaga `typescript >=4.8.4 <6.1.0`. |
+| Style: CSS Modules lub Tailwind | CSS Modules | §2 każe wybrać jedno rozwiązanie i stosować je konsekwentnie; wybór zapadł w Etapie 1. |
+| Font: Andika lub Lexend | Andika 400 i 700 (`@fontsource/andika` 5.3.1), podzbiory latin i latin-ext | SIL projektuje Andikę dla początkujących czytelników: a i g są domyślnie jednopiętrowe, d ma ogonek, którego nie ma b. W Lexend litery b, d, p i q wyglądają jak geometryczne lustrzane odbicia. |
+| Zapasowe źródło dźwięku: Web Speech API `pl-PL` | Usunięte | Głos może działać na zdalnym serwerze, a Chrome na Androidzie może przejść na głos angielski. Wszystkie słowa i polecenia są generowane wcześniej (G23). |
+| TTS: Piper, np. `pl_PL-gosia-medium` | `piper-tts` 1.9.0 z pip, przypięty; głos pobrany na nowo; jego `MODEL_CARD` w repozytorium; atrybucja w „O aplikacji” (decyzja 3) | `rhasspy/piper` jest zarchiwizowane, rozwój trwa w `OHF-Voice/piper1-gpl`. Głos gosia wymaga Piper ≥ 1.5. Głosy gosia, darkman i mc_speech przetrenowano w XI–XII 2026 bez zmiany nazw. Kopia pobrana wcześniej to stara wersja oparta na modelu lessac, którego licencja dopuszcza tylko użycie badawcze; w `MODEL_CARD` sprawdź, z jakiego modelu powstał głos. |
+| Obrazki: OpenMoji, CC BY-SA 4.0 | OpenMoji 17.0.0 jako `devDependency`; do aplikacji kopiuj tylko użyte SVG; zdanie atrybucji w „O aplikacji” i `CREDITS.md` | Wszystkie emoji ze szkicu §6 istnieją w 17.0.0 (trafność obrazków: G14). Nie edytuj SVG, bo zmieniony plik staje się adaptacją na CC BY-SA. Nie ładuj obrazków z CDN: aplikacja ma działać offline. |
+| Hosting: GitHub Pages / Netlify / Cloudflare Pages | GitHub Pages z GitHub Actions | Nic nie wymaga serwera. Cloudflare przydaje się głównie wtedy, gdy repozytorium ma być prywatne (G17, `docs/HOSTING.md`). |
+
+## Ograniczenia platform (iPad, Android)
+
+- **Pełny ekran tylko na Androidzie.** Na iPadzie Fullscreen API pokazuje nakładkę wyjścia, której nie da się usunąć, kończy się po przesunięciu w dół, a pasek stanu zasłania treść (WebKit 272392). Zainstalowana aplikacja i tak nie ma pasków przeglądarki, a `display: "fullscreen"` w manifeście nie ukrywa paska stanu (WebKit 280181). W §3.1 zmień „włącza pełny ekran, jeśli dostępny” na „włącza pełny ekran na Androidzie”.
+- **Na iPadzie nie zablokujesz orientacji.** Nie ma tam `screen.orientation.lock` (wywołanie rzuca `TypeError`), a pole `orientation` w manifeście jest ignorowane. Android 16+ na tabletach (najmniejsza szerokość ≥ 600 dp) może ignorować żądania orientacji, nawet gdy `lock()` zgłasza sukces; to wniosek z kodu Chromium, nie test na urządzeniu. Nakładka „obróć tablet” zostaje na stałe (G18).
+- **Lewy górny róg jest zajęty.** W trybie okien iPadOS 26 kontrolki okna leżą nad lewym górnym rogiem aplikacji. Przenieś przycisk 🔊 z §3.3 w inne stałe miejsce. Trzymaj elementy dotykowe co najmniej `max(env(safe-area-inset-top), 24px)` od górnej krawędzi, bo `env(safe-area-inset-top)` bywa równe 0 (WebKit 301994; zgłoszenia dotyczą iPhone'ów, wpływ na iPada jest nieznany).
+- **Kolejność w dotknięciu ▶ (synchronicznie, przed pierwszym `await`):** najpierw dźwięk (`navigator.audioSession.type = "playback"`, cichy bufor, `resume()`), potem `navigator.storage.persist()`, od Etapu 4 `navigator.wakeLock.request("screen")`, na końcu `requestFullscreen()` (tylko Android), bo Safari 27.3 (beta) zużywa aktywację użytkownika przy tym wywołaniu. Obsługuj `click`: przy dotyku `pointerdown` i `touchstart` nie dają aktywacji.
+- **Wake Lock (Etap 4).** Działa w aplikacjach z ekranu początkowego iOS od Safari 18.4 i wymaga aktywacji użytkownika. Poproś o blokadę wygaszania w dotknięciu ▶, ponów ją po powrocie z tła i zwolnij przy „Do jutra”. System może odmówić, np. przy słabej baterii; wtedy pomaga opcja autoblokady ekranu (Display Auto-Lock) w Dostępie nadzorowanym.
+- **Tryb cichy (iOS).** `AudioContext` domyślnie działa w sesji „ambient”, którą wycisza przełącznik dzwonka (WebKit 237322). Tryb cichy na iPadzie najpewniej działa tak samo, ale to założenie. Pomaga `navigator.audioSession.type = "playback"` (API od Safari 16.4; według inżyniera Apple omija wyciszenie od iOS 17). Głośność ustawiaj przez `GainNode` (G21).
+- **Dane na iPadzie.** Aplikacja z ekranu początkowego ma pamięć oddzieloną od Safari; traktuj każdą ikonę jak osobną pamięć. Według MDN usunięcie ikony usuwa aplikację; zakładaj, że znikną też jej dane (Apple tego nie dokumentuje). Karty Safari tracą dane po 7 dniach używania Safari bez interakcji ze stroną; domena aplikacji z ekranu początkowego jest z tej reguły wyłączona.
+- **Dane na Androidzie.** Zainstalowana aplikacja (WebAPK) dzieli dane z kartami Chrome tego samego adresu. Wyczyszczenie danych witryny w Chrome kasuje też dane aplikacji.
+- **Mikrofon na iPadzie.** Zależnie od wersji systemu aplikacja z ekranu początkowego pyta o zgodę przy każdym uruchomieniu, a WebKit domyślnie zapomina zgodę 10 minut po zakończeniu nagrywania. Wywołuj `getUserMedia` po dotknięciu i nagrywaj wszystko za jednym podejściem. Otwarty mikrofon przełącza dźwięk na `play-and-record` i ścisza odtwarzanie: nie odtwarzaj poleceń w trakcie nagrywania i zatrzymuj ścieżki mikrofonu po każdym nagraniu.
+- **Gesty systemowe.** Systemowego powiększenia (Dostępność) ani gestów systemu nie zablokujesz. Na iPadzie przesunięcie od krawędzi „wstecz” nic nie robi, bo aplikacja nie dodaje wpisów historii; na Androidzie gest „wstecz” zamyka aplikację. Tylko Dostęp nadzorowany (iPad) albo przypinanie aplikacji (Android) zatrzyma dziecko w aplikacji.
+- **Wersje.** Aktualne są iPadOS 27.2.1 i 26.7.3 (dla iPadów, które nie dostały wersji 27); testuj na nich. Jako minimum wymagaj 26.7.3 albo 27.2.1: każdy iPad z iPadOS 26 może zainstalować jedną z nich. Obie są nowsze niż 26.2 (prawdopodobna, ale niepotwierdzona poprawka dźwięku po ponownym otwarciu aplikacji) i 26.5 (naprawa połączeń z IndexedDB, które psuły się aż do przeładowania). W linii 27 dopiero 27.2 naprawia `decodeAudioData`, który odrzucał poprawne pliki AAC; na iPadzie mogło to dotyczyć 27.0 i 27.0.1. Przy błędzie zamkniętej bazy albo nieprawidłowego stanu i tak otwórz bazę ponownie i powtórz operację raz. Vite 8 domyślnie celuje w Safari/iOS 16.4 i Chrome 111; starszy tablet wymaga niższego `build.target` albo `@vitejs/plugin-legacy`.
+
+## Luki w specyfikacji
+
+Odwołania „§…” dotyczą SPEC.md, a „ANALIZA §…” pliku ANALIZA.md. Wagi: blokujące (rozwiąż przed rozpoczęciem etapu), istotne (rozwiąż w danym etapie), drobne (popraw przy okazji). Element to litera, sylaba albo słowo z własnym pudełkiem (§5.3). Krok programu to jednostka, która według G7 wchodzi jako jeden „nowy element” z §5.1: samogłoska, spółgłoska z rodziną sylab albo wzór sylaby zamkniętej.
+
+### Etap 1
+
+#### G17. Adres aplikacji decyduje, gdzie żyją dane (istotne)
+
+**Problem.** §2 zostawia hosting otwarty, a ANALIZA §6 dopuszcza serwer „lokalnie w sieci domowej”. Tymczasem postęp i nagrania należą do adresu (origin), nie do serwera. Strony projektów GitHub Pages dzielą jeden origin `<użytkownik>.github.io`, a więc także bazę danych i limit miejsca. Na GitHub Free repozytorium musi być publiczne. `http://192.168…` nie jest bezpiecznym kontekstem, więc nie zadziała tam service worker ani mikrofon.
+
+**Propozycja.** Wdrożenie przez GitHub Actions, przełączanie ekranów stanem i `BASE_PATH` są już w Etapie 1. Ostateczny adres wybierz przed pierwszymi nagraniami (decyzje 1–2, `docs/HOSTING.md`). Usuń z ANALIZY wariant sieci domowej. Nigdy nie commituj danych osobistych: imienia, nagrań, zdjęć.
+
+**Uwaga.** Własna domena ustawiona kiedyś na stronie użytkownika obejmie wszystkie strony projektów tego konta. Aplikacja trafiłaby wtedy na nowy origin z pustą pamięcią.
+
+#### G18. Wymuszenie orientacji poziomej (drobne)
+
+**Problem.** W Etapie 1 §11 wymienia „wymuszenie poziomu”, a §9 pokazuje w pionie komunikat „obróć tablet”. iPad nie ma `screen.orientation.lock` i ignoruje `orientation` z manifestu. Dziecko nie przeczyta komunikatu, a gdy blokada obrotu jest włączona w pionie, samo go nie zdejmie.
+
+**Propozycja.** Rozwiązane w Etapie 1: nakładka z animowaną ikoną i jedną linijką dla rodzica, blokada orientacji tylko tam, gdzie działa (Android). Na co dzień: Dostęp nadzorowany uruchomiony w poziomie z wyłączonym „Ruchem” (iPad) albo blokada obrotu i przypinanie aplikacji (Android). W §11 zastąp „wymuszenie poziomu” opisem nakładki.
+
+### Etap 2 — program i silnik
+
+#### G1. Walidacja liczy litery, a nie grafemy (istotne)
+
+**Problem.** Reguła z §6 („wyłącznie z liter wprowadzonych w etapach ≤ N”), kryterium 13.4 i zasada z §12 liczą litery. Na poziomie 5 dziecko zna S, Z, C, H, R i D, więc SZAFA, CZAPKA, RZEKA, MUCHA i DZWON przechodzą, choć SZ, CZ, RZ, CH i DZ to dwuznaki: każdy zapisuje jedną głoskę, a §6 wprowadza je dopiero na poziomie 7. Fonemizator espeak-ng, z którego korzysta głos gosia, daje SZAFA → `ʃˈafa`, RZEKA → `ʒˈɛka`, MUCHA → `mˈuxa`. Ta sama luka dotyczy `personalWords` („wszystkie ich litery są `mastered`”).
+
+**Propozycja.** Grafem to litera albo grupa liter, która zapisuje jedną głoskę, np. SZ albo CH. Napisz jedną funkcję `toGraphemes(word)`, która dopasowuje najdłuższy grafem (DZI, DŹ, DŻ, DZ, CH, CZ, RZ, SZ oraz zmiękczenia z G2). Stosuj ją do każdego wyświetlanego napisu: słowa, kafelka sylaby, dystraktora, słowa osobistego. Dodaj testy negatywne: SZAFA, CZAPKA, RZEKA, MUCHA i DZWON muszą odpaść na poziomie 5. Przepisz zasadę z §12 na „tylko z grafemów, które dziecko już poznało”. Jawne listy sylab na poziom zostają drugą kontrolą (G11).
+
+**Uwaga.** Drugi warunek z §6 (sylaby z listy dla danego poziomu) chroni rdzeń programu, jeśli listy są pisane ręcznie. Luka jest wszędzie tam, gdzie sprawdza się tylko litery.
+
+#### G2. Miękkie „i” i pisownia różna od wymowy (istotne)
+
+**Problem.** Reguła liter przepuszcza słowa, których nie da się odczytać głoska po głosce. Według ZPE „i” przed samogłoską oznacza tylko zmiękczenie, a przed spółgłoską lub na końcu wyrazu zmiękczenie i samogłoskę. PIES to `pʲˈɛs` (jedna sylaba, nie PI-ES); podobnie RAKIETA i BIEDRONKA. W słowach ZIMA (`ʑˈima`) i KONIK (`kˈɔɲik`) Z i N przed „i” czyta się jak Ź i Ń. §6 przenosi SI, CI, ZI i NI na poziom 7, ale żadna reguła tego nie wymusza.
+
+**Propozycja.** W wyświetlanych słowach MVP odrzucaj: (1) S, Z, C, N lub DZ przed I; (2) spółgłoskę + I + samogłoskę (PIES, NIEBO). Ubezdźwięcznienie i upodobnienie (LEW `lˈɛf`, RYBKA `rˈɨpka`), podwójne litery oraz AU i EU dają tylko ostrzeżenie lintera z pisemnym uzasadnieniem. Dopisz DZI do wiersza 7 tabeli w §6 jako jednostkę na później.
+
+**Uwaga.** Nie używaj espeak-ng jako wyroczni w testach: czyta DZ jak DŹ (G20), więc dawałby fałszywe błędy.
+
+#### G3. Słowa tylko słyszane i słowa do czytania w jednej liście (istotne)
+
+**Problem.** §6 daje każdemu słowu jeden poziom i jedną regułę, a słowa z E0, E1 i E3 dziecko tylko słyszy i widzi na obrazku. MIŚ (Ś, poziom 6), UCHO (CH, poziom 7), IGŁA (Ł), AUTO i EKRAN zawierają późniejsze litery. Test albo nie przejdzie na danych samej specyfikacji, albo słowa dostaną późne poziomy i znikną z E0, E1 i E3. LIS stoi na poziomie 5, a E3 używa go od poziomu 2. Słowa-klucze mają tylko M (miś) i pięć samogłosek; Y nie ma żadnego.
+
+**Propozycja.** Dodaj pole `role: 'cue' | 'reading'`. Słowo `cue` (np. MIŚ dla M) to tylko dźwięk i obrazek, nigdy napis. Słowo `reading` jest wyświetlane i musi przejść walidację (G1, G2, G11); test rozkodowywalności obejmuje tylko te słowa. Słowa `cue` używaj w E3 dopiero wtedy, gdy dziecko poznało jego pierwszy grafem, a pierwsza głoska słowa to głoska litery z zadania (odpadają CHOMIK i SIANO). Daj słowo-klucz każdej literze MVP; Y wprowadź bez obrazka albo słowem z Y w środku.
+
+#### G4. Kolumna „Etapy” w §4 używa numeracji z ANALIZY (istotne)
+
+**Problem.** W §4 E5 i E6 mają „3+”, a E7 „4+”, ale to numery z ANALIZA §2.1, gdzie 3 oznacza sylaby i słowa. W §6 poziom 3 to D i W, a poziom 4 to B, N i R. Czytane dosłownie: E5 i E6 ruszają przy D i W, a E7, jedyne prawdziwe czytanie, dopiero po 14 literach. MAMA, TATA i MAPA byłyby tylko słyszane, wbrew ANALIZIE („Pierwszy sukces »czytam słowo!« bardzo szybko”). Nie wiadomo też, czy „2+” obejmuje poziom 2b.
+
+**Propozycja.** Zastąp kolumnę regułą: typ ćwiczenia wchodzi, gdy istnieje dość rozkodowywalnych elementów. E4 od pierwszej spółgłoski, E5 od 2 wprowadzonych sylab, E6 od pierwszego wielosylabowego słowa `reading`, E7 od 3 słów `reading` z różnymi, jednoznacznymi obrazkami. E5 i E6 zaczną się wtedy na poziomie 2 (MA, MAMA), a E7 na poziomie 2b. Opcjonalnie nazwij w SPEC etapy programu „poziomami”, jak w tym dokumencie, żeby nie myliły się z etapami realizacji z §11.
+
+#### G5. Pudełko Leitnera rośnie przy każdej poprawnej odpowiedzi (blokujące)
+
+**Problem.** §5.3 mówi: „Poprawnie bez podpowiedzi: `box += 1`”, a §5.1 daje nowemu elementowi 3–5 zadań w pierwszej sesji. Nowa litera kończy dzień w pudełku 3–5 i wraca dopiero po 4–14 dniach, choć w pierwszych dniach jest najsłabiej utrwalona i potrzebuje powtórki nazajutrz. Pudełko ≥ 3 przy jednym dniu poprawnych odpowiedzi nie pasuje do żadnego stanu (`learning` to pudełka 0–2, `mastered` wymaga 2 dni). SPEC nie mówi, co robią podpowiedź, poprawna druga próba i podświetlenie po bezczynności.
+
+**Propozycja.** O zmianie pudełka decyduje pierwsza oceniona odpowiedź dnia: poprawna bez podpowiedzi → +1, błędna → −2 (nie mniej niż 0), podpowiedź albo poprawna dopiero druga próba → bez zmian. Kolejne odpowiedzi tego dnia oraz odpowiedzi na elementy z dopełnienia (§5.3), które nie były zaplanowane na dziś, mogą pudełko tylko obniżyć, nigdy podnieść; zapisuj je w logu. Pudełko rośnie więc najwyżej raz dziennie. Stan (`new`, `learning`, `mastered`) wyliczaj jedną funkcją z pudełka i historii; nie zapisuj go w bazie. Element, który kończy sesję w pudełku 0, ma termin na jutro, więc „ta sama sesja” się nie zapętli. Test: 5 poprawnych odpowiedzi w sesji wprowadzającej daje pudełko 1 i termin na jutro.
+
+#### G6. Reguła odblokowania przeczy ANALIZIE (istotne)
+
+**Problem.** §5.2 odblokowuje nową literę albo grupę, gdy elementy bieżącego poziomu są `mastered` „albo co najmniej `learning` z dokładnością ≥ 80% w ostatnich 10 próbach”. Nie ma minimalnej liczby prób: 4 z 4 w dniu wprowadzenia dają 100% i następny krok już nazajutrz, wbrew ANALIZA §2.1 („z co najmniej 2 różnych dni”). „Słaby dzień” (< 60%) jest oceniany po 3–4 zadaniach rozgrzewki. Sesja dodatkowa odblokowana przez rodzica może wprowadzić drugi nowy krok tego samego dnia.
+
+**Propozycja.** Odblokuj następny krok programu dopiero wtedy, gdy każdy wprowadzony element bieżącego poziomu ma co najmniej 80% poprawnych wśród ostatnich (co najmniej 5) pierwszych prób i poprawne odpowiedzi z co najmniej 2 różnych dni. Pierwsza próba to odpowiedź z `attemptNo: 1` (§8). Globalny hamulec: brak nowego kroku, gdy więcej niż 2 wprowadzone elementy z dowolnego poziomu leżą w pudełku 0. Regułę słabego dnia sprawdzaj po rozgrzewce i 2 zadaniach powtórkowych (o ile są) i tylko wtedy, gdy w sesji padło już co najmniej 5 odpowiedzi; w §5.1 przesuń więc nowy krok za te zadania. Sesja dodatkowa zawiera tylko powtórki. Parametry sprawdź w symulacji 30 dni (decyzja 5).
+
+**Uwaga.** Hamulec zamiast warunku, że wszystkie wprowadzone elementy ze wszystkich poziomów muszą spełniać kryteria, sprawia, że jedna uporczywie mylona para (np. B i D) nie zamrozi całego programu.
+
+#### G7. Brak kolejności i definicji „nowego elementu” (istotne)
+
+**Problem.** §5.1 pozwala na jeden nowy element na sesję: `E1_INTRO_LETTER` „lub pierwsze `E4_BLEND` z nową sylabą”. Jeśli każda sylaba zużywa ten limit, sam poziom 2 (2 litery i 11 sylab) zajmie kilkanaście sesji, a całe MVP (ok. 100 liter i sylab) co najmniej ok. 100 dni. Kolejność na poziomie nie jest zapisana: litery przed sylabami czy na przemian, która sylaba po MA, w jakiej kolejności sześć liter poziomu 5. Słowa nie mają ćwiczenia wprowadzającego, więc nic nie zmienia ich stanu z `new`.
+
+**Propozycja.** Dodaj do `curriculum.ts` jawną, uporządkowaną listę `introductionSequence`. Spółgłoskę wprowadzaj razem z jej rodziną sylab (M → MA, MO, MU, ME, MI, MY) jako jeden krok programu, przez E4; to odpowiada „paradygmatom sylab” metody (Cieszyńska-Rożek 2024). W jednej sesji do powtórek trafiają 2–3 sylaby z rodziny, kolejne w następnych sesjach. Słowo staje się dostępne samo, gdy wszystkie jego grafemy i sylaby są wprowadzone; nie zużywa limitu. Litery oznaczone przez rodzica jako znane (Z4) od razu dostają `ItemProgress` jako wprowadzone (G16), więc silnik je pomija; kolejność listy się nie zmienia. Silnik zawsze bierze pierwszy niewprowadzony krok.
+
+**Uwaga.** Kolejność z tabeli §6 to rozsądny punkt wyjścia. Otwarta zostaje kwestia tempa (decyzja 5).
+
+#### G8. Zimny start: pierwsze sesje nie spełniają własnych reguł (istotne)
+
+**Problem.** Przez pierwsze dni nic nie jest `mastered` (to wymaga co najmniej 2 dni, a po zmianie z G5 co najmniej 3), więc rozgrzewka z §5.1 nie ma z czego korzystać. Pierwsza samogłoska nie ma znanego dystraktora w E2, a pierwsza sylaba w pytaniu „Gdzie jest MA?” z E4. Poziom 0 to tylko E0 z 5 słowami: sesja 12 zadań łamie regułę, że typ ćwiczenia „nie powtarza się więcej niż 3× z rzędu”, a dziecko uczy się 5 odpowiedzi na pamięć. Nic nie mówi, kiedy poziom 0 się kończy.
+
+**Propozycja.** Rozgrzewka: gdy nic nie jest opanowane, bierz wprowadzone elementy z najwyższego pudełka; gdy nic nie jest wprowadzone, pomiń rozgrzewkę. Dystraktory tylko ze znanych elementów, nigdy z nieuczonych liter. Gdy znanych jest za mało, wybierz typ ćwiczenia, który ich nie potrzebuje (E2 od drugiej samogłoski, pytanie w E4 od drugiej sylaby). Wczesne sesje mogą mieć mniej niż 12 zadań. Reguła różnorodności („nie powtarza się więcej niż 3× z rzędu”) to miękka preferencja, nie twardy limit. E0 to ścieżka poboczna (1–2 zadania na sesję), która nie blokuje poziomu 1; zapisz warunek jej końca, np. ≥ 80% w 3 sesjach. E3 dopuść od poziomu 1 ze słowami `cue` zaczynającymi się samogłoską (OKO, UCHO, IGŁA).
+
+#### G10. ANALIZA powołuje się na metodę sylabową, SPEC uczy głosek (drobne)
+
+**Problem.** ANALIZA (§1, punkt 2) pisze o ścieżce sylabowej: „To rdzeń metody symultaniczno-sekwencyjnej”. Autorka metody pisze: „Dzieci nie powinny poznawać pisma metodami analitycznymi, uczyć się nazw liter i głoskowania” (Cieszyńska-Rożek 2024). SPEC ma ćwiczenia głoskowe: E0, E1 i E2 dla spółgłosek oraz E4 („mmm… aaa… MA”). Spółgłosek zwartych (P, T, K, B, D, G) ani C nie da się wydłużyć. Link do materiału przedszkolnego z Łodzi (pm109lodz) w źródłach ANALIZY zwraca błąd 404.
+
+**Propozycja.** Zostaw podejście hybrydowe: ścieżka sylabowa plus ćwiczenia głoskowe. Przeredaguj punkt 2 w ANALIZA §1 na „inspirowana metodą symultaniczno-sekwencyjną”, dopisz, że aplikacja dodaje ćwiczenia głoskowe, i podmień martwy link. W E4 odtwarzaj wydłużoną głoskę („mmm… aaa…”) tylko dla spółgłosek ciągłych z §7.2 (M, L, S, W, Z, F, R, N, J, H). Przy pozostałych spółgłoskach MVP (P, T, K, B, D, G, C) pokaż animację, ale odtwórz tylko sylabę.
+
+**Uwaga.** ANALIZA przypisuje metodzie tylko ścieżkę (samogłoski → sylaby otwarte → słowa), co zgadza się ze źródłem. §7.2 już każe nagrywać „p” krótko, nie „py”. Wariant tylko sylabowy pozostaje opcją (decyzja 6).
+
+#### G11. Listy sylab na poziom (drobne)
+
+**Problem.** §6 sprawdza, czy sylaby słowa są „w liście sylab etapu ≤ N”, ale podaje tylko „Przykładowe sylaby”. Lista generowana ze znanych liter po cichu zdecyduje o trudności: dopuści zbitki spółgłosek (KRO-WA, ZE-BRA) i sylaby miękkie (SI, ZI, NI). Nie wiadomo, czy wolno używać sylab z samej samogłoski (O-KO) i czy kafelek „O” to `letter:o`, czy `syl:o`.
+
+**Propozycja.** Zapisz listę sylab każdego poziomu ręcznie, jako dane; ta sama lista posłuży jako lista nagrań z §7.2. Sylaba z samej samogłoski wskazuje na element tej samogłoski. Napisz wprost: w MVP nie ma zbitek spółgłosek albo pojawiają się dopiero od poziomu 5. Rekomendacja: bez zbitek, bo żadne słowo do czytania ze szkicu §6 ich nie wymaga. Podział każdego słowa na sylaby wpisz ręcznie i testuj, że sylaby składają się z powrotem w słowo. AUTO zostaje wyłącznie słowem `cue` (wymowa `awtɔ`).
+
+**Uwaga.** Kolumna w §6 nazywa się „Przykładowe sylaby”, a tabela to „szkic”, więc brak sylab potrzebnych słowom z tabeli (np. WE w ROWERY, ZA w KOZA) nie jest sprzecznością. Brakuje decyzji, nie danych.
+
+#### G12. Wielkość liter oraz C i G na jednym poziomie (drobne)
+
+**Problem.** Ustawienia (§3.5, Z5) pozwalają od pierwszego dnia na małe litery albo „obie”, ale postęp nie rozróżnia wielkości liter. Po przełączeniu nowe kształty b, d i p uchodzą za opanowane. ANALIZA §2.1 pokazuje pary „A a” od swojego etapu 5, a SPEC §11 przenosi to za MVP. C i G wyglądają podobnie jako wielkie litery, a obie są na poziomie 5.
+
+**Propozycja.** MVP tylko z wielkimi literami; ukryj przełącznik wielkości liter. Zanim dodasz małe litery, śledź każdy kształt jako osobny element (np. `glyph:B` i `glyph:b`) z tą samą głoską, własnym wprowadzeniem i powtórkami. Nie wprowadzaj C i G bezpośrednio po sobie i nie używaj ich jako dystraktorów dla siebie nawzajem, dopóki obie nie są opanowane. Autorka metody zaleca małym dzieciom „tylko majuskuły” (Cieszyńska-Rożek 2024).
+
+**Uwaga.** Zasada z §6 mówi o parze U/Y „przy małych literach”, więc poziom 1 jest z nią zgodny w domyślnym trybie wielkich liter.
+
+#### G13. Dystraktory w E7 i pary liczby pojedynczej i mnogiej (istotne)
+
+**Problem.** Przy losowych dystraktorach E7 da się rozwiązać po pierwszej literze (KOTY, RYBA, NUTA), więc to nie jest „prawdziwe czytanie” z ANALIZA §2.2. Pary KOT/KOTY, LIS/LISY, BANAN/BANANY i ROWER/ROWERY mają w §6 ten sam obrazek, a 🐱 to w Unicode „cat face”, czyli jeden kot. §5.3 celowo bierze mylone pary na dystraktory, więc dwa identyczne obrazki w jednym zadaniu są prawdopodobne.
+
+**Propozycja.** Dystraktory w E7 mają, gdzie to możliwe, ten sam pierwszy grafem albo pierwszą sylabę co cel (KOTY, KOZA, KORONA), nigdy ten sam obrazek ani ten sam rdzeń słowa. Pary liczby pojedynczej i mnogiej dostają rozróżnialne obrazki (liczba mnoga jako 2–3 kopie emoji) albo nigdy nie występują w jednym zadaniu. Ten sam cel i ta sama pozycja poprawnej odpowiedzi nie powtarzają się w kolejnych zadaniach.
+
+**Uwaga.** Gdy poziom ma tylko kilka słów, nie zawsze znajdziesz dystraktory o tym samym pierwszym grafemie. Potrzebna reguła awaryjna, np. E7 nie jest planowane dla słowa bez dwóch pasujących dystraktorów.
+
+#### G14. Niejednoznaczne lub brakujące obrazki (drobne)
+
+**Problem.** W E7 obrazek jest odpowiedzią, więc sam musi nazywać słowo. Nazwy Unicode ze szkicu §6 to: 🐆 leopard, 🪆 nesting dolls, 🌲 evergreen tree, ☀️ sun, 💧 droplet, 👩 woman, 👨 man. Dziecko powie „lampart”, „matrioszka”, „choinka”, „słońce”, „kropla”, „pani”, „pan”. OpenMoji 17.0.0 nie ma pumy, zwykłej lalki, lasu ani lata, a „ekran” nie ma jednoznacznego obrazka. Zupa jest: 🍲 i 🍜 mają w danych OpenMoji tag „soup”.
+
+**Propozycja.** Wymień PUMA, LAS, LATO i słowo-klucz EKRAN. Dodaj pole `e7Eligible` dla słów, których obrazek 5-latek nazwie bez pomocy; sprawdź to z dzieckiem. ZUPA 🍲, WODA 💧, MAMA i TATA mogą zostać w E3 i E6, gdzie słowo pada w nagraniu.
+
+**Uwaga.** §6 już każe dobierać słowa, „dla których istnieje jednoznaczny obrazek OpenMoji”, i nazywa tabelę szkicem, więc to poprawka danych, nie nowa reguła.
+
+#### G15. Powtórki w obrębie sesji i kolejność zaległych elementów (istotne)
+
+**Problem.** Reguła „0 → ta sama sesja” z §5.3 nie ma minimalnego odstępu ani limitu powtórzeń w sesji. Element, który dziecko ciągle myli, może zająć dużą część 12 zadań; to pętla frustracji. Natychmiastowe powtórki zawyżają też dokładność „w ostatnich 10 próbach” (§5.2). Sortowanie zaległych rosnąco po pudełku odsuwa elementy z wysokich pudełek po przerwach (weekend, wakacje); rozgrzewka z §5.1 bierze elementy opanowane, ale nie mówi, które. Lista „najczęstsze pomyłki” w panelu (§3.5) nie ma okna czasowego, więc dawno poprawione błędy zostają na jej górze.
+
+**Propozycja.** Element pojawia się w sesji najwyżej 3 razy (nowy element do 5 razy, rozłożony w sesji), z co najmniej 2 innymi zadaniami między powtórzeniami. Po drugim błędzie w sesji element wraca dopiero jutro, a następne zadanie jest łatwe. Rozgrzewka bierze najpierw najbardziej zaległe elementy opanowane. Pomyłki licz z ostatnich 14 dni.
+
+#### G16. Uzupełnienia modelu danych z §8 (drobne)
+
+**Problem.** `extraSessionToday` nie ma daty, więc nigdy się nie zeruje. Nie wiadomo, który element aktualizuje każde ćwiczenie (E4: sylabę czy litery? E6: słowo czy sylaby?) ani jak `knownLetters` wpływa na `ItemProgress`. `SessionRecord` ma jedno pole `sticker`, a §3.4 daje drugą naklejkę za opanowaną literę; opanowanie można stracić i zdobyć ponownie. Zapisany `state` może rozjechać się z `box` (G5). §7.2 zakłada `audio/mp4` na Safari, a Safari od wersji 18.4 nagrywa też WebM.
+
+**Propozycja.** Zamiast flagi zapisuj `extraSessionDate: string | null`. Dopisz tabelę: E1 nie aktualizuje niczego, E2 i E3 literę, E4 i E5 sylabę, E6 i E7 słowo, E0 głoskę (nowy `ItemKind`: `'phoneme'`). `knownLetters` zastosuj raz, zapisując `ItemProgress` tych liter. Rozróżnij naklejki za sesję i za literę; `masteredAt` ustawiaj tylko raz, żeby naklejka za literę się nie powtórzyła. Nagranie zapisuj nie jako Blob (§7.2, §8), lecz jako `{ bytes: ArrayBuffer, mimeType, durationMs }`; `mimeType` weź z `recorder.mimeType` albo `blob.type`, nie zakładaj formatu. Blob twórz tylko na chwilę, np. przy eksporcie: `new Blob([bytes], { type: mimeType })`. Powód: według WebKit 235687 (zgłoszenie wciąż otwarte, potwierdzone na iOS 13.7–15.2) Blob odczytany z IndexedDB i zapisany ponownie, np. przy migracji schematu, daje błąd „WebKitBlobResource error 1”. `schemaVersion` §8 już wymaga.
+
+**Uwaga.** Ciszę w nagraniach przycinaj w Web Audio (dane z `AudioBuffer.getChannelData()` zapisane jako WAV w JS), a nie wielowątkowym ffmpeg.wasm, który wymaga nagłówków COOP/COEP; GitHub Pages ich nie ustawi.
+
+### Etap 3 — audio i nagrania
+
+#### G9. Bez nagrań głosek pierwsze ćwiczenia milczą (istotne)
+
+**Problem.** Głoski mają jedno źródło: nagranie rodzica. §7.3 generuje tylko słowa, sylaby i polecenia, §7.1 i §12 zabraniają TTS dla pojedynczych głosek, a ostatni zapas to „cisza + log”. Bez nagrań milczą E0, E1, E2 i fragment „mmm… aaa…” w E4, a na poziomach 0–1 nie ma innych ćwiczeń. Poziom 0 potrzebuje spółgłosek (K, L, M, S, D i dystraktorów), zanim pojawi się jakakolwiek samogłoska. Kryterium 13.7 („zamiast plików domyślnych”) zakłada pliki głosek, których nie ma.
+
+**Propozycja.** Silnik sesji nigdy nie planuje zadania, któremu brakuje potrzebnego dźwięku. Gdy nie da się zaplanować żadnego zadania, zamiast ekranu Start pokaż ekran „poproś rodzica”: obrazek i dźwięk, bez tekstu do czytania. Panel rodzica wymienia brakujące nagrania („nagraj przed następną literką: …”) dla bieżącego i następnego kroku programu. Kreator pierwszego uruchomienia jest opcjonalny. Przeredaguj 13.7 (niżej).
+
+**Uwaga.** SPEC zakłada, że rodzic nagrywa przed startem (Z6). Brakuje zabezpieczenia, nie pomysłu.
+
+#### G19. TTS przeczyta nazwy liter zamiast głosek (istotne)
+
+**Problem.** Głos `pl_PL-gosia-medium` zamienia tekst na głoski przez espeak-ng (w konfiguracji `phoneme_type: espeak`). Test lokalny (espeak-ng 1.52.0): „To jest literka M.” → `…litˈɛrka ˈɛm`, „Mmm jak miś.” → `ˌɛmˌɛmˈɛm jˈak mˈiɕ`, „Y” → `ˈiɡrɛk`, „Znasz już literkę M!” → `…ˈɛm`. Polecenia E1 i E2 z §4, komunikat z §3.4 i pochwała „Tak! To jest M.” z ANALIZA §2.3 złamałyby więc zasadę z §12: „Uczymy głosek, nie nazw liter”.
+
+**Propozycja.** Polecenie dla dziecka to sekwencja kluczy audio: nagrana głoska plus wygenerowana fraza. Na przykład E1 = [`phr:to_jest_literka`, `ph:m`, `phr:jak`, `word:mis`], E2 = [`phr:gdzie_jest`, `ph:m`]. Nigdy nie wysyłaj do TTS tekstu, w którym litera stoi osobno (np. „M”) albo zapisuje wydłużoną głoskę (np. „Mmm”). Dodaj słowom `number: 'sg' | 'pl'` („To jest” albo „To są”). `generate-audio` odrzuca (wyrażeniem regularnym) frazę z osobno stojącą wielką literą, z osobno stojącą małą literą inną niż słowa „a”, „i”, „o”, „u”, „w”, „z” oraz z literą powtórzoną 3 lub więcej razy. Polecenie z §4 „Przeczytaj i pokaż obrazek.” musi przejść. Frazy nie zaczynaj od słowa jednoliterowego, bo na początku zdania zapiszesz je wielką literą i reguła je odrzuci.
+
+**Uwaga.** Piper ma własną kompilację espeak-ng, więc możliwe są drobne różnice. `playSequence()` z §7.1 już pozwala na takie sekwencje; brakuje tylko wymogu.
+
+#### G20. Brak odsłuchu i poprawek plików TTS (drobne)
+
+**Problem.** §7.3 commituje wygenerowane pliki bez odsłuchu i bez sposobu poprawki. espeak-ng czyta DZ jak DŹ: DZWON → `dʑvˈɔn` (poprawnie `d͡zvɔ̃n`), KUKURYDZA → `…ɨdʑa`. Narzędzia się zmieniły: `rhasspy/piper` jest zarchiwizowane, a rozwój trwa w `OHF-Voice/piper1-gpl`. Głos gosia wymaga Piper ≥ 1.5, więc ostatni samodzielny plik binarny (2023.11.14-2) się nie nadaje.
+
+**Propozycja.** `generate-audio` zapisuje manifest audio (`key`, `text`, `phonemes`) i lokalną stronę do odsłuchu, którą rodzic przegląda raz. Poprawki rób osobno dla każdego klucza: inną pisownią albo fonemami w `[[ … ]]`. Opcjonalnie dodaj pole `approved` i test, który odrzuca niezatwierdzone pliki. Przypnij `piper-tts` 1.9.0 i plik głosu; wywołuj `python3 -m piper_tts`.
+
+**Uwaga.** W 1.9.0 moduł `piper` przemianowano na `piper_tts`; stara nazwa (`python -m piper`) jeszcze działa z ostrzeżeniem i zniknie w 2.0. W MVP ryzyko jest małe: słowa z DZ są po MVP, a espeak-ng zamienia przykładowe sylaby z §6 (MA…FO) na poprawne głoski.
+
+#### G21. Odtwarzanie dźwięku na iOS i pliki offline (istotne)
+
+**Problem.** §2 zostawia wybór między Howlerem a własnym wrapperem, a iOS ma pułapki. W trybie cichym Web Audio milknie (WebKit 237322), bo `AudioContext` domyślnie działa w sesji „ambient”. Starsze wersje iOS nie pozwalały skryptom zmieniać głośności elementów `<audio>` (Apple: „The volume property is not settable in JavaScript”); Safari 26 na iPadOS już na to pozwala. Głośność i cichsze efekty z §7.1 we wszystkich wersjach zapewnia dopiero `GainNode`. Workbox domyślnie prekeszuje tylko js, wasm, css i html: bez dopisania mp3 do wzorców dźwięk nie zadziała offline, a kryterium Etapu 1 („otwiera offline”) i tak przejdzie.
+
+**Propozycja.** Napisz mały moduł Web Audio: jeden `AudioContext`, każdy plik dekodowany raz (`decodeAudioData`) i trzymany w pamięci, osobne `GainNode` dla głosu i efektów, bez elementów `<audio>`. Przed pierwszym dźwiękiem ustaw `navigator.audioSession.type = "playback"`, na czas nagrywania `"play-and-record"`; mikrofon zatrzymuj po każdym nagraniu. Dopisz `mp3` do `workbox.globPatterns` (svg, png i woff2 już tam są) i test, że każdy klucz audio i obrazka z treści jest w prekeszu. Pliki większe niż 2 MiB wymagają podniesienia `maximumFileSizeToCacheInBytes`, inaczej build się nie uda.
+
+**Uwaga.** Howler też domyślnie używa Web Audio, więc własny moduł wynika z potrzeby kontroli nad `audioSession` i wznawianiem po przerwach, a nie z wieku biblioteki.
+
+#### G22. Trwałość danych na iPadzie i kopia zapasowa (istotne)
+
+**Problem.** Nagrania rodzica i postęp istnieją tylko w IndexedDB tabletu. Na iOS aplikacja z ekranu początkowego nie dzieli danych z Safari: „Home Screen apps are created as isolated entities without shared state with the browser” (WebKit 181849). Nagrania zrobione w karcie Safari nie pojawią się w zainstalowanej aplikacji. Eksport i import są dopiero w Etapie 7, a nagrywanie w Etapie 3. Nie wiadomo, czy „reset postępu” kasuje nagrania.
+
+**Propozycja.** Etap 1 już prosi o `persist()` i ostrzega w karcie Safari. W Etapie 3 na iOS i iPadOS poza zainstalowaną aplikacją zablokuj nagrywanie i sesje dziecka; na innych systemach pokaż tylko wskazówkę, a dla programisty dodaj przełącznik obejścia. Przenieś do Etapu 3 eksport i import z nagraniami (domyślnie włączonymi). Na iOS udostępnij plik przez Web Share API (od iOS 15), a gdy to nie działa, pobierz go; sprawdź to na tablecie. Import zastępuje postęp i scala nagrania po potwierdzeniu rodzica. Reset nigdy nie kasuje nagrań ani ustawień. Nagrywaj najpierw w `audio/mp4` (AAC), jeśli `MediaRecorder.isTypeSupported()` na to pozwala: taki plik najłatwiej przenieść między iPadem a Androidem.
+
+**Uwaga.** Izolacja dotyczy tylko iOS i iPadOS. Na Androidzie zainstalowana aplikacja dzieli dane z kartą Chrome.
+
+#### G23. Kryterium „brak żądań sieciowych” i zapasowy Web Speech (drobne)
+
+**Problem.** Kryterium 13.8 („Brak jakichkolwiek żądań sieciowych po instalacji”) przeczy §9: aktualizacja service workera wymaga żądań do własnego adresu, a §9 zabrania tylko żądań zewnętrznych. Zapasowy Web Speech z §7.1 może wysłać tekst poza urządzenie: głos z `localService = false` to „a remote speech synthesizer service” (MDN). Chrome na Androidzie może przejść na głos angielski.
+
+**Propozycja.** Usuń Web Speech z łańcucha źródeł: brak potrzebnego dźwięku oznacza, że zadanie nie trafia do sesji (G9). Przeredaguj 13.8 (niżej). CSP i test Playwright, który zgłasza każde żądanie poza adres aplikacji, są już w Etapie 1.
+
+#### G24. Kolejność etapów realizacji w §11 (drobne)
+
+**Problem.** Kryterium Etapu 3 („słyszy ją w ćwiczeniu”) wymaga ćwiczeń z Etapu 4. E0 (jedyne ćwiczenie poziomu 0) i E4 (wprowadza sylaby) przychodzą dopiero w Etapie 5, więc build z Etapu 4 nie przeprowadzi dziecka dalej niż przez samogłoski. Eksport jest w Etapie 7. Limit jednej sesji dziennie z Etapu 4 blokuje wielokrotne testowanie, dopóki w Etapie 7 nie pojawi się odblokowanie przez rodzica.
+
+**Propozycja.** Kryterium Etapu 3: nagrane „a” odtwarza się przez `play(key)` z modułu `src/audio/` na ekranie testowym, a panel wymienia brakujące nagrania. W Etapie 3 dodaj do tymczasowego panelu rodzica minimalny ekran nagrań oraz eksport i import (G22). Zapisz, że build Etapu 4 obejmuje tylko samogłoski, albo przesuń E4 wcześniej; skoro według G7 spółgłoski wchodzą przez E4, lepsze jest przesunięcie. Dodaj przełączniki daty i limitu dziennego dostępne tylko w trybie deweloperskim (`import.meta.env.DEV`).
+
+### Etap 4–5 — sesja i ćwiczenia
+
+#### G25. Przerwy, bezczynność i limit czasu sesji (drobne)
+
+**Problem.** Limit „6 / 10 min” z §5.1 liczy czas zegarowy, więc liczy się też czas z aplikacją w tle albo z wygaszonym ekranem. Po powrocie dziecko może trafić prosto na nagrodę. Nie wiadomo, czy porzucona sesja (bez `endedAt`) to „dzisiejsza sesja” z §3.1. Sformułowanie „bieżące zadanie się kończy” można czytać jako „dokończ” albo „przerwij”, a „przerwij” kłóci się z regułą „Zakończenie zawsze łatwym zadaniem”. Na iOS `AudioContext` po powrocie z tła bywa w stanie „interrupted” albo milczy mimo stanu „running”, a dźwięk uruchomiony bez dotknięcia podlega regułom autoodtwarzania.
+
+**Propozycja.** Licz tylko aktywny czas, gdy aplikacja jest widoczna. Sesja liczy się po pokazaniu nagrody, a niedokończona wraca tego samego dnia. Po powrocie z tła pokaż ekran „▶ Sówka czeka”: jego dotknięcie wznawia dźwięk i powtarza polecenie. Po przekroczeniu limitu dziecko kończy bieżące zadanie i od razu dostaje nagrodę; reguła „Zakończenie zawsze łatwym zadaniem” wtedy nie obowiązuje. Licznik bezczynności uruchamiaj dopiero po zakończeniu polecenia.
+
+#### G27. Rozmiar sesji i liczba typów ćwiczeń (drobne)
+
+**Problem.** §1 zapowiada sesję „z 3–4 ćwiczeń” i „6 typów ćwiczeń”, ANALIZA §3 – „3–4 krótkie zadania”, a §5.1 – 12 albo 20 zadań. §4 definiuje 8 typów (E0–E7). Nie wiadomo, czym jest jedno zadanie: czy liczy się E1 i czy pokaz w E4 z pytaniem to jedno zadanie.
+
+**Propozycja.** Zadanie to jeden element docelowy, na który dziecko odpowiada raz; E1 liczy się jako jedno zadanie, pokaz i pytanie w E4 także. Sesja to 12 albo 20 zadań z 3–4 typów ćwiczeń (wczesne sesje mogą być krótsze, G8). Popraw w §1 „6 typów ćwiczeń” na „8 typów ćwiczeń (E0–E7)”, a w ANALIZA §3 zmień „3–4 krótkie zadania” na „12 albo 20 krótkich zadań”.
+
+#### G28. Czas informacji zwrotnej (drobne)
+
+**Problem.** Dźwięk sukcesu (ok. 0,3 s), nagranie elementu (0,5–1 s) i pochwała (ok. 1 s) trwają razem ok. 2–2,5 s, a §4 przechodzi dalej po ok. 1,2 s. Nowy dźwięk przerywa poprzedni (§7.1), więc dziecko rzadko usłyszy pochwałę do końca. ANALIZA §2.3 daje na informację zwrotną 1–2 s.
+
+**Propozycja.** Przechodź dalej, gdy skończy się sekwencja z `playSequence()`, plus ok. 300 ms, najpóźniej po 2 s. Element odtwarzaj zawsze, pochwałę co 2–3 poprawne odpowiedzi. Dotknięcie ekranu w trakcie informacji zwrotnej pomija jej resztę.
+
+#### G29. Szczegóły interakcji w E6, E4 i E0 (drobne)
+
+**Problem.** E6 nie mówi, co się dzieje po upuszczeniu sylaby w złym miejscu, jak pokazać powtórzone sylaby (MAMA) ani jak „ułożyć” jednosylabowe słowa z poziomu 5 (KOT, DOM, NOS). E4 każe przeciągać, a ANALIZA §4 dopuszcza przeciąganie tylko w „Ułóż słowo”. W E0 dziecko wybiera i potwierdza ✓ identyczne przyciski z głośnikiem.
+
+**Propozycja.** E6: kafelki to sylaby słowa (powtórzone jako osobne kafelki) plus jeden błędny, gdy słowo jest w pudełku 2 lub wyższym. Złe upuszczenie odsyła kafelek, odczytuje go i liczy się jako pierwszy błąd; po drugim pulsuje poprawny kafelek. Słowa jednosylabowe układaj z kafelków liter albo pomiń w E6; przy pominięciu sylaby zamknięte potrzebują innego ćwiczenia wprowadzającego (M5). E4: główną akcją jest dotknięcie strzałki, przeciąganie jest opcjonalne. E0: po poleceniu opcje odtwarzają się po kolei, a odtwarzany przycisk się podświetla; potem jedno dotknięcie to odpowiedź, bez ✓. Dotknięcia, zanim wybrzmią wszystkie opcje, nie liczą się jako odpowiedź. Przyciski różnią się kolorem albo zwierzątkiem, a 🔊 powtarza polecenie i opcje.
+
+### Etap 7–8 — panel rodzica, personalizacja i odbiór
+
+#### G26. Kryteria akceptacji, których nie da się sprawdzić (drobne)
+
+**Problem.** 13.3 („5–10 minut”) kłóci się z długością „krótka” (12 zadań): szybkie dziecko skończy je w mniej niż 5 minut. 13.2 to jedna subiektywna obserwacja bez procedury. 13.1 wymaga obu platform, a Z3 mówi, że tablet nie jest znany. Test do 13.4 sprawdza tylko statyczną listę słów. „Sensowny postęp” w Etapie 2 nie ma granic. Lighthouse 12.0.0 usunął kategorię PWA, więc „audyt Lighthouse PWA” z Etapu 8 nie istnieje. Desktopowy WebKit w Playwright nie zastąpi iPada: service workery działają w Playwright tylko w Chromium.
+
+**Propozycja.** Nowe brzmienie zawiera rozdział „Proponowane brzmienie kryteriów akceptacji”.
+
+#### G30. Imię dziecka i słowa osobiste (drobne)
+
+**Problem.** Powitanie „Cześć, {imię}!” z §3.1 potrzebuje nagrania imienia, którego nic nie dostarcza: nie ma backendu, imię nie może trafić do publicznego repozytorium, a Web Speech odpada (G23). `personalWords` nie mają obrazka, którego wymagają E6 i E7. Reguła z §6 („wszystkie ich litery są `mastered`”) przepuści imiona ZOSIA i KASIA, choć SI to tu jedna głoska (espeak-ng: `zˈɔɕa`, `kˈaɕa`).
+
+**Propozycja.** Dodaj do listy nagrań slot na imię dziecka (`rec:child_name`): nigdy z TTS, nigdy w repozytorium; bez nagrania powitanie pomija imię. Słowa osobiste dostają obrazek (zdjęcie od rodzica zapisane na tablecie albo wybrane emoji), klucz nagrania i te same reguły grafemów (G1, G2) co słowa z programu. Gdy słowa nie da się jeszcze przeczytać, pokaż rodzicowi „dostępne od poziomu X”.
+
+#### G31. Bramka rodzica słabnie, gdy dziecko uczy się czytać (drobne)
+
+**Problem.** §3.5 proponuje zadanie „dotknij liczby 7” z liczbami zapisanymi słownie. JEDEN składa się z liter z poziomów 1–5, czyli z MVP, a DWA wymaga tylko zbitki spółgłosek. SPEC nie mówi, czy słowem jest polecenie, czy odpowiedzi. Przy 4 opcjach losowe dotknięcie trafia raz na cztery.
+
+**Propozycja.** Polecenie podawaj słowem, odpowiedzi cyframi. Używaj liczebników z literami, których MVP nie uczy: PIĘĆ, SZEŚĆ, DZIEWIĘĆ (Ę, Ś i Ć wchodzą dopiero na poziomie 6). TRZY, CZTERY, SIEDEM i OSIEM też mają grafemy spoza MVP (RZ, CZ, SI), ale składają się wyłącznie z liter MVP, więc chronią słabiej. Po błędzie zablokuj bramkę na 30 s i wylosuj nowe pytanie. Przejrzyj bramkę po poziomach 6–7.
+
+## Dodatkowe luki (M1–M6)
+
+- **M1. Pierwsze uruchomienie z internetem przed testem offline (Etap 1, rozwiązane).** Aplikacja dodana do ekranu początkowego iOS startuje z własną, pustą pamięcią; nie zakładaj, że przejmie service workera i cache z karty Safari. Instrukcja z Etapu 1: uruchom zainstalowaną aplikację z internetem, poczekaj, aż panel rodzica pokaże „gotowe”, dopiero potem włącz tryb samolotowy. Dotyczy kryterium Etapu 1, §9 i 13.1.
+- **M2. Szczypanie na iOS (Etap 1, rozwiązane).** Safari od iOS 10 ignoruje `user-scalable=no`, więc „meta viewport” z §9 nie wystarczy. Etap 1 blokuje gesty w skrypcie (`gesturestart` i pokrewne) oraz przez `touch-action`. Sprawdź to w zainstalowanej aplikacji, bo zachowanie trybu `standalone` nie jest udokumentowane.
+- **M3. Ustawienia mikrofonu (Etap 3).** §7.2 nie określa ograniczeń `getUserMedia`. Wyłącz `echoCancellation`, `noiseSuppression` i `autoGainControl` tam, gdzie się da. Tłumienie szumu „automatically filters the audio to remove background noise” i może zniekształcić wydłużone „sss”, „fff” i „hhh” oraz ich głośność. Sprawdzaj nagrania odsłuchem.
+- **M4. Jeden głos w E4 (Etap 5).** Przy łańcuchu źródeł z §7.1 „zjeżdżalnia” odtwarza nagrane przez rodzica „mmm… aaa…”, a potem sylabę z TTS, jeśli rodzic jej nie nagrał. Głos zmienia się w połowie łączenia. Uruchamiaj E4 tylko dla sylab nagranych przez tę samą osobę i dopisz je do listy wymaganych nagrań.
+- **M5. Sylaby zamknięte bez ćwiczenia wprowadzającego (Etap 2 i 5).** E4 obsługuje tylko spółgłoskę z samogłoską, a E6 nie ułoży słowa jednosylabowego. Sylaby zamknięte i słowa KOT, DOM, NOS z poziomu 5 trafiają więc od razu do E7. Zdefiniuj ćwiczenie, które je wprowadza, zanim E7 każe je przeczytać, np. E6 z kafelkami liter (G29).
+- **M6. Koniec przygody (Etap 2 i 6).** SPEC nie mówi, co się dzieje, gdy wszystkie kroki programu MVP są już wprowadzone: nie ma czego odblokować, a mapa dochodzi do ostatniej wyspy. Dodaj jawny stan „koniec przygody”: silnik daje tylko powtórki, mapa pokazuje ostatnią wyspę jako zdobytą, panel rodzica o tym informuje. Stan obowiązuje, dopóki nie powstaną poziomy 6–8.
+
+## Decyzje do podjęcia przez właściciela projektu
+
+1. **Pod jakim adresem (origin) ma działać aplikacja?** Rekomendacja: pod osobnym originem tylko dla tej aplikacji, ustalonym przed pierwszym nagraniem. Najlepiej własna subdomena, np. `czytanie.<twoja-domena>.pl`, ustawiona w repozytorium aplikacji (wariant A w `docs/HOSTING.md`). Bez kosztów: organizacja GitHub założona tylko dla aplikacji i repozytorium `<org>.github.io` z `BASE_PATH=/` (wariant B). Adres `https://<użytkownik>.github.io/<repo>/` (wariant C) wybierz tylko wtedy, gdy to konto nie opublikuje innych stron Pages i nigdy nie ustawi domeny na stronie użytkownika. Jeśli repozytorium ma być prywatne i darmowe, użyj Cloudflare Workers: GitHub Free publikuje Pages tylko z publicznego repozytorium.
+2. **Czy kupić domenę?** Rekomendacja: tak, jeśli aplikacja ma służyć latami albo hosting może się zmienić; przeprowadzka będzie wtedy zmianą DNS, a dane na tablecie zostaną. Wybierz raz (subdomena, apex albo `www`) i nigdy tego nie zmieniaj. Zweryfikuj domenę w GitHub i pilnuj jej odnowienia: przejęta domena pozwoliłaby cudzemu kodowi odczytać nagrania. Bez domeny wystarczy darmowy osobny origin i regularny eksport.
+3. **Który głos Piper?** Rekomendacja: zostań przy `pl_PL-gosia-medium`. Jego model bazowy pochodzi ze zbioru Hi-Fi TTS (CC BY 4.0), więc w „O aplikacji” i `CREDITS.md` wymień Hi-Fi TTS, Piper i głos. Jeśli nie chcesz obowiązku atrybucji, wybierz `pl_PL-darkman-medium` albo `pl_PL-mc_speech-medium` (cały łańcuch CC0). Nigdy nie używaj `pl_PL-mls_6892-low` (zbiór niekomercyjny w łańcuchu, osłabione ą i ę) ani `pl_PL-bass-high` (łańcuch lessac, nieudokumentowane dane).
+4. **Czy MVP ma używać tylko wielkich liter?** Rekomendacja: tak. W MVP ukryj przełącznik wielkości liter z §3.5 (Z5). Małe litery dodaj po MVP jako osobne elementy z własnym wprowadzeniem i powtórkami (np. `glyph:b` obok `glyph:B`), bo opanowanie B nie znaczy, że dziecko rozpoznaje b (G12).
+5. **Jakie tempo nowych kroków programu?** Rekomendacja: spółgłoska z rodziną sylab jako jeden krok, czyli ok. 25 kroków w MVP (23 litery i sylaby zamknięte) zamiast ok. 100 nowych elementów (G7). Najwyżej jeden nowy krok na sesję. Odblokowanie, gdy każdy wprowadzony element bieżącego poziomu ma co najmniej 80% poprawnych wśród ostatnich (co najmniej 5) pierwszych prób i poprawne odpowiedzi z co najmniej 2 różnych dni. Hamulec, gdy więcej niż 2 elementy leżą w pudełku 0. Sesja dodatkowa tylko z powtórkami (G6). Sprawdź te wartości symulacją 30 dni w Etapie 2 i skoryguj po pierwszych tygodniach z dzieckiem.
+6. **Jak opisać metodę?** Rekomendacja: zostaw podejście hybrydowe i zmień punkt 2 w ANALIZA §1 na „inspirowana metodą symultaniczno-sekwencyjną”, z dopiskiem o ćwiczeniach głoskowych (G10). Wariant tylko sylabowy zmniejsza liczbę nagrań, ale zmienia E0, E2, E3 i E4.
+7. **Czy przenieść eksport i import do Etapu 3?** Rekomendacja: tak, z nagraniami włączonymi domyślnie. Nagrywanie zaczyna się w Etapie 3, a eksport to jedyna kopia zapasowa i jedyna droga przy zmianie adresu albo tabletu (G22).
+8. **Jaka ma być bramka rodzica?** Rekomendacja: przytrzymanie przez 3 s (jest od Etapu 1) plus zadanie. Polecenie to liczebnik z literami spoza MVP (np. PIĘĆ, SZEŚĆ), odpowiedzi to cyfry; po błędzie bramka blokuje się na 30 s i losuje nowe pytanie (G31).
+
+## Proponowane brzmienie kryteriów akceptacji
+
+- **13.1.** Na tablecie rodziny (iPad albo Android) aplikacja instaluje się na ekranie początkowym. Po jednym uruchomieniu z internetem (panel rodzica pokazuje „gotowe”) działa w trybie samolotowym. Test na drugim systemie jest opcjonalny.
+- **13.2.** W 3 sesjach, w 3 różne dni, dziecko samo przechodzi od Startu do naklejki. Dorosły siedzi obok i milczy; liczymy jego interwencje. Kryterium jest spełnione przy 0 interwencji. Przed testem rodzic nagrał wymagane głoski.
+- **13.3.** Mediana aktywnego czasu z co najmniej 5 prawdziwych sesji wynosi 4–10 minut. Sesja kończy się sama, a limit aktywnego czasu ma test jednostkowy. Druga sesja tego dnia wymaga odblokowania przez rodzica i zawiera tylko powtórki.
+- **13.4.** Żaden napis pokazany dziecku (słowo, kafelek sylaby, dystraktor, słowo osobiste) nie zawiera grafemu, którego dziecko jeszcze nie poznało. Sprawdza to test oparty na właściwościach (property-based) na losowych stanach postępu, z podziałem na grafemy i regułami miękkiego „i” (G1, G2).
+- **13.7 (G9).** Rodzic może nagrać wszystkie głoski i sylaby MVP. Aplikacja używa nagrania rodzica zawsze, gdy istnieje, i nie planuje zadania, dla którego brakuje dźwięku: głoski zawsze z nagrania rodzica, sylaby w E4 też (M4), a pozostałe sylaby, słowa i polecenia z nagrania albo z pliku wygenerowanego.
+- **13.8.** Aplikacja nie wysyła żądań do innych serwerów. Po pierwszym uruchomieniu z internetem (panel rodzica pokazuje „gotowe”) łączy się z własnym adresem tylko przy aktualizacji service workera i manifestu: sprawdza i pobiera nową wersję. Pilnują tego CSP i test Playwright, który zgłasza każde żądanie poza adres aplikacji.
+- **Etap 2, symulacja 30 dni (zamiast „sensowny postęp”).** Przy 85% poprawnych odpowiedzi: najwyżej jeden nowy krok programu dziennie, żadne odblokowanie przed spełnieniem warunków z G6, wprowadzone co najmniej samogłoski oraz M i L. Przy 60%: nowy krok nie pojawia się w sesji, w której przed nim padło co najmniej 5 odpowiedzi, a poprawnych było mniej niż 60%.
+- **Etap 8, zamiast „audyt Lighthouse PWA”.** (1) Playwright w Chromium: pola manifestu, service worker kontroluje stronę, przeładowanie offline działa, prekeszowany plik pobiera się offline. (2) Panel Application w Chrome DevTools: Manifest (sekcja Installability), Service Workers, Cache Storage. (3) Lista kontrolna na tablecie: instalacja, uruchomienie z internetem aż do „gotowe”, tryb samolotowy, dźwięk w trybie cichym, nakładka w pionie, zablokowane gesty.
+
+## Źródła
+
+Program, treści i obrazki:
+
+- G1, G19 – konfiguracja głosu `pl_PL-gosia-medium` (fonemizator espeak): <https://huggingface.co/rhasspy/piper-voices/raw/main/pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx.json>
+- G2 – ZPE, zmiękczenie przez „i”: <https://zpe.gov.pl/a/miekka-czy-twarda/D6q9XG9UT>
+- G7, G10, G12 – J. Cieszyńska-Rożek, Studia Logopaedica 8 (2024): <https://studialogopaedica.uken.krakow.pl/article/download/11599/10453/42290>
+- G13, G14 – Unicode, emoji-test.txt: <https://unicode.org/Public/emoji/latest/emoji-test.txt>
+- G14, stos – OpenMoji: <https://github.com/hfg-gmuend/openmoji>, <https://github.com/hfg-gmuend/openmoji/releases/tag/17.0.0>, <https://github.com/hfg-gmuend/openmoji#attribution-requirements>
+- G20 – Wikisłownik, „dzwon”: <https://pl.wiktionary.org/wiki/dzwon>
+
+TTS i licencje głosów:
+
+- G20, stos – Piper: <https://github.com/rhasspy/piper>, <https://github.com/OHF-Voice/piper1-gpl>, <https://pypi.org/project/piper-tts/>, <https://github.com/OHF-Voice/piper1-gpl/blob/main/CHANGELOG.md>
+- Stos, decyzja 3 – <https://huggingface.co/rhasspy/piper-voices/blob/main/pl/pl_PL/gosia/medium/MODEL_CARD>, <https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md>, <https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html>, <https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md>, <https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/VOICES.md>, <https://www.openslr.org/109/>
+
+Biblioteki i narzędzia:
+
+- Stos, dnd-kit: <https://dndkit.com/react/quickstart>, <https://dndkit.com/extend/sensors/pointer-sensor>, <https://registry.npmjs.org/@dnd-kit/core>
+- Stos, IndexedDB: <https://github.com/jakearchibald/idb-keyval/blob/main/custom-stores.md>
+- Stos, Howler: <https://registry.npmjs.org/howler>, <https://github.com/goldfire/howler.js>, <https://github.com/goldfire/howler.js/issues/1767>
+- Stos, TypeScript: <https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/>, <https://registry.npmjs.org/typescript-eslint/8.75.0>
+- Stos, Andika: <https://software.sil.org/andika/>
+- G21 – prekeszowanie: <https://vite-pwa-org.netlify.app/guide/static-assets.html>, <https://developer.chrome.com/docs/workbox/modules/workbox-build>, <https://github.com/vite-pwa/vite-plugin-pwa/blob/main/src/types.ts>
+- G26 – <https://github.com/GoogleChrome/lighthouse/releases/tag/v12.0.0>, <https://playwright.dev/docs/service-workers>
+- Wersje – Vite `build.target`: <https://vite.dev/config/build-options>
+
+Hosting i dane:
+
+- G17 – <https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages>, <https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site>, <https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/about-custom-domains-and-github-pages>, <https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria>, <https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts>, <https://developers.cloudflare.com/pages/>
+- G22, M1, dane na iPadzie – <https://bugs.webkit.org/show_bug.cgi?id=181849>, <https://firt.dev/notes/pwa-ios/>, <https://webkit.org/tracking-prevention/>, <https://webkit.org/blog/14403/updates-to-storage-policy/>, <https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Installing>
+- Dane na Androidzie – <https://web.dev/articles/webapks>
+- G16, Wake Lock – <https://developer.apple.com/documentation/safari-release-notes/safari-18_4-release-notes>, <https://bugs.webkit.org/show_bug.cgi?id=235687>, <https://bugs.webkit.org/show_bug.cgi?id=254545>, <https://developer.mozilla.org/en-US/docs/Web/API/Blob/type>, <https://developer.mozilla.org/en-US/docs/Web/API/AudioBuffer/getChannelData>
+
+iPad i Android:
+
+- G18, orientacja – <https://github.com/mdn/browser-compat-data/blob/main/api/ScreenOrientation.json>, <https://github.com/WebKit/WebKit/blob/main/Source/WebCore/page/ScreenOrientation.idl>, <https://android-developers.googleblog.com/2025/01/orientation-and-resizability-changes-in-android-16.html>, <https://support.apple.com/en-us/111795>, <https://support.apple.com/en-us/102499>, <https://support.google.com/android/answer/9455138>
+- Róg ekranu, pełny ekran, aktywacja – <https://support.apple.com/en-us/125309>, <https://bugs.webkit.org/show_bug.cgi?id=301994>, <https://bugs.webkit.org/show_bug.cgi?id=272392>, <https://bugs.webkit.org/show_bug.cgi?id=280181>, <https://github.com/mdn/browser-compat-data/blob/main/api/Element.json>, <https://bugs.webkit.org/show_bug.cgi?id=264218>, <https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes>, <https://html.spec.whatwg.org/multipage/interaction.html#activation-triggering-input-event>
+- G21 – <https://bugs.webkit.org/show_bug.cgi?id=237322>, <https://developer.mozilla.org/en-US/docs/Web/API/Audio_Session_API>, <https://developer.apple.com/library/safari/documentation/audiovideo/conceptual/using_html5_audio_video/Device-SpecificConsiderations/Device-SpecificConsiderations.html>, <https://developer.apple.com/documentation/safari-release-notes/safari-26-release-notes>
+- G23 – <https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService>, <https://readium.org/speech/docs/WebSpeech.html>
+- G25 – <https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/state>, <https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay>, <https://bugs.webkit.org/show_bug.cgi?id=281566>, <https://bugs.webkit.org/show_bug.cgi?id=263627>, <https://bugs.webkit.org/show_bug.cgi?id=291892>
+- Mikrofon – <https://bugs.webkit.org/show_bug.cgi?id=236219>, <https://bugs.webkit.org/show_bug.cgi?id=327237>, <https://github.com/WebKit/WebKit/blob/main/Source/WebKit/UIProcess/UserMediaPermissionRequestManagerProxy.cpp>
+- Wersje iPadOS – <https://support.apple.com/en-us/100100>, <https://developer.apple.com/documentation/safari-release-notes/safari-26_2-release-notes>, <https://developer.apple.com/documentation/safari-release-notes/safari-26_5-release-notes>, <https://developer.apple.com/documentation/safari-release-notes/safari-27_2-release-notes>
+- M2 – <https://developer.apple.com/library/archive/releasenotes/General/WhatsNewInSafari/Articles/Safari_10_0.html>
+- M3 – <https://developer.mozilla.org/en-US/docs/Web/API/MediaTrackSettings/noiseSuppression>

@@ -19,7 +19,7 @@
 - **User activation order in the Start tap:** audio unlock first (`navigator.audioSession.type = 'playback'`, then silent buffer + `resume()`), `storage.persist()`, and `requestFullscreen()` LAST (Safari 27.3+ consumes user activation on that call). `pointerdown`/`touchstart` are not activation events; use `click`.
 - **Fonts:** Polish needs Fontsource's `latin` AND `latin-ext` subsets (Ó/ó live in latin, Ą–Ż in latin-ext). Importing the package's `400.css`/`700.css` would precache cyrillic + vietnamese files too (~700 KB), and the per-subset CSS files have no `unicode-range`. So the app has its own `src/app/fonts.css` with four `@font-face` rules pointing at `@fontsource/andika/files/andika-{latin,latin-ext}-{400,700}-normal.woff2`.
 - **Precache:** Workbox precaches only `**/*.{js,wasm,css,html}` by default, so `globPatterns` must list svg/png/ico/woff2. vite-plugin-pwa adds `manifest.webmanifest` and the manifest icons itself (do not add `webmanifest` to the glob). Files above 2 MiB are skipped/fail the build (`maximumFileSizeToCacheInBytes`) — relevant from Etap 3 (MP3s).
-- **Service worker updates:** iOS resumes a backgrounded app without a navigation, so no automatic update check happens; call `registration.update()` on `visibilitychange` and when the parent screen opens. Never rename `sw.js` (Safari 26.6+/27 unregisters registrations whose script disappeared).
+- **Service worker updates:** iOS resumes a backgrounded app without a navigation, so no automatic update check happens; call `registration.update()` on `visibilitychange` and when the parent screen opens. Never rename `sw.js`: update checks fetch the registered script URL, and the installed app's cached code keeps registering that same URL, so after a rename every check would 404 and the app would stay frozen on the old version.
 - **Safe areas / corners:** iPadOS 26 windowed mode draws window controls over the top-left corner, and the status-bar/safe-area inset is buggy (WebKit 301994: `env(safe-area-inset-top)` sometimes 0). Keep tap targets out of the top-left corner and at least `max(env(safe-area-inset-top), 24px)` from the top edge.
 - **Playwright:** service workers/offline can only be asserted in Chromium; WebKit is used for layout, gestures CSS and audio unlock.
 - **GitHub Actions majors (Node 24 runtimes):** `actions/checkout@v7`, `actions/setup-node@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`, `actions/upload-artifact@v7`.
@@ -29,7 +29,7 @@
 
 ## Ground rules for the implementer
 
-- Work ONLY in the worktree `/Users/radek/Documents/My Projects/Czytanie/.worktrees/feat-skeleton` (branch `feat/skeleton`). Never touch the `main` checkout.
+- Work ONLY in the feature worktree `.worktrees/feat-skeleton` (branch `feat/skeleton`). Never touch the `main` checkout.
 - Do not modify `ANALIZA.md` or `SPEC.md`. `docs/HOSTING.md` and `docs/UWAGI-DO-SPECYFIKACJI.md` are written by the orchestrator. Do not edit them either.
 - Commits use Conventional Commits in English, with no `Co-Authored-By` lines. Stage files by name (never `git add -A` / `git add .`) and never use `--no-verify`.
 - Every user-facing string goes in `src/content/strings.pl.ts`.
