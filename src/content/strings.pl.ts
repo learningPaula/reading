@@ -1,0 +1,69 @@
+/** Every UI text lives here (SPEC §9). The child never has to read: these are for parents and screen readers. */
+export const strings = {
+  start: {
+    play: 'Zaczynamy!',
+  },
+  parentLock: {
+    label: 'Panel rodzica – przytrzymaj 3 sekundy',
+  },
+  rotate: {
+    message: 'Obróć tablet poziomo',
+    /** Small line for the parent: on iPad the app cannot rotate itself. */
+    parentHint:
+      'Ekran się nie obraca? Wyłącz blokadę orientacji w Centrum sterowania / szybkich ustawieniach.',
+  },
+  parent: {
+    title: 'Panel rodzica',
+    back: 'Wróć',
+    diagnosticsTitle: 'Sprawdzenie urządzenia',
+    version: 'Wersja aplikacji',
+    platform: 'Urządzenie',
+    platformNames: {
+      ios: 'iPad / iPhone',
+      android: 'Android',
+      other: 'inne',
+    },
+    displayMode: 'Tryb uruchomienia',
+    displayModes: {
+      standalone: 'aplikacja z ekranu głównego',
+      fullscreen: 'aplikacja z ekranu głównego (pełny ekran)',
+      browser: 'karta przeglądarki',
+    },
+    iosBrowserWarning:
+      'Uwaga: na iPadzie dane karty Safari i aplikacji z ekranu początkowego są oddzielne. Zainstaluj aplikację (Udostępnij → „Dodaj do ekranu początkowego”) i używaj jej tylko z ikony.',
+    offline: 'Działanie offline',
+    offlineOn: 'gotowe',
+    offlineOff: 'jeszcze nie – otwórz aplikację ponownie',
+    update: 'Aktualizacja',
+    updateAvailable: 'dostępna nowa wersja',
+    upToDate: 'brak nowej wersji',
+    installUpdate: 'Zainstaluj aktualizację',
+    checkUpdate: 'Sprawdź aktualizacje',
+    storage: 'Trwała pamięć',
+    storageUsage: 'Zajęte miejsce',
+    audio: 'Dźwięk',
+    audioStates: {
+      running: 'działa',
+      suspended: 'wyłączony – dotknij ▶ na ekranie startowym',
+      interrupted: 'przerwany przez system',
+      closed: 'zamknięty',
+      unsupported: 'nieobsługiwany',
+    },
+    testSound: 'Test dźwięku',
+    wakeLock: 'Blokada wygaszania ekranu',
+    screen: 'Ekran',
+    yes: 'tak',
+    no: 'nie',
+    unknown: 'nieznane',
+    supported: 'obsługiwana',
+    notSupported: 'nieobsługiwana',
+    installTitle: 'Instalacja i sprawdzenie',
+    installSteps: [
+      'iPad (Safari): Udostępnij → „Dodaj do ekranu początkowego”, zostaw włączone „Otwórz jako aplikację” → uruchom ikonę „Sówka”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania należą do tej ikony.',
+      'Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”).',
+      'Test offline: uruchom zainstalowaną aplikację z internetem i poczekaj, aż „Działanie offline” pokaże „gotowe”. Potem zamknij ją, włącz tryb samolotowy i otwórz ponownie z ikony.',
+      'Brak dźwięku? Podgłośnij tablet, sprawdź tryb cichy i dotknij ▶ na ekranie startowym.',
+      'Żeby dziecko nie wyszło z aplikacji: iPad – Dostęp nadzorowany (Ustawienia → Dostępność; uruchom w poziomie i wyłącz „Ruch”, wtedy ekran się nie obraca); Android – blokada obrotu i Przypinanie aplikacji z PIN-em (Ustawienia → Bezpieczeństwo).',
+    ],
+  },
+} as const;

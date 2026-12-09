@@ -1,0 +1,88 @@
+.mascot {
+  display: block;
+  overflow: visible;
+}
+
+.body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: bob 3s ease-in-out infinite;
+}
+
+.eyesHappy {
+  display: none;
+}
+
+.mascot[data-mood='happy'] .eyesOpen {
+  display: none;
+}
+
+.mascot[data-mood='happy'] .eyesHappy {
+  display: inline;
+}
+
+.mascot[data-mood='happy'] .body {
+  animation: hop 600ms ease-out 2;
+}
+
+.wingLeft,
+.wingRight {
+  transform-box: fill-box;
+}
+
+.wingLeft {
+  transform-origin: 100% 0%;
+}
+
+.wingRight {
+  transform-origin: 0% 0%;
+}
+
+.mascot[data-mood='happy'] .wingLeft {
+  animation: flap-left 300ms ease-in-out 4 alternate;
+}
+
+.mascot[data-mood='happy'] .wingRight {
+  animation: flap-right 300ms ease-in-out 4 alternate;
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(-24px) scale(1.03, 0.97);
+  }
+}
+
+@keyframes flap-left {
+  to {
+    transform: rotate(18deg);
+  }
+}
+
+@keyframes flap-right {
+  to {
+    transform: rotate(-18deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .mascot[data-mood='happy'] .body,
+  .mascot[data-mood='happy'] .wingLeft,
+  .mascot[data-mood='happy'] .wingRight {
+    animation: none;
+  }
+}

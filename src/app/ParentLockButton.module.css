@@ -1,0 +1,61 @@
+.lock {
+  position: absolute;
+  /* Top-RIGHT on purpose: iPadOS 26 window controls sit top-left. The max() guards against the
+     WebKit bug where env(safe-area-inset-top) is 0 under a translucent status bar. */
+  top: calc(max(env(safe-area-inset-top), 24px) + 12px);
+  right: calc(12px + env(safe-area-inset-right));
+  z-index: 10;
+  width: 56px;
+  height: 56px;
+  padding: 14px;
+  border: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+  color: rgb(27 27 58 / 0.55);
+  /* The browser must never claim this touch for panning, or it fires pointercancel mid-hold. */
+  touch-action: none;
+}
+
+.lock > svg:first-child {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.ring circle {
+  fill: none;
+  stroke: var(--color-focus);
+  stroke-width: 3;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+.lock[data-holding='true'] .ring circle {
+  animation: fill-ring var(--hold-ms, 3000ms) linear forwards;
+}
+
+.badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #e5484d;
+  border: 2px solid #fff;
+}
+
+@keyframes fill-ring {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
