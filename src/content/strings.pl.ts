@@ -1,3 +1,5 @@
+import { appConfig } from '../config/app.config';
+
 /** Every UI text lives here (SPEC §9). The child never has to read: these are for parents and screen readers. */
 export const strings = {
   start: {
@@ -62,7 +64,7 @@ export const strings = {
     notSupported: 'nieobsługiwana',
     installTitle: 'Instalacja i sprawdzenie',
     installSteps: [
-      'iPad (Safari): Udostępnij → „Dodaj do ekranu początkowego”, zostaw włączone „Otwórz jako aplikację” → uruchom ikonę „Sówka”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania należą do tej ikony.',
+      `iPad (Safari): Udostępnij → „Dodaj do ekranu początkowego”, zostaw włączone „Otwórz jako aplikację” → uruchom ikonę „${appConfig.shortName}”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania należą do tej ikony.`,
       'Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”).',
       'Test offline: uruchom zainstalowaną aplikację z internetem i poczekaj, aż „Działanie offline” pokaże „gotowe”. Potem zamknij ją, włącz tryb samolotowy i otwórz ponownie z ikony.',
       'Brak dźwięku? Podgłośnij tablet, sprawdź tryb cichy i dotknij ▶ na ekranie startowym.',

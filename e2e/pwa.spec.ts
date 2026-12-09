@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { appConfig } from '../src/config/app.config';
 
 test('manifest and icons are valid for installation under the base path', async ({
   page,
@@ -39,7 +40,7 @@ test('manifest and icons are valid for installation under the base path', async 
 
 test('Content-Security-Policy meta is present and placeholders are filled', async ({ page }) => {
   await page.goto('./');
-  await expect(page).toHaveTitle('Czytam z Sówką');
+  await expect(page).toHaveTitle(appConfig.name);
   expect(await page.content()).not.toMatch(/%(APP_[A-Z_]+|THEME_COLOR)%/);
   const csp = await page
     .locator('meta[http-equiv="Content-Security-Policy"]')
