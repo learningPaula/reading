@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { unlockAudio, useAudioState } from '../audio/audioContext';
+import { prepareAudio, unlockAudio, useAudioState } from '../audio/audioContext';
 import { playChime } from '../audio/chime';
 import { ParentLockButton } from '../app/ParentLockButton';
 import { strings } from '../content/strings.pl';
@@ -21,6 +21,21 @@ export function StartScreen({ onOpenParent }: StartScreenProps) {
   const audioState = useAudioState();
   const { needRefresh } = usePwaStatus();
   const [mood, setMood] = useState<MascotMood>('idle');
+
+  // Create the AudioContext (suspended) once the screen has painted, so the tap only resumes it.
+  // Not straight from this effect: a mount effect can run before the first paint (seen in a fresh
+  // Chromium) and the first `new AudioContext()` would delay that paint. A task queued from a
+  // frame callback runs after that frame has been painted.
+  useEffect(() => {
+    let timer: number | undefined;
+    const frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => prepareAudio(), 0);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (mood !== 'happy') return;

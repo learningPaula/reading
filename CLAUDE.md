@@ -14,6 +14,7 @@ Technicznie:
 - Ekrany to stan Reacta (bez routera, ścieżek URL i `history.pushState`), więc GitHub Pages nie potrzebuje przekierowań, a gest „wstecz” na iPadzie nie ma dokąd wrócić.
 - `BASE_PATH` ustawia ścieżkę bazową buildu (np. `/czytanie/`); e2e testują build z `/czytanie/` – w testach używaj `page.goto('./')`.
 - Odblokowanie audio, `storage.persist()` i `requestFullscreen()` wywołuj synchronicznie w handlerze `click`, przed pierwszym `await`; `requestFullscreen` jako ostatnie (może zużyć aktywację). `screen.orientation.lock()` wywołuj dopiero po wejściu w pełny ekran (Chrome wymaga pełnego ekranu albo zainstalowanej aplikacji z `display: fullscreen`; aktywacji nie wymaga).
+- `AudioContext` powstaje wstrzymany (`suspended`) po pierwszym renderze i wyświetleniu ekranu startowego (`prepareAudio()` klatkę po zamontowaniu – sam efekt bywa wykonywany przed malowaniem), żeby dotknięcie wywoływało już tylko `resume()` (pierwsze `new AudioContext()` w Chrome blokuje wątek na ponad 100 ms); nigdy nie twórz go przy ładowaniu modułu – zablokowałoby to pierwsze wyświetlenie ekranu.
 - Wizualna reakcja na dotknięcie nigdy nie czeka na audio.
 - Pełny ekran (Fullscreen API) tylko na Androidzie; na iPadzie nigdy. Wykrywanie instalacji: `getDisplayMode()` (uwzględnia `display-mode: fullscreen`).
 - Na iPadzie nie da się zablokować orientacji: nakładka „obróć tablet” zostaje zawsze.

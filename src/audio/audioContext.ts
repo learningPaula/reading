@@ -65,6 +65,24 @@ function configureAudioSession(nav: Navigator): void {
 }
 
 /**
+ * Sets the audio session type and creates the app's single AudioContext ahead of the first tap.
+ * Why: in a freshly launched Chromium the first `new AudioContext()` blocks the main thread for
+ * well over 100 ms; inside the tap's click handler that alone broke SPEC §9 (reaction to a touch
+ * < 100 ms). Created earlier, the tap (unlockAudio) only resumes it and plays the silent buffer.
+ * Call it after the first paint (the Start screen runs it one frame after mounting), never at
+ * module load or straight from a mount effect, which can run before the first paint: either
+ * would delay that paint instead.
+ * It never calls resume() or starts a source: both need user activation, so until the tap the
+ * context is normally "suspended" (Chrome may let an installed app start it at once). Chrome may
+ * log a console warning that the AudioContext "was not allowed to start" - expected and harmless.
+ * Idempotent; without Web Audio the state becomes "unsupported".
+ */
+export function prepareAudio(win: Window = window): void {
+  configureAudioSession(win.navigator);
+  getAudioContext(win);
+}
+
+/**
  * Unlocks audio output. MUST be called synchronously inside a click/pointerup handler:
  * resume() and the silent buffer start before the first await.
  */

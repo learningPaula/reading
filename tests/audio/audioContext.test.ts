@@ -3,6 +3,7 @@ import {
   __resetAudioForTests,
   getAudioState,
   installAudioAutoResume,
+  prepareAudio,
   subscribeAudioState,
   unlockAudio,
 } from '../../src/audio/audioContext';
@@ -39,6 +40,46 @@ describe('unlockAudio', () => {
 
   it('reports unsupported when Web Audio is missing', async () => {
     await expect(unlockAudio({ navigator: {} } as unknown as Window)).resolves.toBe('unsupported');
+  });
+});
+
+describe('prepareAudio (before the first tap, SPEC §9: reaction < 100 ms)', () => {
+  it('creates the single context up front, and the tap reuses it', async () => {
+    const win = fakeAudioWindow();
+    prepareAudio(win);
+    expect(FakeAudioContext.instances).toHaveLength(1);
+    await expect(unlockAudio(win)).resolves.toBe('running');
+    expect(FakeAudioContext.instances).toHaveLength(1);
+    const ctx = FakeAudioContext.instances[0]!;
+    expect(ctx.startedSources).toHaveLength(1);
+    expect(ctx.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates one context when called again (Start screen shown again after the parent panel)', () => {
+    const win = fakeAudioWindow();
+    prepareAudio(win);
+    prepareAudio(win);
+    expect(FakeAudioContext.instances).toHaveLength(1);
+  });
+
+  it('asks iOS to treat our sound as playback before the first sound', () => {
+    const audioSession = { type: 'auto' };
+    prepareAudio(fakeAudioWindow(audioSession));
+    expect(audioSession.type).toBe('playback');
+  });
+
+  it('never resumes the context or starts a source: both need user activation', () => {
+    prepareAudio(fakeAudioWindow());
+    const ctx = FakeAudioContext.instances[0]!;
+    expect(ctx.resume).not.toHaveBeenCalled();
+    expect(ctx.createBufferSource).not.toHaveBeenCalled();
+    expect(ctx.startedSources).toHaveLength(0);
+    expect(getAudioState()).toBe('suspended');
+  });
+
+  it('reports unsupported when Web Audio is missing, without throwing', () => {
+    expect(() => prepareAudio({ navigator: {} } as unknown as Window)).not.toThrow();
+    expect(getAudioState()).toBe('unsupported');
   });
 });
 
