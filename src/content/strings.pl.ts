@@ -34,6 +34,9 @@ export const strings = {
     offline: 'Działanie offline',
     offlineOn: 'gotowe',
     offlineOff: 'jeszcze nie – otwórz aplikację ponownie',
+    /** No Service Worker / Cache Storage: non-https origin (http://192.168…) or iPadOS Lockdown Mode. */
+    offlineUnsupported:
+      'niedostępne – otwórz aplikację przez https:// i wyłącz dla niej Tryb blokady (Lockdown Mode)',
     update: 'Aktualizacja',
     updateAvailable: 'dostępna nowa wersja',
     upToDate: 'brak nowej wersji',

@@ -38,6 +38,12 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
   const [storage, setStorage] = useState<StorageInfo | null>(null);
   const controlled =
     typeof navigator !== 'undefined' && navigator.serviceWorker?.controller != null;
+  // Both are missing on non-secure origins (http://192.168…) and in iPadOS Lockdown Mode:
+  // the app can never open offline there, so reopening it would not help.
+  const offlineSupported = 'serviceWorker' in navigator && typeof caches !== 'undefined';
+  let offlineStatus: string = s.offlineOff;
+  if (!offlineSupported) offlineStatus = s.offlineUnsupported;
+  else if (controlled || pwa.offlineReady) offlineStatus = s.offlineOn;
   const platform = detectPlatform();
   const displayMode = getDisplayMode();
 
@@ -61,7 +67,7 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
     [s.version, `${__APP_VERSION__} (${__BUILD_SHA__}, ${__BUILD_DATE__.slice(0, 10)})`],
     [s.platform, s.platformNames[platform]],
     [s.displayMode, s.displayModes[displayMode]],
-    [s.offline, controlled || pwa.offlineReady ? s.offlineOn : s.offlineOff],
+    [s.offline, offlineStatus],
     [s.update, pwa.needRefresh ? s.updateAvailable : s.upToDate],
     [s.storage, yesNoUnknown(storage?.persisted ?? null)],
     [

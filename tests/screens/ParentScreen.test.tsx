@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 vi.mock('../../src/platform/storage', () => ({
@@ -69,5 +69,44 @@ describe('ParentScreen', () => {
     await renderWith({});
     expect(within(rowOf('Trwała pamięć')).getByText('tak')).toBeInTheDocument();
     expect(within(rowOf('Zajęte miejsce')).getByText('0,5 MB / 10 240,5 MB')).toBeInTheDocument();
+  });
+
+  describe('offline row', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+      vi.unstubAllGlobals();
+    });
+
+    function supportOffline() {
+      Object.defineProperty(navigator, 'serviceWorker', {
+        value: { controller: null },
+        configurable: true,
+      });
+      vi.stubGlobal('caches', {});
+    }
+
+    it('says offline cannot work without service workers and Cache Storage (http://, Lockdown Mode)', async () => {
+      // jsdom has neither navigator.serviceWorker nor caches.
+      await renderWith({});
+      expect(
+        within(rowOf('Działanie offline')).getByText(
+          'niedostępne – otwórz aplikację przez https:// i wyłącz dla niej Tryb blokady (Lockdown Mode)',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('asks to reopen the app until the app shell is cached', async () => {
+      supportOffline();
+      await renderWith({ offlineReady: false });
+      expect(
+        within(rowOf('Działanie offline')).getByText('jeszcze nie – otwórz aplikację ponownie'),
+      ).toBeInTheDocument();
+    });
+
+    it('says "gotowe" once the app shell is cached', async () => {
+      supportOffline();
+      await renderWith({ offlineReady: true });
+      expect(within(rowOf('Działanie offline')).getByText('gotowe')).toBeInTheDocument();
+    });
   });
 });
