@@ -52,8 +52,8 @@ npm run check
 ```
 
 Kolejno: lint (ESLint + Prettier), typy (`tsc`), testy jednostkowe, build i budżet rozmiaru
-(JS + CSS ≤ 500 KB po kompresji gzip, `scripts/check-bundle-size.mjs`). CI w GitHub Actions
-uruchamia te same kroki oraz testy e2e.
+(cała paczka w `dist/` bez plików audio ≤ 500 KB po kompresji gzip,
+`scripts/check-bundle-size.mjs`). CI w GitHub Actions uruchamia te same kroki oraz testy e2e.
 
 ## Wdrożenie na GitHub Pages
 
