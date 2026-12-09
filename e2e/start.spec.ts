@@ -65,10 +65,18 @@ test('child-proof CSS is active', async ({ page }) => {
   await page.goto('./');
   const style = await page.evaluate(() => {
     const css = getComputedStyle(document.body);
-    return { touchAction: css.touchAction, userSelect: css.userSelect || css.webkitUserSelect };
+    return {
+      touchAction: css.touchAction,
+      userSelect: css.userSelect || css.webkitUserSelect,
+      // Pull-to-refresh (SPEC §9 gestures) is off when neither html nor body chains overscroll.
+      overscrollHtml: getComputedStyle(document.documentElement).overscrollBehaviorY,
+      overscrollBody: css.overscrollBehaviorY,
+    };
   });
   expect(style.touchAction).toBe('manipulation');
   expect(style.userSelect).toBe('none');
+  expect(style.overscrollHtml).toBe('none');
+  expect(style.overscrollBody).toBe('none');
 });
 
 test('tapping play unlocks audio', async ({ page }) => {

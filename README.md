@@ -109,6 +109,7 @@ Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górny
       widać nakładki „Obróć tablet poziomo”.
 - [ ] Szczypanie (powiększanie), długie przytrzymanie (menu), zaznaczanie tekstu i podwójne
       stuknięcie (powiększanie) nic nie robią.
+- [ ] W karcie Chrome przeciągnięcie palcem w dół od górnej krawędzi nie odświeża strony.
 - [ ] Przytrzymaj kłódkę palcem 3 s i puść – panel rodzica zostaje otwarty (na iPadzie sprawdź
       w zainstalowanej aplikacji i w karcie Safari).
 - [ ] Panel rodzica (przytrzymaj kłódkę przez 3 sekundy) pokazuje „Tryb uruchomienia: aplikacja
