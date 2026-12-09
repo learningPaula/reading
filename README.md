@@ -39,11 +39,10 @@ npm run test:e2e                         # testy e2e (Playwright)
 ```
 
 `npm run test:e2e` sam buduje aplikację ze ścieżką bazową `/czytanie/` (`BASE_PATH=/czytanie/`)
-i serwuje ją przez `vite preview` na porcie 4173. Testy działają w dwóch projektach:
-`android-tablet` (Chromium, Galaxy Tab S4 poziomo) i `ipad` (WebKit, iPad Pro 11 poziomo).
-Service worker i tryb offline da się sprawdzić tylko w Chromium. Jeśli na porcie 4173 działa już
-inny serwer (np. `npm run preview` bez `/czytanie/`), lokalnie Playwright go użyje – zatrzymaj go
-przed testami.
+i serwuje ją przez `vite preview` na porcie 4373 (innym niż domyślne porty `npm run dev`
+i `npm run preview`). Testy działają w dwóch projektach: `android-tablet` (Chromium, Galaxy Tab S4
+poziomo) i `ipad` (WebKit, iPad Pro 11 poziomo). Service worker i tryb offline da się sprawdzić
+tylko w Chromium.
 
 ## Pełne sprawdzenie
 
