@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   __resetAudioForTests,
   getAudioState,
@@ -43,6 +43,15 @@ describe('unlockAudio', () => {
 });
 
 describe('state subscription', () => {
+  it('notifies listeners when Web Audio turns out to be missing', async () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeAudioState(listener);
+    await unlockAudio({ navigator: {} } as unknown as Window);
+    unsubscribe();
+    expect(listener).toHaveBeenCalled();
+    expect(getAudioState()).toBe('unsupported');
+  });
+
   it('notifies listeners on creation and state changes', async () => {
     const seen: string[] = [];
     const unsubscribe = subscribeAudioState(() => seen.push(getAudioState()));

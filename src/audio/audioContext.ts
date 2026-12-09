@@ -23,7 +23,10 @@ export function getAudioContext(win: Window = window): AudioContext | null {
   const audioWindow = win as AudioWindow;
   const Ctor = audioWindow.AudioContext ?? audioWindow.webkitAudioContext;
   if (!Ctor) {
-    unsupported = true;
+    if (!unsupported) {
+      unsupported = true;
+      emit();
+    }
     return null;
   }
   context = new Ctor({ latencyHint: 'interactive' });
@@ -89,7 +92,7 @@ export function unlockAudio(win: Window = window): Promise<AudioState> {
 export function installAudioAutoResume(doc: Document = document): () => void {
   const tryResume = () => {
     if (!context) return;
-    const state = context.state as AudioState;
+    const state = context.state;
     if (state === 'suspended' || state === 'interrupted') {
       context.resume().catch(() => undefined);
     }
