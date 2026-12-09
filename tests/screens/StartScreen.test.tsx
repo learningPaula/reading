@@ -31,7 +31,7 @@ describe('StartScreen', () => {
     expect(screen.getByTestId('start-screen')).toHaveAttribute('data-audio-state', 'suspended');
   });
 
-  it('starts everything that needs a user gesture synchronously on tap, fullscreen last', () => {
+  it('starts everything that needs a user gesture synchronously on tap, fullscreen last', async () => {
     render(<StartScreen onOpenParent={() => undefined} />);
     fireEvent.click(screen.getByTestId('play-button'));
     expect(unlockAudio).toHaveBeenCalledTimes(1);
@@ -44,6 +44,8 @@ describe('StartScreen', () => {
     expect(firstCall(vi.mocked(requestPersistentStorage))).toBeLessThan(
       firstCall(vi.mocked(enterFullscreen)),
     );
+    // Let the tap's async continuation settle inside the test (act environment).
+    await waitFor(() => expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy'));
   });
 
   it('then locks landscape, plays the chime and makes the mascot happy', async () => {
