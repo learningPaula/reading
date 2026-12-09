@@ -30,6 +30,37 @@ test('Start screen: mascot and a big play button, nothing scrolls', async ({ pag
   expect(overflow.y).toBeLessThanOrEqual(0);
 });
 
+test('the Start screen fits the SPEC §9 tablet sizes, padlock top-right', async ({ page }) => {
+  for (const size of [
+    { width: 1024, height: 768 },
+    { width: 1180, height: 820 },
+    { width: 1280, height: 800 },
+  ]) {
+    const at = `${size.width}×${size.height}`;
+    await page.setViewportSize(size);
+    await page.goto('./');
+    const play = page.getByTestId('play-button');
+    await expect(play, at).toBeVisible();
+    const box = await play.boundingBox();
+    expect(box?.width ?? 0, at).toBeGreaterThanOrEqual(96);
+    expect(box?.height ?? 0, at).toBeGreaterThanOrEqual(96);
+    await expect(page.getByTestId('rotate-overlay'), at).toBeHidden();
+    const overflow = await page.evaluate(() => ({
+      x: document.documentElement.scrollWidth - window.innerWidth,
+      y: document.documentElement.scrollHeight - window.innerHeight,
+    }));
+    expect(overflow.x, at).toBeLessThanOrEqual(0);
+    expect(overflow.y, at).toBeLessThanOrEqual(0);
+    // Inside the viewport, clear of the top edge and away from the top-left window controls.
+    const lock = await page.getByTestId('parent-lock').boundingBox();
+    if (!lock) throw new Error(`parent lock not visible at ${at}`);
+    expect(lock.y, at).toBeGreaterThanOrEqual(24);
+    expect(lock.x, at).toBeGreaterThanOrEqual(size.width / 2);
+    expect(lock.x + lock.width, at).toBeLessThanOrEqual(size.width);
+    expect(lock.y + lock.height, at).toBeLessThanOrEqual(size.height);
+  }
+});
+
 test('child-proof CSS is active', async ({ page }) => {
   await page.goto('./');
   const style = await page.evaluate(() => {
