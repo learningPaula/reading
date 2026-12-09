@@ -114,17 +114,18 @@ npm run build && npm run preview
 - **Android:** podłącz tablet kablem USB (z włączonym debugowaniem USB), w Chrome na komputerze
   otwórz `chrome://inspect/#devices` → **Port forwarding**: port `4173` → `localhost:4173`.
   Na tablecie otwórz w Chrome `http://localhost:4173` – `localhost` jest bezpiecznym kontekstem.
-- **iPad:** w drugim terminalu uruchom
+- **iPad:** raz zainstaluj program `cloudflared` od Cloudflare (na macOS: `brew install
+  cloudflared`; nie używaj `npx cloudflared` – ten pakiet npm to nieoficjalna nakładka, która
+  pobiera i uruchamia program w dowolnej, nieprzypiętej wersji). Potem w drugim terminalu uruchom
 
   ```bash
-  npx cloudflared tunnel --url http://localhost:4173
+  cloudflared tunnel --url http://localhost:4173
   ```
 
   i otwórz na iPadzie wypisany tymczasowy adres `https://….trycloudflare.com` (ta domena jest
   dozwolona w `vite.config.ts`). Uwaga: adres jest publiczny dla każdego, kto go zna, a każde
   uruchomienie daje nowy adres (origin), więc dane z takiego testu są oddzielone od zainstalowanej
-  aplikacji dziecka. Przy pierwszym uruchomieniu `npx` pobierze pakiet `cloudflared`, a ten
-  – program cloudflared.
+  aplikacji dziecka.
 
 ## Dokumentacja
 
