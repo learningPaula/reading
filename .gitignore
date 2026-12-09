@@ -1,0 +1,15 @@
+.worktrees/
+node_modules/
+dist/
+dev-dist/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.vite/
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
