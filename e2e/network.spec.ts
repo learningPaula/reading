@@ -5,12 +5,7 @@ test('no request leaves the app origin and no CSP violations occur', async ({
   page,
   context,
   baseURL,
-  browserName,
 }) => {
-  test.skip(
-    browserName === 'webkit',
-    'Headless WebKit (Playwright 1.65.2, macOS 26) delivers page.mouse input at wrong coordinates (it hits <html>), so the parent screen cannot be opened; Chromium covers this flow',
-  );
   const origin = new URL(baseURL ?? '').origin;
   const foreign: string[] = [];
   const cspErrors: string[] = [];

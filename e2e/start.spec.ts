@@ -41,19 +41,12 @@ test('portrait shows the rotate overlay', async ({ page }) => {
   await expect(page.getByTestId('rotate-overlay')).toBeVisible();
 });
 
-test('parent screen needs a 3 s hold, and "Wróć" returns to Start', async ({
-  page,
-  browserName,
-}) => {
-  test.skip(
-    browserName === 'webkit',
-    'Headless WebKit (Playwright 1.65.2, macOS 26) delivers page.mouse input at wrong coordinates (it hits <html>), so the hold cannot be simulated; Chromium covers this flow',
-  );
+test('parent screen needs a 3 s hold, and "Wróć" returns to Start', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('parent-lock').tap();
   await expect(page.getByTestId('parent-screen')).toBeHidden();
   await holdParentLock(page);
   await expect(page.getByTestId('parent-screen')).toBeVisible();
-  await page.getByRole('button', { name: 'Wróć' }).click();
+  await page.getByRole('button', { name: 'Wróć' }).tap();
   await expect(page.getByTestId('start-screen')).toBeVisible();
 });
