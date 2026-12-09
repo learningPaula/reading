@@ -24,6 +24,9 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
+      # Playwright's webServer has just built dist/ (with BASE_PATH=/czytanie/, which does not
+      # change asset sizes), so pull requests are held to the size budget too.
+      - run: npm run check:size
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
