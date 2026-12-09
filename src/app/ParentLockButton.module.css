@@ -35,7 +35,9 @@
   fill: none;
   stroke: var(--color-focus);
   stroke-width: 3;
-  stroke-dasharray: 100;
+  /* Gap longer than the path: with "100" (= 100 100) Chromium's rounding of pathLength showed the
+     start of the next dash at 12 o'clock while idle. */
+  stroke-dasharray: 100 200;
   stroke-dashoffset: 100;
 }
 
