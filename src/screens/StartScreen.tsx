@@ -36,9 +36,11 @@ export function StartScreen({ onOpenParent }: StartScreenProps) {
     const fullscreen = enterFullscreen();
     // Android allows lock() only when fullscreen or installed; elsewhere it is a no-op.
     void fullscreen.then((ok) => (ok ? tryLockLandscape() : false));
+    // The visual reaction never waits for audio: resume() can take 100+ ms or stall on iOS.
+    // A state update does not consume the user activation.
+    setMood('happy');
     void audio.then((state) => {
       if (state === 'running') playChime();
-      setMood('happy');
     });
   };
 

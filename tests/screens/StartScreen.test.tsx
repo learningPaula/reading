@@ -48,12 +48,21 @@ describe('StartScreen', () => {
     await waitFor(() => expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy'));
   });
 
+  it('makes the mascot happy at once, without waiting for audio (SPEC §9: reaction < 100 ms)', () => {
+    vi.mocked(unlockAudio).mockReturnValueOnce(new Promise(() => {}));
+    render(<StartScreen onOpenParent={() => undefined} />);
+    fireEvent.click(screen.getByTestId('play-button'));
+    expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy');
+  });
+
   it('then locks landscape, plays the chime and makes the mascot happy', async () => {
     render(<StartScreen onOpenParent={() => undefined} />);
     fireEvent.click(screen.getByTestId('play-button'));
-    // RTL's waitFor wraps polling in act(), so the async setMood() render is flushed.
-    await waitFor(() => expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy'));
-    expect(playChime).toHaveBeenCalledTimes(1);
-    expect(tryLockLandscape).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy');
+    // The lock and the chime follow once the fullscreen and audio promises settle.
+    await waitFor(() => {
+      expect(tryLockLandscape).toHaveBeenCalledTimes(1);
+      expect(playChime).toHaveBeenCalledTimes(1);
+    });
   });
 });
