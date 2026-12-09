@@ -68,6 +68,6 @@ describe('ParentScreen', () => {
   it('shows whether storage is persistent and how much space is used', async () => {
     await renderWith({});
     expect(within(rowOf('Trwała pamięć')).getByText('tak')).toBeInTheDocument();
-    expect(within(rowOf('Zajęte miejsce')).getByText('0.5 MB / 10240.5 MB')).toBeInTheDocument();
+    expect(within(rowOf('Zajęte miejsce')).getByText('0,5 MB / 10 240,5 MB')).toBeInTheDocument();
   });
 });

@@ -10,8 +10,15 @@ import styles from './ParentScreen.module.css';
 
 const s = strings.parent;
 
+/** Polish number format and unit from the locale data, e.g. "0,5 MB", "10 240,5 MB". */
+const megabytes = new Intl.NumberFormat('pl-PL', {
+  style: 'unit',
+  unit: 'megabyte',
+  maximumFractionDigits: 1,
+});
+
 function formatMegabytes(bytes: number | null): string {
-  return bytes === null ? s.unknown : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return bytes === null ? s.unknown : megabytes.format(bytes / 1024 / 1024);
 }
 
 function yesNoUnknown(value: boolean | null): string {
