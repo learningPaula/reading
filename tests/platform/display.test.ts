@@ -5,6 +5,9 @@ const ANDROID_UA =
   'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
 const IPAD_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15';
+/** Chrome on premium Android tablets requests the desktop site by default. */
+const ANDROID_DESKTOP_SITE_UA =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
 
 interface FakeWindowOptions {
   matching?: string[];
@@ -80,6 +83,13 @@ describe('enterFullscreen', () => {
   it('requests fullscreen on Android synchronously (inside the user gesture)', () => {
     const requestFullscreen = vi.fn(() => Promise.resolve());
     void enterFullscreen(fakeDocument({ requestFullscreen }), fakeWindow());
+    expect(requestFullscreen).toHaveBeenCalledTimes(1);
+  });
+
+  it('requests fullscreen on Android tablets showing the desktop site (Linux UA)', () => {
+    const requestFullscreen = vi.fn(() => Promise.resolve());
+    const win = fakeWindow({ userAgent: ANDROID_DESKTOP_SITE_UA, maxTouchPoints: 10 });
+    void enterFullscreen(fakeDocument({ requestFullscreen }), win);
     expect(requestFullscreen).toHaveBeenCalledTimes(1);
   });
 
