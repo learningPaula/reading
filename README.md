@@ -83,9 +83,16 @@ Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górny
   aplikację” → uruchom ikonę „Sówka”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania
   należą do tej ikony.
 - Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”).
+- Cały ekran: na iPadzie z iPadOS 26 lub nowszym wybierz w ustawieniach wielozadaniowości tryb,
+  w którym aplikacje zajmują cały ekran (nie aplikacje w oknach ani Stage Manager) – wtedy
+  kontrolki okna nie zasłaniają lewego górnego rogu. Na Androidzie nie otwieraj aplikacji na
+  podzielonym ekranie ani w wyskakującym okienku.
 - Test offline: uruchom zainstalowaną aplikację z internetem i poczekaj, aż „Działanie offline”
   pokaże „gotowe”. Potem zamknij ją, włącz tryb samolotowy i otwórz ponownie z ikony.
 - Brak dźwięku? Podgłośnij tablet, sprawdź tryb cichy i dotknij ▶ na ekranie startowym.
+- Napis „Obróć tablet poziomo”: ekran się nie obraca? Wyłącz blokadę orientacji w Centrum
+  sterowania / szybkich ustawieniach. Tablet leży poziomo, a napis nie znika? Aplikacja jest
+  w oknie lub na podzielonym ekranie – otwórz ją na całym ekranie.
 - Żeby dziecko nie wyszło z aplikacji: iPad – Dostęp nadzorowany (Ustawienia → Dostępność;
   uruchom w poziomie i wyłącz „Ruch”, wtedy ekran się nie obraca); Android – blokada obrotu
   i Przypinanie aplikacji z PIN-em (Ustawienia → Bezpieczeństwo).
@@ -97,6 +104,9 @@ Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górny
       osobna aplikacja z widocznym paskiem stanu (to oczekiwane, iPad nie pozwala go ukryć).
 - [ ] ▶ odtwarza krótki dźwięk, a sowa podskakuje – także wtedy, gdy iPad jest w trybie cichym.
 - [ ] W pionie widać nakładkę „Obróć tablet poziomo”.
+- [ ] iPad z iPadOS 26+: w trybie wielozadaniowości, w którym aplikacje zajmują cały ekran,
+      aplikacja wypełnia ekran, w lewym górnym rogu nie ma kontrolek okna, a w poziomie nie
+      widać nakładki „Obróć tablet poziomo”.
 - [ ] Szczypanie (powiększanie), długie przytrzymanie (menu), zaznaczanie tekstu i podwójne
       stuknięcie (powiększanie) nic nie robią.
 - [ ] Panel rodzica (przytrzymaj kłódkę przez 3 sekundy) pokazuje „Tryb uruchomienia: aplikacja
