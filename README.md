@@ -8,8 +8,10 @@ zostają na tablecie.
 Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady pracy nad kodem:
 [CLAUDE.md](CLAUDE.md).
 
-Stan: **Etap 1 – szkielet** (ekran startowy z odblokowaniem dźwięku, blokada gestów, układ
-poziomy, instalacja jako PWA, działanie offline, wdrożenie na GitHub Pages).
+Stan: **Etap 2 – treści i silnik** (program nauki sprawdzony testami, silnik sesji z powtórkami
+Leitnera, zapis postępu w bazie na tablecie, symulacja 30 dni). Na Etapie 1 powstał szkielet:
+ekran startowy z odblokowaniem dźwięku, blokada gestów, układ poziomy, instalacja jako PWA,
+działanie offline i wdrożenie na GitHub Pages. Ćwiczeń dziecko jeszcze nie widzi.
 
 ## Wymagania
 
@@ -43,6 +45,44 @@ i serwuje ją przez `vite preview` na porcie 4373 (innym niż domyślne porty `n
 i `npm run preview`). Testy działają w dwóch projektach: `android-tablet` (Chromium, Galaxy Tab S4
 poziomo) i `ipad` (WebKit, iPad Pro 11 poziomo). Service worker i tryb offline da się sprawdzić
 tylko w Chromium.
+
+## Symulacja 30 dni
+
+Symulacja sprawdza tempo programu (decyzja 5 i G6 w
+[docs/UWAGI-DO-SPECYFIKACJI.md](docs/UWAGI-DO-SPECYFIKACJI.md)) na prawdziwym programie nauki
+i silniku: symulowane dziecko przez 30 dni robi jedną sesję dziennie i odpowiada poprawnie
+z prawdopodobieństwem 85% albo 60%, w sesjach normalnych i krótkich, po 100 przebiegów (ziarna
+1–100, więc wynik jest zawsze ten sam). Piąty wiersz to 60% w sesjach normalnych z progiem
+odblokowania obniżonym do 60%: w nim nowy materiał zatrzymuje dopiero reguła słabego dnia.
+Działa w ramach `npm test`; tabele pokazuje:
+
+```bash
+npm run simulate
+```
+
+Dla każdego wiersza (np. `p=0.85 normal`) test wypisuje przebieg z ziarnem 1, dzień po dniu:
+
+| Kolumna | Znaczenie |
+|---|---|
+| `tasks` | zadania w sesji |
+| `right/graded`, `accuracy` | odpowiedzi poprawne za pierwszym razem i bez podpowiedzi / wszystkie ocenione (bez E0) |
+| `step started` | krok programu rozpoczęty tego dnia (najwyżej jeden) |
+| `continued` | krok, którego rodzina sylab była kontynuowana |
+| `checkpoint` | decyzja o nowym materiale: `newStep`, `continueStep` albo powód odmowy – `gate` (warunek odblokowania), `brake` (więcej niż 2 elementy w pudełku 0), `weakDay` (co najmniej 5 odpowiedzi i mniej niż 60% poprawnych), `alreadyToday`, `noRoom`, `missingAudio`, `adventureComplete`; `no checkpoint` – sesja skończyła się wcześniej |
+| `introduced` | elementy wprowadzone w sesji (litery, sylaby, słowa, głoski E0); po odmowie `weakDay` albo `brake` także żadne nowe słowo |
+
+Pod tabelą jest podsumowanie wszystkich 100 przebiegów: w ilu dziecko poznało samogłoski oraz M i L
+(ich kroki się zaczęły), mediana dnia startu L, mediana liczby rozpoczętych kroków i liczba naruszeń.
+
+Test nie przechodzi, gdy przy 85% poprawnych odpowiedzi samogłoski oraz M i L poznało mniej niż 95
+ze 100 symulowanych dzieci, gdy w piątym wierszu reguła słabego dnia ani razu nie odmówiła albo gdy
+którykolwiek przebieg narusza regułę: napis z niepoznanym grafemem (13.4), więcej niż jeden nowy
+krok dziennie, nowy materiał przed spełnieniem warunku odblokowania, mimo hamulca albo po słabym
+początku sesji (G6), pudełko Leitnera rosnące więcej niż raz dziennie (G5), za dużo lub za gęsto
+powtórzeń jednego elementu w sesji (G15), poprawna odpowiedź w tym samym miejscu więcej niż 2 razy
+z rzędu (G13), dwa obrazki pasujące do jednego słowa w E7 (G14). Komunikat błędu
+podaje pierwsze naruszenia z numerem ziarna i dnia. Liczby programu (próg 80%, okno 5 prób,
+hamulec…) są w `DEFAULT_ENGINE_PARAMS` (`src/engine/params.ts`).
 
 ## Pełne sprawdzenie
 
@@ -116,6 +156,11 @@ Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górny
       z ekranu głównego” (na Androidzie z dopiskiem „(pełny ekran)”), „Działanie offline: gotowe”
       i „Trwała pamięć: tak”.
 - [ ] Zamknij aplikację, włącz tryb samolotowy i otwórz ją ponownie z ikony → działa.
+
+## Jak sprawdzić Etap 2 na tablecie
+
+- [ ] W zainstalowanej aplikacji panel rodzica pokazuje „Baza danych: działa (wersja 1)” (na iPadzie
+      sprawdź też po ponownym uruchomieniu z ikony).
 
 ## Test na prawdziwym tablecie przed wdrożeniem
 
