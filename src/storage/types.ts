@@ -1,0 +1,152 @@
+import type { AudioKey, EpochMs, ItemId, LocalDate } from '../content/types';
+import type {
+  AttemptLog,
+  EngineSettings,
+  ItemProgress,
+  ProgressMap,
+  SessionRecord,
+  SessionState,
+} from '../engine/types';
+
+/** The stored settings record: the engine's part plus app-only fields. No letterCase (D4). */
+export interface Settings extends EngineSettings {
+  /** Kept only in this device's IndexedDB (G30): never in the repository, in logs or in URLs. */
+  childName: string;
+  showMap: boolean;
+  /** Voice volume, 0..1. */
+  volume: number;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  sessionLength: 'normal',
+  knownLetters: [],
+  extraSessionDate: null,
+  childName: '',
+  showMap: true,
+  volume: 1,
+};
+
+/**
+ * The stored record with today's defaults filled in, so a new optional settings field needs no
+ * migration step (the settings record is the only one normalised on read).
+ */
+export function normalizeSettings(stored: Partial<Settings> | undefined): Settings {
+  return { ...DEFAULT_SETTINGS, ...stored };
+}
+
+/** Content audio keys plus parent-only slots such as `rec:child_name` (G30). */
+export type RecordingKey = AudioKey | `rec:${string}`;
+
+/** A parent recording. Never a Blob: WebKit loses Blobs in IndexedDB (WebKit 235687, G16). */
+export interface RecordingRecord {
+  key: RecordingKey;
+  bytes: ArrayBuffer;
+  /** From MediaRecorder.mimeType or blob.type; never assumed. */
+  mimeType: string;
+  durationMs: number;
+  recordedAt: EpochMs;
+}
+
+/** Written last by every upgrade: equals the database version once an upgrade has finished. */
+export interface MetaRecord {
+  schemaVersion: number;
+  createdAt: EpochMs;
+  migratedAt: EpochMs;
+}
+
+/** What the engine produced for one step of the app; written in ONE transaction. */
+export interface Changeset {
+  progress?: readonly ItemProgress[];
+  attempts?: readonly AttemptLog[];
+  session?: SessionRecord;
+  settings?: Settings;
+  /** The running session, for resume after a reload (R3 SessionState); null deletes it. */
+  sessionState?: SessionState | null;
+}
+
+/** What the engine needs to plan or resume a session, read in one transaction. */
+export interface StoredSnapshot {
+  /** Every introduced item, ordered by id. */
+  progress: ItemProgress[];
+  /** Attempts with date >= `from`, ordered by date, sessionId, taskIndex, attemptNo. */
+  attempts: AttemptLog[];
+  /** Every session (small: one or two a day), ordered by id. */
+  sessions: SessionRecord[];
+  settings: Settings;
+  sessionState: SessionState | null;
+}
+
+export type DbStatus =
+  | { kind: 'opening' }
+  | { kind: 'open'; version: number }
+  /** An older window of the app keeps the upgrade waiting. */
+  | { kind: 'blocked' }
+  /** A newer version of the app took over the database: reload at the next safe point. */
+  | { kind: 'outdated' }
+  /** `error` is the error's name, e.g. QuotaExceededError, StorageIncompleteError. */
+  | { kind: 'unavailable'; error: string };
+
+/** For React's useSyncExternalStore. Arrow-typed members, so they can be passed unbound. */
+export interface DbStatusSource {
+  /** Returns the same object until the status changes. */
+  readonly getStatus: () => DbStatus;
+  readonly subscribe: (listener: () => void) => () => void;
+}
+
+/**
+ * The only way the app touches stored data. Reads return copies. Calls run one after another in
+ * call order; every write is one transaction.
+ */
+export interface Repository extends DbStatusSource {
+  /** Opens the database and runs pending migrations. Never rejects: the result is the status. */
+  open(): Promise<DbStatus>;
+  loadSnapshot(from: LocalDate): Promise<StoredSnapshot>;
+  /** Writes the whole changeset or nothing. Same keys again = same records (idempotent). */
+  commit(changes: Changeset): Promise<void>;
+  getRecording(key: RecordingKey): Promise<RecordingRecord | undefined>;
+  /** Rejects with a TypeError when `bytes` is not an ArrayBuffer (for example a Blob). */
+  putRecording(record: RecordingRecord): Promise<void>;
+  deleteRecording(key: RecordingKey): Promise<void>;
+  listRecordingKeys(): Promise<RecordingKey[]>;
+  getMeta(): Promise<MetaRecord | undefined>;
+  /** Clears progress, attempts, sessions and the running session; keeps settings and recordings (G22). */
+  resetProgress(): Promise<void>;
+  close(): void;
+}
+
+/** The engine's ProgressMap from the stored list. */
+export function progressMapOf(progress: readonly ItemProgress[]): ProgressMap {
+  const map: Partial<Record<ItemId, ItemProgress>> = {};
+  for (const item of progress) map[item.id] = item;
+  return map;
+}
+
+/** Realm-safe: in jsdom tests ArrayBuffer is jsdom's, so `instanceof` gives wrong answers. */
+export function isArrayBuffer(value: unknown): value is ArrayBuffer {
+  return Object.prototype.toString.call(value) === '[object ArrayBuffer]';
+}
+
+/** The error's name (DOMException or Error). Storage never classifies errors with instanceof. */
+export function errorName(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'name' in error) {
+    const { name } = error;
+    if (typeof name === 'string') return name;
+  }
+  return 'Error';
+}
+
+/** IndexedDB order of string keys (UTF-16 code units, like JavaScript's < on strings). */
+export function compareStrings(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
+/** Read order of the attempts byDate index: date, then the key [sessionId, taskIndex, attemptNo]. */
+export function compareAttempts(a: AttemptLog, b: AttemptLog): number {
+  return (
+    compareStrings(a.date, b.date) ||
+    compareStrings(a.sessionId, b.sessionId) ||
+    a.taskIndex - b.taskIndex ||
+    a.attemptNo - b.attemptNo
+  );
+}
