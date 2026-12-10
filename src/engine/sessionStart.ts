@@ -34,11 +34,15 @@ export function sessionForToday(
   return 'doneForToday';
 }
 
-/** Every item a task names or shows: target, introduced item, options, E4 parts, E6 tiles. */
+/**
+ * Every item a task names or shows: target, introduced item, options, the cue word (E0, E1, E3:
+ * its picture and audio), E4 parts and question options, E6 tiles.
+ */
 export function taskItems(task: Task): ItemId[] {
   const out: ItemId[] = [task.target];
   if (task.introduces !== null) out.push(task.introduces);
   if ('options' in task) out.push(...task.options.map((o) => o.item));
+  if ('cueWord' in task && task.cueWord !== null) out.push(task.cueWord);
   if (task.exercise === 'E4_BLEND') {
     out.push(...task.parts.map((o) => o.item));
     if (task.question !== null) out.push(...task.question.options.map((o) => o.item));

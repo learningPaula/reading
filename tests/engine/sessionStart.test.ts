@@ -3,19 +3,26 @@ import { describe, expect, it } from 'vitest';
 import { indexContent } from '../../src/content/index';
 import { createRng } from '../../src/engine/rng';
 import { canResume, sessionForToday, startSession, taskItems } from '../../src/engine/sessionStart';
+import { buildTask } from '../../src/engine/taskBuilder';
 import type {
   EngineSettings,
+  ExerciseId,
+  ItemId,
   LocalDate,
   SessionRecord,
   SessionStartInput,
   SessionState,
+  Task,
 } from '../../src/engine/types';
 import {
   CONTENT,
   EARLIER,
+  L_FAMILY,
+  M_FAMILY,
   PARAMS,
   TODAY,
   TOMORROW,
+  VOWEL_IDS,
   YESTERDAY,
   ctxOf,
   deepFreeze,
@@ -25,6 +32,7 @@ import {
   progressOf,
   sessionRecord,
   sessionState,
+  viewOf,
 } from './fixtures';
 
 const settings = (extraSessionDate: LocalDate | null): EngineSettings => ({
@@ -139,5 +147,81 @@ describe('canResume', () => {
       JSON.stringify(state).replaceAll('"letter:o"', '"glyph:o"'),
     ) as SessionState;
     expect(canResume(ctx, old, TODAY)).toBe(false);
+  });
+});
+
+describe('canResume: every item a pending task names or shows', () => {
+  const ctx = ctxOf();
+  const learned = [
+    ...VOWEL_IDS,
+    'letter:m' as const,
+    ...M_FAMILY,
+    'letter:l' as const,
+    ...L_FAMILY,
+  ];
+  const view = viewOf(
+    progressOf(...learned.map((id) => item(id, { box: 2 })), item('word:lama', { box: 2 })),
+  );
+  function built(target: ItemId, exercise: ExerciseId): Task {
+    const task = buildTask(
+      {
+        item: target,
+        exercise,
+        source: 'review',
+        index: 0,
+        sessionId: 's1',
+        scheduled: true,
+        isNew: false,
+        introduces: null,
+        step: null,
+        optionCount: null,
+        blockedCorrectIndex: null,
+        exclude: new Set(),
+      },
+      view,
+      createRng(1),
+    );
+    if (task === null) throw new Error(`no ${exercise} for ${target}`);
+    return task;
+  }
+  const pendingOne = (task: Task): SessionState =>
+    sessionState({ tasks: [{ task, result: null }] });
+  /** The engine context after an app update that dropped `id` from the content. */
+  const without = (id: ItemId) => ({
+    ...ctx,
+    index: indexContent({
+      ...CONTENT,
+      words: CONTENT.words.filter((w) => w.id !== id),
+      syllables: CONTENT.syllables.filter((s) => s.id !== id),
+    }),
+  });
+
+  it.each([
+    ['E0_FIRST_SOUND_PIC', 'phon:k'],
+    ['E1_INTRO_LETTER', 'letter:a'],
+    ['E3_FIRST_LETTER', 'letter:a'],
+  ] as const)('does not resume %s when its cue word is gone', (exercise, target) => {
+    const task = built(target, exercise);
+    const cue = 'cueWord' in task ? task.cueWord : null;
+    if (cue === null) throw new Error(`${exercise} without a cue word`);
+    expect(canResume(ctx, pendingOne(task), TODAY)).toBe(true);
+    expect(canResume(without(cue), pendingOne(task), TODAY)).toBe(false);
+  });
+
+  it('does not resume E6 when its extra tile is gone, or E4 when a question option is gone', () => {
+    const e6 = built('word:lama', 'E6_BUILD_WORD');
+    const tiles = e6.exercise === 'E6_BUILD_WORD' ? e6.tiles : [];
+    const extra = tiles.find((t) => t.item !== 'syl:la' && t.item !== 'syl:ma');
+    if (extra === undefined) throw new Error('E6 without an extra tile');
+    expect(canResume(ctx, pendingOne(e6), TODAY)).toBe(true);
+    expect(canResume(without(extra.item), pendingOne(e6), TODAY)).toBe(false);
+    const e4 = built('syl:ma', 'E4_BLEND');
+    const other =
+      e4.exercise === 'E4_BLEND'
+        ? e4.question?.options.find((o) => o.item !== 'syl:ma')
+        : undefined;
+    if (other === undefined) throw new Error('E4 without a question distractor');
+    expect(canResume(ctx, pendingOne(e4), TODAY)).toBe(true);
+    expect(canResume(without(other.item), pendingOne(e4), TODAY)).toBe(false);
   });
 });
