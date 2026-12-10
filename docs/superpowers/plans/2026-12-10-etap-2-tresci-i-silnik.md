@@ -23,20 +23,23 @@ Sources: research R1 (content), R2 (storage), R3 (engine), the task-by-task repl
 
 **Replay of this whole plan.**
 - The code blocks of Tasks 1–35 were extracted in order with a script (a later version of a file replaces the earlier one) into a fresh clone of `bf4231d`, the in-place edits of Tasks 31, 33 and 35 were applied as written, and `package.json`/`package-lock.json` came from running Task 1's `npm install` commands.
-- After Part A (Tasks 1–5): `npm run lint` exit 0, `npm run typecheck` exit 0, `Test Files  22 passed (22)`, `Tests  217 passed (217)`.
-- After Part B (Tasks 7–25): lint and typecheck exit 0, `Test Files  42 passed (42)`, `Tests  510 passed (510)`.
-- After Part C (Tasks 26–35): lint and typecheck exit 0, `Test Files  51 passed (51)`, `Tests  575 passed (575)` in `107.46s`; `npm run check:size` → `298.3 KB  total gzip, whole package without audio (limit 500 KB)`; `npm run test:e2e` → `24 passed` and `2 skipped` (26 tests) in the second run. In the first run two `[android-tablet]` tests (`e2e/network.spec.ts`, `e2e/offline.spec.ts`) hit Playwright's 30 s test timeout; in a run on the Etap 1 base (`bf4231d`) the same two tests took 18.7 s and 18.6 s, so they are sensitive to machine load (Task 36, Step 2). Later, while other processes kept the machine at a load average of 300–470, a run with the default 6 workers had 6 such timeouts, and `npx playwright test --workers=2` passed: `24 passed`, `2 skipped`.
-- `npm run simulate` with this plan's engine and curriculum:
+- After Part A (Tasks 1–5): `npm run lint` exit 0, `npm run typecheck` exit 0, `Test Files  22 passed (22)`, `Tests  218 passed (218)`.
+- After Part B (Tasks 7–25): lint and typecheck exit 0, `Test Files  42 passed (42)`, `Tests  530 passed (530)`.
+- After Part C (Tasks 26–35): lint and typecheck exit 0, `Test Files  51 passed (51)`, `Tests  598 passed (598)` in `66.57s`; `npm run check:size` → `298.3 KB  total gzip, whole package without audio (limit 500 KB)`; `npm run test:e2e` → `24 passed` and `2 skipped` (26 tests).
+- These are the numbers of the last replay, run after the plan review on 2026-12-10; its e2e run passed at the first attempt. The last replay before the review fixes gave 217, 510 and 575 tests and passed e2e in its second run. In its first run two `[android-tablet]` tests (`e2e/network.spec.ts`, `e2e/offline.spec.ts`) hit Playwright's 30 s test timeout; in a run on the Etap 1 base (`bf4231d`) the same two tests took 18.7 s and 18.6 s, so they are sensitive to machine load (Task 36, Step 2). Later, while other processes kept the machine at a load average of 300–470, a run with the default 6 workers had 6 such timeouts, and `npx playwright test --workers=2` passed: `24 passed`, `2 skipped`.
+- `npm run simulate` with this plan's engine and curriculum (`Tests  5 passed (5)` in `65.08s`):
 
 ```
 p=0.85 normal: vowels+M+L started in 100/100 runs; L started in 100 runs, median day 15; steps started by day 30: median 11; violations: 0
-p=0.85 short: vowels+M+L started in 100/100 runs; L started in 100 runs, median day 21; steps started by day 30: median 9; violations: 0
+p=0.85 short: vowels+M+L started in 97/100 runs; L started in 97 runs, median day 21; steps started by day 30: median 9; violations: 0
 p=0.6 normal: vowels+M+L started in 0/100 runs; L started in 0 runs, median day -; steps started by day 30: median 4; violations: 0
 p=0.6 short: vowels+M+L started in 0/100 runs; L started in 0 runs, median day -; steps started by day 30: median 4; violations: 0
+p=0.6 normal, gate 60%: vowels+M+L started in 14/100 runs; L started in 14 runs, median day 24; steps started by day 30: median 7; violations: 0
 ```
 
 - The per-task red and green steps were replayed by each part's writer: Part A on `bf4231d`; Part B on a copy with Part A's content files; Part C on a copy with Part A's content files and the R3 prototype engine standing in for Part B's functions. Part B's writer then ran Part C's tests against Part B's engine: they passed once the child model no longer called `rng.int(0)` (fixed in Task 32). The stage replay above ran the final state of each part, not every red step.
-- Part C (Tasks 26–35) was then replayed once more, task by task, on top of Tasks 1–25 of this plan: every red run failed with the messages the plan quotes, every green run passed, and the final `npx vitest run` gave `Test Files  51 passed (51)`, `Tests  575 passed (575)`. The red e2e run of Task 31 (Step 2) was not part of that replay; the stage replay above ran the full e2e suite at the end.
+- Before the review fixes, Part C (Tasks 26–35) was replayed once more, task by task, on top of Tasks 1–25: every red run failed with the messages the plan quotes, every green run passed, and the final `npx vitest run` gave `Test Files  51 passed (51)`, `Tests  575 passed (575)`. The red e2e run of Task 31 (Step 2) was not part of that replay; the stage replay above ran the full e2e suite at the end.
+- After the review fixes, the 14 tasks whose files changed (2, 4, 7, 10, 16, 17, 18, 20, 22, 23, 24, 25, 32 and 33) were replayed task by task in one fresh clone of `bf4231d`, with every other task applied in order: each red run failed with the `Cannot find module …` error and `Tests  no tests` the plan quotes, each green run gave the count the plan quotes, and `npx tsc -b` and `npm run lint` exited 0 after each of them. Task 18 gained one more test after that replay (the E4 option count); replayed again the same way, its red run failed with the quoted error and its green run gave `Tests  37 passed (37)`.
 
 **Baseline** (`bf4231d`, before Task 1): `npm test` → `Test Files  17 passed (17)`, `Tests  106 passed (106)`; lint and typecheck clean; `npm run check:size` → `295.4 KB  total gzip, whole package without audio (limit 500 KB)`.
 
@@ -53,7 +56,7 @@ p=0.6 short: vowels+M+L started in 0/100 runs; L started in 0 runs, median day -
 - In tests, classify IndexedDB errors by `error.name`, never with `instanceof` (jsdom has its own `ArrayBuffer`, `Blob` and `DOMException`).
 
 **Content** (R1, Part A):
-- 23 letters on the SPEC §6 levels, 5 E0 phonemes, 103 syllables (88 open, 15 closed, no consonant clusters), 25 steps, 72 reading words and 28 cue-only words (19 reading words are also cue words), 87 distinct OpenMoji pictures.
+- 23 letters on the SPEC §6 levels, 5 E0 phonemes, 103 syllables (88 open, 15 closed, no consonant clusters), 25 steps, 72 reading words and 28 cue-only words, 87 distinct OpenMoji pictures. All 100 words are E3 cue candidates of their first letter (`e3CueWords`); 11 reading words are also an E1 key word or an E0 cue word (OKO, SOWA, KURA, BALON, DOM, FOKA, KOT, LIS, NOS, PAPUGA, SOK).
 - The four content modules bundle to 4,567 B gzip (rolldown 1.4.0, measured outside the app build). The 87 colour SVGs would add 85,871 B gzip; they are not copied in this stage.
 - G4 holds on this data: E5 and E6 can start on level 2, E7 on level 2b.
 
@@ -72,12 +75,14 @@ The owner did not answer UWAGI decisions 4 and 5, so these defaults are adopted.
 | D5 step | A consonant with its family of open syllables is ONE program step. 25 steps: 6 vowels (A U I O E Y), 17 consonants, 2 closed-syllable groups on level 5. | `STEPS` rows in `src/content/curriculum.ts` |
 | D5 pace | At most 1 new step per session and per day; continuing a started family counts as that day's new material. The first session of a consonant step introduces the letter and 3 syllables (short session: 2), each later session 3 more (short: 2), a closed-syllable step 2 per session. | `pacing.maxNewStepsPerDay` = 1, `pacing.familyFirstSession`, `pacing.familyLaterSession`, `pacing.closedPerSession` |
 | D5 unlock | The next step unlocks only when EVERY introduced letter and syllable of the current level has ≥ 80% correct among its last 5 first attempts (at least 5 first attempts) AND correct answers on ≥ 2 different days. "Correct" = right at the first attempt, without a hint. | `unlock.window` = 5, `unlock.minFirstAttempts` = 5, `unlock.minAccuracy` = 0.8, `unlock.minCorrectDays` = 2 |
-| D5 brake | No new material while more than 2 introduced letters or syllables (any level, at least one graded answer each) are in box 0. | `brake.maxBox0Items` = 2, `brake.kinds` |
+| D5 brake | No new material while more than 2 introduced letters or syllables (any level, at least one graded answer each) are in box 0. UWAGI G6 counts every introduced item, words too: words and never-answered items are left out (R3; decision 35, open question 5). | `brake.maxBox0Items` = 2, `brake.kinds` = letter, syllable |
 | D5 extra session | The session the parent unlocks (`extraSessionDate` = today, G16) is reviews only: no new step, no first words, E0 only for phonemes already met. | `decideNewMaterial` (Task 15), `candidates.ts` (Task 23) |
 | G6 weak day | No new material when at least 5 graded answers (E0 not counted) came before the checkpoint and fewer than 60% of them were correct. The checkpoint comes after the 3 warm-up tasks and at most 2 reviews. | `weakDay` = `{ reviewsBeforeCheckpoint: 2, minAnswers: 5, minAccuracy: 0.6 }`, `session.warmupTasks` = 3 |
 | G5 Leitner | The first graded answer of the day decides: correct on a scheduled item → box + 1; wrong → max(0, start-of-day box − 2), which also cancels that day's rise; hinted or second try → no change. Later answers that day and answers to unscheduled filler items can only lower the box. The box rises at most once a day. Intervals 0, 1, 2, 4, 7, 14 days for boxes 0–5; after a wrong answer, or a hinted or second-try answer on a due item, the item is due tomorrow. The state (`new`, `learning`, `mastered`) is derived, never stored; mastered = box ≥ 3 and correct answers on ≥ 2 days; `masteredAt` is set once. | `leitner` = `{ intervalDays: [0, 1, 2, 4, 7, 14], up: 1, down: 2, afterWrongDueDays: 1, retryDueDays: 1 }`, `mastery` = `{ minBox: 3, minCorrectDays: 2 }` |
-| R3 additions | Gate bootstrap: the gate passes while fewer than 3 letters are introduced (with 1 the program deadlocks after A). Late start: after a refusal by the gate alone, the gate is checked again later in the same session while at least 7 task slots (short: 5) remain. | `unlock.bootstrapLetters` = 3, `unlock.lateStart` = true, `unlock.lateStartMinSlots` = `{ short: 5, normal: 7 }` |
-| Session (SPEC §5.1, G25, G27) | 20 / 12 tasks; limit of active (visible) time 10 / 6 min; the easy ending task from 45 s before the limit; an item at most 3 times per session (new item 5) with at least 2 other tasks between; out of the session after 2 errors; confusions from the last 14 days. | `session.*` |
+| R3 additions | Gate bootstrap: the gate passes while fewer than 3 letters are introduced, so A, U and I start without the D5 conditions; D5 applies from the 4th step (O) on. With 1 the program deadlocks after A; 2 is the minimum (decision 34, open question 5). Late start: after a refusal by the gate alone, the gate is checked again later in the same session while at least 7 task slots (short: 5) remain. | `unlock.bootstrapLetters` = 3, `unlock.lateStart` = true, `unlock.lateStartMinSlots` = `{ short: 5, normal: 7 }` |
+| G7 words | A reading word becomes available the day after its last letter or syllable was introduced; G7 says at once (R3; decision 36, open question 5). At most 2 first words per normal session (short: 1); none in an extra session and none after a checkpoint that found a weak day or the brake (decision 27). | `words.delayDays` = 1, `session.maxFirstWords` |
+| Session (SPEC §5.1, G25, G27) | 20 / 12 tasks; limit of active (visible) time 10 / 6 min; the easy ending task from 45 s before the limit, in the last slot, and whenever nothing else can be planned (if no easy item qualifies otherwise, it may be one appearance over the G15 cap and then also follow its item after 1 other task; decision 37); an item at most 3 times per session (new item 5) with at least 2 other tasks between; out of the session after 2 errors; confusions from the last 14 days. | `session.*` |
+| G13 correct position | Random, but never at one position in more than 2 tasks in a row. G13 word for word ("never twice in a row") would make every 2-option task alternate (decision 33). | `session.maxSamePositionInRow` = 2 |
 | G8 E0 side path | 2 E0 tasks per normal session, 1 per short one, never blocking level 1; done when the last 3 sessions with E0 reach ≥ 80% over ≥ 3 answers. | `e0.*` |
 
 Not in Etap 2 (owner context): audio playback, recording and generate-audio (Etap 3); export and import (Etap 3, decision 7); exercise screens (Etap 4–5); the parent gate (Etap 7).
@@ -102,7 +107,7 @@ Not in Etap 2 (owner context): audio playback, recording and generate-audio (Eta
 
 ## Decisions on the research deviations and open questions
 
-The three parts of this plan were written from research R1–R3 and listed their deviations and open questions. Each one is decided here; nothing below waits for an answer before implementation.
+The three parts of this plan were written from research R1–R3 and listed their deviations and open questions. Each one is decided here; nothing below waits for an answer before implementation. Decisions 33–37 and the later parts of decisions 6, 9, 15–17, 25, 27 and 29 come from the review of the plan.
 
 | # | Topic | Decision |
 |---|---|---|
@@ -111,33 +116,38 @@ The three parts of this plan were written from research R1–R3 and listed their
 | 3 | LALA (SPEC §6) is left out: OpenMoji 17.0.0 has no plain doll and every word needs a picture | Accepted: 72 reading words instead of R1's 73. A self-drawn picture can bring it back later. |
 | 4 | Y has no cue word (`cueWord: null`); E1 for Y plays the sound without "jak" and a picture | Accepted (UWAGI G3 allows "Y bez obrazka"). |
 | 5 | Vowel order A U I O E Y (R1) versus SPEC §6's list A O U I E Y | A U I O E Y stays: the simulation numbers were measured with it. To change it, reorder the first six `STEPS` rows and run `npm run simulate`. |
-| 6 | Additions beyond the contracts: `levelIndex`, `MULTI_LETTER_GRAPHEMES`, `decodingViolations`, `UNUSUAL_OPEN_SYLLABLES`, `pronunciationWarnings`, `firstSoundOf`, `asciiSlug`, `WordPicture`, `wordPictures`, `ENGINE_PHRASES`, `SCREEN_PHRASES`, `PHRASES`; Part B's `paramsProblems`, `ids.ts`, `progressRecords`, prompt helpers, `placeCorrect`, `e7PictureCount`, `taskItems`, test helpers; Part C's `progressMapOf` | Accepted. No contract type changed. |
-| 7 | R1 mapping: the 19 words that are both cue and reading words get role `reading`; their cue uses are derived (`LetterDef.cueWord`, `PhonemeDef.cueWords`, `ContentIndex.e3CueWords`). Not modelled: letter IPA, audio fields (derived by convention `ph:`/`syl:`/`word:`), step rationale and word notes (comments only), `cue[].position`, level titles | Accepted. |
+| 6 | Additions beyond the contracts: `levelIndex`, `MULTI_LETTER_GRAPHEMES`, `decodingViolations`, `UNUSUAL_OPEN_SYLLABLES`, `pronunciationWarnings`, `firstSoundOf`, `asciiSlug`, `WordPicture`, `wordPictures`, `ENGINE_PHRASES`, `SCREEN_PHRASES`, `PHRASES`; Part B's `paramsProblems`, `ids.ts`, `progressRecords`, prompt helpers, `placeCorrect`, `blockedCorrectIndex`, `planEnding`, `e7PictureCount`, `taskItems`, test helpers; Part C's `progressMapOf` | Accepted. The contract types change in these places only, each with its decision: `Content.pictureConflicts` is new (15); `chooseE7Distractors` returns `WordId[]` (9); `BuildRequest.blockedCorrectIndex` replaces `previousCorrectIndex` (33); `EngineParams` gains `session.maxSamePositionInRow` (33) and `words.e7PreferredFromBox` (16). |
+| 7 | R1 mapping: a word that R1 lists both as a cue and as a reading word gets role `reading`; its cue uses are derived (`LetterDef.cueWord`, `PhonemeDef.cueWords`, `ContentIndex.e3CueWords`). With this data every one of the 100 words is an E3 cue candidate of its first letter, and 11 reading words are also an E1 key word or an E0 cue word. Not modelled: letter IPA, audio fields (derived by convention `ph:`/`syl:`/`word:`), step rationale and word notes (comments only), `cue[].position`, level titles | Accepted. |
 | 8 | Engine session split into `sessionStart.ts`, `sessionAnswer.ts`, `block.ts`, `planner.ts`, `candidates.ts` and `session.ts`; interfaces in `types.ts` plus `StartDecision`, `BlockEntry` and the alias `TodaySession` | Accepted. `session.ts` re-exports the public API, so the contract's import path is unchanged. |
-| 9 | `chooseExtraTile` and `chooseE7Distractors` take an optional `exclude` set | Accepted: an item removed from the session never comes back as a tile or picture. |
+| 9 | `chooseExtraTile` and `chooseE7Distractors` take an optional `exclude` set; `chooseE7Distractors` returns `options.e7` - 1 distractors as `WordId[]` instead of the pair `[WordId, WordId]` | Accepted: an item removed from the session never comes back as a tile or picture, and `options.e7` (3, SPEC §4) is the one place for the number of E7 pictures. |
 | 10 | `addDays`, `daysBetween` and `rng.int` throw `RangeError` on invalid input (the R3 prototype's `rng.int(0)` returned 0) | Accepted (fail fast). The simulation's child model skips the call when there is no wrong tile (Task 32); this was the only caller that relied on `rng.int(0)`. |
 | 11 | `answerTask` throws when the answer does not fit the task; `canResume` returns false for an item id with an unknown prefix | Accepted. |
 | 12 | Behaviour made explicit: E1 names the cue word only when its first sound is the letter's phoneme; E7 shows at most one word new today; `confusions` ignores future-dated attempts and self pairs; `e0Status` sorts by date; the high-box boundary is `mastery.minBox`; the warm-up takes mastered items first (most overdue first), then the highest box; every deferred candidate is retried before planning gives up | Accepted. |
 | 13 | Unlock window: UWAGI decision 5 says "the last (at least 5) first attempts", SPEC §5.2 says "the last 10 attempts" | 5 first attempts (D5). With window 10 at 80% the short-session criterion fails (84/100 in Part B's simulation); if the owner wants 10, set `unlock.minAccuracy` to 0.7 as well (100/100). |
 | 14 | Soft rules: "no 4th same exercise in a row" (G8: a preference, not a limit), at most 4 practice types per session (G27), and "no confused partner" in easy tasks (implemented as "not preferred") | Accepted as soft rules: when only a 4th same exercise or a 5th type can be planned, it is planned. |
-| 15 | E7 distractors (G13): when two distractors with the target's first syllable or grapheme do not exist | At least 1 of the 2 distractors must share it, drawn from all available words (`words.e7MinMatchingDistractors` = 1); otherwise the word skips E7 that day. The strict 2-of-2 rule gave 0 E7 tasks in 30 days (R3). |
-| 16 | Early sessions shorter than 12/20 tasks; E7 rare in the first month | Accepted as defaults (G8 allows short early sessions; E7 needs a word in box ≥ 2 and 3 available pictures). Reported to the owner (open questions). |
-| 17 | `attempts` store keyed by `['sessionId', 'taskIndex', 'attemptNo']` (R3's `AttemptLog` has no id) | Accepted: deterministic, so a retried `put` overwrites instead of duplicating. |
+| 15 | E7 distractors (G13): when two distractors with the target's first syllable or grapheme do not exist | At least 1 of the 2 distractors must share it, drawn from all available words (`words.e7MinMatchingDistractors` = 1); otherwise the word skips E7 that day. The strict 2-of-2 rule gave 0 E7 tasks in 30 days (R3). The rule applies only to a target that another e7Eligible word of the curriculum matches (another stem and picture). Seven targets have no such word in the MVP (DOMY, ANANASY, CEBULA, DOM, FOKA, HIPOPOTAM, JAJO): under the rule as first written they never got E7, and DOM, a one-part word without E6, got no exercise at all. They take the best non-matching pictures (G13: "gdzie to możliwe"); `taskBuilder.test.ts` checks that every e7Eligible word of the MVP gets E7. Two words of a `pictureConflicts` pair in the content are never pictures of one task (G14: a shark is a fish, so REKINY would also answer RYBA). |
+| 16 | Early sessions shorter than 12/20 tasks; E7 rare in the first month | Accepted as defaults (G8 allows short early sessions). E7 needs 3 available pictures (G4: from level 2b), and a multi-part word gets it only from the day after its first appearance. E7 comes before E6 from word box 2 (`words.e7PreferredFromBox`) and after it below box 2; a one-part word (KOT, DOM) has only E7. Reported to the owner (open questions 2 and 3). |
+| 17 | `attempts` store keyed by `['sessionId', 'taskIndex', 'attemptNo']` (R3's `AttemptLog` has no id) | Accepted: deterministic, so a retried `put` overwrites instead of duplicating. So `AttemptLog` is one entry per attempt, not per tap or drop: a choice task logs its tap; E6, where one attempt fills several slots, logs the slot that decided it (the first slot with a wrong tile, or the first slot when all are right). `answerTask` throws on two entries with one `attemptNo`. |
 | 18 | A 7th store `sessionState` (key `'current'`) with `Changeset.sessionState` (`null` deletes) | Accepted: R3 persists the running session after every answer. |
 | 19 | `Settings` = `EngineSettings` + `childName`, `showMap`, `volume`; no `letterCase` (D4); no `personalWords` yet | Accepted. `normalizeSettings` fills new fields on read, so `personalWords` (G30) needs no migration later. |
 | 20 | Database name `czytam-z-sowka` (R2's example was `czytanie`) | Accepted. It never changes after the first release and never follows `BASE_PATH`. |
 | 21 | Repository API: `open()` (never rejects, resolves to `DbStatus`), `getStatus()`/`subscribe()` for `useSyncExternalStore`; `loadSnapshot(from)` returns every session but only attempts with `date >= from`; `RecordingKey` includes `rec:${string}` (G30); the in-memory repository writes through a private `writeChangeset`; panel strings `databaseStates.open`/`unavailable` are functions | Accepted. |
 | 22 | Indexes `attempts.bySession` and `sessions.byDate` are unused until Etap 3–4 | Kept, so Etap 3–4 need no migration. |
 | 23 | Part C repeated Part A's dependency task (install idb, fake-indexeddb, fast-check) | Dropped: Task 1 installs and pins all four packages. |
-| 24 | Two 30-day simulations (Part B `tests/engine/simulation.test.ts`, Part C `tests/simulation/`) | ONE is kept: `tests/simulation/` (Tasks 32–33). Its checks import no engine function, so a bug shared by the engine and its checks cannot hide; it stores every day through the in-memory repository and reads it back; it prints the per-day report behind `npm run simulate`, which `README.md` explains. Part B's simulation and its child model are dropped; each of Part B's 81 mutations was also caught by a unit test outside that simulation. `checks.ts` follows R3's definitions (a new-today option, an easy warm-up task, G15 counting); with this plan's engine all 400 runs report 0 violations. |
-| 25 | Two property tests | Both kept; they test different things. Task 25 plays 2000 sessions on the engine's fixture content and checks the engine's own invariants (E6 solution, extra sessions, G13, G15, §4). Task 34 is SPEC 13.4 on the real curriculum with fast-check and the engine-independent checks (the UWAGI wording of 13.4). |
-| 26 | Should the simulation stay in `npm test`? Test time | Yes: SPEC §11 makes it part of the Etap 2 criterion ("`npm test` zielony; test symulujący 30 dni"). The four rows took 70–78 s in the replays (`npm run simulate`), the whole suite 74–108 s. Each row has a 120 s timeout; on a slower machine raise the timeout, never lower the 100 runs. |
-| 27 | Weak-day rule and brake on a continued family (UWAGI names only "nowy krok") | They refuse continued families too: G6's intent is no new material on a weak day. The simulation checks it at the first new-material task. |
+| 24 | Two 30-day simulations (Part B `tests/engine/simulation.test.ts`, Part C `tests/simulation/`) | ONE is kept: `tests/simulation/` (Tasks 32–33). Its checks import no engine function, so a bug shared by the engine and its checks cannot hide; it stores every day through the in-memory repository and reads it back; it prints the per-day report behind `npm run simulate`, which `README.md` explains. Part B's simulation and its child model are dropped; each of Part B's 81 mutations was also caught by a unit test outside that simulation. `checks.ts` follows R3's definitions (a new-today option, an easy warm-up task, G15 counting); with this plan's engine all 500 runs (five rows) report 0 violations. |
+| 25 | Two property tests | Both kept; they test different things. Task 25 plays 2000 sessions on the engine's fixture content, about a fifth of them extra sessions, and checks the engine's own invariants (E6 solution, G13, G15, §4, no new material in an extra session, no task after the ending task, no session that ends without an ending task `planEnding` could have built). Task 34 is SPEC 13.4 on the real curriculum with fast-check and the engine-independent checks (the UWAGI wording of 13.4). |
+| 26 | Should the simulation stay in `npm test`? Test time | Yes: SPEC §11 makes it part of the Etap 2 criterion ("`npm test` zielony; test symulujący 30 dni"). The five rows took 65 s in the last replay (`npm run simulate`; 69 s in the replay before it; the four rows of the earlier replays took 70–78 s), the whole suite 67 s (earlier 72–108 s); the time depends on the machine's load. Each row has a 120 s timeout; on a slower machine raise the timeout, never lower the 100 runs. |
+| 27 | Weak-day rule and brake on a continued family and on first words (UWAGI names only "nowy krok") | They refuse continued families too: G6's intent is no new material on a weak day (SPEC §5.2: "nowy element nie jest wprowadzany"). After a checkpoint that found a weak day or the brake, the session also introduces no first word (`firstWordCandidates`; `session.test.ts`: "introduces no first word after a weak start (G6)", "introduces no first word while the brake holds (G6)"). On the engine before this rule, 24 of the 584 normal and 11 of the 289 short sessions with first words at p = 0.85 had such a checkpoint; now none has. An extra session introduces no first word either (G16). The simulation checks the steps at the first new-material task. |
 | 28 | The simulation stores `sessionState` only at session start and end (storing it after every answer took 185.70 s instead of 44.18 s in Part C's sandbox) | Accepted. Resume is covered by the engine tests (Tasks 19 and 24) and the storage test of `sessionState` (Task 28). |
-| 29 | Acceptance line | At least 95 of 100 seeded runs at p = 0.85, for normal and for short sessions (R3 §12); 0 rule violations at p = 0.85 and p = 0.60. The criterion is computed from the content (every `vowel` step and the steps of `letter:m` and `letter:l` started), not from a hard-coded letter list. Part B's own simulation gave 98/100 for short sessions (seeds 6 and 80 late); Task 33's gives 100/100. |
+| 29 | Acceptance line | At least 95 of 100 seeded runs at p = 0.85, for normal and for short sessions (R3 §12); 0 rule violations in all five rows, including the p = 0.60 row with the gate at 60%, where the weak-day rule has to refuse (Task 33). The criterion is computed from the content (every `vowel` step and the steps of `letter:m` and `letter:l` started), not from a hard-coded letter list. Task 33's simulation gives 100/100 for normal and 97/100 for short sessions (seeds 6, 66 and 67 start L after day 30); R3's prototype gave 489/500 for short sessions. |
 | 30 | A change of the numbers or of the curriculum | Run `npm run simulate` (it also runs in `npm test`). Task 35 writes this into `CLAUDE.md`. |
 | 31 | OpenMoji attribution (CC BY-SA 4.0) | Not needed in Etap 2: no SVG ships and nothing in `src/` imports `openmoji`. The task that first copies SVGs into the app (Etap 4) adds the attribution to "O aplikacji" and `CREDITS.md` (UWAGI stack table). Drawing one unmodified SVG 2–3 times for a plural was not checked by a lawyer. |
-| 32 | The brake rarely binds in the simulation (removing it broke 2 of 400 runs in Part C's sandbox) | Accepted. The brake is proved directly by unit tests (`program.test.ts`: "counts only graded box-0 letters and syllables", "brakes with more than 2 graded items in box 0") and checked in every simulated run by `brakeViolations` (Task 32). |
+| 32 | The brake rarely binds in the simulation (removing it broke 2 of 400 runs in Part C's sandbox) | Accepted. The brake is proved directly by unit tests (`program.test.ts`: "counts only graded box-0 letters and syllables", "brakes with more than 2 graded items in box 0") and checked in every simulated run by `brakeViolations` (Task 32). With the brake removed from this plan's engine, the p = 0.60 row with the gate at 60% reports 46 violations and p = 0.85 normal 3; the other three rows report none. |
+| 33 | G13 correct position: UWAGI G13 "Ten sam cel i ta sama pozycja poprawnej odpowiedzi nie powtarzają się w kolejnych zadaniach", which R3 took word for word for the position (`previousCorrectIndex`) | Narrowed to "at most 2 tasks in a row at one position" (`session.maxSamePositionInRow` = 2). Word for word, a 2-option task (new items, warm-up, easy and ending tasks) has one free position after any choice task, so runs of 2-option tasks alternate left and right and a child can score by tapping "the other side" without reading, which is what G13 wants to prevent. The planner blocks a position only after the 2 tasks before both had the answer there (`blockedCorrectIndex`); `BuildRequest.blockedCorrectIndex` replaces R3's `previousCorrectIndex`, and `placeCorrect` draws from the other positions. `maxSamePositionInRow: 1` restores the literal rule. The invariant (Task 25) and the simulation check (Task 32, with its own literal 2) allow at most 2 in a row; `distractors.test.ts` shows that a 2-option answer can stay at position 0 ("puts a 2-option target at either position unless one is blocked"). Open question 5. |
+| 34 | Gate bootstrap (`unlock.bootstrapLetters`, R3): the first letters start without the D5 gate | Kept at 3, as a declared departure from D5 (open question 5): A, U and I start without the gate; from the 4th step (O) D5 applies in full. 1 deadlocks the program after A, so 2 is the minimum (`paramsProblems`). Measured with Task 33's simulation (100 runs per row): with 2, p = 0.85 reaches the criterion in 100/100 normal runs (L median day 17) and 94/100 short runs (L median day 24, below the 95-run line), and 176 of 700 normal and 361 of 700 short sessions in days 1–7 have fewer than 5 tasks; with 3: 100/100 (day 15), 97/100 (day 21), 104 and 201 sessions. `params.test.ts` pins 3, so raising the parameter fails that test, and `gateViolations` uses its own literal (`GATE_FREE_LETTERS = 3`) instead of the parameter, so the simulation keeps checking the gate from the 4th letter on. |
+| 35 | Brake kinds (UWAGI G6: "więcej niż 2 wprowadzone elementy z dowolnego poziomu") | Kept from R3 as a declared departure (open question 5): the brake counts letters and syllables in box 0 that have at least one graded answer (`brake.kinds` = letter, syllable). Never-answered items are left out because a consonant step introduces the letter and 3 syllables at once, the syllables as demo-only E4 tasks on the first day, so every consonant step would brake the next day before the child could answer (R3 §6.3). Words are left out because they are never program material (G7: no step, no gate, no step limit). Measured: with words counted, the brake refused 6 instead of 5 of the 3000 normal checkpoints at p = 0.85 and 0 of the short ones, and no row's result changed. Adding `'word'` to `brake.kinds` applies G6 word for word. |
+| 36 | Word availability (UWAGI G7: a word is available "sam, gdy wszystkie jego grafemy i sylaby są wprowadzone") | Kept from R3 as a declared departure (open question 5): a reading word becomes available the day after its last letter or syllable was introduced (`words.delayDays` = 1). On the first day of a consonant its syllables are only demonstrated (demo-only E4, R3 rule 17), so without the delay a word could be read before the child had answered any of its syllables. `delayDays: 0` is the literal G7 (`program.test.ts`: "makes a word available on the same day with delayDays 0 (literal G7)"). Measured with Task 33's simulation at p = 0.85 (100 runs per row): with 0, 984 E7 tasks in the normal runs instead of 853 (median per run 10 instead of 9; 1 run without E7 instead of 6), L median day 16 instead of 15, short sessions 97/100 as with 1, no violations. |
+| 37 | The ending task (SPEC §5.1 pt 5: "Zakończenie zawsze łatwym zadaniem") | `planEnding` plans an easy task (`planEasy`: a letter or syllable with no error in this session, 2 options, no new-today option) in the last slot, from 45 s before the time limit, and whenever nothing else can be planned. When no easy item qualifies, this one task may be one appearance over the G15 cap, and then also follow its item after 1 other task instead of 2. It never uses an item that left the session or had an error in it, and never the previous task's target. The session then ends `complete`; `noMaterial` now means that not even the ending could be built. That happens on days 1–2 (only A; then A and the new U, so no second option) and later when no letter or syllable without an error in the session can appear. Sessions without an ending task in Task 33's simulation (3000 sessions per row): p = 0.85 normal 271 (200 of them on days 1–2; before this decision 1017 sessions ended `noMaterial` without one), short 288 (200 on days 1–2); p = 0.60 normal and short 1833 each (200 each on days 1–2; which condition stopped the others was not measured). Tests: `planner.test.ts` ("lets the ending task go one appearance over the cap…", "lets the ending task follow its item after 1 other task…"), `session.test.ts` ("ends with an easy task when the material runs out (SPEC §5.1)"), and the property test (Task 25), which fails when a session ends without an ending task that `planEnding` could have built. Open question 3. |
 
 ## File structure
 
@@ -145,10 +155,10 @@ The three parts of this plan were written from research R1–R3 and listed their
 |---|---|---|
 | `package.json`, `package-lock.json` | `idb` 8.0.4; dev: `fake-indexeddb` 6.2.9, `fast-check` 4.11.0, `openmoji` 17.0.0; script `simulate` | 1, 33 |
 | `tests/tooling/dependencies.test.ts` | exact pins, TypeScript 6.0.x, idb on fake-indexeddb, seeded fast-check, OpenMoji data readable | 1 |
-| `src/content/types.ts` | ids, audio keys, dates and the content model (R3 contracts §1–2) plus `WordPicture` | 2 |
+| `src/content/types.ts` | ids, audio keys, dates and the content model (R3 contracts §1–2, plus `Content.pictureConflicts`) plus `WordPicture` | 2 |
 | `src/content/index.ts` | `LEVEL_ORDER`, `levelIndex`, `itemKindOf`, `indexContent` | 2 |
 | `src/content/graphemes.ts` | G1 grapheme split, G2 decodability and pronunciation warnings, G3 first sound, id slugs | 3 |
-| `src/content/curriculum.ts` | the MVP curriculum (`curriculum`) and the word pictures (`wordPictures`) | 4 |
+| `src/content/curriculum.ts` | the MVP curriculum (`curriculum`, with its G14 picture conflicts) and the word pictures (`wordPictures`) | 4 |
 | `src/content/phrases.ts` | `EnginePhraseKey`, the spoken phrase texts, the G19 rule `phraseTextViolations` | 5 |
 | `tests/content/*.test.ts` | one test file per content module | 2–5 |
 | `src/engine/types.ts` | engine data model and module interfaces (type-only; re-exports the content types) | 7 |
@@ -167,11 +177,11 @@ The three parts of this plan were written from research R1–R3 and listed their
 | `src/engine/sessionStart.ts` | `sessionForToday`, `startSession`, `canResume`, `taskItems` | 19 |
 | `src/engine/sessionAnswer.ts` | `answerTask`, `sessionRecordOf` | 20 |
 | `src/engine/block.ts` | `makeBlock` (new-material block queue) | 21 |
-| `src/engine/planner.ts` | planning view, spacing, exercise choice, warm-up, easy tasks | 22 |
+| `src/engine/planner.ts` | planning view, spacing, blocked correct position (G13), exercise choice, warm-up, easy and ending tasks | 22 |
 | `src/engine/candidates.ts` | candidate lists, block tasks | 23 |
 | `src/engine/session.ts` | `nextTask`; the public session API (re-exports) | 24 |
 | `tests/engine/drive.ts` | plays whole sessions in tests | 24 |
-| `tests/engine/invariants.ts` | `taskInvariantViolations` (13.4, G13, G15, §4) | 25 |
+| `tests/engine/invariants.ts` | `taskInvariantViolations` (13.4, G13, G15, G16, §4, §5.1) | 25 |
 | `tests/engine/*.test.ts` | one test file per engine module, plus `sessionProperty.test.ts` | 7–25 |
 | `src/storage/types.ts` | `Settings`, records, `Changeset`, `StoredSnapshot`, `DbStatus`, `Repository`; realm-safe helpers | 26 |
 | `tests/storage/fixtures.ts` | fixed records for the storage tests | 26 |
@@ -184,8 +194,8 @@ The three parts of this plan were written from research R1–R3 and listed their
 | `src/content/strings.pl.ts`, `src/screens/parent/ParentScreen.tsx`, `src/main.tsx` | the "Baza danych" row; the repository opens at start | 31 |
 | `tests/storage/*.test.ts`, `tests/screens/ParentScreen.test.tsx`, `e2e/start.spec.ts` | storage tests; the panel row in jsdom, Chromium and WebKit | 26–31 |
 | `tests/simulation/childModel.ts` | seeded child; choice helpers | 32 |
-| `tests/simulation/checks.ts` | checks for 13.4/G1–G3, G15, G5 and G6 that never call the engine | 32 |
-| `tests/simulation/simulate.ts`, `tests/simulation/simulation.test.ts` | the 30-day driver over the in-memory repository; the four UWAGI rows | 33 |
+| `tests/simulation/checks.ts` | checks for 13.4/G1–G3, G5, G6, G13, G14 and G15 that never call the engine | 32 |
+| `tests/simulation/simulate.ts`, `tests/simulation/simulation.test.ts` | the 30-day driver over the in-memory repository; the five UWAGI rows | 33 |
 | `tests/simulation/decodable.property.test.ts` | SPEC 13.4 on random progress states | 34 |
 | `CLAUDE.md`, `README.md` | project rules; how to run and read the simulation; the tablet check | 35 |
 
@@ -199,7 +209,7 @@ Part A pins the four Etap 2 libraries and builds `src/content/`: plain data and 
 - `types.ts` holds the contract types (R3 `contracts.ts` §1–2, verbatim, plus `WordPicture`). Parts B and C import them from there and never define them again.
 - `curriculum.ts` keeps R1's data as compact row tables and derives the `Content` object from them. Each derivation rule (ids, blends, graphemes, first sounds) is written once.
 - `tests/content/curriculum.test.ts` checks the data against SPEC §6 and the UWAGI rules. Every check collects all violations and compares the list with `[]`, so one failing run prints every broken rule.
-- Nothing in the app imports the content yet, so the app bundle does not change: a plain `npm run build` (no `BASE_PATH`) emits the same `assets/index-Bl3lHUoC.js` before and after Part A.
+- Nothing in the app imports the content yet, so the app code does not change: a plain `npm run build` (no `BASE_PATH`) on the same day emits a main bundle of the same size (73.3 KB) and the same name before and after Part A. The name `index-<hash>.js` itself changes with the build day and `GITHUB_SHA`: both are compiled into the bundle (the parent panel shows them).
 
 **Mapping from R1 (`content.json`) to the contract model**
 
@@ -336,14 +346,13 @@ git diff package.json
 ```
 
 Expected:
-- `added 2 packages, and changed 1 package`, then `added 4 packages`. npm may also print an `allow-scripts` warning about `fsevents@2.3.3`; it was already there before this change.
-- `npm ls`:
+- `added 2 packages, changed 1 package, and audited 524 packages in …`, then `added 4 packages, and audited 528 packages in …` (the times vary). npm also prints its audit summary (`4 moderate severity vulnerabilities` on 2026-12-10, all in `glob` and `minimatch` under `vite-plugin-pwa` → `workbox-build`, an Etap 1 dependency) and an `allow-scripts` warning about `fsevents@2.3.3`; both were already there before this change.
+- `npm ls` (it prints only the paths to the four named packages, so `pure-rand`, which `fast-check` brings, does not appear):
 
 ```
 czytam-z-sowka@0.1.0 …
 ├── fake-indexeddb@6.2.9
-├─┬ fast-check@4.11.0
-│ └── pure-rand@8.4.2
+├── fast-check@4.11.0
 ├── idb@8.0.4
 ├── openmoji@17.0.0
 └─┬ vite-plugin-pwa@2.0.0
@@ -409,7 +418,7 @@ git commit -m "build: add idb, fake-indexeddb, fast-check and openmoji for Etap 
 - Create: `src/content/types.ts`, `src/content/index.ts`
 - Test: `tests/content/index.test.ts`
 
-`types.ts` is contracts.ts sections 1–2 (identifiers, dates, keys, content model) plus `WordPicture`. `index.ts` holds:
+`types.ts` is contracts.ts sections 1–2 (identifiers, dates, keys, content model) plus `WordPicture` and `Content.pictureConflicts`: pairs of E7 words whose pictures could both answer either of them, which never share an E7 task (G14, decision 15). `index.ts` holds:
 - `LEVEL_ORDER`: compare levels by index, never as strings ("2b" sits between "2" and "3").
 - `itemKindOf`: reads an item's kind from its id prefix.
 - `indexContent`: builds the lookup tables. It also derives the E3 cue words (G3): the words whose `firstSound` is the letter's phoneme and whose text starts with its glyph.
@@ -511,6 +520,7 @@ const tiny: Content = {
     { id: 'step:c', level: '5', kind: 'consonant', letter: 'letter:c', syllables: [] },
   ],
   visualPairs: [],
+  pictureConflicts: [],
 };
 
 describe('levels', () => {
@@ -720,6 +730,11 @@ export interface Content {
   steps: readonly StepDef[];
   /** G12 visually similar letters (C/G): never distractors for each other until both mastered. */
   visualPairs: readonly (readonly [LetterId, LetterId])[];
+  /**
+   * G13/G14 reading words whose pictures could both answer either word (a shark is a fish):
+   * never two pictures of one E7 task.
+   */
+  pictureConflicts: readonly (readonly [WordId, WordId])[];
 }
 
 /** Lookup tables built once from Content (pure). */
@@ -1229,7 +1244,8 @@ git commit -m "feat(content): add grapheme splitting and the G1/G2 decodability 
 - **Pictures:**
   - every hexcode exists in the OpenMoji 17.0.0 data of the devDependency, with the same annotation and no skin tone;
   - singular/plural pairs share a stem id, and every regular pair in the data is listed;
-  - no picture is shared between stems.
+  - no picture is shared between stems;
+  - picture conflicts (G14) join two `e7Eligible` words of different stems; RYBA and REKINY are one.
 - **Coverage per level (G4):** E5 and E6 material from level 2, and at least 3 distinct E7 pictures and stems from level 2b.
 
 **The data file** holds R1's rows. Under them are the functions that derive the `Content` model:
@@ -1786,6 +1802,18 @@ describe('pictures and stems (G13, G14)', () => {
     }
     expect(violations).toEqual([]);
   });
+
+  it('lists picture conflicts only between E7 words of different stems (RYBA and REKINY, G14)', () => {
+    expect(curriculum.pictureConflicts).toContainEqual(['word:ryba', 'word:rekiny']);
+    const violations = curriculum.pictureConflicts.flatMap(([a, b]) => {
+      const one = index.words.get(a);
+      const other = index.words.get(b);
+      if (one === undefined || other === undefined) return [`${a}/${b}: unknown word`];
+      if (!one.e7Eligible || !other.e7Eligible) return [`${a}/${b}: not both e7Eligible`];
+      return one.stem === other.stem ? [`${a}/${b}: one stem (already kept apart)`] : [];
+    });
+    expect(violations).toEqual([]);
+  });
 });
 
 describe('coverage per level (G4)', () => {
@@ -1897,13 +1925,15 @@ type ReadingWordRow = readonly [
  * Why this order (R1). The tests re-check every rule after a change.
  * - Vowels first. A, U and I are the corner vowels (the most different sounds). U and O, and I and
  *   Y, sound alike, so they are kept apart. Y is last: no Polish word starts with Y.
- * - M and L (level 2) can be stretched (mmm) and give MAMA and LAMA. T and P (2b) give MAPA, LUPA
- *   and PALETA, the first words for E7. D comes after P, so T and D are not next to each other.
+ * - M and L (level 2) can be stretched (mmm) and give MAMA and LAMA. T and P (2b) give LUPA,
+ *   MAMUTY, MAPA and MOTYLE, the first words for E7. D comes after P, so T and D are not next to
+ *   each other.
  * - B comes 4 steps after D and 5 after P (SPEC §6 similar letters). N stands between B and R
  *   (similar bowls) and far from M. M and W (upside-down shapes) are on different levels.
  * - Closed syllables come in two group steps on level 5, built only from letters of levels 1-4,
  *   each ending in a voiceless or sonorant consonant (no final devoicing).
- * - G comes 4 steps before C (G12: C and G never one after another). F is last: fewest words.
+ * - G comes 4 steps before C (G12: C and G never one after another). J, C, H and F end the program:
+ *   few reading words use them (H: HIPOPOTAM; F: FASOLA, FOKA, TELEFONY; J and C: two each).
  * - A family leaves out an open syllable only for a reason the tests know: SI, ZI, CI and NI spell
  *   soft sounds (G2), and UNUSUAL_OPEN_SYLLABLES in graphemes.ts lists the rest (KY, LY, TI, ...).
  */
@@ -2170,6 +2200,8 @@ export const curriculum: Content = {
   })),
   steps: STEPS.map(stepOf),
   visualPairs: [['letter:c', 'letter:g']],
+  // A shark is a fish: REKINY would also answer RYBA (G14). Add any new pair of this kind here.
+  pictureConflicts: [['word:ryba', 'word:rekiny']],
 };
 
 /** How the UI draws each word's picture (OpenMoji 17.0.0; plurals may repeat the emoji, G13). */
@@ -2192,7 +2224,7 @@ Expected: PASS.
 
 ```
  Test Files  1 passed (1)
-      Tests  25 passed (25)
+      Tests  26 passed (26)
 ```
 
 - [ ] **Step 5: Run the project gate**
@@ -2202,7 +2234,7 @@ Expected: lint and typecheck are clean, and then:
 
 ```
  Test Files  21 passed (21)
-      Tests  198 passed (198)
+      Tests  199 passed (199)
 ```
 
 - [ ] **Step 6: Commit**
@@ -2232,7 +2264,7 @@ Expected: the diff changes one line, `['k',        '3b', 'K', …` → `['k',   
      × makes every reading word decodable on its level
      × puts every reading word on the first level where its letters and parts are known
      × uses only syllables from the level lists, introduced by the word level
-      Tests  5 failed | 20 passed (25)
+      Tests  5 failed | 21 passed (26)
 ```
 
 The decodability failure lists all seven words:
@@ -2477,7 +2509,7 @@ Expected: lint and typecheck are clean, and then:
 
 ```
  Test Files  22 passed (22)
-      Tests  217 passed (217)
+      Tests  218 passed (218)
 ```
 
 - [ ] **Step 6: Commit**
@@ -2503,15 +2535,15 @@ Expected: exit code 0, with these lines among the output:
 All matched files use Prettier code style!
 > tsc -b
  Test Files  22 passed (22)
-      Tests  217 passed (217)
+      Tests  218 passed (218)
 > tsc -b && vite build
 ✓ built in 777ms
-    73.3 KB  assets/index-Bl3lHUoC.js
+    73.3 KB  assets/index-<hash>.js
    295.4 KB  total gzip, whole package without audio (limit 500 KB)
 ```
 
-- Build times vary; the other lines do not.
-- The bundle is unchanged: the same `index-Bl3lHUoC.js` and 295.4 KB as on `bf4231d`. No app code imports `src/content/*` yet.
+- Build times vary, and so does `<hash>`: the build day and `GITHUB_SHA` are compiled into the bundle (on 2026-12-10, without `GITHUB_SHA`, it was `index-Bl3lHUoC.js`). The sizes do not vary.
+- The bundle is unchanged: 73.3 KB and 295.4 KB, as on `bf4231d`; built on the same day, it also has the same name. No app code imports `src/content/*` yet.
 - Part A lands first on `bf4231d` in this plan, so these counts are exact at this point. Parts B and C add their own test files later; Task 36 gives the final totals.
 
 - [ ] **Step 2: Check the tree and the history**
@@ -2534,7 +2566,7 @@ Expected:
 Part B builds `src/engine` as pure, deterministic TypeScript functions: parameters, seeded RNG, local dates, the G5 Leitner day ledger, the program (steps, unlock gate, brake, weak day, end of the adventure, known letters), word availability and exercise eligibility, distractors, prompts and required audio, the task builder and the session state machine.
 - Every module is a pure function of its inputs: the content index (Part A), one `EngineParams` object, the injected audio availability (`AudioAvailability`: `has(key)`, `isRecorded(key)`), the injected day (`YYYY-MM-DD`), epoch-ms time and seeded RNG. Nothing reads `Date.now()`, `Math.random()`, IndexedDB or the audio module, and no function mutates its arguments.
 - The session is a serializable state machine (`startSession` → `nextTask` → `answerTask` → … → `sessionRecordOf`). `SessionState` is plain JSON, including the RNG state, so a session resumes after a reload or an app update; `canResume` rejects a state of another version or day.
-- The code follows R3's `contracts.ts` and its prototype; the deviations are decided in the table at the top (decisions 1, 8–16).
+- The code follows R3's `contracts.ts` and its prototype; the deviations are decided in the table at the top (decisions 1, 8–17 and 33–37).
 
 Before you start:
 - Part A (Tasks 1–5) must be committed. Part B imports, and never redefines:
@@ -2548,11 +2580,12 @@ Before you start:
 
 ### Rule to test map
 
-Each rule below has at least one test that fails when the rule is removed. Part B's writer checked this by mutation in a verification copy: 81 single-rule mutations of the source, each caught by a named unit test. Test files without a folder are in `tests/engine/`; `tests/simulation/` is Part C (Tasks 32–34).
+Each rule below has at least one test that fails when the rule is removed. Part B's writer checked this by mutation in a verification copy: 81 single-rule mutations of the source, each caught by a named unit test. The rules added after the review of the plan (decisions 15, 17, 27, 33, 37, the extra-session invariant, the G14 picture conflicts and the E4 option count) were checked the same way: each named test failed with its rule removed. Test files without a folder are in `tests/engine/`; `tests/simulation/` is Part C (Tasks 32–34).
 
 | Rule | Code | Test file: test |
 |---|---|---|
-| D5: all numbers in one object, consistent | `params.ts` | `params.test.ts`: "is consistent", "reports …" (9 cases) |
+| D5: all numbers in one object, consistent; the declared departures pinned | `params.ts` | `params.test.ts`: "holds the owner defaults D5 and the G5 intervals", "holds the R3 additions and the departures declared in the plan (decisions 33-36)", "is consistent", "reports …" (12 cases) |
+| Option counts: new 2, learning 3, high 4, warm-up, easy and ending tasks 2 (`options.*`), the E4 question included | `taskBuilder.ts` | `taskBuilder.test.ts`: "uses 2 options for a new item and the override for easy tasks", "uses 4 options for a high-box item", "counts the E4 question options like every choice task (high 4, the override)" |
 | Resumable seeded RNG | `rng.ts` | `rng.test.ts`: "continues the same sequence from a saved state" |
 | Local dates independent of time zone | `dates.ts` | `dates.test.ts`: "adds days across month, leap-day, DST and year boundaries" |
 | G5: rise by 1, once a day, first graded answer of a scheduled item | `leitner.ts` | `leitner.test.ts`: "1: five correct answers on the intro day give box 1, due tomorrow", "a later correct answer cannot rise after a first non-correct one", "4: an unscheduled correct answer cannot raise the box …" |
@@ -2560,30 +2593,30 @@ Each rule below has at least one test that fails when the rule is removed. Part 
 | G5: hinted / secondTry keep the box, a due item comes back tomorrow | `leitner.ts` | `leitner.test.ts`: "3: a second try on a due box-4 item keeps the box and makes it due tomorrow", "hinted and secondTry first answers leave the box unchanged" |
 | Derived state; mastered = box >= 3 and 2 correct days; `masteredAt` once (G16) | `leitner.ts` | `leitner.test.ts`: "5: reaching box 3 with two correct days masters the item once (G16 sticker)", "6: a parent-known letter rises to 4 but stays learning until a 2nd correct day" |
 | Z4 known letters | `leitner.ts`, `program.ts`, `planner.ts` | `leitner.test.ts`: "applyKnownLetters …"; `program.test.ts`: "exempts a parent-known letter until it has 5 graded answers", "starts a parent-known consonant with its syllables only (Z4)"; `planner.test.ts`: "marks engine items introduced today as new, not parent-known letters (Z4)"; `session.test.ts`: "starts step M with its syllables only …" |
-| D5 gate (5 first attempts, 80%, 2 days) and R3 bootstrap | `program.ts` | `program.test.ts`: "passes with 5 first attempts, 4 correct, on 2 days", "fails with only 4 first attempts", "fails with 3 of 5 correct", "fails with 5 of 5 correct on a single day", "passes as bootstrap …"; `tests/simulation/simulation.test.ts` (gate re-checked from the attempt log) |
-| D5 brake | `program.ts` | `program.test.ts`: "counts only graded box-0 letters and syllables", "brakes with more than 2 graded items in box 0"; `tests/simulation/simulation.test.ts` |
-| G6 weak day; checkpoint after at most 3 + 2 tasks | `program.ts`, `session.ts` | `program.test.ts`: "refuses on a weak day …"; `session.test.ts`: "decides about new material after 3 warm-up and 2 review tasks, even with more items due"; `tests/simulation/simulation.test.ts` p = 0.60 |
+| D5 gate (5 first attempts, 80%, 2 days) and R3 bootstrap (3 letters, decision 34) | `program.ts` | `program.test.ts`: "passes with 5 first attempts, 4 correct, on 2 days", "fails with only 4 first attempts", "fails with 3 of 5 correct", "fails with 5 of 5 correct on a single day", "passes as bootstrap …"; `tests/simulation/simulation.test.ts` (the gate re-checked from the attempt log). Only the p = 0.60 rows reach the 2-day condition: with it removed from the engine, the row with the gate at 60% reports 13 violations and p = 0.60 normal 1, while the p = 0.85 rows stay at 0 |
+| D5 brake (letters and syllables with a graded answer, decision 35) | `program.ts` | `program.test.ts`: "counts only graded box-0 letters and syllables", "brakes with more than 2 graded items in box 0"; `tests/simulation/simulation.test.ts` |
+| G6 weak day; checkpoint after at most 3 + 2 tasks | `program.ts`, `session.ts` | `program.test.ts`: "refuses on a weak day …"; `session.test.ts`: "decides about new material after 3 warm-up and 2 review tasks, even with more items due"; `tests/simulation/simulation.test.ts`: the p = 0.60 row with the gate at 60% and the p = 0.85 rows (with the rule removed: 44, 20 and 17 violations; the two default p = 0.60 rows: 1 and 0, because the gate refuses first) |
 | R3 late start | `session.ts` | `session.test.ts`: "starts the step later in the session and moves the checkpoint there", "does not start without the late start rule" |
 | D5: at most 1 new step per day; continuation counts | `program.ts` | `program.test.ts`: "refuses a second new-material session on the same day …"; `tests/simulation/simulation.test.ts` |
-| D5 extra session = reviews only (G16) | `program.ts`, `candidates.ts` | `program.test.ts`: "refuses an extra session first …"; `candidates.test.ts`: "offers available words never seen; none in an extra session", "takes due phonemes first, then unseen ones; an extra session only reviews"; `session.test.ts`: "reviews only: no new material, no first words, no box moves …" |
+| D5 extra session = reviews only (G16) | `program.ts`, `candidates.ts` | `program.test.ts`: "refuses an extra session first …"; `candidates.test.ts`: "offers available words never seen; none in an extra session", "takes due phonemes first, then unseen ones; an extra session only reviews"; `session.test.ts`: "reviews only: no new material, no first words, no box moves …"; `invariants.test.ts`: "reports a task after the ending task and new material in an extra session", and `sessionProperty.test.ts`, which plays about a fifth of its sessions as extra sessions. The simulation runs regular sessions only. |
 | M6 end of the adventure | `program.ts` | `program.test.ts`: "reports the end of the adventure (M6)", "refuses at the end of the adventure (M6)" |
 | Family pacing, closed syllables, no consonant step on its letter alone | `program.ts` | `program.test.ts`: "starts step M with the letter and 3 syllables …", "takes the letter and 2 syllables in a short session", "continues a started family without the gate (3 / 2 syllables)", "introduces 2 closed syllables per session", "never starts a consonant step on its letter alone (missingAudio)" |
 | G9: never plan what cannot be played; parent list | `program.ts`, `taskBuilder.ts`, `session.ts` | `program.test.ts`: "stops the family at the first syllable whose E4 cannot be played", "refuses a letter without its recorded phoneme", "missingAudioForNextSteps …"; `taskBuilder.test.ts`: "buildTask: audio (G9)"; `session.test.ts`: "ends at task 0 with needsParent when nothing can be played (G9)" |
-| G7 word availability | `program.ts` | `program.test.ts`: "makes MAMA available the day after MA was introduced", "needs every letter and part …", "never returns cue words …" |
-| G4 exercise mapping; G8 E0 side path | `eligibility.ts`, `stats.ts`, `candidates.ts` | `eligibility.test.ts` (12 tests); `stats.test.ts`: "e0Status …"; `candidates.test.ts`: "plans up to 2 E0 tasks in a normal session and 1 in a short one" |
+| G7 word availability (the day after the last part, decision 36); first words only after a checkpoint without a weak day or the brake (decision 27) | `program.ts`, `candidates.ts` | `program.test.ts`: "makes MAMA available the day after MA was introduced", "makes a word available on the same day with delayDays 0 (literal G7)", "needs every letter and part …", "never returns cue words …"; `session.test.ts`: "introduces first words after a good start", "introduces no first word after a weak start (G6)", "introduces no first word while the brake holds (G6)" |
+| G4 exercise mapping (E7 first from word box 2, `words.e7PreferredFromBox`); every reading word has an exercise; G8 E0 side path | `eligibility.ts`, `distractors.ts`, `stats.ts`, `candidates.ts` | `eligibility.test.ts` (12 tests); `taskBuilder.test.ts`: "builds a task for every reading word, E7 for every e7Eligible one (DOM has only E7)"; `stats.test.ts`: "e0Status …"; `candidates.test.ts`: "plans up to 2 E0 tasks in a normal session and 1 in a short one" |
 | G8: no valid distractor = not planned | `distractors.ts`, `taskBuilder.ts` | `distractors.test.ts`: "has no distractor for the first vowel"; `taskBuilder.test.ts`: "is not built without a valid distractor"; `session.test.ts`: "introduces A, plays two E0 tasks and ends with noMaterial" |
 | §4 never two new at once | `distractors.ts` | `distractors.test.ts`: "offers no new-today option for a new target", "allows one new-today option next to an old target", "uses at most one word introduced today among the three pictures"; `sessionProperty.test.ts` |
 | G12 C/G look-alikes | `distractors.ts` | `distractors.test.ts`: "keeps C and G apart while either is learning", "keeps CA and GA apart while either is learning, and allows them when mastered" |
 | §5.3 confused partners first in reviews | `stats.ts`, `distractors.ts` | `stats.test.ts`: "confusions …"; `distractors.test.ts`: "puts the confused partner first in reviews (§5.3)" |
-| G13 correct position; E7 distractors (distinct pictures and stems) | `distractors.ts`, `taskBuilder.ts` | `distractors.test.ts`: "placeCorrect (G13) …", "chooseE7Distractors (G13) …", "never shows a word with the picture of the target"; `taskBuilder.test.ts`: "never puts the correct answer where the previous task had it (G13)" |
+| G13 correct position (at most 2 tasks in a row, decision 33); E7 distractors: `options.e7` - 1 of them, distinct pictures and stems, a matching first syllable or grapheme where the curriculum has one (decision 15); G14 picture conflicts | `distractors.ts`, `planner.ts`, `taskBuilder.ts`, `curriculum.ts` | `distractors.test.ts`: "placeCorrect (G13) …" ("puts a 2-option target at either position unless one is blocked"), "chooseE7Distractors (G13) …" ("skips E7 when no available word matches, though one of the curriculum does (LOT)", "takes non-matching pictures when no word of the curriculum matches (EMU)", "never puts two words of a picture conflict in one task (G14)", "returns options.e7 - 1 distractors", "never shows a word with the picture of the target"); `planner.test.ts`: "blockedCorrectIndex (G13, decision 33) …"; `taskBuilder.test.ts`: "never puts the correct answer at the blocked position (G13)"; `tests/content/curriculum.test.ts`: "lists picture conflicts only between E7 words of different stems (RYBA and REKINY, G14)"; `sessionProperty.test.ts` |
 | G29 E6 extra tile | `distractors.ts` | `distractors.test.ts`: "chooseExtraTile (G29) …"; `taskBuilder.test.ts`: "adds one extra tile from word box 2 (G29) …" |
 | G10 / M5 E4 demo | `prompts.ts` | `prompts.test.ts`: "slides continuant + vowel, plays only the syllable for a stop", "builds a closed syllable from its open part and final letter (M5)" |
 | M4 E4 needs recorded syllables | `prompts.ts` | `prompts.test.ts`: "E4: demo syllables recorded only (M4) …"; `taskBuilder.test.ts`: "is not built without the recorded syllable (M4)"; `session.test.ts`: "refuses new syllables without their recordings …" |
 | G19 prompts are audio keys with G19-safe phrase texts | `prompts.ts` (+ Part A) | `prompts.test.ts`: "puts only phrase keys that have a text in ENGINE_PHRASES into prompts" |
 | 13.7 required audio per task | `prompts.ts` | `prompts.test.ts`: "requiredAudio (13.7) …" |
-| SPEC §5.1 warm-up, easy and ending tasks | `planner.ts`, `session.ts` | `planner.test.ts`: "planWarmup …", "planEasy …"; `session.test.ts`: "warms up with 3 tasks of 2 options, mastered items first" |
+| SPEC §5.1 warm-up, easy and ending tasks; the session ends with an easy task whenever one can be built (decision 37) | `planner.ts`, `session.ts` | `planner.test.ts`: "planWarmup …", "planEasy …" ("lets the ending task go one appearance over the cap when nothing else qualifies", "lets the ending task follow its item after 1 other task when nothing else qualifies"); `session.test.ts`: "warms up with 3 tasks of 2 options, mastered items first", "ends with an easy task when the material runs out (SPEC §5.1)"; `sessionProperty.test.ts` (no task after the ending task; no session that ends without an ending task `planEnding` could have built) |
 | §6.6 block: intro order, practice, cut, at most 2 in a row; first consonant day demo-only | `block.ts`, `candidates.ts` | `block.test.ts`; `candidates.test.ts`: "blockTask (§6.6) …"; `session.test.ts`: "the first consonant day …" |
-| G15 appearances <= 3 (5 new), spacing >= 2 | `planner.ts` | `planner.test.ts`: "canAppear (G15) …"; `session.test.ts`: "keeps appearances, spacing and the task count within the limits"; `sessionProperty.test.ts` |
+| G15 appearances <= 3 (5 new), spacing >= 2 (the ending task: one appearance more and spacing >= 1 when nothing else qualifies, decision 37) | `planner.ts` | `planner.test.ts`: "canAppear (G15) …"; `session.test.ts`: "keeps appearances, spacing and the task count within the limits"; `sessionProperty.test.ts` |
 | G15 errors: secondTry +1, wrong +2, out at 2 (never offered again), easy next; box-0 requeue | `sessionAnswer.ts`, `planner.ts`, `session.ts` | `sessionAnswer.test.ts`: "answerTask: in-session errors (G15) …"; `planner.test.ts`: "never offers an item removed from the session (G15)"; `session.test.ts`: "removes an item after a wrong answer and makes the next task easy", "asks a box-0 item again after at least 2 other tasks" |
 | G15 review mix 2 learning : 1 high | `candidates.ts` | `candidates.test.ts`: "interleaves 2 learning items (lowest box first) with 1 high item (most overdue first)" |
 | G27 at most 4 practice types (soft); no 4th same exercise in a row | `planner.ts` | `planner.test.ts`: "prefers the practice types in use once 4 are used (G27, soft)", "defers a 4th task of the same exercise in a row …" |
@@ -2591,8 +2624,9 @@ Each rule below has at least one test that fails when the rule is removed. Part 
 | G16 / G25 today's session | `sessionStart.ts` | `sessionStart.test.ts`: "sessionForToday (G16, G25) …" |
 | Resume after a reload or an app update | `sessionStart.ts`, `session.ts` | `sessionStart.test.ts`: "canResume …"; `session.test.ts`: "returns the pending task again without advancing the RNG", "continues identically after a JSON round trip between tasks" |
 | Session record (§11.6) | `sessionAnswer.ts` | `sessionAnswer.test.ts`: "sessionRecordOf (§11.6) …" |
+| `AttemptLog`: one entry per attempt, the key of the attempts store (decision 17) | `sessionAnswer.ts` | `sessionAnswer.test.ts`: "throws when two attempts share an attemptNo (one entry per attempt)" |
 | 13.4 every displayed grapheme introduced (G1/G2) | whole engine | `sessionProperty.test.ts`; `tests/simulation/decodable.property.test.ts`; `tests/simulation/simulation.test.ts` |
-| UWAGI "Etap 2, symulacja 30 dni": vowels, M and L started by day 30 in >= 95/100 runs at p = 0.85; the 60% rule at p = 0.60 | whole engine | `tests/simulation/simulation.test.ts` |
+| UWAGI "Etap 2, symulacja 30 dni": vowels, M and L started by day 30 in >= 95/100 runs at p = 0.85; the 60% rule at p = 0.60 (the row with the gate at 60%) | whole engine | `tests/simulation/simulation.test.ts` |
 
 ### Task 7: Engine types and the parameter object
 
@@ -2611,6 +2645,10 @@ placed next to their modules (`StepStatus`, `ProgramStatus`, `CheckpointInput`, 
 `src/engine/params.ts` holds every number of the engine in one object (D5), with the owner
 defaults, and `paramsProblems`, which lists parameter combinations under which a rule could
 never fire or the program would deadlock. The 30-day simulation (Task 33) checks these numbers.
+Three names differ from R3's contracts (decision 6): `BuildRequest.blockedCorrectIndex` replaces
+`previousCorrectIndex` and `session.maxSamePositionInRow` is new (decision 33), and
+`words.e7PreferredFromBox` is new (decision 16). `params.test.ts` pins the departures the plan
+declares (decisions 33–36), so changing one of them is a visible decision.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -2640,6 +2678,14 @@ describe('DEFAULT_ENGINE_PARAMS', () => {
     expect(d.session.timeLimitMs).toEqual({ short: 360_000, normal: 600_000 });
   });
 
+  it('holds the R3 additions and the departures declared in the plan (decisions 33-36)', () => {
+    expect(d.unlock.bootstrapLetters).toBe(3);
+    expect(d.brake.kinds).toEqual(['letter', 'syllable']);
+    expect(d.words).toMatchObject({ delayDays: 1, e7PreferredFromBox: 2 });
+    expect(d.session.maxSamePositionInRow).toBe(2);
+    expect(d.options.e7).toBe(3);
+  });
+
   it('is consistent', () => {
     expect(paramsProblems(d)).toEqual([]);
   });
@@ -2653,6 +2699,9 @@ describe('paramsProblems', () => {
     ],
     ['options must satisfy', { ...d, options: { ...d.options, learning: 5 } }],
     ['options.easy', { ...d, options: { ...d.options, easy: 1 } }],
+    ['options.e7', { ...d, options: { ...d.options, e7: 5 } }],
+    ['e7MinMatchingDistractors', { ...d, words: { ...d.words, e7MinMatchingDistractors: 3 } }],
+    ['maxSamePositionInRow', { ...d, session: { ...d.session, maxSamePositionInRow: 0 } }],
     ['maxAppearancesNew', { ...d, session: { ...d.session, maxAppearancesNew: 3 } }],
     ['e0.doneMinAnswers', { ...d, e0: { ...d.e0, doneMinAnswers: 5 } }],
     [
@@ -2807,6 +2856,8 @@ export interface EngineParams {
     maxErrorsPerItem: number;
     /** Soft: avoid a 4th task of one exercise type in a row. */
     maxSameExerciseInRow: number;
+    /** G13 (decision 33): the correct answer at one position in at most this many tasks in a row. */
+    maxSamePositionInRow: number;
     /** New-block tasks in a row before a review is inserted (when one is available). */
     maxNewInRow: number;
     /**
@@ -2837,7 +2888,12 @@ export interface EngineParams {
     delayDays: number;
     /** E6 gets one extra (wrong) syllable tile from this word box on (G29). */
     e6ExtraTileFromBox: Box;
-    /** E7: at least this many of the 2 distractors share the first grapheme or syllable (G13). */
+    /** E7 comes before E6 from this word box on; below it E7 is the second choice. */
+    e7PreferredFromBox: Box;
+    /**
+     * E7: at least this many of the options.e7 - 1 distractors share the target's first grapheme
+     * or syllable (G13), when some other e7Eligible word of the curriculum does.
+     */
     e7MinMatchingDistractors: number;
     /** E7 needs at least this many available e7Eligible words with distinct pictures. */
     e7MinWords: number;
@@ -2899,7 +2955,11 @@ export type ExerciseId =
   | 'E6_BUILD_WORD'
   | 'E7_READ_MATCH';
 
-/** One tap/drop of the child (SPEC §8 AttemptLog, amended). */
+/**
+ * One attempt of the child (SPEC §8 AttemptLog, amended): at most one entry per task and
+ * attemptNo, the key of the attempts store. A choice task logs the tap; E6 logs the slot that
+ * decided the attempt: the first slot holding a wrong tile, or the first slot when all are right.
+ */
 export interface AttemptLog {
   at: EpochMs;
   date: LocalDate;
@@ -3331,8 +3391,8 @@ export interface BuildRequest {
   step: StepId | null;
   /** Override of the option count (easy / ending tasks use options.easy). */
   optionCount: number | null;
-  /** Correct index of the previous choice task (never repeated). */
-  previousCorrectIndex: number | null;
+  /** G13: the position the correct answer must not take (see blockedCorrectIndex), or null. */
+  blockedCorrectIndex: number | null;
   exclude: ReadonlySet<ItemId>;
 }
 ```
@@ -3362,11 +3422,11 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
     minFirstAttempts: 5,
     minAccuracy: 0.8,
     minCorrectDays: 2,
-    bootstrapLetters: 3, // R3: the gate passes while fewer letters are introduced
+    bootstrapLetters: 3, // R3: no gate before the 3rd letter, so A, U, I start freely (decision 34)
     lateStart: true, // R3: re-check a gate-only refusal later in the same session
     lateStartMinSlots: { short: 5, normal: 7 },
   },
-  brake: { maxBox0Items: 2, kinds: ['letter', 'syllable'] },
+  brake: { maxBox0Items: 2, kinds: ['letter', 'syllable'] }, // R3: words not counted (decision 35)
   weakDay: { reviewsBeforeCheckpoint: 2, minAnswers: 5, minAccuracy: 0.6 },
   pacing: {
     maxNewStepsPerDay: 1, // counts new AND continued steps
@@ -3387,6 +3447,7 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
     minGap: 2,
     maxErrorsPerItem: 2,
     maxSameExerciseInRow: 3,
+    maxSamePositionInRow: 2, // decision 33: G13 literally (1) makes 2-option tasks alternate
     maxNewInRow: 2,
     maxExerciseTypes: 4,
     reviewMix: { learning: 2, high: 1 },
@@ -3401,7 +3462,13 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
     doneMinAnswers: 3,
     threeOptionsFromBox: 2,
   },
-  words: { delayDays: 1, e6ExtraTileFromBox: 2, e7MinMatchingDistractors: 1, e7MinWords: 3 },
+  words: {
+    delayDays: 1, // R3: words come the day after their last part (G7 literally: 0; decision 36)
+    e6ExtraTileFromBox: 2,
+    e7PreferredFromBox: 2,
+    e7MinMatchingDistractors: 1,
+    e7MinWords: 3,
+  },
   exercises: { e1Touches: 3 },
   known: { initialBox: 3 },
   audio: { e4NeedsRecordedSyllable: true },
@@ -3422,6 +3489,13 @@ export function paramsProblems(p: EngineParams): string[] {
     problems.push('options must satisfy 2 <= newItem <= learning <= high <= 4');
   }
   if (o.easy < 2) problems.push('options.easy must be at least 2');
+  if (o.e7 < 2 || o.e7 > 4) problems.push('options.e7 must lie between 2 and 4');
+  if (p.words.e7MinMatchingDistractors > o.e7 - 1) {
+    problems.push('words.e7MinMatchingDistractors above the E7 distractors (options.e7 - 1)');
+  }
+  if (p.session.maxSamePositionInRow < 1) {
+    problems.push('session.maxSamePositionInRow must be at least 1');
+  }
   const practice = p.pacing.practice;
   if (
     p.session.maxAppearancesNew <
@@ -3457,7 +3531,7 @@ export function paramsProblems(p: EngineParams): string[] {
 
 Run: `npx vitest run tests/engine/params.test.ts`
 
-Expected: PASS, with `Test Files  1 passed (1)` and `Tests  11 passed (11)`.
+Expected: PASS, with `Test Files  1 passed (1)` and `Tests  15 passed (15)`.
 
 - [ ] **Step 5: Run the full gate**
 
@@ -4055,6 +4129,7 @@ export const CONTENT: Content = {
   phonemes: PHONEMES,
   steps: STEPS,
   visualPairs: [['letter:c', 'letter:g']],
+  pictureConflicts: [],
 };
 
 export const INDEX: ContentIndex = indexContent(CONTENT);
@@ -6518,8 +6593,10 @@ git commit -m "feat(engine): add program status, unlock gate, brake and new-mate
 G4 / G8 / G16 item-to-exercise mapping: E0 for phonemes until the side path is done; E2 (and E3
 when a cue word can be played) for letters; E5 (and E4 while in box 0-1, never in the block,
 warm-up, easy or ending tasks) for syllables; E6 for multi-part words and E7 for e7Eligible words
-(from box 2; a multi-part word only after the day it was introduced; at least 3 pictures available).
-Words get no E6 or E7 in warm-up, easy and ending tasks.
+(a multi-part word only after the day it was introduced; at least 3 pictures available). E7 comes
+first from word box 2 (`words.e7PreferredFromBox`); below it, E7 is the second choice after E6,
+and the only one for a one-part word (KOT, DOM). Words get no E6 or E7 in warm-up, easy and ending
+tasks.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -6529,9 +6606,10 @@ Create `tests/engine/eligibility.test.ts`:
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { e7PictureCount, exercisesFor } from '../../src/engine/eligibility';
-import type { ItemProgress } from '../../src/engine/types';
+import type { EngineParams, ItemProgress } from '../../src/engine/types';
 import {
   M_FAMILY,
+  PARAMS,
   TODAY,
   VOWEL_IDS,
   audioWithout,
@@ -6611,6 +6689,11 @@ describe('exercisesFor: words (G4)', () => {
       'E7_READ_MATCH',
     ]);
     expect(exercisesFor('word:lama', seen(2, TODAY), 'review')).toEqual(['E6_BUILD_WORD']);
+    const early: EngineParams = { ...PARAMS, words: { ...PARAMS.words, e7PreferredFromBox: 1 } };
+    expect(exercisesFor('word:lama', { ...seen(1), params: early }, 'review')).toEqual([
+      'E7_READ_MATCH',
+      'E6_BUILD_WORD',
+    ]);
   });
 
   it('never gives E7 to a word that is not e7Eligible', () => {
@@ -6697,7 +6780,8 @@ export function exercisesFor(item: ItemId, view: PlanningView, purpose: TaskSour
     (seenBefore || !multiPart) &&
     e7PictureCount(view) >= view.params.words.e7MinWords;
   const out: ExerciseId[] = [];
-  if (e7 && progress !== undefined && progress.box >= 2) out.push('E7_READ_MATCH');
+  const preferE7 = progress !== undefined && progress.box >= view.params.words.e7PreferredFromBox;
+  if (e7 && preferE7) out.push('E7_READ_MATCH');
   if (multiPart) out.push('E6_BUILD_WORD');
   if (e7 && !out.includes('E7_READ_MATCH')) out.push('E7_READ_MATCH');
   return out;
@@ -6733,8 +6817,11 @@ git commit -m "feat(engine): add exercise eligibility"
 Options for choice tasks: introduced items of the target's kind (E0: recorded phonemes), never
 the same text, never G12 look-alikes (C/G, CA/GA) unless both are mastered, at most one item new
 today among all options (§4, "never two new at once"), confused partners first in reviews (§5.3),
-the correct position never where the previous task had it (G13), the E6 extra tile from word box
-2 (G29) and the E7 picture distractors (G13).
+the correct position never at a blocked position (G13: the planner blocks a position after 2 tasks
+in a row used it, decision 33), the E6 extra tile from word box 2 (G29) and the E7 picture
+distractors: `options.e7` - 1 of them, distinct pictures and stems, never two words of a content
+`pictureConflicts` pair (G14: RYBA and REKINY), a matching first syllable or grapheme where the
+curriculum has one (G13, decision 15).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -6751,11 +6838,18 @@ import {
   placeCorrect,
 } from '../../src/engine/distractors';
 import { createRng } from '../../src/engine/rng';
-import type { ItemId, ItemProgress, OptionRequest, PlanningView } from '../../src/engine/types';
+import type {
+  EngineParams,
+  ItemId,
+  ItemProgress,
+  OptionRequest,
+  PlanningView,
+} from '../../src/engine/types';
 import {
   CONTENT,
   INDEX,
   M_FAMILY,
+  PARAMS,
   VOWEL_IDS,
   audioWithout,
   item,
@@ -6945,7 +7039,7 @@ describe('chooseDistractors: ranking', () => {
 });
 
 describe('placeCorrect (G13)', () => {
-  it('never repeats the previous correct position and keeps every option', () => {
+  it('never uses the blocked position and keeps every option', () => {
     for (let seed = 1; seed <= 200; seed++) {
       const { list, correctIndex } = placeCorrect('T', ['a', 'b'], 1, createRng(seed));
       expect(correctIndex).not.toBe(1);
@@ -6954,11 +7048,22 @@ describe('placeCorrect (G13)', () => {
     }
   });
 
-  it('uses every position when there is no previous one', () => {
+  it('uses every position when none is blocked', () => {
     const seen = new Set(
       SEEDS.map((seed) => placeCorrect('T', ['a', 'b'], null, createRng(seed)).correctIndex),
     );
     expect([...seen].sort()).toEqual([0, 1, 2]);
+  });
+
+  it('puts a 2-option target at either position unless one is blocked', () => {
+    const free = SEEDS.map((seed) => placeCorrect('T', ['a'], null, createRng(seed)).correctIndex);
+    expect([...new Set(free)].sort()).toEqual([0, 1]);
+    for (const seed of SEEDS) {
+      expect(placeCorrect('T', ['a'], 0, createRng(seed))).toEqual({
+        list: ['a', 'T'],
+        correctIndex: 1,
+      });
+    }
   });
 });
 
@@ -7044,8 +7149,45 @@ describe('chooseE7Distractors (G13)', () => {
     }
   });
 
-  it('skips E7 when no candidate matches the first syllable or grapheme', () => {
+  it('skips E7 when no available word matches, though one of the curriculum does (LOT)', () => {
     expect(chooseE7Distractors('word:lama', view(...READING), createRng(1))).toBeNull();
+  });
+
+  it('takes non-matching pictures when no word of the curriculum matches (EMU)', () => {
+    for (const seed of SEEDS) {
+      const picked = chooseE7Distractors('word:emu', view(...READING), createRng(seed)) ?? [];
+      expect(picked).toHaveLength(2);
+      for (const id of picked) expect(INDEX.words.get(id)?.text.startsWith('E')).toBe(false);
+    }
+  });
+
+  it('never puts two words of a picture conflict in one task (G14)', () => {
+    const conflicts = [
+      ['word:mata', 'word:mamuty'],
+      ['word:motyle', 'word:lama'],
+    ] as const;
+    const index = indexContent({ ...CONTENT, pictureConflicts: conflicts });
+    for (const seed of SEEDS) {
+      const picked = chooseE7Distractors(
+        'word:mata',
+        viewOf(progressOf(...READING), { index }),
+        createRng(seed),
+      );
+      expect(picked?.[0]).toBe('word:motyle');
+      expect(picked).not.toContain('word:mamuty');
+      expect(picked).not.toContain('word:lama');
+    }
+  });
+
+  it('returns options.e7 - 1 distractors', () => {
+    const params: EngineParams = { ...PARAMS, options: { ...PARAMS.options, e7: 4 } };
+    const picked = chooseE7Distractors(
+      'word:mata',
+      viewOf(progressOf(...READING), { params }),
+      createRng(1),
+    );
+    expect(picked).toHaveLength(3);
+    expect(picked?.slice(0, 2)).toEqual(['word:mamuty', 'word:motyle']);
   });
 
   it('skips E7 when only same-stem candidates are left', () => {
@@ -7207,19 +7349,18 @@ export function chooseDistractors(
 }
 
 /**
- * G13: the target at a random position other than the previous task's correct position, the
- * other options shuffled around it.
+ * G13: the target at a random position other than `blockedIndex` (the position of the last
+ * session.maxSamePositionInRow correct answers, see blockedCorrectIndex), the other options
+ * shuffled around it.
  */
 export function placeCorrect<T>(
   target: T,
   others: readonly T[],
-  previousCorrectIndex: number | null,
+  blockedIndex: number | null,
   rng: Rng,
 ): { list: T[]; correctIndex: number } {
   const size = others.length + 1;
-  const positions = Array.from({ length: size }, (_, i) => i).filter(
-    (i) => i !== previousCorrectIndex,
-  );
+  const positions = Array.from({ length: size }, (_, i) => i).filter((i) => i !== blockedIndex);
   const correctIndex = positions[rng.int(positions.length)] ?? 0;
   const list = shuffle(others, rng);
   list.splice(correctIndex, 0, target);
@@ -7257,51 +7398,61 @@ export function chooseExtraTile(
   return list[rng.int(list.length)]?.id ?? null;
 }
 
+/** G14: two words whose pictures could both answer either of them (content pictureConflicts). */
+function pictureConflict(view: PlanningView, a: WordId, b: WordId): boolean {
+  return view.index.content.pictureConflicts.some(
+    ([x, y]) => (x === a && y === b) || (x === b && y === a),
+  );
+}
+
 /**
- * G13: two E7 picture distractors, or null when the word must skip E7 today. Candidates:
- * available e7Eligible words with another picture and another stem, not excluded, at most one of
- * all three introduced today (§4). Ranked by same first part (+2) and same first grapheme (+1);
- * at least words.e7MinMatchingDistractors of the two must match.
+ * G13: the E7 picture distractors (options.e7 - 1 of them), or null when the word must skip E7
+ * today. Candidates: available e7Eligible words with another picture and another stem than the
+ * target and each other, no picture conflict (G14), not excluded, at most one of all options
+ * introduced today (§4). Ranked by same first part (+2) and same first grapheme (+1). At least
+ * words.e7MinMatchingDistractors of them must match, but only when another e7Eligible word of the
+ * curriculum matches the target; a target that no word matches (DOM, JAJO, HIPOPOTAM, ...) takes
+ * the best non-matching ones (G13: "gdzie to możliwe").
  */
 export function chooseE7Distractors(
   word: WordId,
   view: PlanningView,
   rng: Rng,
   exclude: ReadonlySet<ItemId> = NO_ITEMS,
-): [WordId, WordId] | null {
+): WordId[] | null {
   const target = view.index.words.get(word);
   if (target?.e7Eligible !== true) return null;
+  const count = view.params.options.e7 - 1;
   const targetNew = view.newToday.has(word) || view.progress[word] === undefined;
+  const apart = (a: WordDef, b: WordDef): boolean =>
+    a.id !== b.id && a.image !== b.image && a.stem !== b.stem && !pictureConflict(view, a.id, b.id);
+  const matchScore = (w: WordDef): number =>
+    (w.parts[0] === target.parts[0] ? 2 : 0) + (w.graphemes[0] === target.graphemes[0] ? 1 : 0);
   const candidates = availableWords(view.index, view.progress, view.today, view.params)
     .map((id) => view.index.words.get(id))
     .filter(
       (w): w is WordDef =>
-        w !== undefined &&
-        w.e7Eligible &&
-        w.id !== word &&
-        w.image !== target.image &&
-        w.stem !== target.stem &&
-        !exclude.has(w.id),
+        w !== undefined && w.e7Eligible && !exclude.has(w.id) && apart(target, w),
     );
-  const matchScore = (w: WordDef): number =>
-    (w.parts[0] === target.parts[0] ? 2 : 0) + (w.graphemes[0] === target.graphemes[0] ? 1 : 0);
   const ranked = shuffle(candidates, rng).sort((a, b) => matchScore(b) - matchScore(a));
   const picked: WordDef[] = [];
   let newUsed = targetNew;
   for (const w of ranked) {
-    if (picked.length === 2) break;
-    if (picked.some((p) => p.image === w.image || p.stem === w.stem)) continue;
+    if (picked.length === count) break;
+    if (picked.some((p) => !apart(p, w))) continue;
     if (view.newToday.has(w.id)) {
       if (newUsed) continue;
       newUsed = true;
     }
     picked.push(w);
   }
-  const [a, b] = picked;
-  if (a === undefined || b === undefined) return null;
-  const matching = picked.filter((w) => matchScore(w) > 0).length;
-  if (matching < view.params.words.e7MinMatchingDistractors) return null;
-  return [a.id, b.id];
+  if (picked.length < count) return null;
+  const canMatch = view.index.content.words.some(
+    (w) => w.role === 'reading' && w.e7Eligible && apart(target, w) && matchScore(w) > 0,
+  );
+  const required = canMatch ? view.params.words.e7MinMatchingDistractors : 0;
+  if (picked.filter((w) => matchScore(w) > 0).length < required) return null;
+  return picked.map((w) => w.id);
 }
 ```
 
@@ -7309,7 +7460,7 @@ export function chooseE7Distractors(
 
 Run: `npx vitest run tests/engine/distractors.test.ts`
 
-Expected: PASS, with `Test Files  1 passed (1)` and `Tests  30 passed (30)`.
+Expected: PASS, with `Test Files  1 passed (1)` and `Tests  34 passed (34)`.
 
 - [ ] **Step 5: Run the full gate**
 
@@ -7334,6 +7485,10 @@ git commit -m "feat(engine): add distractor selection"
 One task from a build request, or `null` when it cannot be played as specified: wrong target
 kind, no valid distractor, no cue word with audio, a review E4 without a question, an E6 word with
 one part, no E7 distractors, or any required audio missing (G9: such a task is never planned).
+Every choice task, the E4 question included, takes its option count from the request (2 for
+warm-up, easy and ending tasks) or else from the item: new 2, learning 3, high 4. `placeCorrect`
+never puts the correct answer at `BuildRequest.blockedCorrectIndex` (G13, decision 33). The test
+also builds a task for every MVP reading word and E7 for every `e7Eligible` one (G4).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -7342,7 +7497,9 @@ Create `tests/engine/taskBuilder.test.ts`:
 ```ts
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { curriculum } from '../../src/content/curriculum';
 import { indexContent } from '../../src/content/index';
+import { exercisesFor } from '../../src/engine/eligibility';
 import { createRng } from '../../src/engine/rng';
 import { buildTask } from '../../src/engine/taskBuilder';
 import type {
@@ -7362,6 +7519,7 @@ import {
   audioWithout,
   deepFreeze,
   item,
+  masteredItem,
   progressOf,
   viewOf,
 } from './fixtures';
@@ -7382,7 +7540,7 @@ function req(
     introduces: null,
     step: null,
     optionCount: null,
-    previousCorrectIndex: null,
+    blockedCorrectIndex: null,
     exclude: new Set(),
     ...overrides,
   };
@@ -7556,17 +7714,17 @@ describe('buildTask: E2, E3, E5', () => {
     expect(build(req('letter:a', 'E2_FIND_LETTER'), view)).toBeNull();
   });
 
-  it('never puts the correct answer where the previous task had it (G13)', () => {
+  it('never puts the correct answer at the blocked position (G13)', () => {
     const view = learnedView();
     for (let seed = 1; seed <= 200; seed++) {
-      for (const previous of [0, 1, 2]) {
+      for (const blocked of [0, 1, 2]) {
         const task = build(
-          req('letter:m', 'E2_FIND_LETTER', { previousCorrectIndex: previous }),
+          req('letter:m', 'E2_FIND_LETTER', { blockedCorrectIndex: blocked }),
           view,
           seed,
         );
         if (task === null || !('correctIndex' in task)) throw new Error('no task');
-        expect(task.correctIndex).not.toBe(previous);
+        expect(task.correctIndex).not.toBe(blocked);
       }
     }
   });
@@ -7583,6 +7741,21 @@ describe('buildTask: E4', () => {
     expect(task.question?.options).toHaveLength(3);
     expect(task.graded).toBe(true);
     expect(task.requiredAudio).toContainEqual({ key: 'syl:ma', recordedOnly: true }); // M4
+  });
+
+  it('counts the E4 question options like every choice task (high 4, the override)', () => {
+    const high = learnedView({
+      progress: progressOf(...LEARNED.map((id) => item(id, { box: id === 'syl:ma' ? 4 : 2 }))),
+    });
+    const highTask = build(req('syl:ma', 'E4_BLEND'), high);
+    if (highTask?.exercise !== 'E4_BLEND') throw new Error('no E4');
+    expect(highTask.question?.options).toHaveLength(4);
+    const easy = build(
+      req('syl:ma', 'E4_BLEND', { source: 'ending', optionCount: 2 }),
+      learnedView(),
+    );
+    if (easy?.exercise !== 'E4_BLEND') throw new Error('no E4');
+    expect(easy.question?.options).toHaveLength(2);
   });
 
   it('slides a stop with the syllable only (G10)', () => {
@@ -7687,6 +7860,28 @@ describe('buildTask: E7', () => {
   it('is not built when no G13 distractors exist', () => {
     const view = viewOf(progressOf(...VOWEL_IDS.map((id) => item(id)), item('syl:mu')));
     expect(build(req('word:emu', 'E7_READ_MATCH'), view)).toBeNull();
+  });
+});
+
+describe('buildTask: the MVP curriculum', () => {
+  it('builds a task for every reading word, E7 for every e7Eligible one (DOM has only E7)', () => {
+    const index = indexContent(curriculum);
+    const ids: ItemId[] = [
+      ...curriculum.letters.map((l) => l.id),
+      ...curriculum.syllables.map((s) => s.id),
+      ...curriculum.words.filter((w) => w.role === 'reading').map((w) => w.id),
+    ];
+    const view = viewOf(progressOf(...ids.map((id) => masteredItem(id))), { index });
+    const violations = curriculum.words
+      .filter((w) => w.role === 'reading')
+      .flatMap((w) => {
+        const built = exercisesFor(w.id, view, 'review').filter(
+          (exercise) => build(req(w.id, exercise), view) !== null,
+        );
+        if (built.length === 0) return [`${w.text}: no exercise`];
+        return w.e7Eligible && !built.includes('E7_READ_MATCH') ? [`${w.text}: no E7`] : [];
+      });
+    expect(violations).toEqual([]);
   });
 });
 
@@ -7873,12 +8068,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       if (!kindOk) return null;
       const ids = choose(req.isNew || easy, optionCount(req, view), !req.isNew && !easy);
       if (ids === null) return null;
-      const { list, correctIndex } = placeCorrect(
-        item,
-        ids.slice(1),
-        req.previousCorrectIndex,
-        rng,
-      );
+      const { list, correctIndex } = placeCorrect(item, ids.slice(1), req.blockedCorrectIndex, rng);
       const options = list.map((id) => textOption(view, id));
       task = {
         ...base,
@@ -7896,12 +8086,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       if (cue === undefined) return null;
       const ids = choose(req.isNew, optionCount(req, view), !req.isNew);
       if (ids === null) return null;
-      const { list, correctIndex } = placeCorrect(
-        item,
-        ids.slice(1),
-        req.previousCorrectIndex,
-        rng,
-      );
+      const { list, correctIndex } = placeCorrect(item, ids.slice(1), req.blockedCorrectIndex, rng);
       const options = list.map((id) => textOption(view, id));
       task = {
         ...base,
@@ -7922,11 +8107,10 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
         textOption(view, syllable.blend[0]),
         textOption(view, syllable.blend[1]),
       ];
-      const count = req.isNew ? params.options.newItem : params.options.learning;
-      const ids = choose(req.isNew, count, false);
+      const ids = choose(req.isNew, optionCount(req, view), false);
       let question: E4Question | null = null;
       if (ids !== null) {
-        const placed = placeCorrect(item, ids.slice(1), req.previousCorrectIndex, rng);
+        const placed = placeCorrect(item, ids.slice(1), req.blockedCorrectIndex, rng);
         question = {
           prompt: findPrompt(syllable.id),
           options: placed.list.map((id) => textOption(view, id)),
@@ -7983,7 +8167,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       const { list, correctIndex } = placeCorrect(
         word.id,
         distractors,
-        req.previousCorrectIndex,
+        req.blockedCorrectIndex,
         rng,
       );
       task = {
@@ -8013,12 +8197,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       const count = req.optionCount ?? (box >= params.e0.threeOptionsFromBox ? 3 : 2);
       const ids = choose(false, count, false);
       if (ids === null) return null;
-      const { list, correctIndex } = placeCorrect(
-        item,
-        ids.slice(1),
-        req.previousCorrectIndex,
-        rng,
-      );
+      const { list, correctIndex } = placeCorrect(item, ids.slice(1), req.blockedCorrectIndex, rng);
       task = {
         ...base,
         exercise: 'E0_FIRST_SOUND_PIC',
@@ -8047,7 +8226,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
 
 Run: `npx vitest run tests/engine/taskBuilder.test.ts`
 
-Expected: PASS, with `Test Files  1 passed (1)` and `Tests  35 passed (35)`.
+Expected: PASS, with `Test Files  1 passed (1)` and `Tests  37 passed (37)`.
 
 - [ ] **Step 5: Run the full gate**
 
@@ -8362,8 +8541,11 @@ git commit -m "feat(engine): add session start, resume check and today's session
 `answerTask` introduces the item of an intro, grades with the G5 day ledger, emits events and
 applies the in-session error rule of G15: `secondTry` +1, `wrong` +2; at 2 the item leaves the
 session and the next task is easy; a box-0 item answered non-correct comes back later the same
-session; a correct answer takes it out of the requeue. `sessionRecordOf` builds the session
-record (§11.6) that the app upserts after every answer and at the end.
+session; a correct answer takes it out of the requeue. `AttemptLog` holds one entry per attempt
+(decision 17): `answerTask` throws when two attempts of a result share an `attemptNo`, because
+`['sessionId', 'taskIndex', 'attemptNo']` is the key of the attempts store (Task 27).
+`sessionRecordOf` builds the session record (§11.6) that the app upserts after every answer and
+at the end.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -8456,6 +8638,11 @@ describe('answerTask: validation', () => {
     expect(() => answer(sessionState({ tasks: [pending(e2Task())] }), 'ungraded')).toThrow(
       /does not fit/,
     );
+  });
+
+  it('throws when two attempts share an attemptNo (one entry per attempt)', () => {
+    const state = sessionState({ tasks: [pending(e2Task())] });
+    expect(() => answer(state, 'correct', [attempt(), attempt()])).toThrow(/one entry per attempt/);
   });
 });
 
@@ -8673,7 +8860,8 @@ const ERRORS: Readonly<Record<TaskGrade, number>> = {
  * item leaves the session and the next task is easy; a box-0 item answered non-correct comes
  * back later in the session (requeue); a correct answer takes it out of the requeue.
  * Throws when the result is not for the pending task or does not fit it (a grade for an
- * ungraded task, or "ungraded" for a graded one).
+ * ungraded task, "ungraded" for a graded one, or two attempts with one attemptNo: the attempts
+ * store keeps one entry per attempt).
  */
 export function answerTask(
   ctx: EngineContext,
@@ -8687,6 +8875,10 @@ export function answerTask(
   const task = pending.task;
   if (task.graded === (result.answer === 'ungraded')) {
     throw new Error(`answerTask: answer "${result.answer}" does not fit task ${task.id}`);
+  }
+  const attemptNos = new Set(result.attempts.map((a) => a.attemptNo));
+  if (attemptNos.size !== result.attempts.length) {
+    throw new Error(`answerTask: task ${task.id} logs one entry per attempt (attemptNo)`);
   }
   const progress: Partial<Record<ItemId, ItemProgress>> = { ...state.progress };
   const changed = new Map<ItemId, ItemProgress>();
@@ -8803,7 +8995,7 @@ export function sessionRecordOf(state: SessionState, endedAt: EpochMs | null): S
 
 Run: `npx vitest run tests/engine/sessionAnswer.test.ts`
 
-Expected: PASS, with `Test Files  1 passed (1)` and `Tests  15 passed (15)`.
+Expected: PASS, with `Test Files  1 passed (1)` and `Tests  16 passed (16)`.
 
 - [ ] **Step 5: Run the full gate**
 
@@ -8988,10 +9180,13 @@ git commit -m "feat(engine): plan the new-material block"
 - Test: `tests/engine/planner.test.ts`
 
 The planner core used by every task: the planning view (items new today, confusions, E0
-status), the G15 spacing and appearance limits, the previous correct position (G13), exercise
-choice with the soft G27 type cap and the soft "no 4th same exercise in a row" rule, the warm-up
-(SPEC §5.1: mastered items first, the most overdue first; else the highest box) and easy / ending
-tasks (letters and syllables without errors in this session, 2 options).
+status), the G15 spacing and appearance limits, the blocked correct position (G13: the position
+of the last 2 tasks when both had the answer there, decision 33), exercise choice with the soft
+G27 type cap and the soft "no 4th same exercise in a row" rule, the warm-up (SPEC §5.1: mastered
+items first, the most overdue first; else the highest box) and easy / ending tasks (letters and
+syllables without errors in this session, 2 options). `planEnding` tries an easy task within the
+G15 limits first; when none qualifies it allows one appearance over the cap, and then also 1 task
+between instead of 2 (decision 37).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -9001,12 +9196,13 @@ Create `tests/engine/planner.test.ts`:
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
+  blockedCorrectIndex,
   canAppear,
   makePlanner,
   planEasy,
+  planEnding,
   planWarmup,
   planningView,
-  previousCorrectIndex,
   tryCandidates,
 } from '../../src/engine/planner';
 import type { Planner } from '../../src/engine/planner';
@@ -9029,6 +9225,8 @@ import {
   attempt,
   ctxOf,
   deepFreeze,
+  e2Task,
+  entry,
   item,
   masteredItem,
   progressOf,
@@ -9057,7 +9255,7 @@ function past(target: ItemId, exercise: ExerciseId, index: number): SessionTaskE
       introduces: null,
       step: null,
       optionCount: null,
-      previousCorrectIndex: null,
+      blockedCorrectIndex: null,
       exclude: new Set(),
     },
     viewOf(progressOf(...LEARNED)),
@@ -9136,17 +9334,34 @@ describe('canAppear (G15)', () => {
   });
 });
 
-describe('previousCorrectIndex (G13)', () => {
-  it('reads the last choice task or E4 question, else null', () => {
-    expect(previousCorrectIndex(sessionState())).toBeNull();
-    const choice = past('letter:a', 'E2_FIND_LETTER', 0);
-    const choiceIndex = 'correctIndex' in choice.task ? choice.task.correctIndex : -1;
-    expect(previousCorrectIndex(sessionState({ tasks: [choice] }))).toBe(choiceIndex);
-    const blend = past('syl:ma', 'E4_BLEND', 0);
+describe('blockedCorrectIndex (G13, decision 33)', () => {
+  const choiceAt = (index: number, correctIndex: number): SessionTaskEntry =>
+    entry(e2Task({ id: `s1#${String(index)}`, index, correctIndex }), 'correct');
+
+  it('blocks a position only after maxSamePositionInRow tasks in a row had it', () => {
+    expect(blockedCorrectIndex(sessionState(), PARAMS)).toBeNull();
+    const once = sessionState({ tasks: [choiceAt(0, 1)] });
+    expect(blockedCorrectIndex(once, PARAMS)).toBeNull();
+    const twice = sessionState({ tasks: [choiceAt(0, 1), choiceAt(1, 1)] });
+    expect(blockedCorrectIndex(twice, PARAMS)).toBe(1);
+    const mixed = sessionState({ tasks: [choiceAt(0, 0), choiceAt(1, 1)] });
+    expect(blockedCorrectIndex(mixed, PARAMS)).toBeNull();
+    const literal: EngineParams = {
+      ...PARAMS,
+      session: { ...PARAMS.session, maxSamePositionInRow: 1 },
+    };
+    expect(blockedCorrectIndex(once, literal)).toBe(1);
+  });
+
+  it('reads an E4 question; a task without a question ends the run', () => {
+    const blend = past('syl:ma', 'E4_BLEND', 1);
     const question = blend.task.exercise === 'E4_BLEND' ? blend.task.question : null;
-    expect(previousCorrectIndex(sessionState({ tasks: [blend] }))).toBe(question?.correctIndex);
-    const build = past('word:mama', 'E6_BUILD_WORD', 0);
-    expect(previousCorrectIndex(sessionState({ tasks: [build] }))).toBeNull();
+    if (question === null) throw new Error('no E4 question');
+    const blends = sessionState({ tasks: [choiceAt(0, question.correctIndex), blend] });
+    expect(blockedCorrectIndex(blends, PARAMS)).toBe(question.correctIndex);
+    const build = past('word:mama', 'E6_BUILD_WORD', 2);
+    const broken = sessionState({ tasks: [choiceAt(0, 1), choiceAt(1, 1), build] });
+    expect(blockedCorrectIndex(broken, PARAMS)).toBeNull();
   });
 });
 
@@ -9277,6 +9492,26 @@ describe('planEasy', () => {
       exercise: 'E2_FIND_LETTER',
     });
   });
+
+  it('lets the ending task go one appearance over the cap when nothing else qualifies', () => {
+    const order: ItemId[] = ['letter:o', 'letter:a', 'letter:u'];
+    const tasks = targets(...order, ...order, ...order);
+    expect(planEasy(planner({ progress, tasks }), 'ending')).toBeNull();
+    expect(planEnding(planner({ progress, tasks }))).toMatchObject({
+      target: 'letter:o',
+      source: 'ending',
+    });
+  });
+
+  it('lets the ending task follow its item after 1 other task when nothing else qualifies', () => {
+    const tasks = targets('letter:u', 'letter:o', 'letter:a');
+    const errors = { 'letter:u': 1 };
+    expect(planEasy(planner({ progress, tasks, errors }), 'ending')).toBeNull();
+    expect(planEnding(planner({ progress, tasks, errors }))).toMatchObject({
+      target: 'letter:o',
+      source: 'ending',
+    });
+  });
 });
 
 describe('task flags (G5)', () => {
@@ -9313,6 +9548,7 @@ import { confusions, e0Status } from './stats';
 import { buildTask } from './taskBuilder';
 import type {
   EngineContext,
+  EngineParams,
   ExerciseId,
   ItemId,
   ItemProgress,
@@ -9388,25 +9624,42 @@ export function appearances(state: SessionState, id: ItemId): number {
 
 /**
  * G15: an item can be the next target when it has not left the session, is below its appearance
- * cap (maxAppearancesNew for items new today) and has had at least minGap other tasks since its
- * last appearance (so never the same target twice in a row).
+ * cap (maxAppearancesNew for items new today) and has had at least `session.minGap` other tasks
+ * since its last appearance (so never the same target twice in a row). Only the ending task
+ * relaxes this (decision 37): `extraAppearances` more appearances and `minGap` 1.
  */
-export function canAppear(pl: Planner, id: ItemId): boolean {
+export function canAppear(
+  pl: Planner,
+  id: ItemId,
+  extraAppearances = 0,
+  minGap = pl.ctx.params.session.minGap,
+): boolean {
   const s = pl.ctx.params.session;
   if (pl.state.removed.includes(id)) return false;
-  const max = pl.view.newToday.has(id) ? s.maxAppearancesNew : s.maxAppearances;
-  if (appearances(pl.state, id) >= max) return false;
+  const cap = pl.view.newToday.has(id) ? s.maxAppearancesNew : s.maxAppearances;
+  if (appearances(pl.state, id) >= cap + extraAppearances) return false;
   const last = pl.state.tasks.findLastIndex(({ task }) => task.target === id);
-  return last < 0 || pl.i - last - 1 >= s.minGap;
+  return last < 0 || pl.i - last - 1 >= minGap;
 }
 
-/** Correct position of the previous choice task (G13: never the same position twice). */
-export function previousCorrectIndex(state: SessionState): number | null {
-  const task = state.tasks.at(-1)?.task;
-  if (task === undefined) return null;
+/** Correct position of a choice task or E4 question; null for E1, E6 and a demo-only E4. */
+function correctIndexOf(task: Task): number | null {
   if ('correctIndex' in task) return task.correctIndex;
   if (task.exercise === 'E4_BLEND' && task.question !== null) return task.question.correctIndex;
   return null;
+}
+
+/**
+ * G13 (decision 33): the position the next correct answer must not take: the one the last
+ * session.maxSamePositionInRow tasks all had, else null. A task without a question ends the run.
+ * With 1 this is G13 word for word; with 2 a 2-option task is not forced to alternate.
+ */
+export function blockedCorrectIndex(state: SessionState, params: EngineParams): number | null {
+  const n = params.session.maxSamePositionInRow;
+  const run = state.tasks.slice(-n).map(({ task }) => correctIndexOf(task));
+  const first = run[0];
+  if (run.length < n || first === undefined || first === null) return null;
+  return run.every((position) => position === first) ? first : null;
 }
 
 /** The exercise of the last task and how many tasks in a row used it. */
@@ -9443,7 +9696,7 @@ function buildCandidate(pl: Planner, candidate: Candidate, exercise: ExerciseId)
       introduces: introduces ? id : null,
       step: candidate.step ?? null,
       optionCount: candidate.optionCount ?? null,
-      previousCorrectIndex: previousCorrectIndex(pl.state),
+      blockedCorrectIndex: blockedCorrectIndex(pl.state, pl.ctx.params),
       exclude: new Set(pl.state.removed),
     },
     pl.view,
@@ -9505,10 +9758,20 @@ const isMastered = (pl: Planner, p: ItemProgress): boolean =>
  * with no error in this session, mastered first, then the highest box, then the fewest
  * appearances; 2 options with no new-today option (E2 / E5).
  */
-export function planEasy(pl: Planner, source: 'easy' | 'ending'): Task | null {
+export function planEasy(
+  pl: Planner,
+  source: 'easy' | 'ending',
+  extraAppearances = 0,
+  minGap = pl.ctx.params.session.minGap,
+): Task | null {
   const appeared = (p: ItemProgress) => appearances(pl.state, p.id);
   const items = settledItems(pl)
-    .filter((p) => p.kind !== 'word' && (pl.state.errors[p.id] ?? 0) === 0 && canAppear(pl, p.id))
+    .filter(
+      (p) =>
+        p.kind !== 'word' &&
+        (pl.state.errors[p.id] ?? 0) === 0 &&
+        canAppear(pl, p.id, extraAppearances, minGap),
+    )
     .sort(
       (a, b) =>
         Number(isMastered(pl, b)) - Number(isMastered(pl, a)) ||
@@ -9519,6 +9782,17 @@ export function planEasy(pl: Planner, source: 'easy' | 'ending'): Task | null {
     pl,
     items.map((p) => ({ item: p.id, source, optionCount: pl.ctx.params.options.easy })),
   );
+}
+
+/**
+ * The ending task (SPEC §5.1 pt 5: the session always ends with an easy task; decision 37):
+ * planEasy first. When no easy item qualifies, this last task may be one appearance over the G15
+ * cap, and then also follow its item's last appearance after 1 other task instead of
+ * `session.minGap`. Every other rule stays: no item that left the session, none with an error in
+ * this session, never the previous task's target, 2 options and no new-today option.
+ */
+export function planEnding(pl: Planner): Task | null {
+  return planEasy(pl, 'ending') ?? planEasy(pl, 'ending', 1) ?? planEasy(pl, 'ending', 1, 1);
 }
 
 /**
@@ -9548,7 +9822,7 @@ export function planWarmup(pl: Planner): Task | null {
 
 Run: `npx vitest run tests/engine/planner.test.ts`
 
-Expected: PASS, with `Test Files  1 passed (1)` and `Tests  19 passed (19)`.
+Expected: PASS, with `Test Files  1 passed (1)` and `Tests  22 passed (22)`.
 
 - [ ] **Step 5: Run the full gate**
 
@@ -9573,6 +9847,8 @@ git commit -m "feat(engine): add the planner core"
 The candidate lists of the main planning step in their order (requeue, E0, due reviews with the
 G15 2:1 learning/high mix, consolidation of failing gate items, first words, confusions, fill) and
 the block task, which consumes the block queue and runs at most 2 block tasks in a row.
+`firstWordCandidates` returns nothing in an extra session or after a checkpoint that found a weak
+day or the brake (G6, decision 27).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -9920,11 +10196,19 @@ export function e0Candidates(pl: Planner): Candidate[] {
   }));
 }
 
-/** First words (G7): available words never seen, up to maxFirstWords; none in extra sessions. */
+/**
+ * First words (G7): available words never seen, up to maxFirstWords. None in extra sessions, and
+ * none after a checkpoint that found a weak day or the brake (G6: no new material that day,
+ * decision 27).
+ */
 export function firstWordCandidates(pl: Planner): Candidate[] {
   const { index, params } = pl.ctx;
   const state = pl.state;
   if (state.kind === 'extra') return [];
+  const checkpoint = state.checkpoint;
+  if (checkpoint?.weakDay === true || (checkpoint?.box0Items ?? 0) > params.brake.maxBox0Items) {
+    return [];
+  }
   const used = state.tasks.filter(({ task }) => task.source === 'firstWord').length;
   if (used >= params.session.maxFirstWords[state.length]) return [];
   return availableWords(index, state.progress, state.date, params)
@@ -10024,12 +10308,14 @@ git commit -m "feat(engine): add candidate lists and block tasks"
 
 `nextTask` (§11.3): the end and a pending task are returned again (resume is idempotent and does
 not advance the RNG); the session ends at its length, after the ending task or at the time limit
-(G25); the ending task comes in the last slot or 45 s before the limit; after an item leaves the
-session the next task is easy; then the warm-up, the checkpoint after at most 2 more tasks (with
-late-start re-checks), the block and the candidate lists; nothing playable at task 0 ends with
-`needsParent` (G9). `session.ts` also re-exports the rest of the public session API, so the app
-imports everything from `src/engine/session`. `tests/engine/drive.ts` plays whole sessions for the
-tests.
+(G25); the ending task comes in the last slot or 45 s before the limit, and also when nothing else
+can be planned (SPEC §5.1 pt 5, decision 37: `planEnding`), so `noMaterial` means that not even an
+easy ending task could be built; after an item leaves the session the next task is easy; then the
+warm-up, the checkpoint after at most 2 more tasks (with late-start re-checks), the block and the
+candidate lists; first words only after a checkpoint that found no weak day and no brake
+(decision 27); nothing playable at task 0 ends with `needsParent` (G9). `session.ts` also
+re-exports the rest of the public session API, so the app imports everything from
+`src/engine/session`. `tests/engine/drive.ts` plays whole sessions for the tests.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -10141,6 +10427,7 @@ import {
   M_FAMILY,
   PARAMS,
   TODAY,
+  TOMORROW,
   VOWEL_IDS,
   ctxOf,
   deepFreeze,
@@ -10151,6 +10438,7 @@ import {
   progressOf,
   recentOf,
   recordedOnlyPhonemes,
+  sessionRecord,
 } from './fixtures';
 
 const ctx = ctxOf();
@@ -10380,14 +10668,60 @@ describe('nextTask: limits (G15)', () => {
       expect(played.tasks.length).toBeLessThanOrEqual(PARAMS.session.length.normal);
       const last = new Map<ItemId, number>();
       const count = new Map<ItemId, number>();
+      // the ending task may follow its item after 1 other task and be one appearance over the
+      // cap (decision 37)
       for (const task of played.tasks) {
         const before = last.get(task.target);
-        if (before !== undefined) expect(task.index - before - 1).toBeGreaterThanOrEqual(2);
+        const gap = task.source === 'ending' ? 1 : 2;
+        if (before !== undefined) expect(task.index - before - 1).toBeGreaterThanOrEqual(gap);
         last.set(task.target, task.index);
         count.set(task.target, (count.get(task.target) ?? 0) + 1);
       }
-      for (const n of count.values()) expect(n).toBeLessThanOrEqual(3);
+      const ending = played.tasks.find((t) => t.source === 'ending')?.target;
+      for (const [id, n] of count) expect(n).toBeLessThanOrEqual(id === ending ? 4 : 3);
     }
+  });
+
+  it('ends with an easy task when the material runs out (SPEC §5.1)', () => {
+    const vowels = ['letter:a', 'letter:o', 'letter:u', 'letter:i'] as const;
+    const progress = progressOf(...vowels.map((id) => masteredItem(id, { dueDate: TODAY })));
+    const played = playSession(
+      ctx,
+      start(progress, { kind: 'extra', sessions: [sessionRecord()] }),
+    );
+    expect(played.tasks.length).toBeLessThan(PARAMS.session.length.normal);
+    const ending = played.tasks.at(-1);
+    expect(ending?.source).toBe('ending');
+    expect(ending === undefined ? [] : options(ending)).toHaveLength(2);
+    expect(played.end).toBe('complete');
+  });
+});
+
+describe('nextTask: first words (G7) and the checkpoint (G6)', () => {
+  const firstWords = (played: { tasks: Task[] }) =>
+    played.tasks.filter((t) => t.source === 'firstWord').map((t) => t.target);
+
+  it('introduces first words after a good start', () => {
+    expect(firstWords(playSession(ctx, start(progressOf(...LEARNED))))).not.toEqual([]);
+  });
+
+  it('introduces no first word after a weak start (G6)', () => {
+    const due = LEARNED.map((p) => ({ ...p, dueDate: TODAY }));
+    const played = playSession(
+      ctx,
+      start(progressOf(...due)),
+      grading((task) => (task.index < 5 ? 'secondTry' : 'correct')),
+    );
+    expect(played.state.checkpoint?.decision).toEqual({ kind: 'none', reason: 'weakDay' });
+    expect(firstWords(played)).toEqual([]);
+  });
+
+  it('introduces no first word while the brake holds (G6)', () => {
+    const shaky = L_FAMILY.map((id) => passingItem(id, { box: 0, dueDate: TOMORROW }));
+    const progress = progressOf(...LEARNED, ...shaky);
+    const played = playSession(ctx, start(progress));
+    expect(played.state.checkpoint?.decision).toEqual({ kind: 'none', reason: 'brake' });
+    expect(firstWords(played)).toEqual([]);
   });
 });
 
@@ -10501,7 +10835,7 @@ import {
   firstWordCandidates,
   requeueCandidates,
 } from './candidates';
-import { makePlanner, planEasy, planWarmup, tryCandidates } from './planner';
+import { makePlanner, planEasy, planEnding, planWarmup, tryCandidates } from './planner';
 import type { Planner } from './planner';
 import { decideNewMaterial } from './program';
 import { createRng } from './rng';
@@ -10601,7 +10935,9 @@ function planMain(pl: Planner): Task | null {
 /**
  * The next task, or the end of the session (§11.3). Idempotent: an ended session returns its end
  * again and a pending task (no result yet) is returned again without advancing the RNG. The
- * returned state must be persisted (it holds the pending task and the RNG state).
+ * returned state must be persisted (it holds the pending task and the RNG state). When nothing
+ * else can be planned, the ending task comes next (SPEC §5.1 pt 5); `noMaterial` means that not
+ * even the ending task could be built.
  */
 export function nextTask(
   ctx: EngineContext,
@@ -10625,7 +10961,7 @@ export function nextTask(
   const pl = makePlanner(ctx, state, createRng(state.rngState));
   let task: Task | null = null;
   if (i === length - 1 || clock.activeMs >= limit - session.endingLeadMs) {
-    task = planEasy(pl, 'ending');
+    task = planEnding(pl);
     if (task === null) return end(pl.state, i === 0 ? 'needsParent' : 'complete');
   } else {
     if (pl.state.forceEasy) task = planEasy(pl, 'easy');
@@ -10636,6 +10972,8 @@ export function nextTask(
       if (task === null) pl.state = { ...pl.state, warmupTarget: warmups };
     }
     task ??= planMain(pl);
+    // the material ran out: the session still ends with an easy task when one can be built
+    if (task === null && i > 0) task = planEnding(pl);
   }
   if (task === null) return end(pl.state, i === 0 ? 'needsParent' : 'noMaterial');
   return {
@@ -10655,7 +10993,7 @@ export function nextTask(
 
 Run: `npx vitest run tests/engine/session.test.ts`
 
-Expected: PASS, with `Test Files  1 passed (1)` and `Tests  23 passed (23)`.
+Expected: PASS, with `Test Files  1 passed (1)` and `Tests  27 passed (27)`.
 
 - [ ] **Step 5: Run the full gate**
 
@@ -10671,7 +11009,7 @@ git commit -m "feat(engine): add the session state machine"
 ```
 
 
-### Task 25: Task invariants and the session property test (13.4, §4, G13, G15)
+### Task 25: Task invariants and the session property test (13.4, §4, §5.1, G13, G15, G16)
 
 **Files:**
 - Create: `tests/engine/invariants.ts`
@@ -10680,10 +11018,15 @@ git commit -m "feat(engine): add the session state machine"
 
 `tests/engine/invariants.ts` checks one planned task independently of the planner: every
 displayed text decodable with the introduced letters (13.4, with Part A's `decodingViolations`,
-G1/G2), appearances and spacing (G15), at most one new option (§4), no duplicate options, the
-correct option present, no repeated correct position (G13), easy tasks easy (SPEC §5.1), distinct
-E7 pictures and stems, and an E6 solution that rebuilds the word. The property test plays 200
-random progress states x 5 seeds x both lengths to the end and expects no violation.
+G1/G2), appearances and spacing (G15; the ending task may be one appearance over the cap with 1
+task between, decision 37), at most one new option (§4), no duplicate options, the correct option
+present, one correct position in at most `session.maxSamePositionInRow` tasks in a row (G13,
+decision 33), no task after the ending task and easy tasks easy (SPEC §5.1), no new material in an
+extra session (G16, D5: no new item, no first word, no unseen phoneme), distinct E7 pictures and
+stems, and an E6 solution that rebuilds the word. The property test plays 200 random progress
+states x 5 seeds x both lengths to the end, about a fifth of them as extra sessions, and expects no
+violation. At the end of each session it also asks `planEnding` whether an ending task could have
+been built; a session that ends without one when it could is a violation (SPEC §5.1 pt 5).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -10704,6 +11047,7 @@ function context(overrides: Partial<InvariantContext> = {}): InvariantContext {
     knownGlyphs: new Set(['A', 'O', 'U']),
     previous: [],
     newToday: new Set<ItemId>(),
+    kind: 'regular',
     ...overrides,
   };
 }
@@ -10730,21 +11074,35 @@ describe('taskInvariantViolations', () => {
       'appearances s1#7 E2_FIND_LETTER letter:a: 4 > 3',
       'spacing s1#7 E2_FIND_LETTER letter:a',
     ]);
+    // the ending task may be one appearance over the cap, with 1 task between (decision 37)
+    expect(taskInvariantViolations(at(8, { source: 'ending' }), context({ previous }))).toEqual([]);
+    expect(taskInvariantViolations(at(7, { source: 'ending' }), context({ previous }))).toEqual([
+      'spacing s1#7 E2_FIND_LETTER letter:a',
+    ]);
   });
 
-  it('reports two new options, a repeated correct position and a hard easy task', () => {
-    const task = at(1, { source: 'warmup' });
+  it('reports two new options, a third correct answer at one position and a hard easy task', () => {
+    const task = at(2, { source: 'warmup' });
     const violations = taskInvariantViolations(
       task,
       context({
-        previous: [at(0, { target: 'letter:u' })],
+        previous: [at(0, { target: 'letter:u' }), at(1, { target: 'letter:o' })],
         newToday: new Set(['letter:a', 'letter:o']),
       }),
     );
     expect(violations).toEqual([
-      'two new options s1#1 E2_FIND_LETTER letter:a: letter:a,letter:o',
-      'same correct position s1#1 E2_FIND_LETTER letter:a',
-      'easy task with a new option s1#1 E2_FIND_LETTER letter:a',
+      'two new options s1#2 E2_FIND_LETTER letter:a: letter:a,letter:o',
+      'same correct position s1#2 E2_FIND_LETTER letter:a: 3 in a row',
+      'easy task with a new option s1#2 E2_FIND_LETTER letter:a',
+    ]);
+  });
+
+  it('reports a task after the ending task and new material in an extra session', () => {
+    const task = at(3, { introduces: 'letter:a', source: 'new' });
+    const previous = [at(0, { target: 'letter:u', source: 'ending', correctIndex: 1 })];
+    expect(taskInvariantViolations(task, context({ previous, kind: 'extra' }))).toEqual([
+      'task after the ending task s1#3 E2_FIND_LETTER letter:a',
+      'new material in an extra session s1#3 E2_FIND_LETTER letter:a',
     ]);
   });
 });
@@ -10756,6 +11114,7 @@ Create `tests/engine/sessionProperty.test.ts`:
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../../src/engine/dates';
+import { makePlanner, planEnding } from '../../src/engine/planner';
 import { availableWords } from '../../src/engine/program';
 import { createRng } from '../../src/engine/rng';
 import { answerTask, nextTask, startSession } from '../../src/engine/session';
@@ -10766,6 +11125,7 @@ import type {
   ItemProgress,
   ProgressMap,
   Rng,
+  SessionKind,
   SessionLength,
   Task,
   TaskGrade,
@@ -10849,9 +11209,10 @@ function violationsOfRun(stateSeed: number, sessionSeed: number, length: Session
   const rng = createRng(stateSeed);
   const progress = randomProgress(rng);
   const ctx = ctxOf();
+  const kind: SessionKind = rng.next() < 0.2 ? 'extra' : 'regular';
   let state = startSession(ctx, {
     id: `p${stateSeed}`,
-    kind: rng.next() < 0.2 ? 'extra' : 'regular',
+    kind,
     today: TODAY,
     now: 0,
     seed: sessionSeed,
@@ -10865,7 +11226,15 @@ function violationsOfRun(stateSeed: number, sessionSeed: number, length: Session
   for (let guard = 0; guard < 100; guard++) {
     const next = nextTask(ctx, state, { activeMs: planned.length * 25_000 });
     state = next.state;
-    if (next.kind === 'end') return out;
+    if (next.kind === 'end') {
+      // SPEC §5.1: a session without its ending task could not have built one (decision 37)
+      const last = planned.at(-1);
+      const pl = makePlanner(ctx, state, createRng(state.rngState));
+      if (last !== undefined && last.source !== 'ending' && planEnding(pl) !== null) {
+        out.push(`state ${stateSeed} seed ${sessionSeed}: ${next.reason} without the ending task`);
+      }
+      return out;
+    }
     const task = next.task;
     const violations = taskInvariantViolations(task, {
       index: INDEX,
@@ -10873,6 +11242,7 @@ function violationsOfRun(stateSeed: number, sessionSeed: number, length: Session
       knownGlyphs: glyphsOf(INDEX, state.progress),
       previous: planned,
       newToday: newTodayOf(state.progress, TODAY),
+      kind,
     });
     out.push(...violations.map((v) => `state ${stateSeed} seed ${sessionSeed}: ${v}`));
     planned.push(task);
@@ -10882,7 +11252,7 @@ function violationsOfRun(stateSeed: number, sessionSeed: number, length: Session
   return [...out, `state ${stateSeed} seed ${sessionSeed}: the session did not end`];
 }
 
-describe('session property: every planned task is valid (13.4, §4, G13, G15)', () => {
+describe('session property: every planned task is valid (13.4, §4, §5.1, G13, G15, G16)', () => {
   for (const length of ['normal', 'short'] as const) {
     it(`holds for 200 random progress states x 5 seeds (${length})`, () => {
       const violations: string[] = [];
@@ -10909,9 +11279,9 @@ Create `tests/engine/invariants.ts`:
 
 ```ts
 /**
- * Invariants of one planned task (13.4, G1/G2, G13, G15, §4), checked by the session property
- * test. Independent of the planner: it only reads the task, the tasks before it and what the
- * child knows.
+ * Invariants of one planned task (13.4, G1/G2, G13, G15, G16, §4, §5.1), checked by the session
+ * property test. Independent of the planner: it only reads the task, the tasks before it, the
+ * session kind and what the child knows.
  */
 import { decodingViolations } from '../../src/content/graphemes';
 import { isWordId } from '../../src/engine/ids';
@@ -10921,6 +11291,7 @@ import type {
   ItemId,
   LocalDate,
   ProgressMap,
+  SessionKind,
   Task,
 } from '../../src/engine/types';
 
@@ -10933,6 +11304,8 @@ export interface InvariantContext {
   previous: readonly Task[];
   /** Items the engine introduced today before this task. */
   newToday: ReadonlySet<ItemId>;
+  /** An extra session only reviews (G16, D5). */
+  kind: SessionKind;
 }
 
 /** Items the child chooses from: choice options and E4 question options. */
@@ -10980,13 +11353,16 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
   for (const text of task.display) {
     for (const v of decodingViolations(text, glyphs)) out.push(`13.4 ${at}: "${text}" ${v}`);
   }
-  // G15: appearances, spacing, never the same target twice in a row
+  // G15: appearances and spacing; the ending task may be one appearance over the cap and needs
+  // only 1 task between (decision 37)
+  const ending = task.source === 'ending';
   const same = ctx.previous.filter((t) => t.target === task.target);
   const isNew = ctx.newToday.has(task.target) || task.introduces !== null;
-  const max = isNew ? s.maxAppearancesNew : s.maxAppearances;
+  const max = (isNew ? s.maxAppearancesNew : s.maxAppearances) + (ending ? 1 : 0);
   if (same.length + 1 > max) out.push(`appearances ${at}: ${same.length + 1} > ${max}`);
   const last = same.at(-1);
-  if (last !== undefined && task.index - last.index - 1 < s.minGap) out.push(`spacing ${at}`);
+  const gap = ending ? 1 : s.minGap;
+  if (last !== undefined && task.index - last.index - 1 < gap) out.push(`spacing ${at}`);
   // §4: at most one new item among the options (E0 options are sounds)
   const options = optionItems(task);
   const fresh = options.filter((o) => ctx.newToday.has(o) || o === task.introduces);
@@ -10995,11 +11371,24 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
   }
   if (new Set(options).size !== options.length) out.push(`duplicate options ${at}`);
   if (options.length > 0 && !options.includes(task.target)) out.push(`no correct option ${at}`);
-  // G13: never the same correct position twice in a row
-  const previous = ctx.previous.at(-1);
+  // G13 (decision 33): one correct position in at most maxSamePositionInRow tasks in a row
   const position = correctPosition(task);
-  if (previous !== undefined && position !== null && correctPosition(previous) === position) {
-    out.push(`same correct position ${at}`);
+  const run = ctx.previous.slice(-s.maxSamePositionInRow);
+  if (
+    position !== null &&
+    run.length === s.maxSamePositionInRow &&
+    run.every((t) => correctPosition(t) === position)
+  ) {
+    out.push(`same correct position ${at}: ${String(run.length + 1)} in a row`);
+  }
+  // SPEC §5.1: the ending task is the last task of the session
+  if (ctx.previous.some((t) => t.source === 'ending')) out.push(`task after the ending task ${at}`);
+  // G16 / D5: an extra session only reviews
+  if (
+    ctx.kind === 'extra' &&
+    (task.introduces !== null || task.source === 'new' || task.source === 'firstWord')
+  ) {
+    out.push(`new material in an extra session ${at}`);
   }
   // SPEC §5.1: warm-up, easy and ending tasks are easy
   if (EASY.has(task.source)) {
@@ -11030,7 +11419,7 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
 
 Run: `npx vitest run tests/engine/invariants.test.ts tests/engine/sessionProperty.test.ts`
 
-Expected: PASS, with `Test Files  2 passed (2)` and `Tests  6 passed (6)`.
+Expected: PASS, with `Test Files  2 passed (2)` and `Tests  7 passed (7)`.
 
 - [ ] **Step 5: Run the full gate**
 
@@ -13684,13 +14073,13 @@ git commit -m "feat(parent): show the database status in the parent panel"
 - a wrong choice is uniform among the shown options that are not right;
 - ungraded tasks get no attempts.
 
-`checks.ts` re-derives every rule from the task, the progress and the attempt log. It imports no engine function, only engine types and Part A's `decodingViolations`, and reads its thresholds from `EngineParams`. The checks:
+`checks.ts` re-derives every rule from the task, the progress and the attempt log. It imports no engine function, only engine types and Part A's `decodingViolations`, and reads its thresholds from `EngineParams`, with two exceptions written as literals so that a check never shares the engine's own parameter: `GATE_FREE_LETTERS = 3` (decision 34) and `MAX_SAME_POSITION_IN_ROW = 2` (decision 33). So the gate check does not follow a change of `unlock.bootstrapLetters`: `checks.test.ts` hands it `bootstrapLetters: 9` and it still reports the steps after the 3rd letter. The checks:
 
 | Function | Rule |
 |---|---|
 | `displayViolations` | 13.4 with G1/G2 (`decodingViolations`), G3 (no `cue` word on screen), and every shown string listed in `task.display` |
-| `taskShapeViolations` | G15 appearances and gaps; duplicate options; two new-today options; the right answer at the same position twice in a row; the same target twice in a row; easy warm-up tasks; E7 pictures and stems |
-| `gateViolations` | D5/G6 unlock from the attempt log: last `unlock.window` first attempts, `unlock.minAccuracy`, `unlock.minCorrectDays`; bootstrap letters; continuations are never gated; parent-known items without enough first attempts are exempt |
+| `taskShapeViolations` | G15 appearances and gaps (the ending task may be one appearance over the cap and needs only 1 task between, decision 37); duplicate options; two new-today options; the right answer at one position in more than 2 tasks in a row (G13, decision 33); the same target twice in a row; easy warm-up, easy and ending tasks; E7 pictures, stems and `pictureConflicts` (G13, G14) |
+| `gateViolations` | D5/G6 unlock from the attempt log: last `unlock.window` first attempts, `unlock.minAccuracy`, `unlock.minCorrectDays`; the first 3 letters are not checked (decision 34); continuations are never gated; parent-known items without enough first attempts are exempt |
 | `brakeViolations` | no new material with more than `brake.maxBox0Items` answered items in box 0 |
 | `weakDayViolations` | UWAGI 60% rule: no new material after `weakDay.minAnswers` graded answers with accuracy below `weakDay.minAccuracy` (E0 and ungraded do not count) |
 | `createLeitnerWatch` | G5 from the `boxChanged` events: one rise a day, by `leitner.up`, only on the first graded answer of the day and only on a scheduled task; never below the start-of-day box minus `leitner.down` |
@@ -13711,12 +14100,16 @@ import type {
   Box,
   E1Task,
   E2Task,
+  E7Task,
+  EngineParams,
   ItemId,
   ItemProgress,
   LetterId,
   LocalDate,
   ProgressMap,
   Task,
+  TaskOption,
+  WordId,
 } from '../../src/engine/types';
 import {
   brakeViolations,
@@ -13904,9 +14297,9 @@ describe('taskShapeViolations (G15, options)', () => {
     expect(found).toContain('G15 letter:m: only 1 tasks between');
   });
 
-  it('flags the right answer at the same position twice and a warm-up that is not easy', () => {
+  it('flags the right answer at one position 3 times in a row and a warm-up that is not easy', () => {
     const task = e2(
-      1,
+      2,
       'letter:m',
       [
         ['letter:m', 'M'],
@@ -13915,14 +14308,53 @@ describe('taskShapeViolations (G15, options)', () => {
       ],
       { source: 'warmup' },
     );
-    const found = shape(task, [
-      e2(0, 'letter:a', [
-        ['letter:a', 'A'],
-        ['letter:u', 'U'],
-      ]),
+    const ua: [ItemId, string][] = [
+      ['letter:u', 'U'],
+      ['letter:a', 'A'],
+    ];
+    // twice in a row at one position is allowed (decision 33)
+    const twice = shape(task, [e2(0, 'letter:a', ua, { correctIndex: 1 }), e2(1, 'letter:u', ua)]);
+    expect(twice.filter((v) => v.startsWith('correct answer'))).toEqual([]);
+    const third = shape(task, [e2(0, 'letter:a', am), e2(1, 'letter:u', ua)]);
+    expect(third).toContain('correct answer at position 0 3 times in a row');
+    expect(third).toContain('warmup task is not easy: letter:m,letter:a,letter:u');
+  });
+
+  it('allows the ending task one appearance over the cap and 1 task between (decision 37)', () => {
+    const other = (i: number) => e2(i, 'letter:a', am);
+    const earlier = [e2(0, 'letter:m', ma), other(1), other(2), e2(3, 'letter:m', ma)];
+    earlier.push(other(4), other(5), e2(6, 'letter:m', ma), other(7));
+    const ending = e2(8, 'letter:m', am, { correctIndex: 1, source: 'ending' });
+    expect(shape(ending, earlier)).toEqual([]);
+    expect(shape({ ...ending, source: 'review' }, earlier)).toEqual([
+      'G15 letter:m: appearance 4 (max 3)',
+      'G15 letter:m: only 1 tasks between',
     ]);
-    expect(found).toContain('correct answer at position 0 twice in a row');
-    expect(found).toContain('warmup task is not easy: letter:m,letter:a,letter:u');
+  });
+
+  it('flags two pictures of a conflict in one E7 task (G14)', () => {
+    const word = (id: WordId): TaskOption => ({ item: id, text: null, image: null, audio: null });
+    const task: E7Task = {
+      id: 's#0',
+      index: 0,
+      exercise: 'E7_READ_MATCH',
+      target: 'word:ryba',
+      graded: true,
+      isNew: false,
+      introduces: null,
+      step: null,
+      scheduled: true,
+      source: 'review',
+      prompt: [],
+      requiredAudio: [],
+      display: ['RYBA'],
+      text: 'RYBA',
+      options: [word('word:ryba'), word('word:rekiny'), word('word:robaki')],
+      correctIndex: 0,
+      hint: [],
+      reward: ['word:ryba'],
+    };
+    expect(shape(task)).toEqual(['G14 E7 picture conflict: word:ryba,word:rekiny']);
   });
 });
 
@@ -13950,8 +14382,10 @@ describe('gateViolations (D5/G6 from the attempt log)', () => {
     expect(found[1]).toMatch(/letter:i has 4\/4 right on 2 day/);
   });
 
-  it('lets the first letters in (bootstrap) and never gates a continuation', () => {
+  it('lets the first 3 letters in (bootstrap) and never gates a continuation', () => {
     expect(gateViolations(index, params, progressOf('letter:a', 'letter:u'), [])).toEqual([]);
+    const gateFree: EngineParams = { ...params, unlock: { ...params.unlock, bootstrapLetters: 9 } };
+    expect(gateViolations(index, gateFree, vowels, [])).toHaveLength(3);
     const vowelsAndMa = progressOf(
       ...index.content.letters.filter((letter) => letter.vowel).map((letter) => letter.id),
       'letter:m',
@@ -14170,6 +14604,14 @@ import type {
 } from '../../src/engine/types';
 import { choiceItems, correctChoiceIndex, isWordId } from './childModel';
 
+/**
+ * Rules as this plan declares them, written here as literals so that a check never shares the
+ * engine's own parameter: the gate is not checked before the 3rd letter (decision 34), and one
+ * correct position is used in at most 2 tasks in a row (decision 33).
+ */
+export const GATE_FREE_LETTERS = 3;
+export const MAX_SAME_POSITION_IN_ROW = 2;
+
 /** Glyphs of the letters the child has been introduced to (by the program or the parent). */
 export function introducedGlyphSet(index: ContentIndex, progress: ProgressMap): Set<string> {
   const glyphs = new Set<string>();
@@ -14269,17 +14711,19 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
   };
 
   const same = previous.filter((other) => other.target === task.target);
+  // the ending task may be one appearance over the cap and needs only 1 task between (decision 37)
+  const ending = task.source === 'ending';
   const max =
-    newToday(task.target) || task.introduces !== null
+    (newToday(task.target) || task.introduces !== null
       ? params.session.maxAppearancesNew
-      : params.session.maxAppearances;
+      : params.session.maxAppearances) + (ending ? 1 : 0);
   if (same.length + 1 > max) {
     violations.push(
       `G15 ${task.target}: appearance ${String(same.length + 1)} (max ${String(max)})`,
     );
   }
   const last = same.at(-1);
-  if (last && task.index - last.index - 1 < params.session.minGap) {
+  if (last && task.index - last.index - 1 < (ending ? 1 : params.session.minGap)) {
     violations.push(
       `G15 ${task.target}: only ${String(task.index - last.index - 1)} tasks between`,
     );
@@ -14291,12 +14735,18 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
   if (newOptions > 1 && task.exercise !== 'E0_FIRST_SOUND_PIC') {
     violations.push(`two new-today options ${items.join(',')}`);
   }
-  const previousTask = previous.at(-1);
   const position = correctChoiceIndex(task);
-  if (previousTask && position !== null && correctChoiceIndex(previousTask) === position) {
-    violations.push(`correct answer at position ${String(position)} twice in a row`);
+  const run = previous.slice(-MAX_SAME_POSITION_IN_ROW);
+  if (
+    position !== null &&
+    run.length === MAX_SAME_POSITION_IN_ROW &&
+    run.every((other) => correctChoiceIndex(other) === position)
+  ) {
+    violations.push(
+      `correct answer at position ${String(position)} ${String(run.length + 1)} times in a row`,
+    );
   }
-  if (previousTask?.target === task.target) violations.push(`${task.target} twice in a row`);
+  if (previous.at(-1)?.target === task.target) violations.push(`${task.target} twice in a row`);
   if (
     (task.source === 'warmup' || task.source === 'easy' || task.source === 'ending') &&
     (items.length > params.options.easy ||
@@ -14315,6 +14765,10 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
     if (new Set(words.map((word) => word.stem)).size !== items.length) {
       violations.push(`G13 E7 stems repeat: ${items.join(',')}`);
     }
+    const conflict = ctx.index.content.pictureConflicts.find(
+      ([a, b]) => items.includes(a) && items.includes(b),
+    );
+    if (conflict) violations.push(`G14 E7 picture conflict: ${conflict.join(',')}`);
   }
   return violations;
 }
@@ -14350,7 +14804,8 @@ export function startedSteps(index: ContentIndex, progress: ProgressMap): Set<St
  * D5/G6 unlock rule re-checked from the attempt log, for a session about to start a NEW step:
  * every introduced letter and syllable of the current level needs >= minFirstAttempts first
  * attempts among its last `window`, >= minAccuracy of them right, and right answers on
- * >= minCorrectDays days. A continuation, the bootstrap and the end of the program pass.
+ * >= minCorrectDays days. A continuation, the first GATE_FREE_LETTERS letters and the end of
+ * the program pass.
  */
 export function gateViolations(
   index: ContentIndex,
@@ -14363,7 +14818,7 @@ export function gateViolations(
   if (!next || next.started) return [];
   const level: LevelId | undefined = states.filter((state) => state.started).at(-1)?.step.level;
   const letters = index.content.letters.filter((letter) => progress[letter.id]).length;
-  if (level === undefined || letters < params.unlock.bootstrapLetters) return [];
+  if (level === undefined || letters < GATE_FREE_LETTERS) return [];
   const gateItems: ItemId[] = [
     ...index.content.letters.filter((l) => l.level === level && progress[l.id]).map((l) => l.id),
     ...index.content.syllables.filter((s) => s.level === level && progress[s.id]).map((s) => s.id),
@@ -14482,7 +14937,7 @@ export function createLeitnerWatch(params: EngineParams): LeitnerWatch {
 
 Run: `npx vitest run tests/simulation/checks.test.ts`
 
-Expected: `Tests  17 passed (17)`.
+Expected: `Tests  19 passed (19)`.
 
 Run: `npx tsc -b`
 
@@ -14519,9 +14974,10 @@ Each day:
 5. At the end, store the final record and delete `sessionState`.
 6. Read the day back and compare it with the engine state. Check that `sessionForToday` says `doneForToday`. Check that at most `pacing.maxNewStepsPerDay` steps started.
 
-The test runs four rows of 100 seeded runs each:
+The test runs five rows of 100 seeded runs each:
 - p = 0.85 with normal and short sessions: the UWAGI criterion (vowels, M and L by day 30) in at least 95 runs, and no violation.
-- p = 0.60 with normal and short sessions: no violation, including the 60% rule.
+- p = 0.60 with normal and short sessions: no violation. At p = 0.60 the 80% gate refuses almost every step before the 60% rule is needed, so these two rows can hardly fail on that rule: with the weak-day rule removed from the engine they report 1 and 0 violations.
+- p = 0.60 with normal sessions and the gate lowered to 60% (`unlock.minAccuracy` 0.6): no violation, and at least one checkpoint refused for `weakDay`. This row is the scenario for the UWAGI 60% clause ("Przy 60%: nowy krok nie pojawia się w sesji, w której przed nim padło co najmniej 5 odpowiedzi, a poprawnych było mniej niż 60%"): with the weak-day rule removed it reports 44 violations (`weak day: new material after 2/5 right`, …), and the p = 0.85 rows report 20 and 17.
 
 Each row prints the day-by-day table of seed 1 and a one-line summary. `README.md` (Task 35) explains the columns.
 
@@ -14532,7 +14988,8 @@ Create `tests/simulation/simulation.test.ts`:
 ```ts
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import type { SessionLength } from '../../src/engine/types';
+import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
+import type { EngineParams, SessionLength } from '../../src/engine/types';
 import {
   formatDays,
   formatRow,
@@ -14544,9 +15001,13 @@ import {
 
 const SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
 
-async function runRow(p: number, length: SessionLength): Promise<SimulationResult[]> {
+async function runRow(
+  p: number,
+  length: SessionLength,
+  params: EngineParams = DEFAULT_ENGINE_PARAMS,
+): Promise<SimulationResult[]> {
   const results: SimulationResult[] = [];
-  for (const seed of SEEDS) results.push(await simulate({ p, length, seed }));
+  for (const seed of SEEDS) results.push(await simulate({ p, length, seed, params }));
   return results;
 }
 
@@ -14588,6 +15049,20 @@ describe('30-day simulation, real curriculum and engine, seeds 1-100', () => {
     },
     120_000,
   );
+
+  // At p = 0.6 the 80% gate refuses before the 60% rule is needed. With the gate at 60% the
+  // weak-day rule is what stops new material; without it this row reports violations.
+  it('child right 0.6, normal sessions, gate at 60%: the weak-day rule refuses; no violations', async () => {
+    const params: EngineParams = {
+      ...DEFAULT_ENGINE_PARAMS,
+      unlock: { ...DEFAULT_ENGINE_PARAMS.unlock, minAccuracy: 0.6 },
+    };
+    const results = await runRow(0.6, 'normal', params);
+    const violations = report('p=0.6 normal, gate 60%', results);
+    expect(violations.slice(0, 10)).toEqual([]);
+    const weakDays = results.flatMap((r) => r.days).filter((d) => d.decision === 'weakDay');
+    expect(weakDays.length).toBeGreaterThan(0);
+  }, 120_000);
 });
 ```
 
@@ -14910,14 +15385,15 @@ with:
 Run: `npm run simulate`
 
 Expected:
-- `Tests  4 passed (4)`.
-- Four tables and four summary lines. The runs are seeded, so the summary lines are exactly these (the replay of this plan printed them with this engine and curriculum):
+- `Tests  5 passed (5)`.
+- Five tables and five summary lines. The runs are seeded, so the summary lines are exactly these (the replay of this plan printed them with this engine and curriculum):
 
 ```
 p=0.85 normal: vowels+M+L started in 100/100 runs; L started in 100 runs, median day 15; steps started by day 30: median 11; violations: 0
-p=0.85 short: vowels+M+L started in 100/100 runs; L started in 100 runs, median day 21; steps started by day 30: median 9; violations: 0
+p=0.85 short: vowels+M+L started in 97/100 runs; L started in 97 runs, median day 21; steps started by day 30: median 9; violations: 0
 p=0.6 normal: vowels+M+L started in 0/100 runs; L started in 0 runs, median day -; steps started by day 30: median 4; violations: 0
 p=0.6 short: vowels+M+L started in 0/100 runs; L started in 0 runs, median day -; steps started by day 30: median 4; violations: 0
+p=0.6 normal, gate 60%: vowels+M+L started in 14/100 runs; L started in 14 runs, median day 24; steps started by day 30: median 7; violations: 0
 ```
 
 The first table (seed 1, p = 0.85, normal) begins like this:
@@ -14927,14 +15403,14 @@ p=0.85 normal (seed 1)
 day  date        tasks  right/graded  accuracy  step started   continued      checkpoint     introduced
   1  2027-01-04      3           0/0         -  step:a         -              newStep        letter:a phon:k phon:l
   2  2027-01-05      6           1/3       33%  step:u         -              newStep        letter:u
-  3  2027-01-06     12           9/9      100%  step:i         -              newStep        letter:i phon:m phon:s
+  3  2027-01-06     13         10/10      100%  step:i         -              newStep        letter:i phon:m phon:s
 ```
 
 If a row fails, the assertion lists the first violations as `seed N, day D: <message>`, for example `seed 2, day 20: weak day: new material after 2/5 right`. To investigate:
 1. Call `simulate({ p, length, seed })` for that seed in a scratch test file, print `formatDays`, and delete the file afterwards.
 2. A violation is an engine bug. Fix it in Part B's code, not in the checks.
 3. Change a check only when it misreads R3 or the owner defaults, and list that change as a deviation in your report.
-4. A criterion failure (fewer than 95 runs) is a tuning question for UWAGI decision 5. Report the four summary lines and wait for the owner's decision. Do not lower `minRuns` or change `DEFAULT_ENGINE_PARAMS` on your own.
+4. A criterion failure (fewer than 95 runs) is a tuning question for UWAGI decision 5. Report the five summary lines and wait for the owner's decision. Do not lower `minRuns` or change `DEFAULT_ENGINE_PARAMS` on your own.
 
 - [ ] **Step 5: Type check and lint**
 
@@ -15327,7 +15803,9 @@ Symulacja sprawdza tempo programu (decyzja 5 i G6 w
 [docs/UWAGI-DO-SPECYFIKACJI.md](docs/UWAGI-DO-SPECYFIKACJI.md)) na prawdziwym programie nauki
 i silniku: symulowane dziecko przez 30 dni robi jedną sesję dziennie i odpowiada poprawnie
 z prawdopodobieństwem 85% albo 60%, w sesjach normalnych i krótkich, po 100 przebiegów (ziarna
-1–100, więc wynik jest zawsze ten sam). Działa w ramach `npm test`; tabele pokazuje:
+1–100, więc wynik jest zawsze ten sam). Piąty wiersz to 60% w sesjach normalnych z progiem
+odblokowania obniżonym do 60%: w nim nowy materiał zatrzymuje dopiero reguła słabego dnia.
+Działa w ramach `npm test`; tabele pokazuje:
 
 ```bash
 npm run simulate
@@ -15342,16 +15820,18 @@ Dla każdego wiersza (np. `p=0.85 normal`) test wypisuje przebieg z ziarnem 1, d
 | `step started` | krok programu rozpoczęty tego dnia (najwyżej jeden) |
 | `continued` | krok, którego rodzina sylab była kontynuowana |
 | `checkpoint` | decyzja o nowym materiale: `newStep`, `continueStep` albo powód odmowy – `gate` (warunek odblokowania), `brake` (więcej niż 2 elementy w pudełku 0), `weakDay` (co najmniej 5 odpowiedzi i mniej niż 60% poprawnych), `alreadyToday`, `noRoom`, `missingAudio`, `adventureComplete`; `no checkpoint` – sesja skończyła się wcześniej |
-| `introduced` | elementy wprowadzone w sesji (litery, sylaby, słowa, głoski E0) |
+| `introduced` | elementy wprowadzone w sesji (litery, sylaby, słowa, głoski E0); po odmowie `weakDay` albo `brake` także żadne nowe słowo |
 
 Pod tabelą jest podsumowanie wszystkich 100 przebiegów: w ilu dziecko poznało samogłoski oraz M i L
 (ich kroki się zaczęły), mediana dnia startu L, mediana liczby rozpoczętych kroków i liczba naruszeń.
 
 Test nie przechodzi, gdy przy 85% poprawnych odpowiedzi samogłoski oraz M i L poznało mniej niż 95
-ze 100 symulowanych dzieci albo gdy którykolwiek przebieg narusza regułę: napis z niepoznanym
-grafemem (13.4), więcej niż jeden nowy krok dziennie, nowy materiał przed spełnieniem warunku
-odblokowania, mimo hamulca albo po słabym początku sesji (G6), pudełko Leitnera rosnące więcej niż
-raz dziennie (G5), za dużo lub za gęsto powtórzeń jednego elementu w sesji (G15). Komunikat błędu
+ze 100 symulowanych dzieci, gdy w piątym wierszu reguła słabego dnia ani razu nie odmówiła albo gdy
+którykolwiek przebieg narusza regułę: napis z niepoznanym grafemem (13.4), więcej niż jeden nowy
+krok dziennie, nowy materiał przed spełnieniem warunku odblokowania, mimo hamulca albo po słabym
+początku sesji (G6), pudełko Leitnera rosnące więcej niż raz dziennie (G5), za dużo lub za gęsto
+powtórzeń jednego elementu w sesji (G15), poprawna odpowiedź w tym samym miejscu więcej niż 2 razy
+z rzędu (G13), dwa obrazki pasujące do jednego słowa w E7 (G14). Komunikat błędu
 podaje pierwsze naruszenia z numerem ziarna i dnia. Liczby programu (próg 80%, okno 5 prób,
 hamulec…) są w `DEFAULT_ENGINE_PARAMS` (`src/engine/params.ts`).
 
@@ -15375,8 +15855,8 @@ Expected:
 
 ```
  CLAUDE.md | 15 ++++++++++++---
- README.md | 45 +++++++++++++++++++++++++++++++++++++++++++--
- 2 files changed, 55 insertions(+), 5 deletions(-)
+ README.md | 49 +++++++++++++++++++++++++++++++++++++++++++++++--
+ 2 files changed, 59 insertions(+), 5 deletions(-)
 ```
 
 Run: `grep -c "npm run simulate" CLAUDE.md README.md`
@@ -15407,13 +15887,13 @@ Expected: exit code 0, with these lines among the output:
 All matched files use Prettier code style!
 > tsc -b
  Test Files  51 passed (51)
-      Tests  575 passed (575)
+      Tests  598 passed (598)
 > tsc -b && vite build
 298.3 KB  total gzip, whole package without audio (limit 500 KB)
 ```
 
 - ESLint prints no problem and `tsc -b` prints nothing.
-- The suite took between 74 s and 108 s in the two replays of this plan, most of it in `tests/simulation/simulation.test.ts` (each of its four rows has a 120 s timeout); durations vary with the machine.
+- The suite took 67 s in the last replay of this plan (72–108 s in the earlier ones), most of it in `tests/simulation/simulation.test.ts` (each of its five rows has a 120 s timeout); durations vary with the machine.
 - The budget line must stay under 500 KB (Etap 1 baseline: `295.4 KB`).
 
 - [ ] **Step 2: e2e in both projects**
@@ -15431,13 +15911,14 @@ Expected: `24 passed` and `2 skipped` (26 tests).
 
 Run: `npm run simulate`
 
-Expected: `Tests  4 passed (4)` and these four summary lines (the runs are seeded, so they are exactly the lines of Task 33):
+Expected: `Tests  5 passed (5)` and these five summary lines (the runs are seeded, so they are exactly the lines of Task 33):
 
 ```
 p=0.85 normal: vowels+M+L started in 100/100 runs; L started in 100 runs, median day 15; steps started by day 30: median 11; violations: 0
-p=0.85 short: vowels+M+L started in 100/100 runs; L started in 100 runs, median day 21; steps started by day 30: median 9; violations: 0
+p=0.85 short: vowels+M+L started in 97/100 runs; L started in 97 runs, median day 21; steps started by day 30: median 9; violations: 0
 p=0.6 normal: vowels+M+L started in 0/100 runs; L started in 0 runs, median day -; steps started by day 30: median 4; violations: 0
 p=0.6 short: vowels+M+L started in 0/100 runs; L started in 0 runs, median day -; steps started by day 30: median 4; violations: 0
+p=0.6 normal, gate 60%: vowels+M+L started in 14/100 runs; L started in 14 runs, median day 24; steps started by day 30: median 7; violations: 0
 ```
 
 - [ ] **Step 4: Scope and privacy checks**
@@ -15468,7 +15949,7 @@ Expected: newest first, the 34 commits of Tasks 35 down to 7 and 5 down to 1 (Ta
 - [ ] **Step 6: Report, and stop for the tablet check**
 
 SPEC §11 asks to stop after every stage and show how to check it on the tablet. Report:
-- the quoted lines of Steps 1–3 (in particular the four simulation summary lines);
+- the quoted lines of Steps 1–3 (in particular the five simulation summary lines);
 - every deviation from this plan, with the reason;
 - for the owner: the checklist in `README.md`, section "Jak sprawdzić Etap 2 na tablecie" (the panel shows "Baza danych: działa (wersja 1)"; on the iPad also after restarting the app from its icon), and the open questions at the end of this plan.
 
@@ -15481,7 +15962,8 @@ Later stages import these; they must not define them again.
 Content (Part A):
 
 ```ts
-// src/content/types.ts: every type of contracts.ts §1–2, plus:
+// src/content/types.ts: every type of contracts.ts §1–2 (Content also has
+// pictureConflicts: readonly (readonly [WordId, WordId])[], decision 15), plus:
 export interface WordPicture { hexcode: ImageId; annotation: string; copies: 1 | 2 | 3 }
 
 // src/content/index.ts
@@ -15572,7 +16054,7 @@ export function daysBetween(from: LocalDate, to: LocalDate): number;
 
 What the app stores (the shapes are in `src/engine/types.ts`, all JSON-serializable):
 - `ItemProgress`: one record per introduced item, keyed by `ItemId` (`ProgressMap` is the whole map). `answerTask` returns the changed records.
-- `AttemptLog`: one entry per attempt; `answerTask` returns the entries to append. `startSession` needs at least the last `session.confusionWindowDays` (14) days.
+- `AttemptLog`: one entry per attempt, never per tap or drop: E6 logs the slot that decided the attempt (the first slot with a wrong tile, or the first slot when all are right), because `['sessionId', 'taskIndex', 'attemptNo']` is the key of the attempts store; `answerTask` throws on two entries with one `attemptNo` and returns the entries to append (decision 17). `startSession` needs at least the last `session.confusionWindowDays` (14) days.
 - `SessionRecord`: one per session; `sessionRecordOf(state, null)` after every answer, `sessionRecordOf(state, endedAt)` at the end. `startSession` needs at least today's records and the last 3 that had E0 tasks.
 - `SessionState`: the running session, saved after every `nextTask` and `answerTask`; after a reload it is used again only if `canResume` returns true.
 - `EngineSettings`: `sessionLength`, `knownLetters`, `extraSessionDate`.
@@ -15588,11 +16070,11 @@ Next stages:
 
 Defaults are in place for all of them; none blocks the implementation.
 
-1. **Pace of the first month** (UWAGI decision 5: "skoryguj po pierwszych tygodniach z dzieckiem"). With the defaults, the simulated child who is right 85% of the time starts L (step 8) on day 15 in the median run (short sessions: day 21) and has started 11 of the 25 steps by day 30, up to D on level 3 (short sessions: 9 steps, up to T on level 2b). Level 5 starts at step 18. In the simulation Part B's writer ran on this engine (100 runs per row; not kept in the plan, decision 24) the gate was the main limit: of 3000 normal sessions, 1104 started a step, 503 continued a family and 1312 were refused by the gate (78 by the weak day, 3 by the brake). Is this pace intended? The knobs are `unlock.*` (within D5) and `pacing.*`; run `npm run simulate` after a change.
-2. **E7 in the first month.** E7, the only real reading exercise, needs a word in box 2 or higher and 3 available pictures, so it is rare in the first weeks (the same simulation: median 9 E7 tasks per 30-day run in normal sessions, 0 in short ones; words seen by day 30: median 9 and 3). Should E7 start earlier?
-3. **Short first sessions.** With few introduced items, the G15 spacing and the appearance caps leave nothing to plan, so early sessions can end after 2–5 tasks (`noMaterial`) instead of repeating items more often (the same simulation, days 1–7: 106 of 700 normal and 206 of 700 short sessions had fewer than 5 tasks). Accept, or allow more repetitions in the first days?
-4. **Check with the child before release** (comments in `curriculum.ts`): the `e7Eligible` flags of LUPA, MAMUTY, LOKOMOTYWA, NUTY, SOK, TULIPANY, JAJO, MEDUZA, PARASOLE and TELEFONY (true) and of PALETA, AWOKADO, ZUPA and JAGODY (false); whether the child knows LUPA, MEDUZA, AWOKADO, MAMUTY and KOALA, and the cue words UFO, INDYK, ELF, IGŁA, OSIOŁ and ARBUZ.
-5. **Content defaults:** the vowel order A U I O E Y (decision 5), Y without a cue word (decision 4), LALA left out (decision 3).
+1. **Pace of the first month** (UWAGI decision 5: "skoryguj po pierwszych tygodniach z dzieckiem"). With the defaults, the simulated child who is right 85% of the time starts L (step 8) on day 15 in the median run (short sessions: day 21) and has started 11 of the 25 steps by day 30, up to D on level 3 (short sessions: 9 steps, up to T on level 2b). Level 5 starts at step 18. In Task 33's simulation (100 runs per row, counted from `DayReport.decision`) the gate is the main limit: of 3000 normal sessions, 1099 started a step, 494 continued a family and 1325 were refused by the gate (77 by the weak day, 5 by the brake). Is this pace intended? The knobs are `unlock.*` (within D5) and `pacing.*`; run `npm run simulate` after a change.
+2. **E7 in the first month.** E7, the only real reading exercise, needs 3 available `e7Eligible` pictures (from level 2b: LUPA, MAMUTY, MAPA, MOTYLE) and, for a word of more than one part, the day after its first appearance. From word box 2 (`words.e7PreferredFromBox`) it is tried before E6, below box 2 after it; a one-part word (KOT, DOM) has only E7. In the same simulation E7 is rare in the first month: median 9 E7 tasks per 30-day run in normal sessions (6 runs without any) and 0 in short ones (96 runs without any); reading words introduced by day 30: median 9 and 3. Words come late because they wait for their letters (the first 3 E7 pictures need T and P, steps 9 and 10, which start after L, median day 15) and, by one day, for their last part (decision 36: with `words.delayDays` 0 there were 984 E7 tasks instead of 853). Should E7 start earlier? The knobs are `words.e7PreferredFromBox`, `words.delayDays` and the step order.
+3. **Short first sessions and the ending task.** With few introduced items, the G15 spacing and the appearance caps leave nothing to plan, so early sessions can end after 2–5 tasks instead of repeating items more often (the same simulation, days 1–7: 104 of 700 normal and 201 of 700 short sessions had fewer than 5 tasks). Such a session still ends with an easy task when one can be built (decision 37). None can be built on days 1–2 (only A, then A and the new U) or when no letter or syllable without an error in the session can appear (an item with an error is not easy, G15). With a child who is right 60% of the time, 1833 of 3000 sessions end without the easy task (200 of them on days 1–2). Accept, or allow more repetitions in the first days, or another kind of final success when no item is error-free?
+4. **Check with the child before release** (comments in `curriculum.ts`): RYBA and REKINY never share an E7 task (`pictureConflicts`, decision 15; is any other pair of pictures ambiguous for the child?); the `e7Eligible` flags of LUPA, MAMUTY, LOKOMOTYWA, NUTY, SOK, TULIPANY, JAJO, MEDUZA, PARASOLE and TELEFONY (true) and of PALETA, AWOKADO, ZUPA and JAGODY (false); whether the child knows LUPA, MEDUZA, AWOKADO, MAMUTY and KOALA, and the cue words UFO, INDYK, ELF, IGŁA, OSIOŁ and ARBUZ.
+5. **Content defaults and engine departures.** The vowel order A U I O E Y (decision 5), Y without a cue word (decision 4), LALA left out (decision 3). Four engine rules are narrower or wider than D5 and UWAGI say; each is one parameter, measured in decisions 33–36: the correct position may repeat once (`session.maxSamePositionInRow` = 2; G13 says never), A, U and I start without the D5 gate (`unlock.bootstrapLetters` = 3; 2 is the minimum, and with 2 short sessions met the criterion in 94 of 100 runs), the brake counts only answered letters and syllables (`brake.kinds`; G6 says every introduced item), and a word becomes available the day after its last part (`words.delayDays` = 1; G7 says at once). Keep them?
 6. **Database name** `czytam-z-sowka`: it can never change after the first release (decision 20).
 7. **Real iPad:** the "Baza danych" row was checked in Playwright's WebKit only. The README checklist asks for a check on the iPad, from the installed icon.
 8. **Recording burden.** Under M4 the whole MVP program needs 126 parent recordings (23 phonemes, 88 open and 15 closed syllables), not R1's 111: the closed-syllable steps (18 and 21) do not start until KOT, DOM, … and NAN, WER, … are recorded. Keep M4 for closed syllables too (default), or let generated files stand in for them? Today the only switch is `audio.e4NeedsRecordedSyllable`, which covers all syllables.
@@ -15620,21 +16102,21 @@ Defaults are in place for all of them; none blocks the implementation.
 | IndexedDB storage and migrations | SPEC §8, §11 | 26–30 | `tests/storage/*.test.ts` (fake-indexeddb): migration from empty, synthetic v1 → v2 keeps data, failing step rolls back, reconnect and retry |
 | Storage works in real engines | R2 | 31 | `e2e/start.spec.ts`: `db-status` shows `działa (wersja 1)` in Chromium and WebKit |
 | `npm test` green; 30-day simulation of a child at 85% | SPEC §11 criterion | 32, 33, 36 | `tests/simulation/simulation.test.ts` in `npm test` |
-| "Etap 2, symulacja 30 dni": at most one new step a day, no unlock before the G6 conditions, vowels + M + L at 85%; at 60% no new step after ≥ 5 answers below 60% | UWAGI criteria | 32, 33 | four rows of 100 seeded runs; `checks.test.ts` proves each check can fail |
+| "Etap 2, symulacja 30 dni": at most one new step a day, no unlock before the G6 conditions, vowels + M + L at 85%; at 60% no new step after ≥ 5 answers below 60% | UWAGI criteria | 32, 33 | five rows of 100 seeded runs; the 60% clause by the p = 0.60 row with the gate at 60%, which reports 44 violations with the weak-day rule removed (Task 33); `checks.test.ts` proves each check can fail. The gate's 2-day condition is reached only at p = 0.60: removed from the engine, it gives 13 violations in the row with the gate at 60% and 1 in p = 0.60 normal, none at p = 0.85 |
 | G1 graphemes, applied to every displayed string | UWAGI G1 | 3, 4, 25, 32, 34 | `graphemes.test.ts` (SZAFA, CZAPKA, RZEKA, MUCHA, DZWON rejected on level 5), `curriculum.test.ts`, `invariants.ts`, `checks.ts`, both property tests |
 | G2 soft "i"; pronunciation warnings | UWAGI G2 | 3, 4 | `graphemes.test.ts`, `curriculum.test.ts` ("has no pronunciation traps") |
 | G3 `cue` and `reading` roles; a key word per letter; Y without a picture; E3 cue words only with a known first grapheme and a matching first sound | UWAGI G3 | 2, 4, 14, 16, 32 | `index.test.ts` (`e3CueWords`), `curriculum.test.ts` ("never displays a cue word…"), `prompts.test.ts` (E1), `checks.ts` (no cue word on screen) |
-| G4 exercises by available content (E4, E5, E6, E7 rules) | UWAGI G4 | 4, 16 | `curriculum.test.ts` "coverage per level (G4)", `eligibility.test.ts` |
+| G4 exercises by available content (E4, E5, E6, E7 rules); every MVP reading word gets an exercise and every `e7Eligible` word E7 | UWAGI G4 | 4, 16, 17, 18 | `curriculum.test.ts` "coverage per level (G4)", `eligibility.test.ts`, `taskBuilder.test.ts` ("builds a task for every reading word, E7 for every e7Eligible one (DOM has only E7)") |
 | G5 Leitner day ledger, derived state | UWAGI G5 | 12, 32 | `leitner.test.ts` ("1: five correct answers on the intro day give box 1, due tomorrow", …), the simulation's G5 watch |
-| G6 unlock rule, brake, weak day, extra session = reviews only | UWAGI G6, decision 5 | 7, 15, 23, 24, 33 | `program.test.ts`, `session.test.ts`, `candidates.test.ts`, the simulation |
-| G7 introduction sequence; consonant + family as one step; 2–3 syllables per session; words available by themselves; known letters; the first step not yet introduced | UWAGI G7 | 4, 12, 15 | `curriculum.test.ts`, `program.test.ts`, `leitner.test.ts` (`applyKnownLetters`) |
+| G6 unlock rule, brake, weak day (also no first words after a weak start or the brake), extra session = reviews only | UWAGI G6, decision 5 | 7, 15, 23, 24, 25, 33 | `program.test.ts`, `session.test.ts`, `candidates.test.ts`; the simulation for the gate, the brake and the weak day (regular sessions only); extra sessions also by the property test's invariant (Task 25). Departures: decisions 34 and 35 |
+| G7 introduction sequence; consonant + family as one step; 2–3 syllables per session; words available by themselves (the day after their last part, decision 36); known letters; the first step not yet introduced | UWAGI G7 | 4, 12, 15 | `curriculum.test.ts`, `program.test.ts`, `leitner.test.ts` (`applyKnownLetters`) |
 | G8 cold start: warm-up fallback, distractors only from known items, short early sessions, soft variety rule, E0 side path with an end, E3 from level 1 | UWAGI G8 | 13, 16, 17, 22, 23, 24 | `stats.test.ts` (`e0Status`), `eligibility.test.ts`, `distractors.test.ts` ("has no distractor for the first vowel"), `planner.test.ts`, `session.test.ts` |
 | G9 (engine part): never plan a task without its audio; `needsParent`; recordings needed for the current and the next step | UWAGI G9 | 14, 15, 18, 24 | `prompts.test.ts` (`requiredAudio`, `canPlay`), `program.test.ts` (`missingAudioForNextSteps`), `taskBuilder.test.ts`, `session.test.ts` |
 | G10 E4 demo: slide for continuants, syllable only for stops | UWAGI G10 | 4, 14 | `curriculum.test.ts` (continuants), `prompts.test.ts` |
 | G11 syllable lists as data; no consonant clusters; manual splits that join back; AUTO only a cue word | UWAGI G11 | 4 | `curriculum.test.ts` |
 | G12 uppercase only; C and G not adjacent and not distractors for each other until both are mastered | UWAGI G12, decision 4 | 4, 17, 26 | `curriculum.test.ts`, `distractors.test.ts`; `Settings` has no `letterCase` |
-| G13 E7 distractors (first grapheme or syllable where possible, never the same picture or stem); plurals; correct position never repeated | UWAGI G13 | 4, 17, 18, 32 | `curriculum.test.ts` (pictures and stems), `distractors.test.ts`, `taskBuilder.test.ts`, `checks.ts` |
-| G14 unambiguous pictures; PUMA, LAS, LATO and EKRAN replaced; `e7Eligible` | UWAGI G14 | 4 | `curriculum.test.ts` (OpenMoji 17.0.0 data) |
+| G13 E7 distractors (a matching first grapheme or syllable whenever the curriculum has one, never the same picture or stem); plurals; the correct position at most 2 tasks in a row (decision 33) | UWAGI G13 | 4, 17, 18, 22, 25, 32 | `curriculum.test.ts` (pictures and stems), `distractors.test.ts`, `planner.test.ts` (`blockedCorrectIndex`), `taskBuilder.test.ts`, `invariants.ts`, `checks.ts` |
+| G14 unambiguous pictures; PUMA, LAS, LATO and EKRAN replaced; `e7Eligible`; RYBA and REKINY never pictures of one E7 task (`pictureConflicts`) | UWAGI G14 | 2, 4, 17, 32 | `curriculum.test.ts` (OpenMoji 17.0.0 data, picture conflicts), `distractors.test.ts` ("never puts two words of a picture conflict in one task (G14)"), `checks.ts` |
 | G15 in-session limits; out after 2 errors and an easy next task; warm-up order; confusions from 14 days | UWAGI G15 | 13, 20, 22, 23, 32 | `stats.test.ts`, `sessionAnswer.test.ts`, `planner.test.ts`, `candidates.test.ts`, `checks.ts` |
 | G16 `extraSessionDate`; exercise-to-item table; `phoneme` kind; `knownLetters` applied once; session and letter stickers; `masteredAt` once; recordings as `ArrayBuffer` + `mimeType` + `durationMs`; schema version | UWAGI G16 | 2, 7, 12, 16, 19, 20, 26, 27 | `eligibility.test.ts`, `leitner.test.ts`, `sessionStart.test.ts`, `sessionAnswer.test.ts`, `types.test.ts`, `migrations.test.ts` |
 | G19 (engine part): prompts as sequences of audio keys; phrase texts pass the G19 rule; `number: 'sg' \| 'pl'` | UWAGI G19 | 2, 5, 14 | `phrases.test.ts` (the 9 negative examples), `prompts.test.ts` |
@@ -15642,6 +16124,8 @@ Defaults are in place for all of them; none blocks the implementation.
 | G22 (storage part): resetting progress keeps recordings and settings | UWAGI G22 | 26, 28, 30 | `idbRepository.test.ts`, `memoryRepository.test.ts` |
 | G23 (engine part): no Web Speech fallback, a task without audio is not planned | UWAGI G23 | 18, 24 | `taskBuilder.test.ts`, `session.test.ts` |
 | G25 (engine part): active time, time limit, ending task, an unfinished session resumes the same day | UWAGI G25 | 19, 20, 24 | `sessionStart.test.ts`, `session.test.ts` ("nextTask: time (G25)") |
+| The session always ends with an easy task, also when the material runs out (exceptions: days 1–2, and no letter or syllable without an error in the session that can appear; decision 37) | SPEC §5.1 pt 5 | 22, 24, 25 | `planner.test.ts` (`planEnding`), `session.test.ts` ("ends with an easy task when the material runs out (SPEC §5.1)"), `sessionProperty.test.ts` |
+| `AttemptLog` (SPEC §8, amended): one entry per attempt, the key of the attempts store | SPEC §8, decision 17 | 7, 20, 27 | `sessionAnswer.test.ts` ("throws when two attempts share an attemptNo (one entry per attempt)"), `migrations.test.ts` (the v1 key path) |
 | G27 (engine part): a task is one target; at most 4 practice types (soft) | UWAGI G27 | 7, 22 | `planner.test.ts` |
 | G29 (engine part): E6 tiles with repeated syllables and one extra tile from box 2; one-syllable words skip E6 | UWAGI G29 | 16, 17, 18 | `eligibility.test.ts`, `distractors.test.ts`, `taskBuilder.test.ts` |
 | M5 closed syllables introduced by E4 (open part + final letter) | UWAGI M5 | 4, 14, 15 | `curriculum.test.ts`, `prompts.test.ts`, `program.test.ts` |
