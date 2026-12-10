@@ -9,7 +9,7 @@ import type {
   SessionState,
   Task,
 } from '../../src/engine/types';
-import { allCorrect, grading, playSession, startInput } from './drive';
+import { allCorrect, attemptsFor, grading, playSession, startInput } from './drive';
 import {
   EARLIER,
   L_FAMILY,
@@ -70,7 +70,7 @@ describe('nextTask: start and resume', () => {
       state = answerTask(ctx, next.state, {
         taskId: next.task.id,
         answer: next.task.graded ? 'correct' : 'ungraded',
-        attempts: [],
+        attempts: next.task.graded ? attemptsFor(next.task, next.state, 'correct') : [],
         at: 0,
       }).state;
     }
@@ -364,7 +364,7 @@ describe('nextTask: time (G25)', () => {
     const answered = answerTask(ctx, next.state, {
       taskId: next.task.id,
       answer: 'correct',
-      attempts: [],
+      attempts: attemptsFor(next.task, next.state, 'correct'),
       at: 0,
     });
     expect(nextTask(ctx, answered.state, { activeMs: limit - 40_000 })).toMatchObject({

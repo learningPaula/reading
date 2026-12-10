@@ -7,6 +7,7 @@ import type {
   AttemptLog,
   CheckpointResult,
   EngineContext,
+  ItemId,
   SessionEndReason,
   SessionStartInput,
   SessionState,
@@ -38,7 +39,7 @@ export interface PlayedSession {
   end: SessionEndReason;
 }
 
-/** How the child answers a graded task: its grade and the attempts to log (may be empty). */
+/** How the child answers a graded task: its grade and the attempts to log. */
 export type Answerer = (
   task: Task,
   state: SessionState,
@@ -47,11 +48,63 @@ export type Answerer = (
   attempts: readonly AttemptLog[];
 };
 
-export const allCorrect: Answerer = () => ({ grade: 'correct', attempts: [] });
+/** The items the child chooses from: choice options, E4 question options, E6 tiles. */
+function choicesOf(task: Task): ItemId[] {
+  if ('options' in task) return task.options.map((o) => o.item);
+  if (task.exercise === 'E4_BLEND') return task.question?.options.map((o) => o.item) ?? [];
+  if (task.exercise === 'E6_BUILD_WORD') return task.tiles.map((t) => t.item);
+  return [];
+}
 
-/** Grades every graded task with `grade(task)`, logging no attempts. */
+/**
+ * The attempt log of a graded task that gives `grade` (gradeFromAttempts): a right attempt takes
+ * the answer (E6: the first slot's part), a wrong one the first other choice.
+ */
+export function attemptsFor(task: Task, state: SessionState, grade: TaskGrade): AttemptLog[] {
+  const expected =
+    task.exercise === 'E6_BUILD_WORD' ? (task.tiles[task.solution[0] ?? 0]?.item ?? null) : null;
+  const right = expected ?? task.target;
+  const options = choicesOf(task);
+  const wrong = options.find((id) => id !== right) ?? right;
+  const attempt = (attemptNo: 1 | 2, correct: boolean, hintUsed = false): AttemptLog => ({
+    at: 0,
+    date: state.date,
+    sessionId: state.id,
+    taskIndex: task.index,
+    exercise: task.exercise,
+    target: task.target,
+    expected,
+    chosen: correct ? right : wrong,
+    options,
+    correct,
+    attemptNo,
+    hintUsed,
+    responseMs: 1500,
+    scheduled: task.scheduled,
+  });
+  switch (grade) {
+    case 'correct':
+      return [attempt(1, true)];
+    case 'hinted':
+      return [attempt(1, true, true)];
+    case 'secondTry':
+      return [attempt(1, false), attempt(2, true)];
+    case 'wrong':
+      return [attempt(1, false), attempt(2, false)];
+  }
+}
+
+export const allCorrect: Answerer = (task, state) => ({
+  grade: 'correct',
+  attempts: attemptsFor(task, state, 'correct'),
+});
+
+/** Grades every graded task with `grade(task)` and logs the attempts that give it. */
 export function grading(grade: (task: Task) => TaskGrade): Answerer {
-  return (task) => ({ grade: grade(task), attempts: [] });
+  return (task, state) => {
+    const g = grade(task);
+    return { grade: g, attempts: attemptsFor(task, state, g) };
+  };
 }
 
 /**

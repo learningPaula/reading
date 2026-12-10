@@ -17,6 +17,7 @@ import type {
   Task,
   TaskGrade,
 } from '../../src/engine/types';
+import { attemptsFor } from './drive';
 import {
   CONTENT,
   EARLIER,
@@ -134,7 +135,8 @@ function violationsOfRun(stateSeed: number, sessionSeed: number, length: Session
     out.push(...violations.map((v) => `state ${stateSeed} seed ${sessionSeed}: ${v}`));
     planned.push(task);
     const grade = task.graded ? (GRADES[rng.int(GRADES.length)] ?? 'correct') : 'ungraded';
-    state = answerTask(ctx, state, { taskId: task.id, answer: grade, attempts: [], at: 0 }).state;
+    const attempts = grade === 'ungraded' ? [] : attemptsFor(task, state, grade);
+    state = answerTask(ctx, state, { taskId: task.id, answer: grade, attempts, at: 0 }).state;
   }
   return [...out, `state ${stateSeed} seed ${sessionSeed}: the session did not end`];
 }

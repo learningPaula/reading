@@ -11,6 +11,7 @@ import type {
   Task,
   TaskAnswer,
 } from '../../src/engine/types';
+import { attemptsFor } from './drive';
 import {
   EARLIER,
   TODAY,
@@ -55,10 +56,17 @@ const done = (task: Task, answer: TaskAnswer): SessionTaskEntry => ({
   result: { taskId: task.id, answer, attempts: [], at: 0 },
 });
 
-function answer(state: SessionState, grade: TaskAnswer, attempts: AttemptLog[] = []): AnswerResult {
+/** Answers the pending task; by default with the attempts that give `grade`. */
+function answer(state: SessionState, grade: TaskAnswer, attempts?: AttemptLog[]): AnswerResult {
   const last = state.tasks.at(-1);
   if (last === undefined) throw new Error('no task');
-  return answerTask(ctxOf(), state, { taskId: last.task.id, answer: grade, attempts, at: 5 });
+  const logged = attempts ?? (grade === 'ungraded' ? [] : attemptsFor(last.task, state, grade));
+  return answerTask(ctxOf(), state, {
+    taskId: last.task.id,
+    answer: grade,
+    attempts: logged,
+    at: 5,
+  });
 }
 
 /** The state after `result`, with one more pending task. */
@@ -89,6 +97,25 @@ describe('answerTask: validation', () => {
   it('throws when two attempts share an attemptNo (one entry per attempt)', () => {
     const state = sessionState({ tasks: [pending(e2Task())] });
     expect(() => answer(state, 'correct', [attempt(), attempt()])).toThrow(/one entry per attempt/);
+  });
+
+  it('throws when a graded answer has no first attempt or is not what its attempts give', () => {
+    const state = sessionState({ tasks: [pending(e2Task())] });
+    const wrong = attempt({ correct: false, chosen: 'letter:o' });
+    const fits = /does not fit its attempts/;
+    expect(() => answer(state, 'correct', [])).toThrow(fits);
+    expect(() => answer(state, 'correct', [attempt({ attemptNo: 2 })])).toThrow(fits);
+    expect(() => answer(state, 'correct', [wrong])).toThrow(fits);
+    expect(() => answer(state, 'correct', [attempt({ hintUsed: true })])).toThrow(fits);
+    expect(() => answer(state, 'wrong', [wrong, attempt({ attemptNo: 2 })])).toThrow(fits);
+    expect(answer(state, 'secondTry', [wrong, attempt({ attemptNo: 2 })]).logged).toHaveLength(2);
+  });
+
+  it('throws when an ungraded task logs an attempt', () => {
+    const state = sessionState({ tasks: [pending(e1Task())] });
+    expect(() => answer(state, 'ungraded', [attempt({ target: 'letter:m' })])).toThrow(
+      /does not fit its attempts/,
+    );
   });
 });
 

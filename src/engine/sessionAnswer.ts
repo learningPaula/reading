@@ -1,5 +1,6 @@
 import { itemKindOf } from '../content/index';
 import { applyAnswer, newProgress } from './leitner';
+import { gradeFromAttempts } from './stats';
 import type {
   AnswerResult,
   EngineContext,
@@ -27,8 +28,9 @@ const ERRORS: Readonly<Record<TaskGrade, number>> = {
  * item leaves the session and the next task is easy; a box-0 item answered non-correct comes
  * back later in the session (requeue); a correct answer takes it out of the requeue.
  * Throws when the result is not for the pending task or does not fit it (a grade for an
- * ungraded task, "ungraded" for a graded one, or two attempts with one attemptNo: the attempts
- * store keeps one entry per attempt).
+ * ungraded task, "ungraded" for a graded one, two attempts with one attemptNo: the attempts
+ * store keeps one entry per attempt), or does not fit its attempts (an ungraded task logs none;
+ * a graded one logs attempt 1, and its grade is what gradeFromAttempts gives).
  */
 export function answerTask(
   ctx: EngineContext,
@@ -46,6 +48,13 @@ export function answerTask(
   const attemptNos = new Set(result.attempts.map((a) => a.attemptNo));
   if (attemptNos.size !== result.attempts.length) {
     throw new Error(`answerTask: task ${task.id} logs one entry per attempt (attemptNo)`);
+  }
+  const fitsAttempts =
+    result.answer === 'ungraded'
+      ? result.attempts.length === 0
+      : attemptNos.has(1) && gradeFromAttempts(result.attempts) === result.answer;
+  if (!fitsAttempts) {
+    throw new Error(`answerTask: answer "${result.answer}" does not fit its attempts (${task.id})`);
   }
   const progress: Partial<Record<ItemId, ItemProgress>> = { ...state.progress };
   const changed = new Map<ItemId, ItemProgress>();
