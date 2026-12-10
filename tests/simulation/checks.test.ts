@@ -24,6 +24,7 @@ import {
   brakeViolations,
   createLeitnerWatch,
   displayViolations,
+  firstWordViolations,
   gateViolations,
   taskShapeViolations,
   weakDayViolations,
@@ -332,6 +333,26 @@ describe('weakDayViolations and brakeViolations', () => {
       'brake: new material with 3 answered items in box 0',
     ]);
     expect(brakeViolations({ ...three, 'letter:i': zero('letter:i', 0) }, params)).toEqual([]);
+  });
+
+  it('flags a first word after a checkpoint that found a weak day or the brake (decision 27)', () => {
+    const right = { exercise: 'E2_FIND_LETTER' as const, answer: 'correct' as const };
+    const wrong = { exercise: 'E2_FIND_LETTER' as const, answer: 'wrong' as const };
+    const zero = (id: ItemId) => record(id, { box: 0, gradedCount: 1 });
+    const braking: ProgressMap = {
+      'letter:a': zero('letter:a'),
+      'letter:u': zero('letter:u'),
+      'letter:i': zero('letter:i'),
+    };
+    const good = [right, right, right, wrong, wrong];
+    const weak = [right, right, wrong, wrong, wrong];
+    expect(firstWordViolations('word:mama', good, {}, params)).toEqual([]);
+    expect(firstWordViolations('word:mama', weak, {}, params)).toEqual([
+      'first word word:mama: weak day: new material after 2/5 right',
+    ]);
+    expect(firstWordViolations('word:mama', good, braking, params)).toEqual([
+      'first word word:mama: brake: new material with 3 answered items in box 0',
+    ]);
   });
 });
 

@@ -30,11 +30,12 @@ import type {
 } from '../../src/engine/types';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { progressMapOf } from '../../src/storage/types';
-import { answerAsChild } from './childModel';
+import { answerAsChild, isWordId } from './childModel';
 import {
   brakeViolations,
   createLeitnerWatch,
   displayViolations,
+  firstWordViolations,
   gateViolations,
   startedSteps,
   taskShapeViolations,
@@ -140,6 +141,8 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
 
     const planned: Task[] = [];
     const answers: SessionAnswer[] = [];
+    /** Progress when each task was planned: a checkpoint runs while a task is planned. */
+    const progressAt: ProgressMap[] = [];
     let newMaterialChecked = false;
     for (;;) {
       if (planned.length === MAX_TASKS) {
@@ -150,6 +153,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
       state = next.state;
       if (next.kind === 'end') break;
       const task = next.task;
+      progressAt.push(state.progress);
       report(displayViolations(task, index, state.progress));
       report(
         taskShapeViolations(task, {
@@ -165,6 +169,21 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
         report(weakDayViolations(answers, params));
         report(brakeViolations(state.progress, params));
         report(gateViolations(index, params, state.progress, history));
+      }
+      // Decision 27: the checkpoint the session holds now (a late re-check replaces the first
+      // one); its weak day and brake are re-derived here from the answers and the progress.
+      if (task.introduces !== null && isWordId(task.introduces)) {
+        const at = state.checkpoint?.atTaskIndex;
+        report(
+          at === undefined
+            ? [`first word ${task.introduces} before the checkpoint`]
+            : firstWordViolations(
+                task.introduces,
+                answers.slice(0, at),
+                progressAt[at] ?? state.progress,
+                params,
+              ),
+        );
       }
       planned.push(task);
 

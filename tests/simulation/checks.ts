@@ -300,6 +300,22 @@ export function weakDayViolations(
     : [];
 }
 
+/**
+ * Decision 27: a first word is new material, so none comes after a checkpoint that found a weak
+ * day or the brake. `answers` are the session's answers before that checkpoint and `progress` the
+ * progress when it ran.
+ */
+export function firstWordViolations(
+  word: ItemId,
+  answers: readonly SessionAnswer[],
+  progress: ProgressMap,
+  params: EngineParams,
+): string[] {
+  return [...weakDayViolations(answers, params), ...brakeViolations(progress, params)].map(
+    (violation) => `first word ${word}: ${violation}`,
+  );
+}
+
 interface ItemDay {
   start: Box | null;
   graded: number;
