@@ -1,7 +1,16 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import type { E2Task, ItemId, Task } from '../../src/engine/types';
-import { INDEX, PARAMS, e2Task } from './fixtures';
+import { indexContent } from '../../src/content/index';
+import type {
+  E2Task,
+  E6Task,
+  E7Task,
+  ItemId,
+  Task,
+  TaskOption,
+  WordId,
+} from '../../src/engine/types';
+import { CONTENT, INDEX, PARAMS, e2Task } from './fixtures';
 import type { InvariantContext } from './invariants';
 import { taskInvariantViolations } from './invariants';
 
@@ -19,6 +28,25 @@ function context(overrides: Partial<InvariantContext> = {}): InvariantContext {
 
 const at = (index: number, overrides: Partial<E2Task> = {}): Task =>
   e2Task({ id: `s1#${index}`, index, ...overrides });
+
+const option = (item: ItemId, text: string | null): TaskOption => ({
+  item,
+  text,
+  image: null,
+  audio: null,
+});
+
+/** An E7 task: the word shown, its picture first among the options. */
+const e7 = (target: WordId, others: readonly WordId[]): E7Task => ({
+  ...e2Task({ target, display: [] }),
+  // the E7 fields replace the E2 options
+  exercise: 'E7_READ_MATCH',
+  text: '',
+  options: [target, ...others].map((item) => option(item, null)),
+  correctIndex: 0,
+  hint: [],
+  reward: [],
+});
 
 describe('taskInvariantViolations', () => {
   it('accepts a valid task', () => {
@@ -73,6 +101,62 @@ describe('taskInvariantViolations', () => {
     }
     const review = at(0, { options: [] });
     expect(taskInvariantViolations(review, context({ newToday }))).toEqual([]);
+  });
+
+  it('reports duplicate options, no correct option and 3 options in an easy task', () => {
+    const [a, o, u] = [option('letter:a', 'A'), option('letter:o', 'O'), option('letter:u', 'U')];
+    expect(taskInvariantViolations(e2Task({ options: [a, a] }), context())).toEqual([
+      'duplicate options s1#0 E2_FIND_LETTER letter:a',
+    ]);
+    expect(taskInvariantViolations(e2Task({ options: [o, u] }), context())).toEqual([
+      'no correct option s1#0 E2_FIND_LETTER letter:a',
+    ]);
+    const warmup = e2Task({ source: 'warmup', options: [a, o, u] });
+    expect(taskInvariantViolations(warmup, context())).toEqual([
+      'easy task with options s1#0 E2_FIND_LETTER letter:a',
+    ]);
+  });
+
+  it('reports E7 pictures and stems that repeat (G13)', () => {
+    expect(taskInvariantViolations(e7('word:lama', ['word:emu', 'word:mata']), context())).toEqual(
+      [],
+    );
+    // LAMA and LAMY share the stem; below, EMU is drawn with the LAMA picture
+    expect(taskInvariantViolations(e7('word:lama', ['word:lamy', 'word:mata']), context())).toEqual(
+      ['E7 stems s1#0 E7_READ_MATCH word:lama'],
+    );
+    const words = CONTENT.words.map((w) => (w.id === 'word:emu' ? { ...w, image: 'IMG_LAMA' } : w));
+    const index = indexContent({ ...CONTENT, words });
+    const task = e7('word:lama', ['word:emu', 'word:mata']);
+    expect(taskInvariantViolations(task, context({ index }))).toEqual([
+      'E7 images s1#0 E7_READ_MATCH word:lama',
+    ]);
+  });
+
+  it('reports an E6 solution that does not rebuild the word', () => {
+    const task: E6Task = {
+      id: 's1#0',
+      index: 0,
+      exercise: 'E6_BUILD_WORD',
+      target: 'word:lama',
+      graded: true,
+      isNew: false,
+      introduces: null,
+      step: null,
+      scheduled: true,
+      source: 'review',
+      prompt: [],
+      requiredAudio: [],
+      display: ['MA', 'LA', 'MO'],
+      image: 'IMG_LAMA',
+      tiles: [option('syl:ma', 'MA'), option('syl:la', 'LA'), option('syl:mo', 'MO')],
+      solution: [1, 0],
+    };
+    const known = context({ knownGlyphs: new Set(['A', 'O', 'L', 'M']) });
+    expect(taskInvariantViolations(task, known)).toEqual([]);
+    expect(taskInvariantViolations({ ...task, solution: [0, 1] }, known)).toEqual([
+      'E6 solution s1#0 E6_BUILD_WORD word:lama: MALA',
+    ]);
   });
 
   it('reports a task after the ending task and new material in an extra session', () => {

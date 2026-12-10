@@ -7,9 +7,11 @@ import { DEFAULT_ENGINE_PARAMS as params } from '../../src/engine/params';
 import type {
   AttemptLog,
   Box,
+  E0Task,
   E1Task,
   E2Task,
   E7Task,
+  EngineEvent,
   EngineParams,
   ItemId,
   ItemProgress,
@@ -101,6 +103,32 @@ function e1(letter: LetterId, glyph: string): E1Task {
     cueWord: null,
     image: null,
     touches: 3,
+  };
+}
+
+/** An E7 "read and match" task; the first option is right. */
+function e7(options: WordId[]): E7Task {
+  const target = options[0] ?? 'word:ryba';
+  const text = index.words.get(target)?.text ?? '';
+  return {
+    id: 's#0',
+    index: 0,
+    exercise: 'E7_READ_MATCH',
+    target,
+    graded: true,
+    isNew: false,
+    introduces: null,
+    step: null,
+    scheduled: true,
+    source: 'review',
+    prompt: [],
+    requiredAudio: [],
+    display: [text],
+    text,
+    options: options.map((item) => ({ item, text: null, image: null, audio: null })),
+    correctIndex: 0,
+    hint: [],
+    reward: [target],
   };
 }
 
@@ -266,6 +294,43 @@ describe('taskShapeViolations (G15, options)', () => {
     };
     expect(shape(task)).toEqual(['G14 E7 picture conflict: word:ryba,word:rekiny']);
   });
+
+  it('flags E7 pictures and stems that repeat (G13)', () => {
+    // LAMA and LAMY share the picture and the stem; BUT and BUTY only the stem
+    expect(shape(e7(['word:lama', 'word:lamy', 'word:ryba']))).toEqual([
+      'G13 E7 pictures repeat: word:lama,word:lamy,word:ryba',
+      'G13 E7 stems repeat: word:lama,word:lamy,word:ryba',
+    ]);
+    expect(shape(e7(['word:but', 'word:buty', 'word:ryba']))).toEqual([
+      'G13 E7 stems repeat: word:but,word:buty,word:ryba',
+    ]);
+  });
+
+  it('flags two new-today options (§4), except in E0, and an easy task with a new option', () => {
+    const fresh = (id: ItemId) => record(id, { introducedAt: TODAY });
+    const progress: ProgressMap = { 'letter:m': fresh('letter:m'), 'letter:a': fresh('letter:a') };
+    const task = e2(0, 'letter:m', ma);
+    expect(shape(task, [], progress)).toEqual(['two new-today options letter:m,letter:a']);
+    // E0 options are sounds, both new on the first day
+    const e0: E0Task = {
+      ...task,
+      exercise: 'E0_FIRST_SOUND_PIC',
+      target: 'phon:k',
+      display: [],
+      options: [
+        { item: 'phon:k', text: null, image: null, audio: 'ph:k' },
+        { item: 'phon:l', text: null, image: null, audio: 'ph:l' },
+      ],
+      cueWord: 'word:kot',
+      image: '1F408',
+    };
+    const sounds: ProgressMap = { 'phon:k': fresh('phon:k'), 'phon:l': fresh('phon:l') };
+    expect(shape(e0, [], sounds)).toEqual([]);
+    const warmup = e2(0, 'letter:m', ma, { source: 'warmup' });
+    expect(shape(warmup, [], { 'letter:a': fresh('letter:a') })).toEqual([
+      'warmup task is not easy: letter:m,letter:a',
+    ]);
+  });
 });
 
 describe('gateViolations (D5/G6 from the attempt log)', () => {
@@ -290,6 +355,18 @@ describe('gateViolations (D5/G6 from the attempt log)', () => {
     expect(found).toHaveLength(2);
     expect(found[0]).toMatch(/letter:u has 5\/5 right on 1 day/);
     expect(found[1]).toMatch(/letter:i has 4\/4 right on 2 day/);
+  });
+
+  it('lets a parent-known letter in until it has minFirstAttempts graded answers (Z4)', () => {
+    const history = ['letter:a', 'letter:u'].flatMap((id) =>
+      fiveRight(id as ItemId, ['2027-01-18', '2027-01-19']),
+    );
+    const known = (gradedCount: number): ProgressMap => ({
+      ...vowels,
+      'letter:i': record('letter:i', { introducedBy: 'parent', gradedCount }),
+    });
+    expect(gateViolations(index, params, known(4), history)).toEqual([]);
+    expect(gateViolations(index, params, known(5), history)).toHaveLength(1);
   });
 
   it('lets the first 3 letters in (bootstrap) and never gates a continuation', () => {
@@ -380,6 +457,21 @@ describe('createLeitnerWatch (G5)', () => {
     ]);
     expect(watch.check({ ...task, index: 6 }, 'wrong', changed(5, 1), TODAY)).toEqual([
       `G5 letter:m@${TODAY} dropped from 4 to 1`,
+    ]);
+  });
+
+  it('flags a rise on an answer that is not "correct", a second rise and another item\'s box', () => {
+    const watch = createLeitnerWatch(params);
+    expect(watch.check(task, 'hinted', changed(1, 2), TODAY)).toEqual([
+      `G5 letter:m@${TODAY} rose on a "hinted" answer`,
+    ]);
+    expect(watch.check({ ...task, index: 3 }, 'correct', changed(2, 3), TODAY)).toEqual([
+      `G5 letter:m@${TODAY} rose on a later answer of the day`,
+      `G5 letter:m@${TODAY} rose twice`,
+    ]);
+    const other: EngineEvent[] = [{ type: 'boxChanged', item: 'letter:a', from: 1, to: 0 }];
+    expect(watch.check({ ...task, index: 6 }, 'wrong', other, TODAY)).toEqual([
+      'G5 letter:a changed box on a task for letter:m',
     ]);
   });
 
