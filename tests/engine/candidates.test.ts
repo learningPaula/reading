@@ -1,0 +1,247 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import {
+  blockTask,
+  confusedCandidates,
+  consolidateCandidates,
+  dueCandidates,
+  e0Candidates,
+  fillCandidates,
+  firstWordCandidates,
+  requeueCandidates,
+} from '../../src/engine/candidates';
+import { makePlanner } from '../../src/engine/planner';
+import type { Candidate, Planner } from '../../src/engine/planner';
+import { createRng } from '../../src/engine/rng';
+import type {
+  ItemId,
+  NewBlock,
+  ProgressMap,
+  SessionState,
+  SessionTaskEntry,
+  TaskSource,
+} from '../../src/engine/types';
+import {
+  EARLIER,
+  M_FAMILY,
+  TODAY,
+  TOMORROW,
+  VOWEL_IDS,
+  YESTERDAY,
+  attempt,
+  ctxOf,
+  deepFreeze,
+  e0Task,
+  e2Task,
+  item,
+  masteredItem,
+  passingItem,
+  progressOf,
+  recentOf,
+  sessionRecord,
+  sessionState,
+} from './fixtures';
+
+function planner(state: Partial<SessionState>): Planner {
+  return makePlanner(ctxOf(), deepFreeze(sessionState(state)), createRng(1));
+}
+
+/** Answered E2-shaped tasks on `targets` at indexes 0, 1, 2, ... with the given source. */
+function history(source: TaskSource, ...targets: ItemId[]): SessionTaskEntry[] {
+  return targets.map((target, index) => {
+    const task = e2Task({ id: `s1#${index}`, index, target, source });
+    return { task, result: { taskId: task.id, answer: 'correct', attempts: [], at: 0 } };
+  });
+}
+
+const items = (candidates: readonly Candidate[]): ItemId[] => candidates.map((c) => c.item);
+
+describe('dueCandidates (G15 review mix)', () => {
+  it('offers items due at the start, not new today, not yet graded today', () => {
+    const progress = progressOf(
+      item('letter:a', { box: 1 }),
+      item('letter:o', {
+        box: 1,
+        day: { date: TODAY, startBox: 1, graded: 1, rose: false, dropped: false },
+      }),
+      item('letter:u', { box: 1 }),
+      item('letter:i', { introducedAt: TODAY }),
+    );
+    const pl = planner({
+      progress,
+      scheduledAtStart: ['letter:a', 'letter:o', 'letter:i'],
+    });
+    expect(items(dueCandidates(pl))).toEqual(['letter:a']);
+    expect(dueCandidates(pl).every((c) => c.source === 'review')).toBe(true);
+  });
+
+  it('interleaves 2 learning items (lowest box first) with 1 high item (most overdue first)', () => {
+    const progress = progressOf(
+      item('letter:a', { box: 2 }),
+      item('letter:o', { box: 0 }),
+      masteredItem('letter:u', { dueDate: EARLIER }),
+      item('letter:i', { box: 4, dueDate: YESTERDAY }),
+    );
+    const scheduledAtStart: ItemId[] = ['letter:a', 'letter:o', 'letter:u', 'letter:i'];
+    const first = planner({ progress, scheduledAtStart });
+    expect(items(dueCandidates(first))).toEqual(['letter:o', 'letter:a', 'letter:u', 'letter:i']);
+    const third = planner({
+      progress,
+      scheduledAtStart,
+      tasks: history('review', 'letter:e', 'letter:y'),
+    });
+    expect(items(dueCandidates(third))).toEqual(['letter:u', 'letter:i', 'letter:o', 'letter:a']);
+  });
+});
+
+describe('consolidateCandidates', () => {
+  it('offers the failing gate items of the current level, the fewest first attempts first', () => {
+    const progress = progressOf(
+      passingItem('letter:a'),
+      item('letter:o', { recent: recentOf('11') }),
+      item('letter:u', { recent: recentOf('1') }),
+      passingItem('letter:i'),
+      item('letter:e', { introducedAt: TODAY }),
+    );
+    const candidates = consolidateCandidates(planner({ progress }));
+    expect(items(candidates)).toEqual(['letter:u', 'letter:o']);
+    expect(candidates.every((c) => c.source === 'consolidate')).toBe(true);
+  });
+});
+
+describe('e0Candidates (G8 side path)', () => {
+  const e0Done = [1, 2, 3].map((n) =>
+    sessionRecord({ id: `r${n}`, startedAt: n, e0: { total: 2, correct: 2 } }),
+  );
+
+  it('offers nothing once the side path is done', () => {
+    expect(e0Candidates(planner({ sessions: e0Done }))).toEqual([]);
+  });
+
+  it('plans up to 2 E0 tasks in a normal session and 1 in a short one', () => {
+    const tasks: SessionTaskEntry[] = [{ task: e0Task(), result: null }];
+    expect(e0Candidates(planner({ tasks })).length).toBeGreaterThan(0);
+    expect(e0Candidates(planner({ tasks, length: 'short' }))).toEqual([]);
+  });
+
+  it('takes due phonemes first, then unseen ones; an extra session only reviews', () => {
+    const progress: ProgressMap = progressOf(
+      item('phon:l', { box: 1 }),
+      item('phon:k', { box: 1, dueDate: TOMORROW }),
+    );
+    expect(items(e0Candidates(planner({ progress })))).toEqual(['phon:l', 'phon:m', 'phon:k']);
+    expect(items(e0Candidates(planner({ progress, kind: 'extra' })))).toEqual(['phon:l', 'phon:k']);
+  });
+});
+
+describe('firstWordCandidates (G7)', () => {
+  const learned = [...VOWEL_IDS, 'letter:m' as const, ...M_FAMILY].map((id) =>
+    item(id, { box: 2 }),
+  );
+  const progress = progressOf(...learned);
+
+  it('offers available words never seen; none in an extra session', () => {
+    expect(items(firstWordCandidates(planner({ progress })))).toEqual(['word:mama', 'word:emu']);
+    const seen = progressOf(...learned, item('word:mama'));
+    expect(items(firstWordCandidates(planner({ progress: seen })))).toEqual(['word:emu']);
+    expect(firstWordCandidates(planner({ progress, kind: 'extra' }))).toEqual([]);
+  });
+
+  it('stops at 2 first words in a normal session and 1 in a short one', () => {
+    const tasks = history('firstWord', 'word:lama');
+    expect(firstWordCandidates(planner({ progress, tasks }))).not.toEqual([]);
+    expect(firstWordCandidates(planner({ progress, tasks, length: 'short' }))).toEqual([]);
+  });
+});
+
+describe('confusedCandidates (§5.3)', () => {
+  it('offers introduced confused items, the most confused first', () => {
+    const letters: ItemId[] = ['letter:a', 'letter:o', 'letter:u', 'letter:i'];
+    const progress = progressOf(
+      ...letters.map((id) => item(id, { box: 2 })),
+      item('letter:e', { introducedAt: TODAY }),
+    );
+    const wrong = (target: ItemId, chosen: ItemId) =>
+      attempt({ target, chosen, correct: false, date: YESTERDAY });
+    const attempts = [
+      wrong('letter:a', 'letter:o'),
+      wrong('letter:u', 'letter:i'),
+      wrong('letter:u', 'letter:i'),
+      wrong('letter:y', 'letter:e'),
+      wrong('phon:k', 'phon:l'),
+    ];
+    expect(items(confusedCandidates(planner({ progress, attempts })))).toEqual([
+      'letter:u',
+      'letter:i',
+      'letter:a',
+      'letter:o',
+    ]);
+  });
+});
+
+describe('fillCandidates', () => {
+  it('offers mastered items first, then the least practised in this session', () => {
+    const progress = progressOf(
+      item('letter:o', { box: 1 }),
+      masteredItem('letter:a'),
+      item('letter:u'),
+    );
+    const tasks = history('review', 'letter:o', 'letter:e', 'letter:y');
+    expect(items(fillCandidates(planner({ progress, tasks })))).toEqual([
+      'letter:a',
+      'letter:u',
+      'letter:o',
+    ]);
+  });
+});
+
+describe('requeueCandidates', () => {
+  it('offers the requeued items that may appear now', () => {
+    const tasks = history('review', 'letter:o', 'letter:e', 'letter:a');
+    const pl = planner({ requeue: ['letter:a', 'letter:o'], tasks });
+    expect(requeueCandidates(pl)).toEqual([{ item: 'letter:o', source: 'requeue' }]);
+  });
+});
+
+describe('blockTask (§6.6)', () => {
+  const vowels = progressOf(...VOWEL_IDS.map((id) => item(id, { box: 2 })));
+  const block = (...queue: NewBlock['queue']): NewBlock => ({
+    decision: { kind: 'newStep', step: 'step:m', items: ['letter:m', 'syl:ma'] },
+    queue,
+  });
+
+  it('plans the first intro and consumes it from the queue', () => {
+    const pl = planner({
+      progress: vowels,
+      block: block({ item: 'letter:m', intro: true }, { item: 'syl:ma', intro: true }),
+    });
+    expect(blockTask(pl, false)).toMatchObject({
+      exercise: 'E1_INTRO_LETTER',
+      source: 'new',
+      step: 'step:m',
+    });
+    expect(pl.state.block?.queue).toEqual([{ item: 'syl:ma', intro: true }]);
+  });
+
+  it('runs at most 2 block tasks in a row unless nothing else can be planned', () => {
+    const state = {
+      progress: vowels,
+      tasks: history('new', 'letter:e', 'letter:y'),
+      block: block({ item: 'letter:m', intro: true }),
+    };
+    expect(blockTask(planner(state), false)).toBeNull();
+    expect(blockTask(planner(state), true)?.target).toBe('letter:m');
+  });
+
+  it('keeps practice waiting for its intro and drops practice that cannot be built', () => {
+    const waiting = planner({ progress: vowels, block: block({ item: 'letter:m', intro: false }) });
+    expect(blockTask(waiting, false)).toBeNull();
+    expect(waiting.state.block?.queue).toEqual([{ item: 'letter:m', intro: false }]);
+    const alone = planner({
+      progress: progressOf(item('letter:a')),
+      block: block({ item: 'letter:a', intro: false }),
+    });
+    expect(blockTask(alone, false)).toBeNull();
+    expect(alone.state.block?.queue).toEqual([]);
+  });
+});

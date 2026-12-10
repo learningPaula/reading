@@ -1,0 +1,162 @@
+import { isPhonemeId } from './ids';
+import { itemState, progressRecords } from './leitner';
+import { appearances, canAppear, settledItems, tryCandidates } from './planner';
+import type { Candidate, Planner } from './planner';
+import { availableWords, evaluateGate, programStatus } from './program';
+import { shuffle } from './rng';
+import type { PhonemeDef, SessionState, Task } from './types';
+
+/** Box-0 items answered non-correct earlier in this session ("box 0 = same session"). */
+export function requeueCandidates(pl: Planner): Candidate[] {
+  return pl.state.requeue
+    .filter((id) => canAppear(pl, id))
+    .map((id) => ({ item: id, source: 'requeue' }));
+}
+
+/**
+ * Due reviews: items scheduled at the start that are not new today and have no graded answer
+ * today, interleaved reviewMix.learning (box below mastery.minBox, lowest box first) to
+ * reviewMix.high (the most overdue first) - the G15 fix of "sort by box".
+ */
+export function dueCandidates(pl: Planner): Candidate[] {
+  const { params } = pl.ctx;
+  const pending = progressRecords(pl.state.progress).filter(
+    (p) =>
+      p.kind !== 'phoneme' &&
+      pl.scheduled.has(p.id) &&
+      !pl.view.newToday.has(p.id) &&
+      p.day?.date !== pl.state.date &&
+      canAppear(pl, p.id),
+  );
+  const learning = pending
+    .filter((p) => p.box < params.mastery.minBox)
+    .sort((a, b) => a.box - b.box || a.dueDate.localeCompare(b.dueDate));
+  const high = pending
+    .filter((p) => p.box >= params.mastery.minBox)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.box - a.box);
+  const mix = params.session.reviewMix;
+  const reviews = pl.state.tasks.filter(({ task }) => task.source === 'review').length;
+  const highTurn = reviews % (mix.learning + mix.high) >= mix.learning;
+  return (highTurn ? [...high, ...learning] : [...learning, ...high]).map((p) => ({
+    item: p.id,
+    source: 'review',
+  }));
+}
+
+/** Gate items of the current level that do not pass yet, the fewest first attempts first. */
+export function consolidateCandidates(pl: Planner): Candidate[] {
+  const { index, params } = pl.ctx;
+  const status = programStatus(index, pl.state.progress);
+  return evaluateGate(index, pl.state.progress, status.currentLevel, params)
+    .items.filter((g) => !g.pass && !pl.view.newToday.has(g.id) && canAppear(pl, g.id))
+    .sort((a, b) => a.firstAttempts - b.firstAttempts || a.accuracy - b.accuracy)
+    .map((g) => ({ item: g.id, source: 'consolidate' }));
+}
+
+/**
+ * E0 side path (G8) until it is done: e0.tasksPerSession per session; due phonemes first, then
+ * unseen ones (regular sessions only: an extra session introduces nothing), then the rest.
+ */
+export function e0Candidates(pl: Planner): Candidate[] {
+  const { params, index } = pl.ctx;
+  const state = pl.state;
+  if (pl.view.e0Done) return [];
+  const done = state.tasks.filter(({ task }) => task.exercise === 'E0_FIRST_SOUND_PIC').length;
+  if (done >= params.e0.tasksPerSession[state.length]) return [];
+  const phonemes = index.content.phonemes.filter(
+    (p) => canAppear(pl, p.id) && (state.kind === 'regular' || state.progress[p.id] !== undefined),
+  );
+  const isPending = (p: PhonemeDef): boolean => {
+    const record = state.progress[p.id];
+    return record !== undefined && record.dueDate <= state.date && record.day?.date !== state.date;
+  };
+  const due = phonemes.filter(isPending);
+  const unseen = phonemes.filter((p) => state.progress[p.id] === undefined);
+  const rest = phonemes.filter((p) => !due.includes(p) && !unseen.includes(p));
+  return [...shuffle(due, pl.rng), ...unseen, ...shuffle(rest, pl.rng)].map((p) => ({
+    item: p.id,
+    source: 'e0',
+  }));
+}
+
+/**
+ * First words (G7): available words never seen, up to maxFirstWords. None in extra sessions, and
+ * none after a checkpoint that found a weak day or the brake (G6: no new material that day,
+ * decision 27).
+ */
+export function firstWordCandidates(pl: Planner): Candidate[] {
+  const { index, params } = pl.ctx;
+  const state = pl.state;
+  if (state.kind === 'extra') return [];
+  const checkpoint = state.checkpoint;
+  if (checkpoint?.weakDay === true || (checkpoint?.box0Items ?? 0) > params.brake.maxBox0Items) {
+    return [];
+  }
+  const used = state.tasks.filter(({ task }) => task.source === 'firstWord').length;
+  if (used >= params.session.maxFirstWords[state.length]) return [];
+  return availableWords(index, state.progress, state.date, params)
+    .filter((w) => state.progress[w] === undefined && canAppear(pl, w))
+    .map((w) => ({ item: w, source: 'firstWord' }));
+}
+
+/** Confusion pairs of the last confusionWindowDays days, the most confused item first (§5.3). */
+export function confusedCandidates(pl: Planner): Candidate[] {
+  return [...pl.view.confusions.entries()]
+    .map(([id, partners]) => ({ id, count: [...partners.values()].reduce((a, b) => a + b, 0) }))
+    .filter(
+      ({ id }) =>
+        pl.state.progress[id] !== undefined &&
+        !pl.view.newToday.has(id) &&
+        !isPhonemeId(id) &&
+        canAppear(pl, id),
+    )
+    .sort((a, b) => b.count - a.count)
+    .map(({ id }) => ({ item: id, source: 'confused' }));
+}
+
+/** Fill: mastered items in random order, then the least practised in this session. */
+export function fillCandidates(pl: Planner): Candidate[] {
+  const { params } = pl.ctx;
+  const items = settledItems(pl).filter((p) => canAppear(pl, p.id));
+  const mastered = items.filter((p) => itemState(p, params) === 'mastered');
+  const others = items
+    .filter((p) => itemState(p, params) !== 'mastered')
+    .sort((a, b) => appearances(pl.state, a.id) - appearances(pl.state, b.id) || a.box - b.box);
+  return [...shuffle(mastered, pl.rng), ...others].map((p) => ({ item: p.id, source: 'fill' }));
+}
+
+/** New-material tasks at the end of the session so far. */
+function blockRun(state: SessionState): number {
+  let n = 0;
+  for (let k = state.tasks.length - 1; k >= 0 && state.tasks[k]?.task.source === 'new'; k--) {
+    n += 1;
+  }
+  return n;
+}
+
+/**
+ * The next task of the new-material block (§6.6), consuming its queue: intros in order (an intro
+ * that cannot be built is dropped), practice entries once their item is introduced and may
+ * appear (dropped when no task can be built). At most session.maxNewInRow block tasks in a row,
+ * unless `ignoreRun` (nothing else can be planned).
+ */
+export function blockTask(pl: Planner, ignoreRun: boolean): Task | null {
+  const block = pl.state.block;
+  if (block === null) return null;
+  if (!ignoreRun && blockRun(pl.state) >= pl.ctx.params.session.maxNewInRow) return null;
+  const queue = [...block.queue];
+  const step = block.decision.step;
+  let task: Task | null = null;
+  for (let q = 0; q < queue.length && task === null; q++) {
+    const entry = queue[q];
+    if (entry === undefined) continue;
+    if (!entry.intro) {
+      if (pl.state.progress[entry.item] === undefined || !canAppear(pl, entry.item)) continue;
+    }
+    task = tryCandidates(pl, [{ item: entry.item, source: 'new', introduces: entry.intro, step }]);
+    queue.splice(q, 1);
+    q -= 1;
+  }
+  pl.state = { ...pl.state, block: { ...block, queue } };
+  return task;
+}
