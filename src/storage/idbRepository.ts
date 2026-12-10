@@ -1,6 +1,6 @@
 import type { IDBPDatabase } from 'idb';
 import type { LocalDate } from '../content/types';
-import { openAppDb, type OpenAppDbOptions } from './db';
+import { isConnectionError, openAppDb, StorageOutdatedError, type OpenAppDbOptions } from './db';
 import type { AppDb } from './schema';
 import {
   errorName,
@@ -22,13 +22,18 @@ export type IdbRepositoryOptions = Omit<OpenAppDbOptions, 'onBlocked'>;
 const SNAPSHOT_STORES = ['progress', 'attempts', 'sessions', 'settings', 'sessionState'] as const;
 
 /**
- * The IndexedDB repository. Every call goes through one queue, so writes land in call order.
+ * The IndexedDB repository. Reliability rules (CLAUDE.md):
+ * - every call goes through one queue, so writes land in call order;
+ * - a lost connection (InvalidStateError, UnknownError) is closed, reopened once and the call is
+ *   retried once; anything else, or a second failure, is reported;
+ * - `versionchange` (a newer app version elsewhere) closes the connection: status "outdated".
  */
 export function createIdbRepository(options: IdbRepositoryOptions = {}): Repository {
   let status: DbStatus = { kind: 'opening' };
   const listeners = new Set<() => void>();
   let current: Db | null = null;
   let opening: Promise<Db> | null = null;
+  let outdated = false;
   let queue: Promise<unknown> = Promise.resolve();
 
   function setStatus(next: DbStatus): void {
@@ -36,16 +41,43 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
     for (const listener of listeners) listener();
   }
 
+  function forget(db: Db): void {
+    if (current === db) current = null;
+    db.close();
+  }
+
   function connect(): Promise<Db> {
+    if (outdated) return Promise.reject(new StorageOutdatedError());
     if (current) return Promise.resolve(current);
-    opening ??= openAppDb(options)
+    opening ??= openAppDb({
+      ...options,
+      onBlocked: () => {
+        setStatus({ kind: 'blocked' });
+      },
+    })
       .then((db) => {
+        // The browser closed the connection (storage cleared, WebKit "server lost"): reopen
+        // on the next call.
+        db.addEventListener('close', () => {
+          if (current === db) current = null;
+        });
+        db.addEventListener('versionchange', () => {
+          outdated = true;
+          forget(db);
+          setStatus({ kind: 'outdated' });
+        });
         current = db;
         setStatus({ kind: 'open', version: db.version });
         return db;
       })
       .catch((error: unknown) => {
-        setStatus({ kind: 'unavailable', error: errorName(error) });
+        if (errorName(error) === 'VersionError') {
+          // This build is older than the database: a newer version of the app is installed.
+          outdated = true;
+          setStatus({ kind: 'outdated' });
+        } else {
+          setStatus({ kind: 'unavailable', error: errorName(error) });
+        }
         throw error;
       })
       .finally(() => {
@@ -55,7 +87,14 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
   }
 
   async function run<T>(op: (db: Db) => Promise<T>): Promise<T> {
-    return op(await connect());
+    const db = await connect();
+    try {
+      return await op(db);
+    } catch (error) {
+      if (outdated || !isConnectionError(error)) throw error;
+      forget(db);
+      return op(await connect());
+    }
   }
 
   function enqueue<T>(op: (db: Db) => Promise<T>): Promise<T> {
@@ -181,8 +220,7 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
     },
 
     close() {
-      current?.close();
-      current = null;
+      if (current) forget(current);
     },
   };
 }

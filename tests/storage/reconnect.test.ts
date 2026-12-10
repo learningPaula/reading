@@ -1,0 +1,168 @@
+// @vitest-environment node
+import 'fake-indexeddb/auto';
+import { forceCloseDatabase, IDBFactory } from 'fake-indexeddb';
+import { openDB } from 'idb';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { openAppDb } from '../../src/storage/db';
+import { createIdbRepository } from '../../src/storage/idbRepository';
+import { migrations, type Migration } from '../../src/storage/migrations';
+import { NOW, progressRecord } from './fixtures';
+
+const NAME = 'reconnect-test';
+
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory();
+});
+
+function repository(extra: { migrations?: readonly Migration[] } = {}) {
+  return createIdbRepository({ name: NAME, now: () => NOW, ...extra });
+}
+
+/** TEST ONLY: version 2 without changes, to have a newer schema around. */
+const emptyV2: Migration = {
+  version: 2,
+  description: 'TEST ONLY: no changes',
+  run: () => undefined,
+};
+
+function v1(): Migration {
+  const [step] = migrations;
+  if (!step) throw new Error('migration v1 missing');
+  return step;
+}
+
+function domException(name: string): DOMException {
+  return new DOMException(`simulated ${name}`, name);
+}
+
+describe('lost connections', () => {
+  /** Makes the next `times` readwrite transactions throw a DOMException `name`; reads still work. */
+  function failWrites(name: string, times = Number.POSITIVE_INFINITY) {
+    const original = IDBDatabase.prototype.transaction;
+    let left = times;
+    return vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (
+      this: IDBDatabase,
+      ...args: Parameters<IDBDatabase['transaction']>
+    ) {
+      if (args[1] === 'readwrite' && left > 0) {
+        left--;
+        throw domException(name);
+      }
+      return original.apply(this, args);
+    });
+  }
+
+  function writeAttempts(spy: ReturnType<typeof failWrites>): number {
+    return spy.mock.calls.filter(([, mode]) => mode === 'readwrite').length;
+  }
+
+  it('reopens after the browser closed the connection ("close" event)', async () => {
+    const open = vi.spyOn(indexedDB, 'open');
+    const repo = repository();
+    await repo.commit({ progress: [progressRecord('letter:m', 1)] });
+    const first = open.mock.results[0];
+    if (first?.type !== 'return') throw new Error('indexedDB.open was not called');
+    forceCloseDatabase(first.value.result as unknown as typeof IDBDatabase);
+
+    expect((await repo.loadSnapshot('2026-01-01')).progress.map((p) => p.box)).toEqual([1]);
+    expect(open).toHaveBeenCalledTimes(2);
+    repo.close();
+  });
+
+  it('InvalidStateError (connection closing): reopens once and retries once', async () => {
+    const repo = repository();
+    await repo.open();
+    const open = vi.spyOn(indexedDB, 'open');
+    const transaction = failWrites('InvalidStateError', 1);
+    await repo.commit({ progress: [progressRecord('letter:m', 3)] });
+    expect(writeAttempts(transaction)).toBe(2);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect((await repo.loadSnapshot('2026-01-01')).progress.map((p) => p.box)).toEqual([3]);
+    repo.close();
+  });
+
+  it('UnknownError ("server lost") twice: retried once, then reported', async () => {
+    const repo = repository();
+    await repo.open();
+    const transaction = failWrites('UnknownError');
+    await expect(repo.commit({ progress: [progressRecord('letter:m')] })).rejects.toMatchObject({
+      name: 'UnknownError',
+    });
+    expect(writeAttempts(transaction)).toBe(2);
+    repo.close();
+  });
+
+  it('QuotaExceededError is never retried', async () => {
+    const repo = repository();
+    await repo.open();
+    const transaction = failWrites('QuotaExceededError');
+    await expect(repo.commit({ progress: [progressRecord('letter:m')] })).rejects.toMatchObject({
+      name: 'QuotaExceededError',
+    });
+    expect(writeAttempts(transaction)).toBe(1);
+    repo.close();
+  });
+
+  it('a retried write never lands after a newer one (one queue)', async () => {
+    const repo = repository();
+    await repo.open();
+    failWrites('InvalidStateError', 1);
+    const older = repo.commit({ progress: [progressRecord('letter:m', 1)] });
+    const newer = repo.commit({ progress: [progressRecord('letter:m', 2)] });
+    await Promise.all([older, newer]);
+    expect((await repo.loadSnapshot('2026-01-01')).progress.map((p) => p.box)).toEqual([2]);
+    repo.close();
+  });
+});
+
+describe('other windows and versions', () => {
+  it('a newer version elsewhere (versionchange): closes, reports "outdated", refuses calls', async () => {
+    const repo = repository();
+    await repo.open();
+    const newer = await openDB(NAME, 2);
+    expect(newer.version).toBe(2);
+    expect(repo.getStatus()).toEqual({ kind: 'outdated' });
+    await expect(repo.loadSnapshot('2026-01-01')).rejects.toMatchObject({
+      name: 'StorageOutdatedError',
+    });
+    newer.close();
+  });
+
+  it('an older window that keeps its connection: "blocked" until it closes, then "open"', async () => {
+    const old = await openAppDb({ name: NAME, migrations: [v1()] });
+    old.addEventListener('versionchange', () => undefined); // ignores the request, stays open
+    const repo = repository({ migrations: [v1(), emptyV2] });
+    const opened = repo.open();
+    await vi.waitFor(() => {
+      expect(repo.getStatus()).toEqual({ kind: 'blocked' });
+    });
+    old.close();
+    await expect(opened).resolves.toEqual({ kind: 'open', version: 2 });
+    repo.close();
+  });
+
+  it('an older build than the database (VersionError): "outdated"', async () => {
+    const newer = await openAppDb({ name: NAME, migrations: [v1(), emptyV2] });
+    newer.close();
+    const repo = repository();
+    await expect(repo.open()).resolves.toEqual({ kind: 'outdated' });
+    await expect(repo.getMeta()).rejects.toMatchObject({ name: 'StorageOutdatedError' });
+  });
+
+  it('a failing migration: "unavailable" with the error name, data untouched', async () => {
+    const old = await openAppDb({ name: NAME, migrations: [v1()] });
+    old.close();
+    const failing: Migration = {
+      version: 2,
+      description: 'TEST ONLY: fails',
+      run: () => {
+        throw new RangeError('broken step');
+      },
+    };
+    const repo = repository({ migrations: [v1(), failing] });
+    await expect(repo.open()).resolves.toEqual({ kind: 'unavailable', error: 'RangeError' });
+    const after = await openDB(NAME);
+    expect(after.version).toBe(1);
+    after.close();
+  });
+});
