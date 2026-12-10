@@ -1,0 +1,154 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { addDays } from '../../src/engine/dates';
+import { makePlanner, planEnding } from '../../src/engine/planner';
+import { availableWords } from '../../src/engine/program';
+import { createRng } from '../../src/engine/rng';
+import { answerTask, nextTask, startSession } from '../../src/engine/session';
+import type {
+  AttemptLog,
+  Box,
+  ItemId,
+  ItemProgress,
+  ProgressMap,
+  Rng,
+  SessionKind,
+  SessionLength,
+  Task,
+  TaskGrade,
+} from '../../src/engine/types';
+import {
+  CONTENT,
+  EARLIER,
+  INDEX,
+  PARAMS,
+  TODAY,
+  YESTERDAY,
+  attempt,
+  ctxOf,
+  item,
+  recentOf,
+} from './fixtures';
+import { glyphsOf, newTodayOf, taskInvariantViolations } from './invariants';
+
+const BOXES: readonly Box[] = [0, 1, 2, 3, 4, 5];
+const GRADES: readonly TaskGrade[] = [
+  'correct',
+  'correct',
+  'correct',
+  'hinted',
+  'secondTry',
+  'wrong',
+];
+
+function randomRecord(id: ItemId, rng: Rng): ItemProgress {
+  const answers = rng.int(6);
+  const pattern = Array.from({ length: answers }, () => (rng.next() < 0.8 ? '1' : '0')).join('');
+  const parent = id.startsWith('letter:') && rng.next() < 0.1;
+  return item(id, {
+    box: BOXES[rng.int(BOXES.length)] ?? 0,
+    dueDate: addDays(TODAY, rng.int(7) - 3),
+    introducedAt: !parent && rng.next() < 0.15 ? TODAY : EARLIER,
+    introducedBy: parent ? 'parent' : 'engine',
+    correctDays: [EARLIER, YESTERDAY].filter(() => rng.next() < 0.6),
+    recent: recentOf(pattern),
+    gradedCount: answers,
+  });
+}
+
+/** Follows the program: the first k steps (the last one maybe partly), some words, some phonemes. */
+function randomProgress(rng: Rng): ProgressMap {
+  const records: Partial<Record<ItemId, ItemProgress>> = {};
+  const steps = CONTENT.steps.slice(0, rng.int(CONTENT.steps.length + 1));
+  steps.forEach((step, n) => {
+    const count =
+      n === steps.length - 1 ? rng.int(step.syllables.length + 1) : step.syllables.length;
+    const ids: ItemId[] = [...(step.letter === null ? [] : [step.letter])];
+    ids.push(...step.syllables.slice(0, count));
+    for (const id of ids) records[id] = randomRecord(id, rng);
+  });
+  for (const word of availableWords(INDEX, records, TODAY, PARAMS)) {
+    if (rng.next() < 0.4) records[word] = randomRecord(word, rng);
+  }
+  for (const phoneme of CONTENT.phonemes) {
+    if (rng.next() < 0.5) records[phoneme.id] = randomRecord(phoneme.id, rng);
+  }
+  return records;
+}
+
+/** A few wrong answers between introduced items of the same kind (confusions). */
+function randomConfusions(progress: ProgressMap, rng: Rng): AttemptLog[] {
+  const records = Object.values(progress).filter(
+    (p): p is ItemProgress => p !== undefined && (p.kind === 'letter' || p.kind === 'syllable'),
+  );
+  const out: AttemptLog[] = [];
+  if (records.length < 2) return out;
+  for (let n = rng.int(4); n > 0; n--) {
+    const a = records[rng.int(records.length)];
+    const b = records[rng.int(records.length)];
+    if (a === undefined || b === undefined || a.kind !== b.kind || a.id === b.id) continue;
+    out.push(attempt({ target: a.id, chosen: b.id, correct: false, date: YESTERDAY }));
+  }
+  return out;
+}
+
+function violationsOfRun(stateSeed: number, sessionSeed: number, length: SessionLength): string[] {
+  const rng = createRng(stateSeed);
+  const progress = randomProgress(rng);
+  const ctx = ctxOf();
+  const kind: SessionKind = rng.next() < 0.2 ? 'extra' : 'regular';
+  let state = startSession(ctx, {
+    id: `p${stateSeed}`,
+    kind,
+    today: TODAY,
+    now: 0,
+    seed: sessionSeed,
+    length,
+    progress,
+    attempts: randomConfusions(progress, rng),
+    sessions: [],
+  });
+  const planned: Task[] = [];
+  const out: string[] = [];
+  for (let guard = 0; guard < 100; guard++) {
+    const next = nextTask(ctx, state, { activeMs: planned.length * 25_000 });
+    state = next.state;
+    if (next.kind === 'end') {
+      // SPEC §5.1: a session without its ending task could not have built one (decision 37)
+      const last = planned.at(-1);
+      const pl = makePlanner(ctx, state, createRng(state.rngState));
+      if (last !== undefined && last.source !== 'ending' && planEnding(pl) !== null) {
+        out.push(`state ${stateSeed} seed ${sessionSeed}: ${next.reason} without the ending task`);
+      }
+      return out;
+    }
+    const task = next.task;
+    const violations = taskInvariantViolations(task, {
+      index: INDEX,
+      params: PARAMS,
+      knownGlyphs: glyphsOf(INDEX, state.progress),
+      previous: planned,
+      newToday: newTodayOf(state.progress, TODAY),
+      kind,
+    });
+    out.push(...violations.map((v) => `state ${stateSeed} seed ${sessionSeed}: ${v}`));
+    planned.push(task);
+    const grade = task.graded ? (GRADES[rng.int(GRADES.length)] ?? 'correct') : 'ungraded';
+    state = answerTask(ctx, state, { taskId: task.id, answer: grade, attempts: [], at: 0 }).state;
+  }
+  return [...out, `state ${stateSeed} seed ${sessionSeed}: the session did not end`];
+}
+
+describe('session property: every planned task is valid (13.4, §4, §5.1, G13, G15, G16)', () => {
+  for (const length of ['normal', 'short'] as const) {
+    it(`holds for 200 random progress states x 5 seeds (${length})`, () => {
+      const violations: string[] = [];
+      for (let stateSeed = 1; stateSeed <= 200; stateSeed++) {
+        for (let seed = 1; seed <= 5; seed++) {
+          violations.push(...violationsOfRun(stateSeed, seed, length));
+        }
+      }
+      expect(violations.slice(0, 10)).toEqual([]);
+    }, 60_000);
+  }
+});

@@ -1,0 +1,135 @@
+/**
+ * Invariants of one planned task (13.4, G1/G2, G13, G15, G16, §4, §5.1), checked by the session
+ * property test. Independent of the planner: it only reads the task, the tasks before it, the
+ * session kind and what the child knows.
+ */
+import { decodingViolations } from '../../src/content/graphemes';
+import { isWordId } from '../../src/engine/ids';
+import type {
+  ContentIndex,
+  EngineParams,
+  ItemId,
+  LocalDate,
+  ProgressMap,
+  SessionKind,
+  Task,
+} from '../../src/engine/types';
+
+export interface InvariantContext {
+  index: ContentIndex;
+  params: EngineParams;
+  /** Glyphs of the letters introduced before the task (the E1 glyph is added here). */
+  knownGlyphs: ReadonlySet<string>;
+  /** Tasks planned earlier in the same session, in order. */
+  previous: readonly Task[];
+  /** Items the engine introduced today before this task. */
+  newToday: ReadonlySet<ItemId>;
+  /** An extra session only reviews (G16, D5). */
+  kind: SessionKind;
+}
+
+/** Items the child chooses from: choice options and E4 question options. */
+export function optionItems(task: Task): ItemId[] {
+  if ('options' in task) return task.options.map((o) => o.item);
+  if (task.exercise === 'E4_BLEND' && task.question !== null) {
+    return task.question.options.map((o) => o.item);
+  }
+  return [];
+}
+
+/** Correct position of a choice task or E4 question; null for E1, E6 and demo-only E4. */
+export function correctPosition(task: Task): number | null {
+  if ('correctIndex' in task) return task.correctIndex;
+  if (task.exercise === 'E4_BLEND' && task.question !== null) return task.question.correctIndex;
+  return null;
+}
+
+/** Glyphs of the introduced letters. */
+export function glyphsOf(index: ContentIndex, progress: ProgressMap): Set<string> {
+  return new Set(
+    index.content.letters.filter((l) => progress[l.id] !== undefined).map((l) => l.glyph),
+  );
+}
+
+/** Items introduced today by the engine (parent-known letters are never new). */
+export function newTodayOf(progress: ProgressMap, today: LocalDate): Set<ItemId> {
+  const out = new Set<ItemId>();
+  for (const p of Object.values(progress)) {
+    if (p !== undefined && p.introducedAt === today && p.introducedBy === 'engine') out.add(p.id);
+  }
+  return out;
+}
+
+const EASY = new Set(['warmup', 'easy', 'ending']);
+
+/** Violations of one planned task; empty when the task is valid. */
+export function taskInvariantViolations(task: Task, ctx: InvariantContext): string[] {
+  const out: string[] = [];
+  const at = `${task.id} ${task.exercise} ${task.target}`;
+  const s = ctx.params.session;
+  // 13.4 + G1/G2: every displayed text is decodable with the letters introduced so far
+  const glyphs = new Set(ctx.knownGlyphs);
+  if (task.exercise === 'E1_INTRO_LETTER') glyphs.add(task.glyph);
+  for (const text of task.display) {
+    for (const v of decodingViolations(text, glyphs)) out.push(`13.4 ${at}: "${text}" ${v}`);
+  }
+  // G15: appearances and spacing; the ending task may be one appearance over the cap and needs
+  // only 1 task between (decision 37)
+  const ending = task.source === 'ending';
+  const same = ctx.previous.filter((t) => t.target === task.target);
+  const isNew = ctx.newToday.has(task.target) || task.introduces !== null;
+  const max = (isNew ? s.maxAppearancesNew : s.maxAppearances) + (ending ? 1 : 0);
+  if (same.length + 1 > max) out.push(`appearances ${at}: ${same.length + 1} > ${max}`);
+  const last = same.at(-1);
+  const gap = ending ? 1 : s.minGap;
+  if (last !== undefined && task.index - last.index - 1 < gap) out.push(`spacing ${at}`);
+  // §4: at most one new item among the options (E0 options are sounds)
+  const options = optionItems(task);
+  const fresh = options.filter((o) => ctx.newToday.has(o) || o === task.introduces);
+  if (task.exercise !== 'E0_FIRST_SOUND_PIC' && fresh.length > 1) {
+    out.push(`two new options ${at}: ${options.join(',')}`);
+  }
+  if (new Set(options).size !== options.length) out.push(`duplicate options ${at}`);
+  if (options.length > 0 && !options.includes(task.target)) out.push(`no correct option ${at}`);
+  // G13 (decision 33): one correct position in at most maxSamePositionInRow tasks in a row
+  const position = correctPosition(task);
+  const run = ctx.previous.slice(-s.maxSamePositionInRow);
+  if (
+    position !== null &&
+    run.length === s.maxSamePositionInRow &&
+    run.every((t) => correctPosition(t) === position)
+  ) {
+    out.push(`same correct position ${at}: ${String(run.length + 1)} in a row`);
+  }
+  // SPEC §5.1: the ending task is the last task of the session
+  if (ctx.previous.some((t) => t.source === 'ending')) out.push(`task after the ending task ${at}`);
+  // G16 / D5: an extra session only reviews
+  if (
+    ctx.kind === 'extra' &&
+    (task.introduces !== null || task.source === 'new' || task.source === 'firstWord')
+  ) {
+    out.push(`new material in an extra session ${at}`);
+  }
+  // SPEC §5.1: warm-up, easy and ending tasks are easy
+  if (EASY.has(task.source)) {
+    if (options.length > ctx.params.options.easy) out.push(`easy task with options ${at}`);
+    if (options.some((o) => o !== task.target && ctx.newToday.has(o))) {
+      out.push(`easy task with a new option ${at}`);
+    }
+  }
+  // G13: E7 pictures and stems differ
+  if (task.exercise === 'E7_READ_MATCH') {
+    const words = task.options.map((o) =>
+      isWordId(o.item) ? ctx.index.words.get(o.item) : undefined,
+    );
+    if (new Set(words.map((w) => w?.image)).size !== words.length) out.push(`E7 images ${at}`);
+    if (new Set(words.map((w) => w?.stem)).size !== words.length) out.push(`E7 stems ${at}`);
+  }
+  // E6: the solution rebuilds the word
+  if (task.exercise === 'E6_BUILD_WORD') {
+    const word = isWordId(task.target) ? ctx.index.words.get(task.target) : undefined;
+    const built = task.solution.map((i) => task.tiles[i]?.text ?? '?').join('');
+    if (word === undefined || built !== word.text) out.push(`E6 solution ${at}: ${built}`);
+  }
+  return out;
+}
