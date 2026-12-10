@@ -14,6 +14,8 @@ export default defineConfig([
     'test-results',
     'blob-report',
     '.worktrees',
+    // Local helper folders such as review.local/ (ignored by git as `*.local`).
+    '**/*.local',
   ]),
   {
     files: ['**/*.{ts,tsx}'],
