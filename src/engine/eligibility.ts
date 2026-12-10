@@ -1,0 +1,50 @@
+import { isLetterId, isPhonemeId, isSyllableId } from './ids';
+import { availableWords } from './program';
+import type { ExerciseId, ItemId, PlanningView, TaskSource } from './types';
+
+/** Warm-up, easy and ending tasks: E2 / E5 only (SPEC §5.1: success first, easy end). */
+const EASY_SOURCES: ReadonlySet<TaskSource> = new Set(['warmup', 'easy', 'ending']);
+
+/** G4: number of distinct pictures among the available e7Eligible words. */
+export function e7PictureCount(view: PlanningView): number {
+  const pictures = new Set<string>();
+  for (const id of availableWords(view.index, view.progress, view.today, view.params)) {
+    const word = view.index.words.get(id);
+    if (word?.e7Eligible === true) pictures.add(word.image);
+  }
+  return pictures.size;
+}
+
+/**
+ * G4 / G8 / G16: exercises that can target an introduced item now, best first. Intros do not
+ * come through here (E1 for a letter, E4 for a syllable). Whether a task can really be built
+ * (distractors, pictures, audio) is decided by buildTask.
+ */
+export function exercisesFor(item: ItemId, view: PlanningView, purpose: TaskSource): ExerciseId[] {
+  const progress = view.progress[item];
+  const easy = EASY_SOURCES.has(purpose);
+  if (isPhonemeId(item)) return view.e0Done ? [] : ['E0_FIRST_SOUND_PIC'];
+  if (isLetterId(item)) {
+    const cues = view.index.e3CueWords.get(item) ?? [];
+    const e3 = !easy && cues.some((cue) => view.audio.has(cue));
+    return e3 ? ['E2_FIND_LETTER', 'E3_FIRST_LETTER'] : ['E2_FIND_LETTER'];
+  }
+  if (isSyllableId(item)) {
+    const e4 = progress !== undefined && progress.box <= 1 && !easy && purpose !== 'new';
+    return e4 ? ['E5_FIND_SYLLABLE', 'E4_BLEND'] : ['E5_FIND_SYLLABLE'];
+  }
+  const word = view.index.words.get(item);
+  if (word === undefined || word.role !== 'reading' || easy) return [];
+  const multiPart = word.parts.length >= 2;
+  const seenBefore = progress !== undefined && progress.introducedAt < view.today;
+  const e7 =
+    word.e7Eligible &&
+    (seenBefore || !multiPart) &&
+    e7PictureCount(view) >= view.params.words.e7MinWords;
+  const out: ExerciseId[] = [];
+  const preferE7 = progress !== undefined && progress.box >= view.params.words.e7PreferredFromBox;
+  if (e7 && preferE7) out.push('E7_READ_MATCH');
+  if (multiPart) out.push('E6_BUILD_WORD');
+  if (e7 && !out.includes('E7_READ_MATCH')) out.push('E7_READ_MATCH');
+  return out;
+}
