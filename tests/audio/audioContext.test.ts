@@ -84,6 +84,43 @@ describe('prepareAudio (before the first tap, SPEC §9: reaction < 100 ms)', () 
   });
 });
 
+describe('an AudioContext constructor that throws (e.g. NotSupportedError)', () => {
+  let attempts: number;
+  class RefusingAudioContext {
+    constructor() {
+      attempts += 1;
+      throw new DOMException('refused', 'NotSupportedError');
+    }
+  }
+  const refusingWindow = () =>
+    ({ AudioContext: RefusingAudioContext, navigator: {} }) as unknown as Window;
+  beforeEach(() => {
+    attempts = 0;
+  });
+
+  it('counts as missing Web Audio: nothing throws and ▶ can appear', async () => {
+    const win = refusingWindow();
+    expect(() => prepareAudio(win)).not.toThrow();
+    expect(getAudioState()).toBe('unsupported');
+    expect(isAudioPrepared()).toBe(true);
+    await expect(unlockAudio(win)).resolves.toBe('unsupported');
+  });
+
+  it('is not retried inside the tap, where a slow constructor would delay the reaction', async () => {
+    const win = refusingWindow();
+    prepareAudio(win);
+    await unlockAudio(win);
+    expect(attempts).toBe(1);
+  });
+
+  it('notifies listeners, so the screen shows the unsupported state', () => {
+    const listener = vi.fn();
+    subscribeAudioState(listener);
+    prepareAudio(refusingWindow());
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('isAudioPrepared (the Start screen shows ▶ only then)', () => {
   it('is false until the context exists, then true', () => {
     expect(isAudioPrepared()).toBe(false);
@@ -174,9 +211,15 @@ describe('installAudioAutoResume', () => {
 
 describe('playChime', () => {
   it('plays only when the context is running', async () => {
+    const win = fakeAudioWindow();
+    prepareAudio(win);
     expect(playChime()).toBe(false);
-    await unlockAudio(fakeAudioWindow());
+    await unlockAudio(win);
     expect(playChime()).toBe(true);
     expect(FakeAudioContext.instances[0]!.createOscillator).toHaveBeenCalledTimes(2);
+  });
+
+  it('does nothing without Web Audio (jsdom has none)', () => {
+    expect(playChime()).toBe(false);
   });
 });

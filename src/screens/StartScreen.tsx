@@ -25,17 +25,21 @@ export function StartScreen({ onOpenParent }: StartScreenProps) {
   const [mood, setMood] = useState<MascotMood>('idle');
 
   // ▶ is rendered only once the AudioContext exists (see below). Back from the parent panel it
-  // already does: then ▶ is there from the first render, without flicker.
-  const [playReady, setPlayReady] = useState(isAudioPrepared);
+  // already does: then ▶ is there from the first render, without flicker or fade-in.
+  const [preparedAtMount] = useState(isAudioPrepared);
+  const [playReady, setPlayReady] = useState(preparedAtMount);
 
   // Create the AudioContext (suspended) once the screen has painted, so the tap only resumes it.
   // Not straight from this effect: a mount effect can run before the first paint (seen in a fresh
   // Chromium) and the first `new AudioContext()` would delay that paint. A task queued from a
   // frame callback runs after that frame has been painted.
   // ▶ appears only after that task, even if it throws: the constructor blocks the main thread
-  // (135+ ms in Chromium, longer on slow tablets), and a tap on ▶ meanwhile would wait for it
-  // (SPEC §9: reaction < 100 ms). No frames come while the page is hidden, so ▶ appears after
-  // PLAY_FAILSAFE_MS anyway; a tap before the task then creates the context itself.
+  // (135+ ms in Chromium, longer on slow tablets), and a tap on a visible ▶ meanwhile would wait
+  // for it (SPEC §9: reaction < 100 ms). This does not cover a touch on ▶'s still empty place
+  // during the constructor: Chromium delivers it only afterwards, and it then activates the new ▶
+  // late. Deliberately kept: a late start beats a lost tap. No frames come while the page is
+  // hidden, so ▶ appears after PLAY_FAILSAFE_MS anyway; a tap before the task then creates the
+  // context itself.
   useEffect(() => {
     let task: number | undefined;
     const failsafe = window.setTimeout(() => setPlayReady(true), PLAY_FAILSAFE_MS);
@@ -63,6 +67,10 @@ export function StartScreen({ onOpenParent }: StartScreenProps) {
   }, [mood]);
 
   const handlePlay = () => {
+    // The visual reaction comes first and never waits for audio: resume() can take 100+ ms or
+    // stall on iOS, and nothing failing below can stop it. A state update does not consume the
+    // user activation, and React renders it only after this handler.
+    setMood('happy');
     // Everything that needs user activation starts here, synchronously, before any await.
     // Order matters: audio first, fullscreen last (requesting it may consume the activation).
     const audio = unlockAudio();
@@ -70,9 +78,6 @@ export function StartScreen({ onOpenParent }: StartScreenProps) {
     const fullscreen = enterFullscreen();
     // Android allows lock() only when fullscreen or installed; elsewhere it is a no-op.
     void fullscreen.then((ok) => (ok ? tryLockLandscape() : false));
-    // The visual reaction never waits for audio: resume() can take 100+ ms or stall on iOS.
-    // A state update does not consume the user activation.
-    setMood('happy');
     void audio.then((state) => {
       if (state === 'running') playChime();
     });
@@ -89,6 +94,7 @@ export function StartScreen({ onOpenParent }: StartScreenProps) {
             <button
               type="button"
               className={styles.play}
+              data-appear={preparedAtMount ? undefined : 'fade'}
               onClick={handlePlay}
               aria-label={strings.start.play}
               data-testid="play-button"

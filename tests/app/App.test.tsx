@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../src/app/App';
+import { __resetAudioForTests } from '../../src/audio/audioContext';
 
 describe('App', () => {
   beforeEach(() => {
@@ -8,6 +9,25 @@ describe('App', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('reacts to ▶ even when the browser refuses to create an AudioContext', () => {
+    class RefusingAudioContext {
+      constructor() {
+        throw new DOMException('refused', 'NotSupportedError');
+      }
+    }
+    vi.stubGlobal('AudioContext', RefusingAudioContext);
+    __resetAudioForTests();
+    render(<App />);
+    // One frame, then the task that prepares the audio and shows ▶.
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Zaczynamy!' }));
+    expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy');
+    expect(screen.getByTestId('start-screen')).toHaveAttribute('data-audio-state', 'unsupported');
   });
 
   it('starts on the Start screen and opens the parent screen after a 3 s hold', () => {

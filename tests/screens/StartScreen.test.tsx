@@ -67,6 +67,27 @@ describe('StartScreen', () => {
     expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy');
   });
 
+  it('makes the mascot happy first, so nothing failing later in the tap can stop it', async () => {
+    // React reports an error thrown by a handler as a window "error" event.
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      event.preventDefault();
+      errors.push(event.error);
+    };
+    window.addEventListener('error', onError);
+    vi.mocked(unlockAudio).mockImplementationOnce(() => {
+      throw new Error('audio broke');
+    });
+    try {
+      render(<StartScreen onOpenParent={() => undefined} />);
+      fireEvent.click(await screen.findByRole('button', PLAY));
+      expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy');
+      expect(errors).toEqual([expect.objectContaining({ message: 'audio broke' })]);
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+  });
+
   it('then locks landscape, plays the chime and makes the mascot happy', async () => {
     render(<StartScreen onOpenParent={() => undefined} />);
     fireEvent.click(await screen.findByRole('button', PLAY));
@@ -145,6 +166,18 @@ describe('StartScreen', () => {
       vi.mocked(isAudioPrepared).mockReturnValue(true);
       render(<StartScreen onOpenParent={() => undefined} />);
       expect(playButton()).toBeInTheDocument();
+    });
+
+    it('fades in when it appears later, but not when it is there at once', () => {
+      render(<StartScreen onOpenParent={() => undefined} />);
+      runFrame();
+      runTimers(0);
+      expect(playButton()).toHaveAttribute('data-appear', 'fade');
+      cleanup();
+      vi.mocked(isAudioPrepared).mockReturnValue(true);
+      render(<StartScreen onOpenParent={() => undefined} />);
+      expect(playButton()).toBeInTheDocument();
+      expect(playButton()).not.toHaveAttribute('data-appear');
     });
 
     it('appears after 1 s anyway when no frame comes (none while the page is hidden)', () => {

@@ -19,19 +19,28 @@ function emit(): void {
   for (const listener of listeners) listener();
 }
 
-/** Returns the app's single AudioContext, creating it on first use (null without Web Audio). */
+/**
+ * Returns the app's single AudioContext, creating it on first use. Never throws: without Web Audio,
+ * or when the constructor throws (e.g. NotSupportedError), it returns null and the state becomes
+ * "unsupported" - the app then works silently, and the tap handler that calls it keeps going.
+ * A failed constructor is not retried until the app restarts: the retry would come inside a tap,
+ * and a slow constructor there would delay the reaction to it.
+ */
 export function getAudioContext(win: Window = window): AudioContext | null {
   if (context) return context;
+  if (unsupported) return null;
   const audioWindow = win as AudioWindow;
   const Ctor = audioWindow.AudioContext ?? audioWindow.webkitAudioContext;
-  if (!Ctor) {
-    if (!unsupported) {
-      unsupported = true;
-      emit();
-    }
+  try {
+    if (Ctor) context = new Ctor({ latencyHint: 'interactive' });
+  } catch {
+    // Handled below like missing Web Audio.
+  }
+  if (!context) {
+    unsupported = true;
+    emit();
     return null;
   }
-  context = new Ctor({ latencyHint: 'interactive' });
   context.addEventListener('statechange', emit);
   emit();
   return context;
@@ -88,7 +97,8 @@ function configureAudioSession(nav: Navigator): void {
  * log a console warning that the AudioContext "was not allowed to start" - expected and harmless.
  * It does not unlock audio either: until unlockAudio() runs, touches elsewhere leave the context
  * alone (installAudioAutoResume).
- * Idempotent; without Web Audio the state becomes "unsupported".
+ * Idempotent and never throws; without Web Audio, or when the constructor throws, the state
+ * becomes "unsupported".
  */
 export function prepareAudio(win: Window = window): void {
   configureAudioSession(win.navigator);

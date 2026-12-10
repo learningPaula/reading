@@ -47,6 +47,10 @@
   transition:
     transform 120ms ease,
     box-shadow 120ms ease;
+}
+
+/* Only when ▶ appears after the first render; back from the parent panel it is simply there. */
+.play[data-appear='fade'] {
   animation: play-appear 200ms ease-out;
 }
 
@@ -72,7 +76,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .play {
+  .play[data-appear='fade'] {
     animation: none;
   }
 }
