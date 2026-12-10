@@ -1,0 +1,64 @@
+/**
+ * Spoken phrases (G19). Prompts are sequences of audio keys; these are the Polish texts behind the
+ * `phr:*` keys, turned into audio files by TTS in Etap 3. A phrase never names a letter or
+ * imitates a sound: a letter's sound always comes from the parent's recording (`ph:*`).
+ * This module imports nothing, so a Node script can read it.
+ */
+import type { PhraseKey } from './types';
+
+/** Phrase keys the engine puts into prompts (R3 contracts; re-exported by src/engine/prompts.ts). */
+export type EnginePhraseKey =
+  | 'phr:posluchaj'
+  | 'phr:na_jaka_gloske_zaczyna_sie_to_slowo'
+  | 'phr:to_jest_literka'
+  | 'phr:jak'
+  | 'phr:gdzie_jest'
+  | 'phr:to_jest'
+  | 'phr:to_sa'
+  | 'phr:na_jaka_literke_zaczyna_sie_to_slowo'
+  | 'phr:polacz_literki'
+  | 'phr:uloz_to_slowo'
+  | 'phr:przeczytaj_i_pokaz_obrazek';
+
+/** Texts of the engine's phrases, in the order of the R3 phrase table. */
+export const ENGINE_PHRASES: Readonly<Record<EnginePhraseKey, string>> = {
+  'phr:posluchaj': 'Posłuchaj.',
+  'phr:na_jaka_gloske_zaczyna_sie_to_slowo': 'Na jaką głoskę zaczyna się to słowo?',
+  'phr:to_jest_literka': 'To jest literka',
+  'phr:jak': 'jak',
+  'phr:gdzie_jest': 'Gdzie jest',
+  'phr:to_jest': 'To jest',
+  'phr:to_sa': 'To są',
+  'phr:na_jaka_literke_zaczyna_sie_to_slowo': 'Na jaką literkę zaczyna się to słowo?',
+  'phr:polacz_literki': 'Połącz literki!',
+  'phr:uloz_to_slowo': 'Ułóż to słowo.',
+  'phr:przeczytaj_i_pokaz_obrazek': 'Przeczytaj i pokaż obrazek.',
+};
+
+/** Phrases that screens play, not the engine (G9: the session cannot go on without audio). */
+export const SCREEN_PHRASES: Readonly<Record<PhraseKey, string>> = {
+  'phr:popros_rodzica': 'Poproś rodzica o pomoc.',
+};
+
+/** Every phrase Etap 3 has to generate. */
+export const PHRASES: Readonly<Record<PhraseKey, string>> = {
+  ...ENGINE_PHRASES,
+  ...SCREEN_PHRASES,
+};
+
+/** Each G19 rule as a regular expression; the order is the order of the reported violations. */
+const PHRASE_RULES: readonly (readonly [RegExp, string])[] = [
+  [/(^|[^\p{L}])\p{Lu}(?=$|[^\p{L}])/u, 'standalone uppercase letter'],
+  [/(^|[^\p{L}])(?![aiouwz])\p{Ll}(?=$|[^\p{L}])/u, 'standalone lowercase letter'],
+  [/(\p{L})\1\1/iu, 'letter repeated 3+ times'],
+  [/^[^\p{L}]*\p{L}(?=$|[^\p{L}])/u, 'starts with a one-letter word'],
+];
+
+/**
+ * G19 rule for a phrase text: the names of the rules it breaks (empty = OK). TTS reads a lone
+ * letter as its name ("M" as "em", "Y" as "igrek") and "Mmm" as "em em em". The one-letter Polish
+ * words a, i, o, u, w, z may stand inside a phrase, but a phrase may not start with one.
+ */
+export function phraseTextViolations(text: string): string[] {
+  return PHRASE_RULES.filter(([rule]) => rule.test(text)).map(([, name]) => name);
+}
