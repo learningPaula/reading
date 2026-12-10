@@ -1,0 +1,117 @@
+// @vitest-environment node
+import 'fake-indexeddb/auto';
+import fc from 'fast-check';
+import { IDBFactory } from 'fake-indexeddb';
+import { describe, expect, it } from 'vitest';
+import type { Box, ItemId, LocalDate } from '../../src/content/types';
+import type { AttemptLog, ItemProgress, SessionRecord, SessionState } from '../../src/engine/types';
+import { createIdbRepository } from '../../src/storage/idbRepository';
+import { createMemoryRepository } from '../../src/storage/memoryRepository';
+import type { Changeset } from '../../src/storage/types';
+import {
+  attemptRecord,
+  progressRecord,
+  recordingRecord,
+  sessionRecord,
+  sessionStateRecord,
+  settingsRecord,
+} from './fixtures';
+
+const day: fc.Arbitrary<LocalDate> = fc
+  .integer({ min: 0, max: 30 })
+  .map((n) => new Date(Date.UTC(2026, 11, 1) + n * 86_400_000).toISOString().slice(0, 10));
+const itemId = fc.constantFrom<ItemId>('letter:m', 'letter:a', 'syl:ma', 'word:mama', 'phon:k');
+
+const progress: fc.Arbitrary<ItemProgress> = fc
+  .record({ id: itemId, box: fc.constantFrom<Box>(0, 1, 2, 3, 4, 5), dueDate: day })
+  .map(({ id, box, dueDate }) => ({ ...progressRecord(id, box), dueDate }));
+
+const attempt: fc.Arbitrary<AttemptLog> = fc
+  .record({
+    date: day,
+    session: fc.integer({ min: 1, max: 2 }),
+    taskIndex: fc.integer({ min: 0, max: 19 }),
+    attemptNo: fc.constantFrom<1 | 2>(1, 2),
+  })
+  .map(({ date, session, taskIndex, attemptNo }) =>
+    attemptRecord(date, `${date}#${String(session)}`, taskIndex, attemptNo),
+  );
+
+const session: fc.Arbitrary<SessionRecord> = fc
+  .record({ date: day, n: fc.integer({ min: 1, max: 2 }), tasks: fc.integer({ min: 0, max: 20 }) })
+  .map(({ date, n, tasks }) => ({ ...sessionRecord(`${date}#${String(n)}`, date), tasks }));
+
+const sessionState: fc.Arbitrary<SessionState | null> = fc.option(
+  fc
+    .record({ date: day, warmupTarget: fc.integer({ min: 0, max: 3 }) })
+    .map(({ date, warmupTarget }) => ({ ...sessionStateRecord(`${date}#1`, date), warmupTarget })),
+  { nil: null },
+);
+
+const changeset: fc.Arbitrary<Changeset> = fc.record(
+  {
+    progress: fc.array(progress, { maxLength: 3 }),
+    attempts: fc.array(attempt, { maxLength: 4 }),
+    session,
+    settings: fc.constant(settingsRecord),
+    sessionState,
+  },
+  { requiredKeys: [] },
+);
+
+describe('memory repository', () => {
+  it('reads back exactly what the IndexedDB repository does (fast-check)', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(changeset, { maxLength: 6 }), day, async (changes, from) => {
+        globalThis.indexedDB = new IDBFactory();
+        const idb = createIdbRepository({ name: 'equivalence' });
+        const memory = createMemoryRepository();
+        for (const c of changes) {
+          await idb.commit(c);
+          await memory.commit(c);
+        }
+        expect(await memory.loadSnapshot(from)).toEqual(await idb.loadSnapshot(from));
+        idb.close();
+      }),
+      { seed: 42, numRuns: 60 },
+    );
+  });
+
+  it('copies on the way in and out, like IndexedDB', async () => {
+    const memory = createMemoryRepository();
+    const record = progressRecord('letter:m', 1);
+    await memory.commit({ progress: [record] });
+    record.box = 5;
+    const [stored] = (await memory.loadSnapshot('2026-01-01')).progress;
+    expect(stored?.box).toBe(1);
+    if (stored) stored.box = 4;
+    expect((await memory.loadSnapshot('2026-01-01')).progress[0]?.box).toBe(1);
+  });
+
+  it('resetProgress keeps settings and recordings, like the IndexedDB repository', async () => {
+    const memory = createMemoryRepository();
+    await memory.commit({
+      progress: [progressRecord('letter:m')],
+      settings: settingsRecord,
+      sessionState: sessionStateRecord('2026-12-10#1', '2026-12-10'),
+    });
+    await memory.putRecording(recordingRecord([1]));
+    await memory.resetProgress();
+    expect(await memory.loadSnapshot('2026-01-01')).toEqual({
+      progress: [],
+      attempts: [],
+      sessions: [],
+      settings: settingsRecord,
+      sessionState: null,
+    });
+    expect(await memory.listRecordingKeys()).toEqual(['ph:m']);
+  });
+
+  it('refuses a Blob recording, like the IndexedDB repository', async () => {
+    const memory = createMemoryRepository();
+    const blob = new Blob([new Uint8Array([1])]);
+    await expect(
+      memory.putRecording({ ...recordingRecord([]), bytes: blob as unknown as ArrayBuffer }),
+    ).rejects.toThrow(TypeError);
+  });
+});
