@@ -6,6 +6,8 @@ import { getDisplayMode } from '../../platform/display';
 import { detectPlatform } from '../../platform/platform';
 import { getStorageInfo, type StorageInfo } from '../../platform/storage';
 import { usePwaStatus } from '../../pwa/pwaStatus';
+import { useDbStatus } from '../../storage/repositoryContext';
+import type { DbStatus } from '../../storage/types';
 import styles from './ParentScreen.module.css';
 
 const s = strings.parent;
@@ -26,6 +28,21 @@ function yesNoUnknown(value: boolean | null): string {
   return value ? s.yes : s.no;
 }
 
+function describeDb(status: DbStatus): string {
+  switch (status.kind) {
+    case 'opening':
+      return s.databaseStates.opening;
+    case 'open':
+      return s.databaseStates.open(status.version);
+    case 'blocked':
+      return s.databaseStates.blocked;
+    case 'outdated':
+      return s.databaseStates.outdated;
+    case 'unavailable':
+      return s.databaseStates.unavailable(status.error);
+  }
+}
+
 interface ParentScreenProps {
   onClose: () => void;
 }
@@ -35,6 +52,7 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
   const pwa = usePwaStatus();
   const { checkForUpdate } = pwa;
   const audioState = useAudioState();
+  const dbStatus = useDbStatus();
   const [storage, setStorage] = useState<StorageInfo | null>(null);
   const controlled =
     typeof navigator !== 'undefined' && navigator.serviceWorker?.controller != null;
@@ -63,7 +81,8 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
     void checkForUpdate();
   }, [checkForUpdate]);
 
-  const rows: Array<[string, string]> = [
+  // [label, value, data-testid of the value]
+  const rows: Array<[string, string, string?]> = [
     [s.version, `${__APP_VERSION__} (${__BUILD_SHA__}, ${__BUILD_DATE__.slice(0, 10)})`],
     [s.platform, s.platformNames[platform]],
     [s.displayMode, s.displayModes[displayMode]],
@@ -74,6 +93,7 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
       s.storageUsage,
       `${formatMegabytes(storage?.usageBytes ?? null)} / ${formatMegabytes(storage?.quotaBytes ?? null)}`,
     ],
+    [s.database, describeDb(dbStatus), 'db-status'],
     [s.audio, s.audioStates[audioState]],
     [s.wakeLock, 'wakeLock' in navigator ? s.supported : s.notSupported],
     [s.screen, `${window.innerWidth} × ${window.innerHeight}`],
@@ -91,10 +111,10 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
         <section>
           <h2>{s.diagnosticsTitle}</h2>
           <dl className={styles.list}>
-            {rows.map(([label, value]) => (
+            {rows.map(([label, value, testId]) => (
               <div key={label} className={styles.row}>
                 <dt>{label}</dt>
-                <dd>{value}</dd>
+                <dd data-testid={testId}>{value}</dd>
               </div>
             ))}
           </dl>

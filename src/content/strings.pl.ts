@@ -49,6 +49,14 @@ export const strings = {
     checkUpdate: 'Sprawdź aktualizacje',
     storage: 'Trwała pamięć',
     storageUsage: 'Zajęte miejsce',
+    database: 'Baza danych',
+    databaseStates: {
+      opening: 'otwieranie…',
+      open: (version: number) => `działa (wersja ${version})`,
+      blocked: 'czeka – zamknij inne okna aplikacji',
+      outdated: 'nowsza wersja w innym oknie – zamknij aplikację i uruchom ją ponownie',
+      unavailable: (error: string) => `niedostępna (${error}) – postęp nie jest zapisywany`,
+    },
     audio: 'Dźwięk',
     audioStates: {
       running: 'działa',

@@ -120,6 +120,8 @@ test('parent screen needs a 3 s hold, and "Wróć" returns to Start', async ({ p
   const lockBox = await page.getByTestId('parent-lock').boundingBox();
   await holdParentLock(page);
   await expect(page.getByTestId('parent-screen')).toBeVisible();
+  // Real IndexedDB, idb and migration v1 in this engine (the row waits while "otwieranie…").
+  await expect(page.getByTestId('db-status')).toHaveText('działa (wersja 1)');
   // The finger that held the lock is still down: no control of the new screen may sit under it.
   const back = page.getByRole('button', { name: 'Wróć' });
   const backBox = await back.boundingBox();

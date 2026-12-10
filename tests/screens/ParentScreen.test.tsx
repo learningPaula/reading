@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 vi.mock('../../src/platform/storage', () => ({
   getStorageInfo: vi.fn(() =>
@@ -9,9 +9,16 @@ vi.mock('../../src/platform/storage', () => ({
 
 import { ParentScreen } from '../../src/screens/parent/ParentScreen';
 import { PwaStatusContext, type PwaStatus } from '../../src/pwa/pwaStatus';
+import { createMemoryRepository } from '../../src/storage/memoryRepository';
+import { RepositoryContext } from '../../src/storage/repositoryContext';
+import type { DbStatus, Repository } from '../../src/storage/types';
 
 /** Renders the panel and waits for the storage rows, which arrive asynchronously. */
-async function renderWith(status: Partial<PwaStatus>, onClose = vi.fn()) {
+async function renderWith(
+  status: Partial<PwaStatus>,
+  onClose = vi.fn(),
+  repository: Repository | null = null,
+) {
   const value: PwaStatus = {
     offlineReady: false,
     needRefresh: false,
@@ -20,12 +27,37 @@ async function renderWith(status: Partial<PwaStatus>, onClose = vi.fn()) {
     ...status,
   };
   render(
-    <PwaStatusContext.Provider value={value}>
-      <ParentScreen onClose={onClose} />
-    </PwaStatusContext.Provider>,
+    <RepositoryContext.Provider value={repository}>
+      <PwaStatusContext.Provider value={value}>
+        <ParentScreen onClose={onClose} />
+      </PwaStatusContext.Provider>
+    </RepositoryContext.Provider>,
   );
   await screen.findByText('tak');
   return { value, onClose };
+}
+
+/** A memory repository whose status the test sets. */
+function repositoryWithStatus(initial: DbStatus) {
+  let status = initial;
+  const listeners = new Set<() => void>();
+  const repository: Repository = {
+    ...createMemoryRepository(),
+    getStatus: () => status,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+  function setStatus(next: DbStatus) {
+    act(() => {
+      status = next;
+      for (const listener of listeners) listener();
+    });
+  }
+  return { repository, setStatus };
 }
 
 /** The diagnostics row (<dt> + <dd>) with this label. */
@@ -69,6 +101,49 @@ describe('ParentScreen', () => {
     await renderWith({});
     expect(within(rowOf('Trwała pamięć')).getByText('tak')).toBeInTheDocument();
     expect(within(rowOf('Zajęte miejsce')).getByText('0,5 MB / 10 240,5 MB')).toBeInTheDocument();
+  });
+
+  describe('database row', () => {
+    it('says "otwieranie…" while no repository is provided', async () => {
+      await renderWith({});
+      expect(within(rowOf('Baza danych')).getByTestId('db-status')).toHaveTextContent(
+        'otwieranie…',
+      );
+    });
+
+    it('shows the open database with its schema version', async () => {
+      await renderWith({}, vi.fn(), createMemoryRepository());
+      expect(screen.getByTestId('db-status')).toHaveTextContent('działa (wersja 1)');
+    });
+
+    it('follows the status: blocked by another window, then open', async () => {
+      const { repository, setStatus } = repositoryWithStatus({ kind: 'blocked' });
+      await renderWith({}, vi.fn(), repository);
+      expect(screen.getByTestId('db-status')).toHaveTextContent(
+        'czeka – zamknij inne okna aplikacji',
+      );
+      setStatus({ kind: 'open', version: 2 });
+      expect(screen.getByTestId('db-status')).toHaveTextContent('działa (wersja 2)');
+    });
+
+    it('names the error when the database is unavailable', async () => {
+      const { repository } = repositoryWithStatus({
+        kind: 'unavailable',
+        error: 'QuotaExceededError',
+      });
+      await renderWith({}, vi.fn(), repository);
+      expect(screen.getByTestId('db-status')).toHaveTextContent(
+        'niedostępna (QuotaExceededError) – postęp nie jest zapisywany',
+      );
+    });
+
+    it('asks to restart when a newer version took over the database', async () => {
+      const { repository } = repositoryWithStatus({ kind: 'outdated' });
+      await renderWith({}, vi.fn(), repository);
+      expect(screen.getByTestId('db-status')).toHaveTextContent(
+        'nowsza wersja w innym oknie – zamknij aplikację i uruchom ją ponownie',
+      );
+    });
   });
 
   describe('offline row', () => {
