@@ -1,0 +1,286 @@
+/**
+ * The 30-day simulation (UWAGI "Etap 2, symulacja 30 dni"): the real curriculum and engine, a
+ * seeded child, one regular session a day, every answer stored through the in-memory repository
+ * and read back the next day. Deterministic: same options, same result.
+ */
+import { curriculum } from '../../src/content/curriculum';
+import { indexContent } from '../../src/content/index';
+import { addDays } from '../../src/engine/dates';
+import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
+import { createRng } from '../../src/engine/rng';
+import {
+  answerTask,
+  nextTask,
+  sessionForToday,
+  sessionRecordOf,
+  startSession,
+} from '../../src/engine/session';
+import type {
+  AttemptLog,
+  ContentIndex,
+  EngineContext,
+  EngineParams,
+  ItemId,
+  LocalDate,
+  ProgressMap,
+  SessionLength,
+  SessionRecord,
+  StepId,
+  Task,
+} from '../../src/engine/types';
+import { createMemoryRepository } from '../../src/storage/memoryRepository';
+import { progressMapOf } from '../../src/storage/types';
+import { answerAsChild } from './childModel';
+import {
+  brakeViolations,
+  createLeitnerWatch,
+  displayViolations,
+  gateViolations,
+  startedSteps,
+  taskShapeViolations,
+  weakDayViolations,
+  type SessionAnswer,
+} from './checks';
+
+export const SIMULATION_START: LocalDate = '2027-01-04';
+export const SIMULATION_DAYS = 30;
+/** Active time per task: 20 tasks take 500 s, so the time limit (G25) never ends a session. */
+export const TASK_MS = 25_000;
+const DAY_MS = 86_400_000;
+const START_MS = Date.parse(`${SIMULATION_START}T09:00:00Z`);
+/** More tasks than any session can have: reaching it means nextTask never ended the session. */
+const MAX_TASKS = 100;
+
+export const simulationIndex: ContentIndex = indexContent(curriculum);
+
+export interface SimulationOptions {
+  /** Probability that an attempt is right. */
+  p: number;
+  length: SessionLength;
+  seed: number;
+  days?: number;
+  params?: EngineParams;
+}
+
+export interface DayReport {
+  day: number;
+  date: LocalDate;
+  tasks: number;
+  graded: number;
+  correct: number;
+  /** Steps started today (at most one: UWAGI). */
+  stepsStarted: StepId[];
+  continuedStep: StepId | null;
+  introduced: readonly ItemId[];
+  /** Checkpoint outcome: newStep, continueStep or the refusal (gate, brake, weakDay…). */
+  decision: string;
+}
+
+export interface SimulationResult {
+  seed: number;
+  days: DayReport[];
+  /** Day on which each step started. */
+  stepDays: ReadonlyMap<StepId, number>;
+  violations: string[];
+}
+
+function decisionOf(record: SessionRecord): string {
+  const decision = record.checkpoint?.decision;
+  if (!decision) return 'no checkpoint';
+  return decision.kind === 'none' ? decision.reason : decision.kind;
+}
+
+/** Same records in both maps (the app keeps only what the repository stored). */
+function sameProgress(stored: ProgressMap, engine: ProgressMap): boolean {
+  const ids = new Set([...Object.keys(stored), ...Object.keys(engine)]);
+  for (const id of ids) {
+    const key = id as ItemId;
+    if (JSON.stringify(stored[key]) !== JSON.stringify(engine[key])) return false;
+  }
+  return true;
+}
+
+export async function simulate(options: SimulationOptions): Promise<SimulationResult> {
+  const params = options.params ?? DEFAULT_ENGINE_PARAMS;
+  const index = simulationIndex;
+  const ctx: EngineContext = { index, params, audio: { has: () => true, isRecorded: () => true } };
+  const repository = createMemoryRepository();
+  const child = createRng(options.seed * 7919 + 13);
+  const leitner = createLeitnerWatch(params);
+  const history: AttemptLog[] = [];
+  const days: DayReport[] = [];
+  const stepDays = new Map<StepId, number>();
+  const violations: string[] = [];
+
+  for (let day = 1; day <= (options.days ?? SIMULATION_DAYS); day++) {
+    const today = addDays(SIMULATION_START, day - 1);
+    const dayStart = START_MS + (day - 1) * DAY_MS;
+    const report = (found: readonly string[]) => {
+      for (const violation of found) violations.push(`day ${String(day)}: ${violation}`);
+    };
+    const snapshot = await repository.loadSnapshot(
+      addDays(today, -params.session.confusionWindowDays),
+    );
+    const kind = sessionForToday(today, snapshot.sessions, snapshot.settings);
+    if (kind !== 'regular') report([`sessionForToday gave ${kind}, expected regular`]);
+    const sessionId = `${today}#1`;
+    let state = startSession(ctx, {
+      id: sessionId,
+      kind: 'regular',
+      today,
+      now: dayStart,
+      seed: options.seed * 1000 + day,
+      length: options.length,
+      progress: progressMapOf(snapshot.progress),
+      attempts: snapshot.attempts,
+      sessions: snapshot.sessions,
+    });
+    const before = startedSteps(index, state.progress);
+    await repository.commit({ session: sessionRecordOf(state, null), sessionState: state });
+
+    const planned: Task[] = [];
+    const answers: SessionAnswer[] = [];
+    let newMaterialChecked = false;
+    for (;;) {
+      if (planned.length === MAX_TASKS) {
+        report([`session did not end after ${String(MAX_TASKS)} tasks`]);
+        break;
+      }
+      const next = nextTask(ctx, state, { activeMs: planned.length * TASK_MS });
+      state = next.state;
+      if (next.kind === 'end') break;
+      const task = next.task;
+      report(displayViolations(task, index, state.progress));
+      report(
+        taskShapeViolations(task, {
+          index,
+          params,
+          today,
+          progress: state.progress,
+          previous: planned,
+        }),
+      );
+      if (task.source === 'new' && !newMaterialChecked) {
+        newMaterialChecked = true;
+        report(weakDayViolations(answers, params));
+        report(brakeViolations(state.progress, params));
+        report(gateViolations(index, params, state.progress, history));
+      }
+      planned.push(task);
+
+      const at = dayStart + task.index * TASK_MS;
+      const { answer, attempts } = answerAsChild(task, options.p, child, {
+        index,
+        sessionId,
+        date: today,
+        at,
+      });
+      const result = answerTask(ctx, state, { taskId: task.id, answer, attempts, at });
+      report(leitner.check(task, answer, result.events, today));
+      state = result.state;
+      history.push(...result.logged);
+      answers.push({ exercise: task.exercise, answer });
+      // What the app stores after every answer. The app also stores `sessionState: state` here
+      // (resume, R3); the simulation stores it only at the start and clears it at the end:
+      // copying it after every answer made the four rows take 186 s instead of 44 s.
+      await repository.commit({
+        progress: result.changed,
+        attempts: result.logged,
+        session: sessionRecordOf(state, null),
+      });
+    }
+
+    const record = sessionRecordOf(state, dayStart + planned.length * TASK_MS);
+    await repository.commit({ session: record, sessionState: null });
+    const stored = await repository.loadSnapshot(today);
+    if (!sameProgress(progressMapOf(stored.progress), state.progress)) {
+      report(['stored progress differs from the engine state (a change missing from "changed")']);
+    }
+    if (sessionForToday(today, stored.sessions, stored.settings) !== 'doneForToday') {
+      report(['a finished session does not close the day']);
+    }
+    const started = [...startedSteps(index, state.progress)].filter((id) => !before.has(id));
+    if (started.length > params.pacing.maxNewStepsPerDay) {
+      report([`${String(started.length)} steps started: ${started.join(', ')}`]);
+    }
+    for (const id of started) stepDays.set(id, day);
+    days.push({
+      day,
+      date: today,
+      tasks: record.tasks,
+      graded: record.graded,
+      correct: record.correct,
+      stepsStarted: started,
+      continuedStep: record.continuedStep,
+      introduced: record.introduced,
+      decision: decisionOf(record),
+    });
+  }
+  return { seed: options.seed, days, stepDays, violations };
+}
+
+/** UWAGI at 85%: at least the vowels and M and L introduced (their steps started) by day 30. */
+export function meetsProgressCriterion(index: ContentIndex, result: SimulationResult): boolean {
+  return index.content.steps
+    .filter((s) => s.kind === 'vowel' || s.letter === 'letter:m' || s.letter === 'letter:l')
+    .every((step) => result.stepDays.has(step.id));
+}
+
+const percent = (correct: number, graded: number): string =>
+  graded === 0 ? '-' : `${String(Math.round((100 * correct) / graded))}%`;
+
+/** The per-day summary printed by the simulation test (columns: README, "Symulacja 30 dni"). */
+export function formatDays(title: string, result: SimulationResult): string {
+  const step = 13; // 'step:closed-1'
+  const header = [
+    'day',
+    'date'.padEnd(10),
+    'tasks',
+    'right/graded',
+    'accuracy',
+    'step started'.padEnd(step),
+    'continued'.padEnd(step),
+    'checkpoint'.padEnd(step),
+    'introduced',
+  ].join('  ');
+  const lines = result.days.map((d) =>
+    [
+      String(d.day).padStart(3),
+      d.date.padEnd(10),
+      String(d.tasks).padStart(5),
+      `${String(d.correct)}/${String(d.graded)}`.padStart(12),
+      percent(d.correct, d.graded).padStart(8),
+      (d.stepsStarted.join(',') || '-').padEnd(step),
+      (d.continuedStep ?? '-').padEnd(step),
+      d.decision.padEnd(step),
+      d.introduced.join(' ') || '-',
+    ].join('  '),
+  );
+  return [`${title} (seed ${String(result.seed)})`, header, ...lines].join('\n');
+}
+
+function median(values: readonly number[]): number | undefined {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) / 2)];
+}
+
+/** One line per row of the test: how many runs met the criterion, when L started, violations. */
+export function formatRow(
+  title: string,
+  index: ContentIndex,
+  results: readonly SimulationResult[],
+): string {
+  const met = results.filter((r) => meetsProgressCriterion(index, r)).length;
+  const lStep = index.content.steps.find((s) => s.letter === 'letter:l')?.id;
+  const lDays = results.flatMap((r) => {
+    const day = lStep === undefined ? undefined : r.stepDays.get(lStep);
+    return day === undefined ? [] : [day];
+  });
+  const violations = results.reduce((n, r) => n + r.violations.length, 0);
+  return (
+    `${title}: vowels+M+L started in ${String(met)}/${String(results.length)} runs; ` +
+    `L started in ${String(lDays.length)} runs, median day ${String(median(lDays) ?? '-')}; ` +
+    `steps started by day 30: median ${String(median(results.map((r) => r.stepDays.size)) ?? '-')}; ` +
+    `violations: ${String(violations)}`
+  );
+}

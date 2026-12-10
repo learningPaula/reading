@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "simulate": "vitest run tests/simulation/simulation.test.ts --silent=false",
     "check:size": "node scripts/check-bundle-size.mjs",
     "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run check:size",
     "icons": "pwa-assets-generator"
