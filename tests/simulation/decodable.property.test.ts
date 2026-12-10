@@ -24,6 +24,7 @@ import type {
   Rng,
   SessionKind,
   SessionLength,
+  TaskSource,
 } from '../../src/engine/types';
 import { answerAsChild } from './childModel';
 import { displayViolations } from './checks';
@@ -33,6 +34,8 @@ const ctx: EngineContext = { index, params, audio: { has: () => true, isRecorded
 const TODAY: LocalDate = '2027-03-01';
 const NOW = Date.parse(`${TODAY}T09:00:00Z`);
 const BOXES: readonly Box[] = [0, 1, 2, 3, 4, 5];
+const SEED = 20261210;
+const RUNS = 200;
 
 /** A progress state the app can reach, described by a few numbers fast-check can shrink. */
 interface StateShape {
@@ -46,6 +49,18 @@ interface StateShape {
   wordPercent: number;
   /** E0 phonemes already introduced. */
   phonemes: number;
+  /** Graded letters and syllables in box 0: more than 2 hold the brake (G6), so no new material. */
+  box0: number;
+  /**
+   * Records due today or earlier; the others are due later. A count, not a share: due reviews
+   * come before first words, and a share of a large state would always fill the session.
+   */
+  due: number;
+  /**
+   * Letters and syllables still being learned: their first attempts do not pass the gate (D5)
+   * yet. The others pass it; gate items that do not pass are consolidated before first words.
+   */
+  learning: number;
   /** Boxes, due dates, recent answers and the confusion log come from this seed. */
   seed: number;
   /** The child's accuracy in the session played on this state, in percent. */
@@ -61,10 +76,17 @@ const shapes: fc.Arbitrary<StateShape> = fc.record({
   // Integers, not fc.double: fast-check biases doubles towards extreme values such as 1e-300.
   wordPercent: fc.integer({ min: 0, max: 100 }),
   phonemes: fc.nat({ max: index.content.phonemes.length }),
+  box0: fc.nat({ max: 4 }),
+  due: fc.nat({ max: 12 }),
+  learning: fc.nat({ max: 6 }),
   seed: fc.nat(),
   accuracy: fc.integer({ min: 20, max: 100 }),
   length: fc.constantFrom<SessionLength>('short', 'normal'),
-  kind: fc.constantFrom<SessionKind>('regular', 'extra'),
+  // about 1 in 5 sessions is an extra one, which only reviews
+  kind: fc.oneof(
+    { weight: 4, arbitrary: fc.constant<SessionKind>('regular') },
+    { weight: 1, arbitrary: fc.constant<SessionKind>('extra') },
+  ),
 });
 
 /** Introduced items in the order the program introduces them. */
@@ -83,20 +105,25 @@ function introducedIds(shape: StateShape): ItemId[] {
   return ids;
 }
 
-/** A record with random but consistent Leitner data (dates between introduction and today). */
-function randomRecord(id: ItemId, rng: Rng): ItemProgress {
-  const introducedAt = addDays(TODAY, -(1 + rng.int(30)));
+/**
+ * A record with random but consistent Leitner data (dates between introduction and today). A
+ * learned record passes the gate: a full window of first attempts, all right, on 2 or more days.
+ */
+function randomRecord(id: ItemId, rng: Rng, learned: boolean): ItemProgress {
+  const introducedAt = addDays(TODAY, -((learned ? 2 : 1) + rng.int(30)));
   const someDayBefore = () => addDays(introducedAt, rng.int(daysBetween(introducedAt, TODAY)));
-  const recent: FirstAttempt[] = Array.from({ length: rng.int(params.unlock.window + 1) }, () => ({
-    date: someDayBefore(),
-    correct: rng.next() < 0.75,
+  const count = learned ? params.unlock.window : rng.int(params.unlock.window + 1);
+  const recent: FirstAttempt[] = Array.from({ length: count }, (_, n) => ({
+    date: learned && n < 2 ? addDays(introducedAt, n) : someDayBefore(),
+    correct: learned || rng.next() < 0.75,
   })).sort((a, b) => daysBetween(b.date, a.date));
   const correctDays = [...new Set(recent.filter((a) => a.correct).map((a) => a.date))];
-  const box = BOXES[rng.int(BOXES.length)] ?? 0;
+  // boxes 1-5 here; buildState puts shape.box0 items in box 0
+  const box = BOXES[1 + rng.int(BOXES.length - 1)] ?? 1;
   return {
     ...newProgress(id, itemKindOf(id), introducedAt, 'engine', params),
     box,
-    dueDate: addDays(TODAY, rng.int(10) - 3),
+    dueDate: addDays(TODAY, 1 + rng.int(6)),
     correctDays,
     recent,
     gradedCount: recent.length + rng.int(5),
@@ -113,8 +140,29 @@ function buildState(shape: StateShape): { progress: ProgressMap; attempts: Attem
     .filter(() => rng.int(100) < shape.wordPercent)
     .map((word) => word.id);
   const phonemes = index.content.phonemes.slice(0, shape.phonemes).map((phoneme) => phoneme.id);
+  const learning = new Set<ItemId>();
+  for (let n = 0; n < shape.learning && ids.length > 0; n++) {
+    const id = ids[rng.int(ids.length)];
+    if (id !== undefined) learning.add(id);
+  }
   const progress: Partial<Record<ItemId, ItemProgress>> = {};
-  for (const id of [...ids, ...words, ...phonemes]) progress[id] = randomRecord(id, rng);
+  for (const id of [...ids, ...words, ...phonemes]) {
+    progress[id] = randomRecord(id, rng, !learning.has(id));
+  }
+  const records = Object.values(progress).filter((record) => record !== undefined);
+  for (let n = 0; n < shape.due && records.length > 0; n++) {
+    const [record] = records.splice(rng.int(records.length), 1);
+    if (record === undefined) continue;
+    progress[record.id] = { ...record, dueDate: addDays(TODAY, -rng.int(4)) };
+  }
+  // box 0 holds answered letters and syllables, due today (interval 0)
+  const box0 = [...ids];
+  for (let n = 0; n < shape.box0 && box0.length > 0; n++) {
+    const [id] = box0.splice(rng.int(box0.length), 1);
+    const record = id === undefined ? undefined : progress[id];
+    if (id === undefined || record === undefined) continue;
+    progress[id] = { ...record, box: 0, dueDate: TODAY, gradedCount: record.gradedCount + 1 };
+  }
 
   // A few wrong answers between introduced letters: they make the engine prefer confused pairs.
   const letters = ids.filter((id) => itemKindOf(id) === 'letter');
@@ -144,8 +192,8 @@ function buildState(shape: StateShape): { progress: ProgressMap; attempts: Attem
   return { progress: applyKnownLetters(progress, shape.known, TODAY, params), attempts };
 }
 
-/** Plays one whole session on the state and returns every 13.4 violation of its tasks. */
-function violationsOf(shape: StateShape): string[] {
+/** Plays one whole session on the state: every 13.4 violation of its tasks and their sources. */
+function play(shape: StateShape): { violations: string[]; sources: TaskSource[] } {
   const { progress, attempts } = buildState(shape);
   const sessionId = `${TODAY}#1`;
   let state = startSession(ctx, {
@@ -161,11 +209,13 @@ function violationsOf(shape: StateShape): string[] {
   });
   const child = createRng(shape.seed + 1);
   const violations: string[] = [];
+  const sources: TaskSource[] = [];
   for (let n = 0; n < 100; n++) {
     const next = nextTask(ctx, state, { activeMs: n * 25_000 });
     state = next.state;
-    if (next.kind === 'end') return violations;
+    if (next.kind === 'end') return { violations, sources };
     const task = next.task;
+    sources.push(task.source);
     violations.push(...displayViolations(task, index, state.progress));
     const at = NOW + n * 25_000;
     const { answer, attempts: logged } = answerAsChild(task, shape.accuracy / 100, child, {
@@ -176,21 +226,21 @@ function violationsOf(shape: StateShape): string[] {
     });
     state = answerTask(ctx, state, { taskId: task.id, answer, attempts: logged, at }).state;
   }
-  return [...violations, 'the session did not end after 100 tasks'];
+  return { violations: [...violations, 'the session did not end after 100 tasks'], sources };
 }
 
 describe('13.4: only introduced graphemes on screen (property-based)', () => {
   it('holds for every task of a session played on a random progress state', () => {
     fc.assert(
       fc.property(shapes, (shape) => {
-        expect(violationsOf(shape)).toEqual([]);
+        expect(play(shape).violations).toEqual([]);
       }),
-      { seed: 20261210, numRuns: 200 },
+      { seed: SEED, numRuns: RUNS },
     );
   }, 120_000);
 
   it('the generator reaches the whole program, parent-known letters and words', () => {
-    const samples = fc.sample(shapes, { seed: 20261210, numRuns: 200 });
+    const samples = fc.sample(shapes, { seed: SEED, numRuns: RUNS });
     const states = samples.map((shape) => buildState(shape).progress);
     const count = (test: (progress: ProgressMap) => boolean) => states.filter(test).length;
     expect(count((progress) => progress['letter:f'] !== undefined)).toBeGreaterThan(20);
@@ -200,5 +250,13 @@ describe('13.4: only introduced graphemes on screen (property-based)', () => {
     expect(
       count((progress) => Object.values(progress).some((r) => r?.introducedBy === 'parent')),
     ).toBeGreaterThan(50);
+  });
+
+  it('the sessions played introduce new steps and first words', () => {
+    // the new material is what 13.4 guards most: tiles and words never shown before
+    const played = fc.sample(shapes, { seed: SEED, numRuns: RUNS }).map((s) => play(s).sources);
+    const runsWith = (source: TaskSource) => played.filter((s) => s.includes(source)).length;
+    expect(runsWith('new')).toBeGreaterThanOrEqual(30);
+    expect(runsWith('firstWord')).toBeGreaterThanOrEqual(8);
   });
 });
