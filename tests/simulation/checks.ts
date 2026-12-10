@@ -1,0 +1,352 @@
+/**
+ * Independent checks of the engine's output for the simulation and the 13.4 property test.
+ * They re-derive every rule from the content and the attempt log; they never call engine
+ * functions, so an engine bug cannot hide behind the same bug in its own helper.
+ */
+import { decodingViolations } from '../../src/content/graphemes';
+import type {
+  AttemptLog,
+  Box,
+  ContentIndex,
+  EngineEvent,
+  EngineParams,
+  ExerciseId,
+  ItemId,
+  LevelId,
+  LocalDate,
+  ProgressMap,
+  StepDef,
+  StepId,
+  Task,
+  TaskAnswer,
+  TaskOption,
+} from '../../src/engine/types';
+import { choiceItems, correctChoiceIndex, isWordId } from './childModel';
+
+/**
+ * Rules as this plan declares them, written here as literals so that a check never shares the
+ * engine's own parameter: the gate is not checked before the 3rd letter (decision 34), and one
+ * correct position is used in at most 2 tasks in a row (decision 33).
+ */
+export const GATE_FREE_LETTERS = 3;
+export const MAX_SAME_POSITION_IN_ROW = 2;
+
+/** Glyphs of the letters the child has been introduced to (by the program or the parent). */
+export function introducedGlyphSet(index: ContentIndex, progress: ProgressMap): Set<string> {
+  const glyphs = new Set<string>();
+  for (const letter of index.content.letters) {
+    if (progress[letter.id]) glyphs.add(letter.glyph);
+  }
+  return glyphs;
+}
+
+const displayableCache = new WeakMap<ContentIndex, ReadonlySet<string>>();
+
+/** G3: letters, syllables and reading words may be shown; cue words never. */
+function displayableTexts(index: ContentIndex): ReadonlySet<string> {
+  let texts = displayableCache.get(index);
+  if (!texts) {
+    texts = new Set([
+      ...index.content.letters.map((letter) => letter.glyph),
+      ...index.content.syllables.map((syllable) => syllable.text),
+      ...index.content.words.filter((word) => word.role === 'reading').map((word) => word.text),
+    ]);
+    displayableCache.set(index, texts);
+  }
+  return texts;
+}
+
+function textsOf(options: readonly TaskOption[]): string[] {
+  return options.flatMap((option) => (option.text === null ? [] : [option.text]));
+}
+
+/** Every text the task's fields put on screen, read from the fields (not from task.display). */
+export function shownTexts(task: Task): string[] {
+  switch (task.exercise) {
+    case 'E1_INTRO_LETTER':
+      return [task.glyph];
+    case 'E4_BLEND':
+      return [...textsOf(task.parts), ...textsOf(task.question?.options ?? [])];
+    case 'E6_BUILD_WORD':
+      return textsOf(task.tiles);
+    case 'E7_READ_MATCH':
+      return [task.text, ...textsOf(task.options)];
+    default:
+      return textsOf(task.options);
+  }
+}
+
+/**
+ * 13.4 with G1, G2 and G3: every string shown is a letter, syllable or reading word, lists in
+ * task.display, and is decodable with the introduced letters (plus the letter an E1 introduces).
+ * `progress` is the progress when the task was planned.
+ */
+export function displayViolations(
+  task: Task,
+  index: ContentIndex,
+  progress: ProgressMap,
+): string[] {
+  const known = introducedGlyphSet(index, progress);
+  if (task.exercise === 'E1_INTRO_LETTER') known.add(task.glyph);
+  const violations: string[] = [];
+  for (const text of shownTexts(task)) {
+    if (!task.display.includes(text)) {
+      violations.push(`13.4 ${task.exercise}: "${text}" is shown but missing from display`);
+    }
+  }
+  for (const text of task.display) {
+    if (!displayableTexts(index).has(text)) {
+      violations.push(`G3 ${task.exercise}: "${text}" is not a letter, syllable or reading word`);
+    }
+    for (const reason of decodingViolations(text, known)) {
+      violations.push(`13.4 ${task.exercise}: "${text}": ${reason}`);
+    }
+  }
+  return violations;
+}
+
+export interface ShapeContext {
+  index: ContentIndex;
+  params: EngineParams;
+  today: LocalDate;
+  /** Progress when the task was planned. */
+  progress: ProgressMap;
+  /** Tasks planned earlier in the same session, in order. */
+  previous: readonly Task[];
+}
+
+/** R3 §12 task invariants: G15 repetition, options (§4/§5.3), easy tasks, E7 pictures (G13). */
+export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
+  const { params, previous } = ctx;
+  const violations: string[] = [];
+  const newToday = (item: ItemId): boolean => {
+    const record = ctx.progress[item];
+    return (
+      item === task.introduces ||
+      (record !== undefined &&
+        record.introducedBy === 'engine' &&
+        record.introducedAt === ctx.today)
+    );
+  };
+
+  const same = previous.filter((other) => other.target === task.target);
+  // the ending task may be one appearance over the cap and needs only 1 task between (decision 37)
+  const ending = task.source === 'ending';
+  const max =
+    (newToday(task.target) || task.introduces !== null
+      ? params.session.maxAppearancesNew
+      : params.session.maxAppearances) + (ending ? 1 : 0);
+  if (same.length + 1 > max) {
+    violations.push(
+      `G15 ${task.target}: appearance ${String(same.length + 1)} (max ${String(max)})`,
+    );
+  }
+  const last = same.at(-1);
+  if (last && task.index - last.index - 1 < (ending ? 1 : params.session.minGap)) {
+    violations.push(
+      `G15 ${task.target}: only ${String(task.index - last.index - 1)} tasks between`,
+    );
+  }
+
+  const items = choiceItems(task);
+  if (new Set(items).size !== items.length) violations.push(`duplicate options ${items.join(',')}`);
+  const newOptions = items.filter(newToday).length;
+  if (newOptions > 1 && task.exercise !== 'E0_FIRST_SOUND_PIC') {
+    violations.push(`two new-today options ${items.join(',')}`);
+  }
+  const position = correctChoiceIndex(task);
+  const run = previous.slice(-MAX_SAME_POSITION_IN_ROW);
+  if (
+    position !== null &&
+    run.length === MAX_SAME_POSITION_IN_ROW &&
+    run.every((other) => correctChoiceIndex(other) === position)
+  ) {
+    violations.push(
+      `correct answer at position ${String(position)} ${String(run.length + 1)} times in a row`,
+    );
+  }
+  if (previous.at(-1)?.target === task.target) violations.push(`${task.target} twice in a row`);
+  if (
+    (task.source === 'warmup' || task.source === 'easy' || task.source === 'ending') &&
+    (items.length > params.options.easy ||
+      items.some((item) => item !== task.target && newToday(item)))
+  ) {
+    violations.push(`${task.source} task is not easy: ${items.join(',')}`);
+  }
+  if (task.exercise === 'E7_READ_MATCH') {
+    const words = items.flatMap((item) => {
+      const word = isWordId(item) ? ctx.index.words.get(item) : undefined;
+      return word ? [word] : [];
+    });
+    if (new Set(words.map((word) => word.image)).size !== items.length) {
+      violations.push(`G13 E7 pictures repeat: ${items.join(',')}`);
+    }
+    if (new Set(words.map((word) => word.stem)).size !== items.length) {
+      violations.push(`G13 E7 stems repeat: ${items.join(',')}`);
+    }
+    const conflict = ctx.index.content.pictureConflicts.find(
+      ([a, b]) => items.includes(a) && items.includes(b),
+    );
+    if (conflict) violations.push(`G14 E7 picture conflict: ${conflict.join(',')}`);
+  }
+  return violations;
+}
+
+/** One program step with its state, re-derived from the progress (engine design §6.1). */
+export interface StepState {
+  step: StepDef;
+  started: boolean;
+  complete: boolean;
+}
+
+export function stepStates(index: ContentIndex, progress: ProgressMap): StepState[] {
+  return index.content.steps.map((step) => {
+    const letterIn = step.letter === null || progress[step.letter] !== undefined;
+    const syllablesIn = step.syllables.filter((id) => progress[id] !== undefined).length;
+    return {
+      step,
+      started: step.kind === 'vowel' ? letterIn : syllablesIn > 0,
+      complete: letterIn && syllablesIn === step.syllables.length,
+    };
+  });
+}
+
+export function startedSteps(index: ContentIndex, progress: ProgressMap): Set<StepId> {
+  return new Set(
+    stepStates(index, progress)
+      .filter((state) => state.started)
+      .map((state) => state.step.id),
+  );
+}
+
+/**
+ * D5/G6 unlock rule re-checked from the attempt log, for a session about to start a NEW step:
+ * every introduced letter and syllable of the current level needs >= minFirstAttempts first
+ * attempts among its last `window`, >= minAccuracy of them right, and right answers on
+ * >= minCorrectDays days. A continuation, the first GATE_FREE_LETTERS letters and the end of
+ * the program pass.
+ */
+export function gateViolations(
+  index: ContentIndex,
+  params: EngineParams,
+  progress: ProgressMap,
+  history: readonly AttemptLog[],
+): string[] {
+  const states = stepStates(index, progress);
+  const next = states.find((state) => !state.complete);
+  if (!next || next.started) return [];
+  const level: LevelId | undefined = states.filter((state) => state.started).at(-1)?.step.level;
+  const letters = index.content.letters.filter((letter) => progress[letter.id]).length;
+  if (level === undefined || letters < GATE_FREE_LETTERS) return [];
+  const gateItems: ItemId[] = [
+    ...index.content.letters.filter((l) => l.level === level && progress[l.id]).map((l) => l.id),
+    ...index.content.syllables.filter((s) => s.level === level && progress[s.id]).map((s) => s.id),
+  ];
+  const violations: string[] = [];
+  for (const id of gateItems) {
+    const record = progress[id];
+    if (record?.introducedBy === 'parent' && record.gradedCount < params.unlock.minFirstAttempts) {
+      continue; // Z4: a parent-known item is exempt until it has enough answers.
+    }
+    const firsts = history.filter((a) => a.target === id && a.attemptNo === 1);
+    const window = firsts.slice(-params.unlock.window);
+    const right = window.filter((a) => a.correct && !a.hintUsed).length;
+    const days = new Set(firsts.filter((a) => a.correct && !a.hintUsed).map((a) => a.date)).size;
+    const accuracy = window.length === 0 ? 0 : right / window.length;
+    if (
+      window.length < params.unlock.minFirstAttempts ||
+      accuracy < params.unlock.minAccuracy ||
+      days < params.unlock.minCorrectDays
+    ) {
+      violations.push(
+        `G6 ${next.step.id} unlocked while ${id} has ${String(right)}/${String(window.length)} right on ${String(days)} day(s)`,
+      );
+    }
+  }
+  return violations;
+}
+
+/** D5 brake, counted here: introduced letters/syllables in box 0 that were answered at least once. */
+export function brakeViolations(progress: ProgressMap, params: EngineParams): string[] {
+  const inBoxZero = Object.values(progress).filter(
+    (record) =>
+      record !== undefined &&
+      params.brake.kinds.includes(record.kind) &&
+      record.box === 0 &&
+      record.gradedCount > 0,
+  ).length;
+  return inBoxZero > params.brake.maxBox0Items
+    ? [`brake: new material with ${String(inBoxZero)} answered items in box 0`]
+    : [];
+}
+
+export interface SessionAnswer {
+  exercise: ExerciseId;
+  answer: TaskAnswer;
+}
+
+/** G6 weak day (UWAGI 60% criterion): no new material after >= 5 answers with < 60% right. */
+export function weakDayViolations(
+  answers: readonly SessionAnswer[],
+  params: EngineParams,
+): string[] {
+  const graded = answers.filter(
+    (a) => a.answer !== 'ungraded' && a.exercise !== 'E0_FIRST_SOUND_PIC',
+  );
+  const right = graded.filter((a) => a.answer === 'correct').length;
+  return graded.length >= params.weakDay.minAnswers &&
+    right / graded.length < params.weakDay.minAccuracy
+    ? [`weak day: new material after ${String(right)}/${String(graded.length)} right`]
+    : [];
+}
+
+interface ItemDay {
+  start: Box | null;
+  graded: number;
+  rose: boolean;
+}
+
+export interface LeitnerWatch {
+  /** Call once per answered task with the child's answer and the events answerTask returned. */
+  check(task: Task, answer: TaskAnswer, events: readonly EngineEvent[], today: LocalDate): string[];
+}
+
+/**
+ * G5 from the engine's boxChanged events: only the first graded answer of the day, right and
+ * scheduled, may raise the box, by exactly `leitner.up`, once a day; a drop never goes below the
+ * start-of-day box minus `leitner.down`; only the task's target changes.
+ */
+export function createLeitnerWatch(params: EngineParams): LeitnerWatch {
+  const days = new Map<string, ItemDay>();
+  return {
+    check(task, answer, events, today) {
+      const violations: string[] = [];
+      const key = `${task.target}@${today}`;
+      const day = days.get(key) ?? { start: null, graded: 0, rose: false };
+      for (const event of events) {
+        if (event.type !== 'boxChanged') continue;
+        if (event.item !== task.target) {
+          violations.push(`G5 ${event.item} changed box on a task for ${task.target}`);
+          continue;
+        }
+        const start = day.start ?? event.from;
+        day.start = start;
+        if (event.to > event.from) {
+          if (answer !== 'correct') violations.push(`G5 ${key} rose on a "${answer}" answer`);
+          if (!task.scheduled) violations.push(`G5 ${key} rose on an unscheduled task`);
+          if (day.graded > 0) violations.push(`G5 ${key} rose on a later answer of the day`);
+          if (day.rose) violations.push(`G5 ${key} rose twice`);
+          if (event.to - event.from !== params.leitner.up) {
+            violations.push(`G5 ${key} rose by ${String(event.to - event.from)}`);
+          }
+          day.rose = true;
+        } else if (event.to < Math.max(0, start - params.leitner.down)) {
+          violations.push(`G5 ${key} dropped from ${String(start)} to ${String(event.to)}`);
+        }
+      }
+      if (task.graded) day.graded += 1;
+      days.set(key, day);
+      return violations;
+    },
+  };
+}
