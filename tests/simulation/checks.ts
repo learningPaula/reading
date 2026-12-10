@@ -323,6 +323,8 @@ interface ItemDay {
 }
 
 export interface LeitnerWatch {
+  /** Call when a session starts, with the progress it starts from. */
+  startSession(progress: ProgressMap, today: LocalDate): void;
   /** Call once per answered task with the child's answer and the events answerTask returned. */
   check(task: Task, answer: TaskAnswer, events: readonly EngineEvent[], today: LocalDate): string[];
 }
@@ -330,15 +332,38 @@ export interface LeitnerWatch {
 /**
  * G5 from the engine's boxChanged events: only the first graded answer of the day, right and
  * scheduled, may raise the box, by exactly `leitner.up`, once a day; a drop never goes below the
- * start-of-day box minus `leitner.down`; only the task's target changes.
+ * start-of-day box minus `leitner.down`; only the task's target changes. Scheduled means due at
+ * the session start (due date today or earlier) or new today (no record at the start, or
+ * introduced today by the program): worked out here from the progress the session started with,
+ * so a wrong `task.scheduled` is reported instead of trusted.
  */
 export function createLeitnerWatch(params: EngineParams): LeitnerWatch {
   const days = new Map<string, ItemDay>();
+  let session: { today: LocalDate; notScheduled: ReadonlySet<ItemId> } | null = null;
   return {
+    startSession(progress, today) {
+      const notScheduled = new Set<ItemId>();
+      for (const record of Object.values(progress)) {
+        if (record === undefined || record.dueDate <= today) continue;
+        if (record.introducedBy === 'engine' && record.introducedAt === today) continue;
+        notScheduled.add(record.id);
+      }
+      session = { today, notScheduled };
+    },
     check(task, answer, events, today) {
       const violations: string[] = [];
       const key = `${task.target}@${today}`;
       const day = days.get(key) ?? { start: null, graded: 0, rose: false };
+      const scheduled = session?.today === today ? !session.notScheduled.has(task.target) : null;
+      if (scheduled === null) {
+        violations.push(`G5 ${key}: no session started on ${today}`);
+      } else if (task.scheduled !== scheduled) {
+        violations.push(
+          `G5 ${key}: task.scheduled is ${String(task.scheduled)}, but it was ${
+            scheduled ? '' : 'not '
+          }due at the session start`,
+        );
+      }
       for (const event of events) {
         if (event.type !== 'boxChanged') continue;
         if (event.item !== task.target) {
@@ -354,6 +379,9 @@ export function createLeitnerWatch(params: EngineParams): LeitnerWatch {
           if (day.rose) violations.push(`G5 ${key} rose twice`);
           if (event.to - event.from !== params.leitner.up) {
             violations.push(`G5 ${key} rose by ${String(event.to - event.from)}`);
+          }
+          if (scheduled === false) {
+            violations.push(`G5 ${key} rose, but it was not due at the session start`);
           }
           day.rose = true;
         } else if (event.to < Math.max(0, start - params.leitner.down)) {

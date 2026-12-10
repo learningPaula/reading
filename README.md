@@ -78,9 +78,10 @@ Test nie przechodzi, gdy przy 85% poprawnych odpowiedzi samogłoski oraz M i L p
 ze 100 symulowanych dzieci, gdy w piątym wierszu reguła słabego dnia ani razu nie odmówiła albo gdy
 którykolwiek przebieg narusza regułę: napis z niepoznanym grafemem (13.4), więcej niż jeden nowy
 krok dziennie, nowy materiał przed spełnieniem warunku odblokowania, mimo hamulca albo po słabym
-początku sesji (G6), pudełko Leitnera rosnące więcej niż raz dziennie (G5), za dużo lub za gęsto
-powtórzeń jednego elementu w sesji (G15), poprawna odpowiedź w tym samym miejscu więcej niż 2 razy
-z rzędu (G13), dwa obrazki pasujące do jednego słowa w E7 (G14). Komunikat błędu
+początku sesji (G6), pudełko Leitnera rosnące więcej niż raz dziennie albo dla elementu, który na
+początku sesji nie był do powtórki (G5), za dużo lub za gęsto powtórzeń jednego elementu w sesji
+(G15), poprawna odpowiedź w tym samym miejscu więcej niż 2 razy z rzędu (G13), dwa obrazki
+pasujące do jednego słowa w E7 (G14). Komunikat błędu
 podaje pierwsze naruszenia z numerem ziarna i dnia. Liczby programu (próg 80%, okno 5 prób,
 hamulec…) są w `DEFAULT_ENGINE_PARAMS` (`src/engine/params.ts`).
 

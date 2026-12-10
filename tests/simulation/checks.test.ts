@@ -441,16 +441,22 @@ describe('createLeitnerWatch (G5)', () => {
   const changed = (from: Box, to: Box) => [
     { type: 'boxChanged' as const, item: task.target, from, to },
   ];
+  /** A watch for a session that starts with letter:m due today. */
+  const watchFrom = (progress: ProgressMap = { 'letter:m': record('letter:m') }) => {
+    const watch = createLeitnerWatch(params);
+    watch.startSession(progress, TODAY);
+    return watch;
+  };
 
   it('accepts one rise on the first answer of the day and a drop of at most 2 later', () => {
-    const watch = createLeitnerWatch(params);
+    const watch = watchFrom();
     expect(watch.check(task, 'correct', changed(3, 4), TODAY)).toEqual([]);
     expect(watch.check({ ...task, index: 3 }, 'wrong', changed(4, 1), TODAY)).toEqual([]);
     expect(watch.check({ ...task, index: 6 }, 'correct', [], TODAY)).toEqual([]);
   });
 
   it('flags a rise on a later answer and a drop of more than 2 from the start of the day', () => {
-    const watch = createLeitnerWatch(params);
+    const watch = watchFrom();
     expect(watch.check(task, 'secondTry', [], TODAY)).toEqual([]);
     expect(watch.check({ ...task, index: 3 }, 'correct', changed(4, 5), TODAY)).toEqual([
       `G5 letter:m@${TODAY} rose on a later answer of the day`,
@@ -461,7 +467,7 @@ describe('createLeitnerWatch (G5)', () => {
   });
 
   it('flags a rise on an answer that is not "correct", a second rise and another item\'s box', () => {
-    const watch = createLeitnerWatch(params);
+    const watch = watchFrom();
     expect(watch.check(task, 'hinted', changed(1, 2), TODAY)).toEqual([
       `G5 letter:m@${TODAY} rose on a "hinted" answer`,
     ]);
@@ -476,10 +482,37 @@ describe('createLeitnerWatch (G5)', () => {
   });
 
   it('flags a rise on an unscheduled task and a rise by more than 1', () => {
-    const watch = createLeitnerWatch(params);
+    const notDue = { 'letter:m': record('letter:m', { dueDate: '2027-01-21' }) };
+    const watch = watchFrom(notDue);
     expect(watch.check({ ...task, scheduled: false }, 'correct', changed(1, 3), TODAY)).toEqual([
       `G5 letter:m@${TODAY} rose on an unscheduled task`,
       `G5 letter:m@${TODAY} rose by 2`,
+      `G5 letter:m@${TODAY} rose, but it was not due at the session start`,
+    ]);
+  });
+
+  it('works out from the session start which items are scheduled, not from task.scheduled', () => {
+    // not due at the start: a rise is wrong even when the engine marks the task scheduled
+    const notDue = { 'letter:m': record('letter:m', { dueDate: '2027-01-21' }) };
+    expect(watchFrom(notDue).check(task, 'correct', changed(1, 2), TODAY)).toEqual([
+      `G5 letter:m@${TODAY}: task.scheduled is true, but it was not due at the session start`,
+      `G5 letter:m@${TODAY} rose, but it was not due at the session start`,
+    ]);
+    // due at the start, but the engine marks the task unscheduled
+    expect(watchFrom().check({ ...task, scheduled: false }, 'correct', [], TODAY)).toEqual([
+      `G5 letter:m@${TODAY}: task.scheduled is false, but it was due at the session start`,
+    ]);
+    // first met in this session, or introduced earlier today: new today, so scheduled
+    expect(watchFrom({}).check(task, 'correct', changed(0, 1), TODAY)).toEqual([]);
+    const today = {
+      'letter:m': record('letter:m', { introducedAt: TODAY, dueDate: '2027-01-21' }),
+    };
+    expect(watchFrom(today).check(task, 'correct', changed(0, 1), TODAY)).toEqual([]);
+  });
+
+  it('flags an answer on a day with no session start', () => {
+    expect(createLeitnerWatch(params).check(task, 'correct', [], TODAY)).toEqual([
+      `G5 letter:m@${TODAY}: no session started on ${TODAY}`,
     ]);
   });
 });

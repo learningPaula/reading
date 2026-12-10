@@ -125,6 +125,8 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
     const kind = sessionForToday(today, snapshot.sessions, snapshot.settings);
     if (kind !== 'regular') report([`sessionForToday gave ${kind}, expected regular`]);
     const sessionId = `${today}#1`;
+    const startProgress = progressMapOf(snapshot.progress);
+    leitner.startSession(startProgress, today);
     let state = startSession(ctx, {
       id: sessionId,
       kind: 'regular',
@@ -132,7 +134,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
       now: dayStart,
       seed: options.seed * 1000 + day,
       length: options.length,
-      progress: progressMapOf(snapshot.progress),
+      progress: startProgress,
       attempts: snapshot.attempts,
       sessions: snapshot.sessions,
     });
