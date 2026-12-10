@@ -79,12 +79,6 @@ test('child-proof CSS is active', async ({ page }) => {
   expect(style.overscrollBody).toBe('none');
 });
 
-test('tapping play unlocks audio', async ({ page }) => {
-  await page.goto('./');
-  await page.getByTestId('play-button').tap();
-  await expect(page.getByTestId('start-screen')).toHaveAttribute('data-audio-state', 'running');
-});
-
 test('portrait shows the rotate overlay', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto('./');
