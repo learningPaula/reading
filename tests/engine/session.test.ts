@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { answerTask, nextTask, sessionRecordOf, startSession } from '../../src/engine/session';
 import type {
+  CheckpointResult,
   EngineContext,
   ItemId,
   ItemProgress,
@@ -18,8 +19,11 @@ import {
   TODAY,
   TOMORROW,
   VOWEL_IDS,
+  YESTERDAY,
   ctxOf,
   deepFreeze,
+  e2Task,
+  entry,
   item,
   masteredItem,
   noAudio,
@@ -28,6 +32,7 @@ import {
   recentOf,
   recordedOnlyPhonemes,
   sessionRecord,
+  sessionState,
 } from './fixtures';
 
 const ctx = ctxOf();
@@ -78,6 +83,13 @@ describe('nextTask: start and resume', () => {
     expect(nextTask(ctx, restored, { activeMs: 0 })).toEqual(nextTask(ctx, state, { activeMs: 0 }));
   });
 
+  it('stores the advanced RNG state with the planned task', () => {
+    const state = start(progressOf(...LEARNED));
+    const first = nextTask(ctx, state, { activeMs: 0 });
+    expect(first.kind === 'task' && 'correctIndex' in first.task).toBe(true);
+    expect(first.state.rngState).not.toBe(state.rngState);
+  });
+
   it('returns the end again once the session has ended', () => {
     const ended = deepFreeze({ ...start({}), end: { reason: 'noMaterial' as const } });
     expect(nextTask(ctx, ended, { activeMs: 0 })).toEqual({
@@ -102,6 +114,9 @@ describe('nextTask: the first day (§12)', () => {
       step: 'step:a',
       items: ['letter:a'],
     });
+    // every first appearance introduces its item, so the item gets a record
+    expect(played.tasks.map((t) => t.introduces)).toEqual(played.tasks.map((t) => t.target));
+    expect(Object.keys(played.state.progress).sort()).toEqual(['letter:a', 'phon:k', 'phon:l']);
   });
 
   it('plays one E0 task in a short session', () => {
@@ -220,6 +235,42 @@ describe('nextTask: session shape (SPEC §5.1)', () => {
   });
 });
 
+describe('nextTask: late re-checks and unlock.lateStartMinSlots', () => {
+  const vowels = ['letter:a', 'letter:o', 'letter:u', 'letter:i', 'letter:e'] as const;
+  // the checkpoint at task 5 was refused by the gate; U has passed it since
+  const refused: CheckpointResult = {
+    atTaskIndex: 5,
+    answers: 5,
+    correct: 5,
+    weakDay: false,
+    box0Items: 0,
+    gate: { level: '1', passed: false, bootstrap: false, items: [] },
+    decision: { kind: 'none', reason: 'gate' },
+  };
+  const after = (tasks: number): SessionState =>
+    deepFreeze(
+      sessionState({
+        progress: progressOf(...vowels.map((id) => passingItem(id))),
+        tasks: Array.from({ length: tasks }, (_, k) =>
+          entry(e2Task({ id: `s1#${k}`, index: k, target: vowels[k % vowels.length] }), 'correct'),
+        ),
+        checkpoint: refused,
+        lateStartPending: true,
+      }),
+    );
+
+  it('re-checks while exactly lateStartMinSlots slots are left, and not later', () => {
+    const slots = PARAMS.session.length.normal - PARAMS.unlock.lateStartMinSlots.normal;
+    const last = nextTask(ctx, after(slots), { activeMs: 0 });
+    expect(last.kind === 'task' ? last.task.introduces : null).toBe('letter:y');
+    expect(last.state.checkpoint?.decision).toMatchObject({ kind: 'newStep', step: 'step:y' });
+    const late = nextTask(ctx, after(slots + 1), { activeMs: 0 });
+    expect(late.state.lateStartPending).toBe(false);
+    expect(late.state.checkpoint).toEqual(refused);
+    expect(late.kind === 'task' ? late.task.source : null).not.toBe('new');
+  });
+});
+
 describe('nextTask: errors in the session (G15)', () => {
   it('removes an item after a wrong answer and makes the next task easy', () => {
     const played = playSession(
@@ -232,6 +283,33 @@ describe('nextTask: errors in the session (G15)', () => {
     expect(second.source).toBe('easy');
     expect(options(second)).toHaveLength(2);
     for (const task of [second, ...rest]) expect(offered(task)).not.toContain(first.target);
+  });
+
+  it('keeps the easy task due until one can be built', () => {
+    // A and O were the last two targets: neither can be the easy task yet
+    const state = deepFreeze(
+      sessionState({
+        progress: progressOf(masteredItem('letter:a'), masteredItem('letter:o')),
+        tasks: [
+          entry(e2Task(), 'correct'),
+          entry(e2Task({ id: 's1#1', index: 1, target: 'letter:o' }), 'correct'),
+        ],
+        forceEasy: true,
+      }),
+    );
+    const first = nextTask(ctx, state, { activeMs: 0 });
+    if (first.kind !== 'task') throw new Error('no task');
+    expect(first.task.source).not.toBe('easy');
+    expect(first.state.forceEasy).toBe(true);
+    const answered = answerTask(ctx, first.state, {
+      taskId: first.task.id,
+      answer: first.task.graded ? 'correct' : 'ungraded',
+      attempts: first.task.graded ? attemptsFor(first.task, first.state, 'correct') : [],
+      at: 0,
+    });
+    const second = nextTask(ctx, answered.state, { activeMs: 0 });
+    expect(second.kind === 'task' ? second.task.source : second.reason).toBe('easy');
+    expect(second.state.forceEasy).toBe(false);
   });
 
   it('asks a box-0 item again after at least 2 other tasks', () => {
@@ -271,6 +349,15 @@ describe('nextTask: limits (G15)', () => {
     }
   });
 
+  it('plays the E0 tasks at least session.minGap tasks apart when there is other material', () => {
+    // the brake holds, so no block task comes between them by itself
+    const shaky = L_FAMILY.map((id) => passingItem(id, { box: 0, dueDate: TOMORROW }));
+    const played = playSession(ctx, start(progressOf(...LEARNED, ...shaky)));
+    const e0 = played.tasks.filter((t) => t.exercise === 'E0_FIRST_SOUND_PIC').map((t) => t.index);
+    expect(e0).toHaveLength(PARAMS.e0.tasksPerSession.normal);
+    expect((e0[1] ?? 0) - (e0[0] ?? 0) - 1).toBeGreaterThanOrEqual(PARAMS.session.minGap);
+  });
+
   it('ends with an easy task when the material runs out (SPEC §5.1)', () => {
     const vowels = ['letter:a', 'letter:o', 'letter:u', 'letter:i'] as const;
     const progress = progressOf(...vowels.map((id) => masteredItem(id, { dueDate: TODAY })));
@@ -291,7 +378,13 @@ describe('nextTask: first words (G7) and the checkpoint (G6)', () => {
     played.tasks.filter((t) => t.source === 'firstWord').map((t) => t.target);
 
   it('introduces first words after a good start', () => {
-    expect(firstWords(playSession(ctx, start(progressOf(...LEARNED))))).not.toEqual([]);
+    const played = playSession(ctx, start(progressOf(...LEARNED)));
+    const words = played.tasks.filter((t) => t.source === 'firstWord');
+    expect(words).not.toEqual([]);
+    for (const task of words) {
+      expect(task.introduces).toBe(task.target);
+      expect(played.state.progress[task.target]?.introducedAt).toBe(TODAY);
+    }
   });
 
   it('introduces no first word after a weak start (G6)', () => {
@@ -303,6 +396,29 @@ describe('nextTask: first words (G7) and the checkpoint (G6)', () => {
     );
     expect(played.state.checkpoint?.decision).toEqual({ kind: 'none', reason: 'weakDay' });
     expect(firstWords(played)).toEqual([]);
+  });
+
+  it('does not re-check new material after a weak-day refusal, even when the child recovers', () => {
+    // 2 of the first 5 answers right (40%), then every answer right: from the 8th answer on the
+    // session is above 60% again, but only a refusal by the gate alone is checked again
+    const due = LEARNED.map((p) => ({ ...p, dueDate: TODAY }));
+    const played = playSession(
+      ctx,
+      start(progressOf(...due)),
+      grading((task) => (task.index >= 2 && task.index < 5 ? 'secondTry' : 'correct')),
+    );
+    expect(played.state.checkpoint?.decision).toEqual({ kind: 'none', reason: 'weakDay' });
+    expect(played.tasks.filter((t) => t.source === 'new' || t.source === 'firstWord')).toEqual([]);
+  });
+
+  it("counts only today's sessions against the new step of the day", () => {
+    const vowels = progressOf(...VOWEL_IDS.map((id) => passingItem(id)));
+    const yesterday = sessionRecord({ date: YESTERDAY, newStep: 'step:y' });
+    const played = playSession(ctx, start(vowels, { sessions: [yesterday] }));
+    expect(played.state.checkpoint?.decision).toMatchObject({ kind: 'newStep', step: 'step:m' });
+    const today = sessionRecord({ date: TODAY, newStep: 'step:y' });
+    const again = playSession(ctx, start(vowels, { sessions: [today] }));
+    expect(again.state.checkpoint?.decision).toEqual({ kind: 'none', reason: 'alreadyToday' });
   });
 
   it('introduces no first word while the brake holds (G6)', () => {

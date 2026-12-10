@@ -205,11 +205,15 @@ describe('buildTask: E2, E3, E5', () => {
     expect(choice(easy).items).toHaveLength(2);
   });
 
-  it('uses 4 options for a high-box item', () => {
-    const view = learnedView({
-      progress: progressOf(...LEARNED.map((id) => item(id, { box: id === 'letter:m' ? 4 : 2 }))),
-    });
-    expect(choice(build(req('letter:m', 'E2_FIND_LETTER'), view)).items).toHaveLength(4);
+  it('uses 4 options for a high-box item, from box mastery.minBox on', () => {
+    for (const box of [3, 4] as const) {
+      const view = learnedView({
+        progress: progressOf(
+          ...LEARNED.map((id) => item(id, { box: id === 'letter:m' ? box : 2 })),
+        ),
+      });
+      expect(choice(build(req('letter:m', 'E2_FIND_LETTER'), view)).items).toHaveLength(4);
+    }
   });
 
   it('is not built without a valid distractor', () => {

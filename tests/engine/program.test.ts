@@ -417,6 +417,15 @@ describe('introducedGlyphs and availableWords (G7)', () => {
     expect(words).toContain('word:lamy');
   });
 
+  it('needs the letter of every grapheme, not only the parts: no EMU without M', () => {
+    const mu = passingItem('syl:mu', { introducedAt: YESTERDAY });
+    expect(availableWords(INDEX, progressOf(...vowelsPassing, mu), TODAY, PARAMS)).not.toContain(
+      'word:emu',
+    );
+    const withLetterM = progressOf(...vowelsPassing, passingItem('letter:m'), mu);
+    expect(availableWords(INDEX, withLetterM, TODAY, PARAMS)).toContain('word:emu');
+  });
+
   it('never returns cue words, even when all their letters are introduced', () => {
     const words = availableWords(INDEX, everything, TOMORROW, PARAMS);
     expect(words).not.toContain('word:auto');

@@ -108,6 +108,10 @@ describe('applyAnswer (G5 day ledger)', () => {
     expect(later.box).toBe(1);
     expect(itemState(later, PARAMS)).toBe('learning');
     expect(later.masteredAt).toBe(D);
+    // mastered again on a later day: masteredAt keeps the first day
+    const again = answer(answer(later, ['correct'], addDays(D, 2)), ['correct'], addDays(D, 4));
+    expect(itemState(again, PARAMS)).toBe('mastered');
+    expect(again.masteredAt).toBe(D);
   });
 
   it('6: a parent-known letter rises to 4 but stays learning until a 2nd correct day', () => {

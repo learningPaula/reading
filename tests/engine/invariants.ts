@@ -117,6 +117,10 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
       out.push(`easy task with a new option ${at}`);
     }
   }
+  // Warm-up, easy, ending and fill tasks practise settled items: none introduced today
+  if ((EASY.has(task.source) || task.source === 'fill') && (isNew || task.introduces !== null)) {
+    out.push(`${task.source} task for a new item ${at}`);
+  }
   // G13: E7 pictures and stems differ
   if (task.exercise === 'E7_READ_MATCH') {
     const words = task.options.map((o) =>

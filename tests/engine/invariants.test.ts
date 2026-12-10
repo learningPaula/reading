@@ -59,7 +59,20 @@ describe('taskInvariantViolations', () => {
       'two new options s1#2 E2_FIND_LETTER letter:a: letter:a,letter:o',
       'same correct position s1#2 E2_FIND_LETTER letter:a: 3 in a row',
       'easy task with a new option s1#2 E2_FIND_LETTER letter:a',
+      'warmup task for a new item s1#2 E2_FIND_LETTER letter:a',
     ]);
+  });
+
+  it('reports a warm-up, easy, ending or fill task for an item introduced today', () => {
+    const newToday = new Set<ItemId>(['letter:a']);
+    for (const source of ['warmup', 'easy', 'ending', 'fill'] as const) {
+      const task = at(0, { source, options: [] });
+      expect(taskInvariantViolations(task, context({ newToday }))).toEqual([
+        `${source} task for a new item s1#0 E2_FIND_LETTER letter:a`,
+      ]);
+    }
+    const review = at(0, { options: [] });
+    expect(taskInvariantViolations(review, context({ newToday }))).toEqual([]);
   });
 
   it('reports a task after the ending task and new material in an extra session', () => {
