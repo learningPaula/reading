@@ -5,6 +5,7 @@
 import { answerTask, nextTask } from '../../src/engine/session';
 import type {
   AttemptLog,
+  CheckpointResult,
   EngineContext,
   SessionEndReason,
   SessionStartInput,
@@ -32,6 +33,8 @@ export function startInput(overrides: Partial<SessionStartInput> = {}): SessionS
 export interface PlayedSession {
   state: SessionState;
   tasks: Task[];
+  /** The stored checkpoint right after each task was planned (index = task index). */
+  checkpoints: (CheckpointResult | null)[];
   end: SessionEndReason;
 }
 
@@ -63,11 +66,13 @@ export function playSession(
 ): PlayedSession {
   let current = state;
   const tasks: Task[] = [];
+  const checkpoints: (CheckpointResult | null)[] = [];
   for (let n = 0; n < 200; n++) {
     const next = nextTask(ctx, current, { activeMs: current.tasks.length * msPerTask });
     current = next.state;
-    if (next.kind === 'end') return { state: current, tasks, end: next.reason };
+    if (next.kind === 'end') return { state: current, tasks, checkpoints, end: next.reason };
     tasks.push(next.task);
+    checkpoints.push(current.checkpoint);
     const { grade, attempts } = next.task.graded
       ? answer(next.task, current)
       : { grade: 'ungraded' as const, attempts: [] };

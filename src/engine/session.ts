@@ -29,8 +29,10 @@ export type { TodaySession } from './sessionStart';
 
 /**
  * The checkpoint (G6, §6.4-6.5): decides about new material from this session's answers so far.
- * A start plans the block. The first checkpoint is kept; a late start (a re-check after a
- * gate-only refusal) replaces it with its own decision and task index.
+ * A start plans the block. The first checkpoint is kept while re-checks (after a gate-only
+ * refusal) are refused by the gate alone; a late start, or a re-check refused for another reason
+ * (a weak day or the brake: no first word after it, decision 27), replaces it with its own
+ * decision and task index.
  */
 function runCheckpoint(pl: Planner): void {
   const { ctx, state } = pl;
@@ -51,9 +53,10 @@ function runCheckpoint(pl: Planner): void {
   });
   const decision = result.decision;
   if (decision.kind === 'none') {
+    const gateAgain = state.checkpoint !== null && decision.reason === 'gate';
     pl.state = {
       ...state,
-      checkpoint: state.checkpoint ?? result,
+      checkpoint: gateAgain ? state.checkpoint : result,
       lateStartPending: decision.reason === 'gate' && ctx.params.unlock.lateStart,
     };
     return;

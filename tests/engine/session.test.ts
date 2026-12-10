@@ -312,6 +312,40 @@ describe('nextTask: first words (G7) and the checkpoint (G6)', () => {
     expect(played.state.checkpoint?.decision).toEqual({ kind: 'none', reason: 'brake' });
     expect(firstWords(played)).toEqual([]);
   });
+
+  it('introduces no first word after a late re-check finds a weak day (G6, decision 27)', () => {
+    // LE has only 3 first attempts: the checkpoint refuses by the gate alone, so the gate is
+    // checked again later; after 5 right answers the child answers only on the second try
+    const vowels: readonly ItemId[] = VOWEL_IDS;
+    const progress = progressOf(
+      ...LEARNED.map((p) => (vowels.includes(p.id) ? { ...p, dueDate: TODAY } : p)),
+      passingItem('syl:le', { recent: recentOf('111'), gradedCount: 3 }),
+    );
+    const played = playSession(
+      ctx,
+      start(progress, { seed: 3 }),
+      grading((task) => (task.index < 5 ? 'correct' : 'secondTry')),
+    );
+    const first = played.checkpoints.find((c) => c !== null);
+    expect(first?.decision).toEqual({ kind: 'none', reason: 'gate' });
+    const last = played.state.checkpoint;
+    expect(last?.decision).toEqual({ kind: 'none', reason: 'weakDay' });
+    expect(last?.atTaskIndex).toBeGreaterThan(first?.atTaskIndex ?? Infinity);
+    expect(firstWords(played)).toEqual([]);
+  });
+
+  it('keeps the first checkpoint while late re-checks refuse by the gate alone', () => {
+    // U needs 4 more first attempts and can appear only 3 times: every re-check refuses
+    const progress = progressOf(
+      ...['letter:a', 'letter:o', 'letter:i', 'letter:e'].map((id) => passingItem(id as ItemId)),
+      passingItem('letter:u', { box: 1, recent: recentOf('1') }),
+    );
+    const played = playSession(ctx, start(progress));
+    const first = played.checkpoints.find((c) => c !== null);
+    expect(first?.decision).toEqual({ kind: 'none', reason: 'gate' });
+    expect(played.tasks.filter((t) => t.source === 'consolidate').length).toBeGreaterThan(0);
+    expect(played.state.checkpoint).toEqual(first);
+  });
 });
 
 describe('nextTask: time (G25)', () => {
