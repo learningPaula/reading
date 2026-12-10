@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('../../src/audio/audioContext', () => ({
+  isAudioPrepared: vi.fn(() => false),
   prepareAudio: vi.fn(),
   unlockAudio: vi.fn(() => Promise.resolve('running')),
   useAudioState: vi.fn(() => 'suspended'),
@@ -18,47 +19,33 @@ vi.mock('../../src/platform/storage', () => ({
 }));
 
 import { StartScreen } from '../../src/screens/StartScreen';
-import { prepareAudio, unlockAudio } from '../../src/audio/audioContext';
+import { isAudioPrepared, prepareAudio, unlockAudio } from '../../src/audio/audioContext';
 import { playChime } from '../../src/audio/chime';
 import { enterFullscreen } from '../../src/platform/display';
 import { tryLockLandscape } from '../../src/platform/orientation';
 import { requestPersistentStorage } from '../../src/platform/storage';
 
+const PLAY = { name: 'Zaczynamy!' };
+
 describe('StartScreen', () => {
+  beforeEach(() => {
+    vi.mocked(isAudioPrepared).mockReturnValue(false);
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('shows the mascot and one big play button', () => {
+  it('shows the mascot and one big play button', async () => {
     render(<StartScreen onOpenParent={() => undefined} />);
     expect(screen.getByTestId('mascot')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Zaczynamy!' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', PLAY)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', PLAY)).toHaveLength(1);
     expect(screen.getByTestId('start-screen')).toHaveAttribute('data-audio-state', 'suspended');
-  });
-
-  it('creates the audio context after the first paint, so the tap only resumes it (SPEC §9)', async () => {
-    // The first `new AudioContext()` can block for 100+ ms, so it must run neither in the mount
-    // effect (that can precede the first paint) nor in a frame callback (that runs just before
-    // the paint), but in a task after the frame. Frames are driven by hand here.
-    const frames: FrameRequestCallback[] = [];
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
-      frames.push(callback),
-    );
-    vi.stubGlobal('cancelAnimationFrame', () => undefined);
-    render(<StartScreen onOpenParent={() => undefined} />);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(prepareAudio).not.toHaveBeenCalled();
-    for (const callback of frames.splice(0)) callback(performance.now());
-    expect(prepareAudio).not.toHaveBeenCalled();
-    await waitFor(() => expect(prepareAudio).toHaveBeenCalledTimes(1));
-    // Once per mount, not on every render.
-    fireEvent.click(screen.getByTestId('play-button'));
-    expect(prepareAudio).toHaveBeenCalledTimes(1);
   });
 
   it('starts everything that needs a user gesture synchronously on tap, fullscreen last', async () => {
     render(<StartScreen onOpenParent={() => undefined} />);
-    fireEvent.click(screen.getByTestId('play-button'));
+    fireEvent.click(await screen.findByRole('button', PLAY));
     expect(unlockAudio).toHaveBeenCalledTimes(1);
     expect(requestPersistentStorage).toHaveBeenCalledTimes(1);
     expect(enterFullscreen).toHaveBeenCalledTimes(1);
@@ -73,21 +60,100 @@ describe('StartScreen', () => {
     await waitFor(() => expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy'));
   });
 
-  it('makes the mascot happy at once, without waiting for audio (SPEC §9: reaction < 100 ms)', () => {
+  it('makes the mascot happy at once, without waiting for audio (SPEC §9: reaction < 100 ms)', async () => {
     vi.mocked(unlockAudio).mockReturnValueOnce(new Promise(() => {}));
     render(<StartScreen onOpenParent={() => undefined} />);
-    fireEvent.click(screen.getByTestId('play-button'));
+    fireEvent.click(await screen.findByRole('button', PLAY));
     expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy');
   });
 
   it('then locks landscape, plays the chime and makes the mascot happy', async () => {
     render(<StartScreen onOpenParent={() => undefined} />);
-    fireEvent.click(screen.getByTestId('play-button'));
+    fireEvent.click(await screen.findByRole('button', PLAY));
     expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy');
     // The lock and the chime follow once the fullscreen and audio promises settle.
     await waitFor(() => {
       expect(tryLockLandscape).toHaveBeenCalledTimes(1);
       expect(playChime).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('▶ appears only once the audio context is prepared (SPEC §9: reaction < 100 ms)', () => {
+    // The first `new AudioContext()` blocks the main thread (135+ ms in Chromium): a tap landing
+    // on ▶ meanwhile would wait for it. It must run neither in the mount effect (that can precede
+    // the first paint) nor in a frame callback (that runs just before the paint), but in a task
+    // after the frame. Frames are driven by hand here, timers are fake.
+    let frames: FrameRequestCallback[];
+    beforeEach(() => {
+      frames = [];
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+        frames.push(callback),
+      );
+      vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    });
+    afterEach(() => {
+      cleanup();
+      vi.useRealTimers();
+    });
+
+    const playButton = () => screen.queryByRole('button', PLAY);
+    const runFrame = () =>
+      act(() => {
+        for (const callback of frames.splice(0)) callback(performance.now());
+      });
+    const runTimers = (ms: number) =>
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+
+    it('is not there at first paint, while the mascot already is', () => {
+      render(<StartScreen onOpenParent={() => undefined} />);
+      expect(screen.getByTestId('mascot')).toBeInTheDocument();
+      expect(playButton()).toBeNull();
+      runFrame();
+      expect(prepareAudio).not.toHaveBeenCalled();
+      expect(playButton()).toBeNull();
+    });
+
+    it('appears right after the task that created the audio context', () => {
+      render(<StartScreen onOpenParent={() => undefined} />);
+      runFrame();
+      expect(playButton()).toBeNull();
+      runTimers(0);
+      expect(prepareAudio).toHaveBeenCalledTimes(1);
+      expect(playButton()).toBeInTheDocument();
+      // Once per mount, not on every render.
+      fireEvent.click(screen.getByRole('button', PLAY));
+      expect(prepareAudio).toHaveBeenCalledTimes(1);
+    });
+
+    it('appears even when preparing the audio throws', () => {
+      vi.mocked(prepareAudio).mockImplementationOnce(() => {
+        throw new Error('no audio output');
+      });
+      render(<StartScreen onOpenParent={() => undefined} />);
+      runFrame();
+      expect(playButton()).toBeNull();
+      act(() => {
+        expect(() => vi.advanceTimersByTime(0)).toThrow('no audio output');
+      });
+      expect(playButton()).toBeInTheDocument();
+    });
+
+    it('is there at once when the context already exists (back from the parent panel)', () => {
+      vi.mocked(isAudioPrepared).mockReturnValue(true);
+      render(<StartScreen onOpenParent={() => undefined} />);
+      expect(playButton()).toBeInTheDocument();
+    });
+
+    it('appears after 1 s anyway when no frame comes (none while the page is hidden)', () => {
+      render(<StartScreen onOpenParent={() => undefined} />);
+      runTimers(999);
+      expect(playButton()).toBeNull();
+      runTimers(1);
+      expect(playButton()).toBeInTheDocument();
+      expect(prepareAudio).not.toHaveBeenCalled();
     });
   });
 });

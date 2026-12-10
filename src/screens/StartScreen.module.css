@@ -26,10 +26,17 @@
   width: auto;
 }
 
+/* ▶'s place, kept before ▶ appears (after the audio context exists): nothing moves then. */
+.playSlot {
+  flex: none;
+  width: clamp(150px, 18vw, 210px);
+  aspect-ratio: 1;
+}
+
 .play {
   display: grid;
   place-items: center;
-  width: clamp(150px, 18vw, 210px);
+  width: 100%;
   aspect-ratio: 1;
   border: none;
   border-radius: 50%;
@@ -40,6 +47,7 @@
   transition:
     transform 120ms ease,
     box-shadow 120ms ease;
+  animation: play-appear 200ms ease-out;
 }
 
 .play:active {
@@ -54,4 +62,17 @@
   height: 46%;
   margin-left: 8%;
   fill: #ffffff;
+}
+
+/* Opacity only: the button's box never moves, so it can be tapped at once. */
+@keyframes play-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play {
+    animation: none;
+  }
 }

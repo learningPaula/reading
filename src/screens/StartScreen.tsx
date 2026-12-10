@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { prepareAudio, unlockAudio, useAudioState } from '../audio/audioContext';
+import { isAudioPrepared, prepareAudio, unlockAudio, useAudioState } from '../audio/audioContext';
 import { playChime } from '../audio/chime';
 import { ParentLockButton } from '../app/ParentLockButton';
 import { strings } from '../content/strings.pl';
@@ -12,6 +12,8 @@ import { Mascot, type MascotMood } from '../ui/Mascot';
 import styles from './StartScreen.module.css';
 
 const HAPPY_MS = 1500;
+/** ▶ appears at the latest this long after mounting, even when no frame has come. */
+const PLAY_FAILSAFE_MS = 1000;
 
 interface StartScreenProps {
   onOpenParent: () => void;
@@ -22,18 +24,35 @@ export function StartScreen({ onOpenParent }: StartScreenProps) {
   const { needRefresh } = usePwaStatus();
   const [mood, setMood] = useState<MascotMood>('idle');
 
+  // ▶ is rendered only once the AudioContext exists (see below). Back from the parent panel it
+  // already does: then ▶ is there from the first render, without flicker.
+  const [playReady, setPlayReady] = useState(isAudioPrepared);
+
   // Create the AudioContext (suspended) once the screen has painted, so the tap only resumes it.
   // Not straight from this effect: a mount effect can run before the first paint (seen in a fresh
   // Chromium) and the first `new AudioContext()` would delay that paint. A task queued from a
   // frame callback runs after that frame has been painted.
+  // ▶ appears only after that task, even if it throws: the constructor blocks the main thread
+  // (135+ ms in Chromium, longer on slow tablets), and a tap on ▶ meanwhile would wait for it
+  // (SPEC §9: reaction < 100 ms). No frames come while the page is hidden, so ▶ appears after
+  // PLAY_FAILSAFE_MS anyway; a tap before the task then creates the context itself.
   useEffect(() => {
-    let timer: number | undefined;
+    let task: number | undefined;
+    const failsafe = window.setTimeout(() => setPlayReady(true), PLAY_FAILSAFE_MS);
     const frame = window.requestAnimationFrame(() => {
-      timer = window.setTimeout(() => prepareAudio(), 0);
+      task = window.setTimeout(() => {
+        try {
+          prepareAudio();
+        } finally {
+          window.clearTimeout(failsafe);
+          setPlayReady(true);
+        }
+      }, 0);
     });
     return () => {
       window.cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
+      window.clearTimeout(task);
+      window.clearTimeout(failsafe);
     };
   }, []);
 
@@ -64,15 +83,20 @@ export function StartScreen({ onOpenParent }: StartScreenProps) {
       <ParentLockButton onUnlock={onOpenParent} badge={needRefresh} />
       <div className={styles.stage}>
         <Mascot mood={mood} className={styles.mascot} />
-        <button
-          type="button"
-          className={styles.play}
-          onClick={handlePlay}
-          aria-label={strings.start.play}
-          data-testid="play-button"
-        >
-          <PlayIcon />
-        </button>
+        {/* The slot keeps ▶'s place before it appears: nothing on the screen moves then. */}
+        <div className={styles.playSlot}>
+          {playReady && (
+            <button
+              type="button"
+              className={styles.play}
+              onClick={handlePlay}
+              aria-label={strings.start.play}
+              data-testid="play-button"
+            >
+              <PlayIcon />
+            </button>
+          )}
+        </div>
       </div>
     </main>
   );

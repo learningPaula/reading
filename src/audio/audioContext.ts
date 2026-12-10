@@ -42,6 +42,14 @@ export function getAudioState(): AudioState {
   return unsupported ? 'unsupported' : 'suspended';
 }
 
+/**
+ * True once the single AudioContext exists (or Web Audio turned out to be missing): a tap can no
+ * longer end up waiting for the slow first `new AudioContext()`. The Start screen shows ▶ only then.
+ */
+export function isAudioPrepared(): boolean {
+  return context !== null || unsupported;
+}
+
 export function subscribeAudioState(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -73,7 +81,8 @@ function configureAudioSession(nav: Navigator): void {
  * < 100 ms). Created earlier, the tap (unlockAudio) only resumes it and plays the silent buffer.
  * Call it after the first paint (the Start screen runs it one frame after mounting), never at
  * module load or straight from a mount effect, which can run before the first paint: either
- * would delay that paint instead.
+ * would delay that paint instead. The Start screen shows ▶ only after it has run: a tap on ▶
+ * while the constructor blocks the main thread would wait for it.
  * It never calls resume() or starts a source: both need user activation, so until the tap the
  * context is normally "suspended" (Chrome may let an installed app start it at once). Chrome may
  * log a console warning that the AudioContext "was not allowed to start" - expected and harmless.

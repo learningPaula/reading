@@ -30,6 +30,32 @@ test('Start screen: mascot and a big play button, nothing scrolls', async ({ pag
   expect(overflow.y).toBeLessThanOrEqual(0);
 });
 
+test('▶ appears in a place kept for it: the mascot does not move', async ({ page }) => {
+  // ▶ is rendered only once the audio context exists, after the first paint. The page records
+  // the mascot's box when it is first on screen without ▶, and when ▶ has been added.
+  await page.addInitScript(() => {
+    const boxes: Record<string, { x: number; y: number; width: number; height: number }> = {};
+    Object.assign(window, { mascotBoxes: boxes });
+    new MutationObserver(() => {
+      const mascot = document.querySelector('[data-testid="mascot"]');
+      if (!mascot) return;
+      const key = document.querySelector('[data-testid="play-button"]')
+        ? 'withPlay'
+        : 'withoutPlay';
+      if (boxes[key]) return;
+      const { x, y, width, height } = mascot.getBoundingClientRect();
+      boxes[key] = { x, y, width, height };
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('./');
+  await expect(page.getByTestId('play-button')).toBeVisible();
+  const boxes = await page.evaluate(
+    () => (window as unknown as { mascotBoxes: Record<string, unknown> }).mascotBoxes,
+  );
+  expect(boxes.withoutPlay).toBeDefined();
+  expect(boxes.withPlay).toEqual(boxes.withoutPlay);
+});
+
 test('the Start screen fits the SPEC §9 tablet sizes, padlock top-right', async ({ page }) => {
   for (const size of [
     { width: 1024, height: 768 },

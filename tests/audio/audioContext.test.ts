@@ -3,6 +3,7 @@ import {
   __resetAudioForTests,
   getAudioState,
   installAudioAutoResume,
+  isAudioPrepared,
   prepareAudio,
   subscribeAudioState,
   unlockAudio,
@@ -80,6 +81,24 @@ describe('prepareAudio (before the first tap, SPEC §9: reaction < 100 ms)', () 
   it('reports unsupported when Web Audio is missing, without throwing', () => {
     expect(() => prepareAudio({ navigator: {} } as unknown as Window)).not.toThrow();
     expect(getAudioState()).toBe('unsupported');
+  });
+});
+
+describe('isAudioPrepared (the Start screen shows ▶ only then)', () => {
+  it('is false until the context exists, then true', () => {
+    expect(isAudioPrepared()).toBe(false);
+    prepareAudio(fakeAudioWindow());
+    expect(isAudioPrepared()).toBe(true);
+  });
+
+  it('is true once a tap has created the context', async () => {
+    await unlockAudio(fakeAudioWindow());
+    expect(isAudioPrepared()).toBe(true);
+  });
+
+  it('is true when Web Audio is missing: there is no constructor left to wait for', () => {
+    prepareAudio({ navigator: {} } as unknown as Window);
+    expect(isAudioPrepared()).toBe(true);
   });
 });
 

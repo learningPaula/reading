@@ -20,6 +20,8 @@ describe('App', () => {
     expect(screen.getByTestId('parent-screen')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
     expect(screen.getByTestId('start-screen')).toBeInTheDocument();
+    // The first visit prepared the audio, so ▶ is there at once, without waiting for a frame.
+    expect(screen.getByRole('button', { name: 'Zaczynamy!' })).toBeInTheDocument();
   });
 
   it('always renders the portrait overlay (CSS decides visibility)', () => {
