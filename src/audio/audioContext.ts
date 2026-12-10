@@ -11,6 +11,8 @@ type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
 
 let context: AudioContext | null = null;
 let unsupported = false;
+/** Set by the first unlockAudio() (▶ or the parent's "Test dźwięku"); see installAudioAutoResume. */
+let unlocked = false;
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -75,6 +77,8 @@ function configureAudioSession(nav: Navigator): void {
  * It never calls resume() or starts a source: both need user activation, so until the tap the
  * context is normally "suspended" (Chrome may let an installed app start it at once). Chrome may
  * log a console warning that the AudioContext "was not allowed to start" - expected and harmless.
+ * It does not unlock audio either: until unlockAudio() runs, touches elsewhere leave the context
+ * alone (installAudioAutoResume).
  * Idempotent; without Web Audio the state becomes "unsupported".
  */
 export function prepareAudio(win: Window = window): void {
@@ -85,8 +89,11 @@ export function prepareAudio(win: Window = window): void {
 /**
  * Unlocks audio output. MUST be called synchronously inside a click/pointerup handler:
  * resume() and the silent buffer start before the first await.
+ * Only ▶ on the Start screen and the parent's "Test dźwięku" call it. From the first call on,
+ * installAudioAutoResume may resume the context by itself.
  */
 export function unlockAudio(win: Window = window): Promise<AudioState> {
+  unlocked = true;
   configureAudioSession(win.navigator);
   const ctx = getAudioContext(win);
   if (!ctx) return Promise.resolve('unsupported');
@@ -104,12 +111,15 @@ export function unlockAudio(win: Window = window): Promise<AudioState> {
 /**
  * iOS suspends or "interrupts" the context when the app goes to the background, during calls
  * or Siri. Resume it as soon as we are visible again and on the next tap.
+ * Does nothing until the first unlockAudio(): the context exists before ▶ (prepareAudio), and
+ * resuming it on any touch (e.g. the parent releasing the padlock) could start the iPad's
+ * non-mixable "playback" audio session and stop other apps' audio before the child tapped ▶.
  * Etap 3 (audio module) adds a watchdog for contexts stuck in "running" with a frozen
  * currentTime (WebKit 263627; suspend() + resume() restarts output, else recreate the context).
  */
 export function installAudioAutoResume(doc: Document = document): () => void {
   const tryResume = () => {
-    if (!context) return;
+    if (!unlocked || !context) return;
     const state = context.state;
     if (state === 'suspended' || state === 'interrupted') {
       context.resume().catch(() => undefined);
@@ -133,5 +143,6 @@ export function __resetAudioForTests(): void {
   context?.removeEventListener('statechange', emit);
   context = null;
   unsupported = false;
+  unlocked = false;
   listeners.clear();
 }

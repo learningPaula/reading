@@ -105,24 +105,51 @@ describe('state subscription', () => {
 });
 
 describe('installAudioAutoResume', () => {
-  it('resumes an interrupted context on the next tap and when the app becomes visible', async () => {
+  beforeEach(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
-    await unlockAudio(fakeAudioWindow());
+  });
+
+  it('does nothing before the first unlock: a touch elsewhere never starts the audio session', () => {
+    // The context exists before ▶ (prepareAudio). Resuming it on any touch, e.g. the parent
+    // releasing the padlock, could start the non-mixable "playback" session on the iPad and stop
+    // other apps' audio before the child ever tapped ▶.
+    prepareAudio(fakeAudioWindow());
     const ctx = FakeAudioContext.instances[0]!;
     const uninstall = installAudioAutoResume(document);
+
+    document.dispatchEvent(new Event('pointerup'));
+    document.dispatchEvent(new Event('touchend'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    uninstall();
+
+    expect(ctx.resume).not.toHaveBeenCalled();
+    expect(getAudioState()).toBe('suspended');
+  });
+
+  it('after unlockAudio(), resumes an interrupted context on the next tap and when visible', async () => {
+    const win = fakeAudioWindow();
+    prepareAudio(win);
+    const ctx = FakeAudioContext.instances[0]!;
+    const uninstall = installAudioAutoResume(document);
+    await unlockAudio(win);
+    expect(ctx.resume).toHaveBeenCalledTimes(1);
 
     ctx.setState('interrupted');
     document.dispatchEvent(new Event('pointerup'));
     expect(ctx.resume).toHaveBeenCalledTimes(2);
 
+    ctx.setState('interrupted');
+    document.dispatchEvent(new Event('touchend'));
+    expect(ctx.resume).toHaveBeenCalledTimes(3);
+
     ctx.setState('suspended');
     document.dispatchEvent(new Event('visibilitychange'));
-    expect(ctx.resume).toHaveBeenCalledTimes(3);
+    expect(ctx.resume).toHaveBeenCalledTimes(4);
 
     uninstall();
     ctx.setState('suspended');
     document.dispatchEvent(new Event('pointerup'));
-    expect(ctx.resume).toHaveBeenCalledTimes(3);
+    expect(ctx.resume).toHaveBeenCalledTimes(4);
   });
 });
 
