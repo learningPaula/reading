@@ -47,6 +47,7 @@ describe('paramsProblems', () => {
     ['maxSamePositionInRow', { ...d, session: { ...d.session, maxSamePositionInRow: 0 } }],
     ['maxAppearancesNew', { ...d, session: { ...d.session, maxAppearancesNew: 3 } }],
     ['e0.doneMinAnswers', { ...d, e0: { ...d.e0, doneMinAnswers: 5 } }],
+    ['e0.options', { ...d, e0: { ...d.e0, options: { few: 3, many: 2 } } }],
     [
       'lateStartMinSlots.short',
       { ...d, unlock: { ...d.unlock, lateStartMinSlots: { short: 2, normal: 7 } } },

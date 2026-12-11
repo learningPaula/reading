@@ -146,8 +146,9 @@ export interface EngineParams {
     doneAccuracy: number;
     /** ...over at least this many E0 answers (must be <= doneSessions * tasksPerSession.short). */
     doneMinAnswers: number;
-    /** E0 options: 2 below this box, 3 from it. */
-    threeOptionsFromBox: Box;
+    /** E0 sound buttons, the target's included: `few` below moreOptionsFromBox, `many` from it. */
+    options: { few: number; many: number };
+    moreOptionsFromBox: Box;
   };
   words: {
     /** A word becomes available this many days after its last part was introduced. */

@@ -18,6 +18,7 @@ import {
   INDEX,
   L_FAMILY,
   M_FAMILY,
+  PARAMS,
   VOWEL_IDS,
   audioWithout,
   deepFreeze,
@@ -410,6 +411,12 @@ describe('buildTask: E0', () => {
   it('offers 3 sounds from box 2 on', () => {
     const view = viewOf(progressOf(item('phon:k', { box: 2 })));
     const task = build(req('phon:k', 'E0_FIRST_SOUND_PIC'), view);
+    expect(choice(task).items).toHaveLength(3);
+  });
+
+  it('takes the number of sounds from e0.options (one place for every number)', () => {
+    const params = { ...PARAMS, e0: { ...PARAMS.e0, options: { few: 3, many: 3 } } };
+    const task = build(req('phon:k', 'E0_FIRST_SOUND_PIC'), viewOf({}, { params }));
     expect(choice(task).items).toHaveLength(3);
   });
 

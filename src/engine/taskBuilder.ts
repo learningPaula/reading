@@ -249,7 +249,8 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       const cue = playableCue(phoneme.cueWords, view, rng);
       if (cue === undefined) return null;
       const box = view.progress[item]?.box ?? 0;
-      const count = req.optionCount ?? (box >= params.e0.threeOptionsFromBox ? 3 : 2);
+      const { options, moreOptionsFromBox } = params.e0;
+      const count = req.optionCount ?? (box >= moreOptionsFromBox ? options.many : options.few);
       const ids = choose(false, count, false);
       if (ids === null) return null;
       const { list, correctIndex } = placeCorrect(item, ids.slice(1), req.blockedCorrectIndex, rng);

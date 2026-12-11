@@ -58,7 +58,8 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
     doneSessions: 3,
     doneAccuracy: 0.8,
     doneMinAnswers: 3,
-    threeOptionsFromBox: 2,
+    options: { few: 2, many: 3 },
+    moreOptionsFromBox: 2,
   },
   words: {
     delayDays: 1, // R3: words come the day after their last part (G7 literally: 0; decision 36)
@@ -100,6 +101,10 @@ export function paramsProblems(p: EngineParams): string[] {
     1 + Math.max(practice.vowel, practice.consonant, practice.syllable)
   ) {
     problems.push('session.maxAppearancesNew must leave room for the intro and every practice');
+  }
+  const e0 = p.e0.options;
+  if (!(2 <= e0.few && e0.few <= e0.many && e0.many <= 4)) {
+    problems.push('e0.options must satisfy 2 <= few <= many <= 4');
   }
   if (p.e0.doneMinAnswers > p.e0.doneSessions * p.e0.tasksPerSession.short) {
     problems.push('e0.doneMinAnswers is unreachable in short sessions');
