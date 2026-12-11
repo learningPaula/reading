@@ -8,7 +8,7 @@ import {
   type Migration,
 } from './migrations';
 import { DB_NAME, type AppDb } from './schema';
-import { errorName } from './types';
+import { errorName, type MetaRecord } from './types';
 
 export interface OpenAppDbOptions {
   name?: string;
@@ -43,6 +43,17 @@ export class StorageOutdatedError extends Error {
   }
 }
 
+/**
+ * The database was deleted while the app ran (site data cleared) and created again, empty. Never
+ * retried: progress written into it now would be partial, so the app must restart.
+ */
+export class StorageLostError extends Error {
+  override readonly name = 'StorageLostError';
+  constructor() {
+    super('The database was deleted while the app was running; restart the app.');
+  }
+}
+
 /** InvalidStateError: connection closed or closing. UnknownError: WebKit "server lost". */
 export function isConnectionError(error: unknown): boolean {
   const name = errorName(error);
@@ -57,21 +68,33 @@ export function isConnectionError(error: unknown): boolean {
  * upgrade as AbortError, which hides the cause.
  */
 export async function openAppDb(options: OpenAppDbOptions = {}): Promise<IDBPDatabase<AppDb>> {
+  return (await openAppDbWithMeta(options)).db;
+}
+
+/**
+ * openAppDb, with what tells the database from one deleted and created again: the meta record it
+ * checked (meta.createdAt) and whether this call created the database (`created`).
+ */
+export async function openAppDbWithMeta(
+  options: OpenAppDbOptions = {},
+): Promise<{ db: IDBPDatabase<AppDb>; meta: MetaRecord; created: boolean }> {
   const steps = options.migrations ?? defaultMigrations;
   const version = options.version ?? steps.length;
   const now = options.now ?? Date.now;
-  const upgrade: { done: Promise<void>; failed: boolean; error: unknown; aborted: unknown } = {
-    done: Promise.resolve(),
-    failed: false,
-    error: undefined,
-    aborted: null,
-  };
+  const upgrade: {
+    done: Promise<void>;
+    created: boolean;
+    failed: boolean;
+    error: unknown;
+    aborted: unknown;
+  } = { done: Promise.resolve(), created: false, failed: false, error: undefined, aborted: null };
   let db: IDBPDatabase<AppDb>;
   try {
     db = await openDB<AppDb>(options.name ?? DB_NAME, version, {
       // Synchronous on purpose: an async callback here fails no-misused-promises, and the
       // steps' promise is kept in `upgrade` instead.
       upgrade(database, oldVersion, newVersion, transaction) {
+        upgrade.created = oldVersion === 0;
         // idb creates a `done` promise for every transaction; after an abort nobody awaits it.
         transaction.done.catch(() => undefined);
         transaction.addEventListener('abort', () => {
@@ -126,10 +149,10 @@ export async function openAppDb(options: OpenAppDbOptions = {}): Promise<IDBPDat
     if (meta?.schemaVersion !== db.version) {
       throw new StorageIncompleteError(db.version, meta?.schemaVersion ?? null);
     }
+    return { db, meta, created: upgrade.created };
   } catch (error) {
     // A connection that is not handed out is closed: open, it would keep a newer version waiting.
     db.close();
     throw error;
   }
-  return db;
 }

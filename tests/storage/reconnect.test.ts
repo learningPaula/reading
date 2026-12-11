@@ -1,7 +1,7 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
 import { forceCloseDatabase, IDBFactory } from 'fake-indexeddb';
-import { openDB } from 'idb';
+import { deleteDB, openDB } from 'idb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openAppDb } from '../../src/storage/db';
 import { createIdbRepository } from '../../src/storage/idbRepository';
@@ -107,6 +107,44 @@ describe('lost connections', () => {
     expect((await repo.loadSnapshot('2026-01-01')).progress.map((p) => p.box)).toEqual([1]);
     expect(open).toHaveBeenCalledTimes(2);
     repo.close();
+  });
+
+  it('a database deleted under the page (site data cleared): refuses every call, "unavailable"', async () => {
+    const open = vi.spyOn(indexedDB, 'open');
+    const repo = repository();
+    await repo.commit({ progress: [progressRecord('letter:a', 3), progressRecord('letter:m', 2)] });
+    const first = open.mock.results[0];
+    if (first?.type !== 'return') throw new Error('indexedDB.open was not called');
+    forceCloseDatabase(first.value.result as unknown as typeof IDBDatabase);
+    await deleteDB(NAME);
+
+    // the next answer's changes alone would be a partial progress: syl:ma without its letters
+    await expect(repo.commit({ progress: [progressRecord('syl:ma', 1)] })).rejects.toMatchObject({
+      name: 'StorageLostError',
+    });
+    expect(repo.getStatus()).toEqual({ kind: 'unavailable', error: 'StorageLostError' });
+    await expect(repo.loadSnapshot('2026-01-01')).rejects.toMatchObject({
+      name: 'StorageLostError',
+    });
+    // after a restart the app begins from the empty database
+    const restarted = repository();
+    expect((await restarted.loadSnapshot('2026-01-01')).progress).toEqual([]);
+    restarted.close();
+  });
+
+  it('a database deleted under the page and created again by another window: refused too', async () => {
+    const open = vi.spyOn(indexedDB, 'open');
+    const repo = repository();
+    await repo.commit({ progress: [progressRecord('letter:m', 2)] });
+    const first = open.mock.results[0];
+    if (first?.type !== 'return') throw new Error('indexedDB.open was not called');
+    forceCloseDatabase(first.value.result as unknown as typeof IDBDatabase);
+    await deleteDB(NAME);
+    (await openAppDb({ name: NAME, now: () => NOW + 1 })).close();
+
+    await expect(repo.commit({ progress: [progressRecord('syl:ma', 1)] })).rejects.toMatchObject({
+      name: 'StorageLostError',
+    });
   });
 
   it('InvalidStateError (connection closing): reopens once and retries once', async () => {

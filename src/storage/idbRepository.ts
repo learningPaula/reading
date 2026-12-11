@@ -1,6 +1,12 @@
 import type { IDBPDatabase } from 'idb';
-import type { LocalDate } from '../content/types';
-import { isConnectionError, openAppDb, StorageOutdatedError, type OpenAppDbOptions } from './db';
+import type { EpochMs, LocalDate } from '../content/types';
+import {
+  isConnectionError,
+  openAppDbWithMeta,
+  StorageLostError,
+  StorageOutdatedError,
+  type OpenAppDbOptions,
+} from './db';
 import type { AppDb } from './schema';
 import {
   errorName,
@@ -33,6 +39,8 @@ const RECORD_ERRORS: ReadonlySet<string> = new Set(['DataError', 'DataCloneError
  * - a lost connection (InvalidStateError, UnknownError) is closed, reopened once and the call is
  *   retried once; anything else, or a second failure, is reported;
  * - `versionchange` (a newer app version elsewhere) closes the connection: status "outdated";
+ * - a database deleted while the page is open (site data cleared) is not used again when it comes
+ *   back empty: every call fails with StorageLostError until the app restarts;
  * - a call that fails because of the database (QuotaExceededError, a lost connection after the
  *   retry; not a record it cannot store) sets the status "unavailable" with the error's name, and
  *   a call that works sets "open" again, except a read while the last write failed (progress is
@@ -44,6 +52,9 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
   let current: Db | null = null;
   let opening: Promise<Db> | null = null;
   let outdated = false;
+  /** meta.createdAt of the database this page opened first: one created after it is another. */
+  let createdAt: EpochMs | null = null;
+  let lost = false;
   let lastWriteFailed = false;
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -61,8 +72,9 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
 
   function connect(): Promise<Db> {
     if (outdated) return Promise.reject(new StorageOutdatedError());
+    if (lost) return Promise.reject(new StorageLostError());
     if (current) return Promise.resolve(current);
-    opening ??= openAppDb({
+    opening ??= openAppDbWithMeta({
       ...options,
       onBlocked: () => {
         setStatus({ kind: 'blocked' });
@@ -78,9 +90,17 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
         if (current === db) current = null;
       },
     })
-      .then((db) => {
+      .then(({ db, meta, created }) => {
         // a newer version asked for the database while openAppDb checked it: already closed
         if (outdated) throw new StorageOutdatedError();
+        if (createdAt !== null && (created || meta.createdAt !== createdAt)) {
+          // Deleted under the page (site data cleared) and created again, empty: the next changes
+          // alone would make a partial progress (a syllable without its letters).
+          lost = true;
+          db.close();
+          throw new StorageLostError();
+        }
+        createdAt = meta.createdAt;
         current = db;
         if (!lastWriteFailed) setStatus({ kind: 'open', version: db.version });
         return db;
