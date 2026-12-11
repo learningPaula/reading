@@ -528,6 +528,11 @@ export interface SessionState {
   date: LocalDate;
   length: SessionLength;
   startedAt: EpochMs;
+  /**
+   * Active (visible) time of the session so far (G25): the largest SessionClock.activeMs nextTask
+   * was given. After a reload the UI counts on from it; nextTask never counts less.
+   */
+  activeMs: number;
   rngState: number;
   /** Working copy, updated by answerTask. */
   progress: ProgressMap;
@@ -556,7 +561,10 @@ export interface SessionState {
 }
 
 export interface SessionClock {
-  /** Active (visible) session time so far (G25), measured by the UI. */
+  /**
+   * Active (visible) session time so far (G25), measured by the UI. A resumed session counts on
+   * from SessionState.activeMs: the engine does not see the time between the reload and its call.
+   */
   activeMs: number;
 }
 

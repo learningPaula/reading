@@ -78,6 +78,7 @@ export function startSession(ctx: EngineContext, input: SessionStartInput): Sess
     date: input.today,
     length: input.length,
     startedAt: input.now,
+    activeMs: 0,
     rngState: createRng(input.seed).state(),
     progress: input.progress,
     attempts: input.attempts,

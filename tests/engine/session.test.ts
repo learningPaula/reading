@@ -489,6 +489,28 @@ describe('nextTask: time (G25)', () => {
     });
   });
 
+  it('keeps the active time in the state, so a resumed session counts on from it', () => {
+    // 9 min 10 s of a 10-minute session played, then the app is reloaded
+    const next = nextTask(ctx, start(progressOf(...LEARNED)), { activeMs: limit - 50_000 });
+    if (next.kind !== 'task') throw new Error('no task');
+    expect(next.task.source).not.toBe('ending');
+    const answered = answerTask(ctx, next.state, {
+      taskId: next.task.id,
+      answer: 'correct',
+      attempts: attemptsFor(next.task, next.state, 'correct'),
+      at: 0,
+    });
+    const restored = JSON.parse(JSON.stringify(answered.state)) as SessionState;
+    expect(restored.activeMs).toBe(limit - 50_000);
+    // the UI counts on from the stored time: 10 s later the ending task comes
+    expect(nextTask(ctx, restored, { activeMs: restored.activeMs + 10_000 })).toMatchObject({
+      kind: 'task',
+      task: { source: 'ending' },
+    });
+    // a clock that starts again at 0 never takes the session back in time
+    expect(nextTask(ctx, restored, { activeMs: 0 }).state.activeMs).toBe(limit - 50_000);
+  });
+
   it('makes the last slot the ending task', () => {
     const played = playSession(ctx, start(progressOf(...LEARNED)), allCorrect, 1000);
     expect(played.tasks).toHaveLength(PARAMS.session.length.normal);

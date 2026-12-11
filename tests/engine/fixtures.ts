@@ -455,6 +455,7 @@ export function sessionState(overrides: Partial<SessionState> = {}): SessionStat
     date: TODAY,
     length: 'normal',
     startedAt: 0,
+    activeMs: 0,
     rngState: 1,
     progress: {},
     attempts: [],

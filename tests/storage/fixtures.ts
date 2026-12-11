@@ -79,6 +79,7 @@ export function sessionStateRecord(id: string, date: LocalDate): SessionState {
     date,
     length: 'normal',
     startedAt: Date.parse(`${date}T08:00:00Z`),
+    activeMs: 0,
     rngState: 123456789,
     progress: { 'letter:m': progressRecord('letter:m') },
     attempts: [attemptRecord(date, id, 0)],

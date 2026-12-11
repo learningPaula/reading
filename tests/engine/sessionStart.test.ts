@@ -97,6 +97,7 @@ describe('startSession', () => {
       date: TODAY,
       length: 'normal',
       startedAt: 1000,
+      activeMs: 0,
       rngState: createRng(7).state(),
       warmupTarget: PARAMS.session.warmupTasks,
       checkpoint: null,

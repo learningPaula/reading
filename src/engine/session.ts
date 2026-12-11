@@ -128,16 +128,18 @@ export function nextTask(
   const i = state.tasks.length;
   const length = session.length[state.length];
   const limit = session.timeLimitMs[state.length];
+  // G25: a clock that starts again after a reload never takes the session back in time
+  const activeMs = Math.max(state.activeMs, clock.activeMs);
   const end = (s: SessionState, reason: SessionEndReason): NextTaskResult => ({
-    state: { ...s, end: { reason } },
+    state: { ...s, activeMs, end: { reason } },
     kind: 'end',
     reason,
   });
   if (i >= length || last?.task.source === 'ending') return end(state, 'complete');
-  if (clock.activeMs >= limit) return end(state, 'timeLimit');
+  if (activeMs >= limit) return end(state, 'timeLimit');
   const pl = makePlanner(ctx, state, createRng(state.rngState));
   let task: Task | null = null;
-  if (i === length - 1 || clock.activeMs >= limit - session.endingLeadMs) {
+  if (i === length - 1 || activeMs >= limit - session.endingLeadMs) {
     task = planEnding(pl);
     if (task === null) return end(pl.state, i === 0 ? 'needsParent' : 'complete');
   } else {
@@ -156,6 +158,7 @@ export function nextTask(
   return {
     state: {
       ...pl.state,
+      activeMs,
       rngState: pl.rng.state(),
       forceEasy: task.source === 'easy' ? false : pl.state.forceEasy,
       tasks: [...pl.state.tasks, { task, result: null }],
