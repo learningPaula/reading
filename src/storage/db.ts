@@ -18,6 +18,13 @@ export interface OpenAppDbOptions {
   now?: () => EpochMs;
   /** An older connection (another window of the app) keeps this upgrade waiting. */
   onBlocked?: () => void;
+  /**
+   * A newer version elsewhere asks this connection to close (`versionchange`, fired once). Like
+   * onClose, attached as soon as the connection opens, so an event during the checks below counts.
+   */
+  onVersionChange?: (db: IDBPDatabase<AppDb>) => void;
+  /** The browser closed the connection (storage cleared, WebKit "server lost"). */
+  onClose?: (db: IDBPDatabase<AppDb>) => void;
 }
 
 /** The database is at a version whose migration did not finish. Never retried. */
@@ -96,19 +103,33 @@ export async function openAppDb(options: OpenAppDbOptions = {}): Promise<IDBPDat
     const causes = [upgrade.failed ? upgrade.error : null, upgrade.aborted];
     throw causes.find((cause) => cause !== null && errorName(cause) !== 'AbortError') ?? error;
   }
-  // A step that awaited non-IndexedDB work let the transaction commit before it failed: the
-  // database is at the new version, but the step did not finish. Never hand out that connection.
-  await upgrade.done;
-  if (upgrade.failed) {
-    db.close();
-    throw upgrade.error;
+  // Attached before the first await below, so an event while the checks run is not missed.
+  const { onVersionChange, onClose } = options;
+  if (onVersionChange) {
+    db.addEventListener('versionchange', () => {
+      onVersionChange(db);
+    });
   }
-  // runMigrations writes meta last, in the same transaction as the steps: a mismatch means an
-  // earlier upgrade committed without finishing.
-  const meta = await db.get('meta', 'meta');
-  if (meta?.schemaVersion !== db.version) {
+  if (onClose) {
+    db.addEventListener('close', () => {
+      onClose(db);
+    });
+  }
+  try {
+    // A step that awaited non-IndexedDB work let the transaction commit before it failed: the
+    // database is at the new version, but the step did not finish. Never hand out that connection.
+    await upgrade.done;
+    if (upgrade.failed) throw upgrade.error;
+    // runMigrations writes meta last, in the same transaction as the steps: a mismatch means an
+    // earlier upgrade committed without finishing.
+    const meta = await db.get('meta', 'meta');
+    if (meta?.schemaVersion !== db.version) {
+      throw new StorageIncompleteError(db.version, meta?.schemaVersion ?? null);
+    }
+  } catch (error) {
+    // A connection that is not handed out is closed: open, it would keep a newer version waiting.
     db.close();
-    throw new StorageIncompleteError(db.version, meta?.schemaVersion ?? null);
+    throw error;
   }
   return db;
 }

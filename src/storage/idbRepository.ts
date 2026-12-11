@@ -16,7 +16,10 @@ import {
 
 type Db = IDBPDatabase<AppDb>;
 
-export type IdbRepositoryOptions = Omit<OpenAppDbOptions, 'onBlocked'>;
+export type IdbRepositoryOptions = Omit<
+  OpenAppDbOptions,
+  'onBlocked' | 'onVersionChange' | 'onClose'
+>;
 
 /** Stores that loadSnapshot reads and commit writes. */
 const SNAPSHOT_STORES = ['progress', 'attempts', 'sessions', 'settings', 'sessionState'] as const;
@@ -64,25 +67,28 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
       onBlocked: () => {
         setStatus({ kind: 'blocked' });
       },
+      onVersionChange: (db) => {
+        outdated = true;
+        forget(db);
+        setStatus({ kind: 'outdated' });
+      },
+      // The browser closed the connection (storage cleared, WebKit "server lost"): reopen on
+      // the next call.
+      onClose: (db) => {
+        if (current === db) current = null;
+      },
     })
       .then((db) => {
-        // The browser closed the connection (storage cleared, WebKit "server lost"): reopen
-        // on the next call.
-        db.addEventListener('close', () => {
-          if (current === db) current = null;
-        });
-        db.addEventListener('versionchange', () => {
-          outdated = true;
-          forget(db);
-          setStatus({ kind: 'outdated' });
-        });
+        // a newer version asked for the database while openAppDb checked it: already closed
+        if (outdated) throw new StorageOutdatedError();
         current = db;
         if (!lastWriteFailed) setStatus({ kind: 'open', version: db.version });
         return db;
       })
       .catch((error: unknown) => {
-        if (errorName(error) === 'VersionError') {
-          // This build is older than the database: a newer version of the app is installed.
+        if (outdated || errorName(error) === 'VersionError') {
+          // A newer version of the app took the database, or (VersionError) this build is older
+          // than the database: a newer version is installed.
           outdated = true;
           setStatus({ kind: 'outdated' });
         } else {

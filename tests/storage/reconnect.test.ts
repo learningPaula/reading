@@ -35,6 +35,37 @@ function domException(name: string): DOMException {
   return new DOMException(`simulated ${name}`, name);
 }
 
+/** Another window opens version 2: "blocked" while a connection of this window stays open. */
+function openNewerWindow(): Promise<'opened' | 'blocked'> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(NAME, 2);
+    request.onblocked = () => {
+      resolve('blocked');
+    };
+    request.onsuccess = () => {
+      request.result.close();
+      resolve('opened');
+    };
+    request.onerror = () => {
+      reject(request.error ?? new Error('open failed'));
+    };
+  });
+}
+
+/** Calls `around(db)` with the first transaction that reads `meta` (openAppDb's check). */
+function onMetaCheck(around: (db: IDBDatabase, create: () => IDBTransaction) => IDBTransaction) {
+  const original = IDBDatabase.prototype.transaction;
+  let seen = false;
+  vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (
+    this: IDBDatabase,
+    ...args: Parameters<IDBDatabase['transaction']>
+  ) {
+    if (seen || args[0] !== 'meta') return original.apply(this, args);
+    seen = true;
+    return around(this, () => original.apply(this, args));
+  });
+}
+
 describe('lost connections', () => {
   /** Makes the next `times` transactions of `mode` throw a DOMException `name`; others still work. */
   function failTransactions(
@@ -162,6 +193,33 @@ describe('other windows and versions', () => {
       name: 'StorageOutdatedError',
     });
     newer.close();
+  });
+
+  it('a newer version that asks while the new connection is checked: closes it, "outdated"', async () => {
+    (await openAppDb({ name: NAME })).close();
+    // the browser fires versionchange once, here while openAppDb reads meta
+    onMetaCheck((db, create) => {
+      const tx = create();
+      db.dispatchEvent(
+        new IDBVersionChangeEvent('versionchange', { oldVersion: 1, newVersion: 2 }),
+      );
+      return tx;
+    });
+    const repo = repository();
+    await expect(repo.open()).resolves.toEqual({ kind: 'outdated' });
+    await expect(openNewerWindow()).resolves.toBe('opened');
+  });
+
+  it('a check that fails after opening closes the connection: a newer version is not kept waiting', async () => {
+    (await openAppDb({ name: NAME })).close();
+    onMetaCheck(() => {
+      throw domException('UnknownError');
+    });
+    const repo = repository();
+    await expect(repo.open()).resolves.toEqual({ kind: 'unavailable', error: 'UnknownError' });
+    await expect(repo.open()).resolves.toEqual({ kind: 'open', version: 1 });
+    await expect(openNewerWindow()).resolves.toBe('opened');
+    expect(repo.getStatus()).toEqual({ kind: 'outdated' });
   });
 
   it('an older window that keeps its connection: "blocked" until it closes, then "open"', async () => {
