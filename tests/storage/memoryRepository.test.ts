@@ -7,9 +7,10 @@ import type { Box, ItemId, LocalDate } from '../../src/content/types';
 import type { AttemptLog, ItemProgress, SessionRecord, SessionState } from '../../src/engine/types';
 import { createIdbRepository } from '../../src/storage/idbRepository';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
-import type { Changeset } from '../../src/storage/types';
+import type { Changeset, RecordingKey, Repository } from '../../src/storage/types';
 import {
   attemptRecord,
+  bytesOf,
   progressRecord,
   recordingRecord,
   sessionRecord,
@@ -105,6 +106,94 @@ describe('memory repository', () => {
       sessionState: null,
     });
     expect(await memory.listRecordingKeys()).toEqual(['ph:m']);
+  });
+
+  /** The IndexedDB repository and the memory repository, on an empty database. */
+  function both(name: string): Repository[] {
+    globalThis.indexedDB = new IDBFactory();
+    return [createIdbRepository({ name }), createMemoryRepository()];
+  }
+
+  /** Calls `write` and expects a rejected promise with `name`, never a synchronous throw. */
+  async function expectRejected(write: () => Promise<void>, name: string): Promise<void> {
+    let pending: Promise<void> | undefined;
+    expect(() => {
+      pending = write();
+    }).not.toThrow();
+    await expect(pending).rejects.toMatchObject({ name });
+  }
+
+  const refused: [string, () => Changeset, string][] = [
+    [
+      'a progress record without id',
+      () => ({
+        progress: [{ ...progressRecord('letter:m'), id: undefined } as unknown as ItemProgress],
+      }),
+      'DataError',
+    ],
+    [
+      'an attempt with taskIndex NaN',
+      () => ({ attempts: [{ ...attemptRecord('2026-12-10', '2026-12-10#1', 0), taskIndex: NaN }] }),
+      'DataError',
+    ],
+    [
+      'an attempt without sessionId',
+      () => ({
+        attempts: [
+          {
+            ...attemptRecord('2026-12-10', '2026-12-10#1', 0),
+            sessionId: undefined,
+          } as unknown as AttemptLog,
+        ],
+      }),
+      'DataError',
+    ],
+    [
+      'a record that cannot be cloned',
+      () => ({
+        progress: [{ ...progressRecord('letter:m'), extra: () => 1 } as unknown as ItemProgress],
+      }),
+      'DataCloneError',
+    ],
+  ];
+
+  it.each(refused)(
+    'refuses %s like IndexedDB: a rejected promise, nothing stored',
+    async (_, changes, name) => {
+      for (const repo of both('refused')) {
+        // the session record of the same changeset is not stored either (all or nothing)
+        const session = sessionRecord('2026-12-10#1', '2026-12-10');
+        await expectRejected(() => repo.commit({ ...changes(), session }), name);
+        const snapshot = await repo.loadSnapshot('2026-01-01');
+        expect([snapshot.progress, snapshot.attempts, snapshot.sessions]).toEqual([[], [], []]);
+        repo.close();
+      }
+    },
+  );
+
+  it('refuses a recording without a key like IndexedDB: a rejected promise', async () => {
+    for (const repo of both('refused-recording')) {
+      const noKey = { ...recordingRecord([1]), key: undefined as unknown as RecordingKey };
+      await expectRejected(() => repo.putRecording(noKey), 'DataError');
+      expect(await repo.listRecordingKeys()).toEqual([]);
+      repo.close();
+    }
+  });
+
+  it('copies what a write gets when it is called, like the IndexedDB repository', async () => {
+    for (const repo of both('copied-on-call')) {
+      // the caller changes its objects before the queued write runs
+      const record = progressRecord('letter:m', 1);
+      const committed = repo.commit({ progress: [record] });
+      record.box = 5;
+      const recording = recordingRecord([1, 2]);
+      const put = repo.putRecording(recording);
+      new Uint8Array(recording.bytes).fill(9);
+      await Promise.all([committed, put]);
+      expect((await repo.loadSnapshot('2026-01-01')).progress[0]?.box).toBe(1);
+      expect(bytesOf((await repo.getRecording('ph:m'))?.bytes)).toEqual([1, 2]);
+      repo.close();
+    }
   });
 
   it('refuses a Blob recording, like the IndexedDB repository', async () => {

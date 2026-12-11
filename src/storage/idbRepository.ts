@@ -34,6 +34,22 @@ const SNAPSHOT_STORES = ['progress', 'attempts', 'sessions', 'settings', 'sessio
 const RECORD_ERRORS: ReadonlySet<string> = new Set(['DataError', 'DataCloneError']);
 
 /**
+ * A copy made now, for a write that runs later in the queue: it stores what the caller passed,
+ * even if the caller changes its objects meanwhile. A value that cannot be cloned
+ * (DataCloneError) fails the write when it runs.
+ */
+function copyNow<T>(value: T): () => T {
+  try {
+    const copy = structuredClone(value);
+    return () => copy;
+  } catch (error) {
+    return () => {
+      throw error;
+    };
+  }
+}
+
+/**
  * The IndexedDB repository. Reliability rules (CLAUDE.md):
  * - every call goes through one queue, so writes land in call order;
  * - a lost connection (InvalidStateError, UnknownError) is closed, reopened once and the call is
@@ -198,8 +214,10 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
       });
     },
 
-    commit(changes: Changeset) {
+    commit(changesNow: Changeset) {
+      const copy = copyNow(changesNow);
       return enqueue(async (db) => {
+        const changes = copy();
         const tx = db.transaction(SNAPSHOT_STORES, 'readwrite');
         const writes: Promise<unknown>[] = [];
         try {
@@ -240,8 +258,9 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
           new TypeError('Recording bytes must be an ArrayBuffer (never a Blob: WebKit 235687)'),
         );
       }
+      const copy = copyNow(record);
       return enqueue(async (db) => {
-        await db.put('recordings', record);
+        await db.put('recordings', copy());
       }, true);
     },
 

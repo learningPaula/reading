@@ -94,8 +94,9 @@ export interface DbStatusSource {
 }
 
 /**
- * The only way the app touches stored data. Reads return copies. Calls run one after another in
- * call order; every write is one transaction.
+ * The only way the app touches stored data. Reads return copies; writes copy what they get when
+ * they are called. Calls run one after another in call order; every write is one transaction.
+ * A write that fails rejects its promise, it never throws.
  */
 export interface Repository extends DbStatusSource {
   /** Opens the database and runs pending migrations. Never rejects: the result is the status. */

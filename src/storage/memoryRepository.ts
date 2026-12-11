@@ -41,6 +41,25 @@ function attemptKey(attempt: AttemptLog): string {
 }
 
 /**
+ * IndexedDB refuses a record whose key is not valid (DataError): the keys of these stores are
+ * strings and numbers, and NaN is no key.
+ */
+function refuseInvalidKeys(keys: readonly unknown[]): void {
+  const valid = (key: unknown) =>
+    typeof key === 'string' || (typeof key === 'number' && !Number.isNaN(key));
+  if (!keys.every(valid)) throw new DOMException('A record has no valid key', 'DataError');
+}
+
+/** The keys of the records a changeset writes (the key paths of their stores). */
+function keysOf(changes: Changeset): unknown[] {
+  return [
+    ...(changes.progress ?? []).map((item) => item.id),
+    ...(changes.attempts ?? []).flatMap((a) => [a.sessionId, a.taskIndex, a.attemptNo]),
+    ...(changes.session ? [changes.session.id] : []),
+  ];
+}
+
+/**
  * Writes the changeset into `state` with the semantics of Repository.commit: put per key (the
  * last write wins), `sessionState: null` deletes, a missing field changes nothing. In place, so a
  * commit costs O(changes) however long the attempt log is.
@@ -67,8 +86,10 @@ function snapshotOf(state: StoredState, from: LocalDate): StoredSnapshot {
 const OPEN: DbStatus = { kind: 'open', version: SCHEMA_VERSION };
 
 /**
- * In-memory Repository with the IndexedDB repository's behaviour: copies in and out, the same
- * read order, Blob refused. For React tests and the 30-day simulation.
+ * In-memory Repository with the IndexedDB repository's behaviour: copies in (when called) and
+ * out, the same read order, Blob refused, and what IndexedDB refuses (a record without a valid
+ * key, DataError; one it cannot clone, DataCloneError) refused as a rejected promise, with nothing
+ * stored. For React tests and the 30-day simulation.
  */
 export function createMemoryRepository(): Repository {
   const state = emptyStoredState();
@@ -80,16 +101,25 @@ export function createMemoryRepository(): Repository {
     open: () => Promise.resolve(OPEN),
     loadSnapshot: (from) => Promise.resolve(structuredClone(snapshotOf(state, from))),
     commit(changes) {
-      writeChangeset(state, structuredClone(changes));
-      return Promise.resolve();
+      // an error in the executor rejects the promise, as in IndexedDB, instead of throwing
+      return new Promise<void>((resolve) => {
+        const copy = structuredClone(changes);
+        refuseInvalidKeys(keysOf(copy));
+        writeChangeset(state, copy);
+        resolve();
+      });
     },
     getRecording: (key) => Promise.resolve(structuredClone(recordings.get(key))),
     putRecording(record) {
       if (!isArrayBuffer(record.bytes)) {
         return Promise.reject(new TypeError('Recording bytes must be an ArrayBuffer'));
       }
-      recordings.set(record.key, structuredClone(record));
-      return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        const copy = structuredClone(record);
+        refuseInvalidKeys([copy.key]);
+        recordings.set(copy.key, copy);
+        resolve();
+      });
     },
     deleteRecording(key) {
       recordings.delete(key);
