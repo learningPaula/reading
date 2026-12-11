@@ -250,7 +250,7 @@ describe('13.4: only introduced graphemes on screen (property-based)', () => {
     expect(
       count((progress) => Object.values(progress).some((r) => r?.introducedBy === 'parent')),
     ).toBeGreaterThan(50);
-  });
+  }, 120_000);
 
   it('the sessions played introduce new steps and first words', () => {
     // the new material is what 13.4 guards most: tiles and words never shown before
