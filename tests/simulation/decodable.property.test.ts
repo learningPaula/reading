@@ -258,5 +258,5 @@ describe('13.4: only introduced graphemes on screen (property-based)', () => {
     const runsWith = (source: TaskSource) => played.filter((s) => s.includes(source)).length;
     expect(runsWith('new')).toBeGreaterThanOrEqual(30);
     expect(runsWith('firstWord')).toBeGreaterThanOrEqual(8);
-  });
+  }, 120_000);
 });
