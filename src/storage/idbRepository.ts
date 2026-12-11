@@ -21,12 +21,19 @@ export type IdbRepositoryOptions = Omit<OpenAppDbOptions, 'onBlocked'>;
 /** Stores that loadSnapshot reads and commit writes. */
 const SNAPSHOT_STORES = ['progress', 'attempts', 'sessions', 'settings', 'sessionState'] as const;
 
+/** A record the database cannot store: the caller's error, not the database's. */
+const RECORD_ERRORS: ReadonlySet<string> = new Set(['DataError', 'DataCloneError']);
+
 /**
  * The IndexedDB repository. Reliability rules (CLAUDE.md):
  * - every call goes through one queue, so writes land in call order;
  * - a lost connection (InvalidStateError, UnknownError) is closed, reopened once and the call is
  *   retried once; anything else, or a second failure, is reported;
- * - `versionchange` (a newer app version elsewhere) closes the connection: status "outdated".
+ * - `versionchange` (a newer app version elsewhere) closes the connection: status "outdated";
+ * - a call that fails because of the database (QuotaExceededError, a lost connection after the
+ *   retry; not a record it cannot store) sets the status "unavailable" with the error's name, and
+ *   a call that works sets "open" again, except a read while the last write failed (progress is
+ *   still not saved).
  */
 export function createIdbRepository(options: IdbRepositoryOptions = {}): Repository {
   let status: DbStatus = { kind: 'opening' };
@@ -34,9 +41,12 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
   let current: Db | null = null;
   let opening: Promise<Db> | null = null;
   let outdated = false;
+  let lastWriteFailed = false;
   let queue: Promise<unknown> = Promise.resolve();
 
   function setStatus(next: DbStatus): void {
+    // the same object until the status changes (useSyncExternalStore)
+    if (JSON.stringify(next) === JSON.stringify(status)) return;
     status = next;
     for (const listener of listeners) listener();
   }
@@ -67,7 +77,7 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
           setStatus({ kind: 'outdated' });
         });
         current = db;
-        setStatus({ kind: 'open', version: db.version });
+        if (!lastWriteFailed) setStatus({ kind: 'open', version: db.version });
         return db;
       })
       .catch((error: unknown) => {
@@ -86,21 +96,39 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
     return opening;
   }
 
-  async function run<T>(op: (db: Db) => Promise<T>): Promise<T> {
+  async function attempt<T>(op: (db: Db) => Promise<T>): Promise<{ db: Db; result: T }> {
     const db = await connect();
     try {
-      return await op(db);
+      return { db, result: await op(db) };
     } catch (error) {
       if (outdated || !isConnectionError(error)) throw error;
       forget(db);
-      return op(await connect());
+      const again = await connect();
+      return { db: again, result: await op(again) };
     }
   }
 
-  function enqueue<T>(op: (db: Db) => Promise<T>): Promise<T> {
+  async function run<T>(op: (db: Db) => Promise<T>, write: boolean): Promise<T> {
+    try {
+      const { db, result } = await attempt(op);
+      if (write) lastWriteFailed = false;
+      if (!outdated && !lastWriteFailed) setStatus({ kind: 'open', version: db.version });
+      return result;
+    } catch (error) {
+      const name = errorName(error);
+      if (!outdated && !RECORD_ERRORS.has(name)) {
+        if (write) lastWriteFailed = true;
+        setStatus({ kind: 'unavailable', error: name });
+      }
+      throw error;
+    }
+  }
+
+  /** Runs `op` after every earlier call; `write`: the call changes stored data. */
+  function enqueue<T>(op: (db: Db) => Promise<T>, write = false): Promise<T> {
     const result = queue.then(
-      () => run(op),
-      () => run(op),
+      () => run(op, write),
+      () => run(op, write),
     );
     queue = result.catch(() => undefined);
     return result;
@@ -173,7 +201,7 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
           throw error;
         }
         await Promise.all([...writes, tx.done]);
-      });
+      }, true);
     },
 
     getRecording(key: RecordingKey) {
@@ -188,11 +216,11 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
       }
       return enqueue(async (db) => {
         await db.put('recordings', record);
-      });
+      }, true);
     },
 
     deleteRecording(key: RecordingKey) {
-      return enqueue((db) => db.delete('recordings', key));
+      return enqueue((db) => db.delete('recordings', key), true);
     },
 
     listRecordingKeys() {
@@ -216,7 +244,7 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
           tx.objectStore('sessionState').clear(),
           tx.done,
         ]);
-      });
+      }, true);
     },
 
     close() {

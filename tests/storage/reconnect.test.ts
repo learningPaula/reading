@@ -36,20 +36,29 @@ function domException(name: string): DOMException {
 }
 
 describe('lost connections', () => {
-  /** Makes the next `times` readwrite transactions throw a DOMException `name`; reads still work. */
-  function failWrites(name: string, times = Number.POSITIVE_INFINITY) {
+  /** Makes the next `times` transactions of `mode` throw a DOMException `name`; others still work. */
+  function failTransactions(
+    mode: IDBTransactionMode,
+    name: string,
+    times = Number.POSITIVE_INFINITY,
+  ) {
     const original = IDBDatabase.prototype.transaction;
     let left = times;
     return vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (
       this: IDBDatabase,
       ...args: Parameters<IDBDatabase['transaction']>
     ) {
-      if (args[1] === 'readwrite' && left > 0) {
+      if ((args[1] ?? 'readonly') === mode && left > 0) {
         left--;
         throw domException(name);
       }
       return original.apply(this, args);
     });
+  }
+
+  /** Makes the next `times` readwrite transactions throw a DOMException `name`; reads still work. */
+  function failWrites(name: string, times = Number.POSITIVE_INFINITY) {
+    return failTransactions('readwrite', name, times);
   }
 
   function writeAttempts(spy: ReturnType<typeof failWrites>): number {
@@ -100,6 +109,33 @@ describe('lost connections', () => {
       name: 'QuotaExceededError',
     });
     expect(writeAttempts(transaction)).toBe(1);
+    repo.close();
+  });
+
+  it('a write that fails for the storage: "unavailable" with its error until a write works', async () => {
+    const repo = repository();
+    await repo.open();
+    failWrites('QuotaExceededError', 1);
+    await expect(repo.commit({ progress: [progressRecord('letter:m')] })).rejects.toMatchObject({
+      name: 'QuotaExceededError',
+    });
+    expect(repo.getStatus()).toEqual({ kind: 'unavailable', error: 'QuotaExceededError' });
+    // reading works, but progress is still not saved
+    await repo.loadSnapshot('2026-01-01');
+    expect(repo.getStatus()).toEqual({ kind: 'unavailable', error: 'QuotaExceededError' });
+    await repo.commit({ progress: [progressRecord('letter:m', 2)] });
+    expect(repo.getStatus()).toEqual({ kind: 'open', version: 1 });
+    repo.close();
+  });
+
+  it('a read that fails for the storage: "unavailable" with its error until a call works', async () => {
+    const repo = repository();
+    await repo.open();
+    failTransactions('readonly', 'TimeoutError', 1);
+    await expect(repo.loadSnapshot('2026-01-01')).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(repo.getStatus()).toEqual({ kind: 'unavailable', error: 'TimeoutError' });
+    await repo.loadSnapshot('2026-01-01');
+    expect(repo.getStatus()).toEqual({ kind: 'open', version: 1 });
     repo.close();
   });
 

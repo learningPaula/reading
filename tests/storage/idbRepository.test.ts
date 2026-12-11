@@ -117,6 +117,8 @@ describe('progress, attempts, sessions, settings', () => {
       .catch((e: unknown) => e);
     expect(error).toMatchObject({ name: 'DataError' });
     expect((await repo.loadSnapshot('2026-01-01')).progress).toEqual([]);
+    // the record was wrong, not the database
+    expect(repo.getStatus()).toEqual({ kind: 'open', version: 1 });
     repo.close();
   });
 

@@ -45,16 +45,19 @@ export function isConnectionError(error: unknown): boolean {
 /**
  * Opens the database and runs the pending migrations in the upgrade transaction. A failing step
  * aborts that transaction, so the database keeps its old version and data, and the step's own
- * error is thrown.
+ * error is thrown. An upgrade transaction that aborts with its own error (for example
+ * QuotaExceededError from a full disk) throws that error: the open request reports every aborted
+ * upgrade as AbortError, which hides the cause.
  */
 export async function openAppDb(options: OpenAppDbOptions = {}): Promise<IDBPDatabase<AppDb>> {
   const steps = options.migrations ?? defaultMigrations;
   const version = options.version ?? steps.length;
   const now = options.now ?? Date.now;
-  const upgrade: { done: Promise<void>; failed: boolean; error: unknown } = {
+  const upgrade: { done: Promise<void>; failed: boolean; error: unknown; aborted: unknown } = {
     done: Promise.resolve(),
     failed: false,
     error: undefined,
+    aborted: null,
   };
   let db: IDBPDatabase<AppDb>;
   try {
@@ -64,6 +67,9 @@ export async function openAppDb(options: OpenAppDbOptions = {}): Promise<IDBPDat
       upgrade(database, oldVersion, newVersion, transaction) {
         // idb creates a `done` promise for every transaction; after an abort nobody awaits it.
         transaction.done.catch(() => undefined);
+        transaction.addEventListener('abort', () => {
+          upgrade.aborted = transaction.error;
+        });
         upgrade.done = runMigrations(
           database as unknown as AnyDb,
           transaction as unknown as AnyUpgradeTx,
@@ -86,7 +92,9 @@ export async function openAppDb(options: OpenAppDbOptions = {}): Promise<IDBPDat
       },
     });
   } catch (error) {
-    throw upgrade.failed ? upgrade.error : error;
+    // The first cause that is not an AbortError: the step's error, then the transaction's.
+    const causes = [upgrade.failed ? upgrade.error : null, upgrade.aborted];
+    throw causes.find((cause) => cause !== null && errorName(cause) !== 'AbortError') ?? error;
   }
   // A step that awaited non-IndexedDB work let the transaction commit before it failed: the
   // database is at the new version, but the step did not finish. Never hand out that connection.

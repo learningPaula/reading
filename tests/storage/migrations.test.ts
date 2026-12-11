@@ -257,6 +257,30 @@ describe('migrations', () => {
     after.close();
   });
 
+  it('an upgrade that aborts with its own error reports that error, not the AbortError of the open', async () => {
+    // A request the step does not wait for fails, so the upgrade transaction aborts with its error,
+    // as a full disk aborts it with QuotaExceededError when it commits. The open request then fails
+    // with AbortError, which hides the cause.
+    const old = await createAtVersion(1);
+    old.close();
+    const abortingV2: Migration = {
+      version: 2,
+      description: 'TEST ONLY: a request fails',
+      run(_db, tx) {
+        const meta = tx.objectStore('meta');
+        void meta.add(1, 'twice').catch(() => undefined);
+        void meta.add(2, 'twice').catch(() => undefined);
+      },
+    };
+
+    await expect(
+      openAppDb({ name: NAME, migrations: [firstStep(), abortingV2], now: () => NOW }),
+    ).rejects.toMatchObject({ name: 'ConstraintError' });
+    const after = await openDB(NAME);
+    expect(after.version).toBe(1);
+    after.close();
+  });
+
   it('a step that fails after the upgrade committed is reported now and on every later open', async () => {
     // Awaiting tx.done guarantees the commit happens before the step fails: no timers involved.
     const lateV2: Migration = {
