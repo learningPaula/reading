@@ -38,7 +38,7 @@ export default defineConfig([
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: globals.node },
   },
   {
-    files: ['*.config.{ts,js}', 'scripts/**/*.{js,mjs}', 'e2e/**/*.ts'],
+    files: ['*.config.{ts,js}', 'scripts/**/*.{js,mjs,ts}', 'e2e/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
   {
