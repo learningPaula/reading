@@ -1,4 +1,865 @@
 {
   "voice": "pl_PL-gosia-medium",
-  "files": {}
+  "files": {
+    "phr:gdzie_jest": {
+      "text": "Gdzie jest",
+      "phonemes": "ɡdʑˈɛ jˈɛst"
+    },
+    "phr:jak": {
+      "text": "jak",
+      "phonemes": "jˈak"
+    },
+    "phr:na_jaka_gloske_zaczyna_sie_to_slowo": {
+      "text": "Na jaką głoskę zaczyna się to słowo?",
+      "phonemes": "na jˈakɔ̃ ɡwˈɔskɛ zatʃˈɨna ɕɛ tɔ swˈɔvɔ?"
+    },
+    "phr:na_jaka_literke_zaczyna_sie_to_slowo": {
+      "text": "Na jaką literkę zaczyna się to słowo?",
+      "phonemes": "na jˈakɔ̃ litˈɛrkɛ zatʃˈɨna ɕɛ tɔ swˈɔvɔ?"
+    },
+    "phr:polacz_literki": {
+      "text": "Połącz literki!",
+      "phonemes": "pˈɔwɔntʃ litˈɛrki!"
+    },
+    "phr:popros_rodzica": {
+      "text": "Poproś rodzica o pomoc.",
+      "phonemes": "pˈɔprɔɕ rɔdʑˈitsa ɔ pˈɔmɔts."
+    },
+    "phr:posluchaj": {
+      "text": "Posłuchaj.",
+      "phonemes": "pɔswˈuxaj."
+    },
+    "phr:przeczytaj_i_pokaz_obrazek": {
+      "text": "Przeczytaj i pokaż obrazek.",
+      "phonemes": "pʃɛtʃˈɨtaj i pˈɔkaʃ ɔbrˈazɛk."
+    },
+    "phr:to_jest": {
+      "text": "To jest",
+      "phonemes": "tɔ jˈɛst"
+    },
+    "phr:to_jest_literka": {
+      "text": "To jest literka",
+      "phonemes": "tɔ jɛst litˈɛrka"
+    },
+    "phr:to_sa": {
+      "text": "To są",
+      "phonemes": "tɔ sˈɔ̃"
+    },
+    "phr:uloz_to_slowo": {
+      "text": "Ułóż to słowo.",
+      "phonemes": "ˈuwuʃ tɔ swˈɔvɔ."
+    },
+    "syl:ba": {
+      "text": "ba",
+      "phonemes": "bˈa"
+    },
+    "syl:be": {
+      "text": "be",
+      "phonemes": "bˈɛ"
+    },
+    "syl:bi": {
+      "text": "bi",
+      "phonemes": "bʲˈi"
+    },
+    "syl:bo": {
+      "text": "bo",
+      "phonemes": "bˈɔ"
+    },
+    "syl:bot": {
+      "text": "bot",
+      "phonemes": "bˈɔt"
+    },
+    "syl:bu": {
+      "text": "bu",
+      "phonemes": "bˈu"
+    },
+    "syl:but": {
+      "text": "but",
+      "phonemes": "bˈut"
+    },
+    "syl:by": {
+      "text": "by",
+      "phonemes": "bˈɨ"
+    },
+    "syl:ca": {
+      "text": "ca",
+      "phonemes": "tsˈa"
+    },
+    "syl:ce": {
+      "text": "ce",
+      "phonemes": "tsˈɛ"
+    },
+    "syl:co": {
+      "text": "co",
+      "phonemes": "tsˈɔ"
+    },
+    "syl:cu": {
+      "text": "cu",
+      "phonemes": "tsˈu"
+    },
+    "syl:cy": {
+      "text": "cy",
+      "phonemes": "tsˈɨ"
+    },
+    "syl:da": {
+      "text": "da",
+      "phonemes": "dˈa"
+    },
+    "syl:de": {
+      "text": "de",
+      "phonemes": "dˈɛ"
+    },
+    "syl:do": {
+      "text": "do",
+      "phonemes": "dˈɔ"
+    },
+    "syl:dom": {
+      "text": "dom",
+      "phonemes": "dˈɔm"
+    },
+    "syl:du": {
+      "text": "du",
+      "phonemes": "dˈu"
+    },
+    "syl:dy": {
+      "text": "dy",
+      "phonemes": "dˈɨ"
+    },
+    "syl:fa": {
+      "text": "fa",
+      "phonemes": "fˈa"
+    },
+    "syl:fe": {
+      "text": "fe",
+      "phonemes": "fˈɛ"
+    },
+    "syl:fi": {
+      "text": "fi",
+      "phonemes": "fˈi"
+    },
+    "syl:fo": {
+      "text": "fo",
+      "phonemes": "fˈɔ"
+    },
+    "syl:fu": {
+      "text": "fu",
+      "phonemes": "fˈu"
+    },
+    "syl:ga": {
+      "text": "ga",
+      "phonemes": "ɡˈa"
+    },
+    "syl:ge": {
+      "text": "ge",
+      "phonemes": "ɡˈɛ"
+    },
+    "syl:gi": {
+      "text": "gi",
+      "phonemes": "ɡʲˈi"
+    },
+    "syl:go": {
+      "text": "go",
+      "phonemes": "ɡˈɔ"
+    },
+    "syl:gu": {
+      "text": "gu",
+      "phonemes": "ɡˈu"
+    },
+    "syl:ha": {
+      "text": "ha",
+      "phonemes": "xˈa"
+    },
+    "syl:he": {
+      "text": "he",
+      "phonemes": "xˈɛ"
+    },
+    "syl:hi": {
+      "text": "hi",
+      "phonemes": "çˈi"
+    },
+    "syl:ho": {
+      "text": "ho",
+      "phonemes": "xˈɔ"
+    },
+    "syl:hu": {
+      "text": "hu",
+      "phonemes": "xˈu"
+    },
+    "syl:ja": {
+      "text": "ja",
+      "phonemes": "jˈa"
+    },
+    "syl:je": {
+      "text": "je",
+      "phonemes": "jˈɛ"
+    },
+    "syl:jo": {
+      "text": "jo",
+      "phonemes": "jˈɔ"
+    },
+    "syl:ju": {
+      "text": "ju",
+      "phonemes": "jˈu"
+    },
+    "syl:ka": {
+      "text": "ka",
+      "phonemes": "kˈa"
+    },
+    "syl:ke": {
+      "text": "ke",
+      "phonemes": "kˈɛ"
+    },
+    "syl:ki": {
+      "text": "ki",
+      "phonemes": "kˈi"
+    },
+    "syl:ko": {
+      "text": "ko",
+      "phonemes": "kˈɔ"
+    },
+    "syl:kot": {
+      "text": "kot",
+      "phonemes": "kˈɔt"
+    },
+    "syl:ku": {
+      "text": "ku",
+      "phonemes": "kˈu"
+    },
+    "syl:la": {
+      "text": "la",
+      "phonemes": "lˈa"
+    },
+    "syl:le": {
+      "text": "le",
+      "phonemes": "lˈɛ"
+    },
+    "syl:li": {
+      "text": "li",
+      "phonemes": "lˈi"
+    },
+    "syl:lis": {
+      "text": "lis",
+      "phonemes": "lˈis"
+    },
+    "syl:lo": {
+      "text": "lo",
+      "phonemes": "lˈɔ"
+    },
+    "syl:lon": {
+      "text": "lon",
+      "phonemes": "lˈɔn"
+    },
+    "syl:lot": {
+      "text": "lot",
+      "phonemes": "lˈɔt"
+    },
+    "syl:lu": {
+      "text": "lu",
+      "phonemes": "lˈu"
+    },
+    "syl:ma": {
+      "text": "ma",
+      "phonemes": "mˈa"
+    },
+    "syl:me": {
+      "text": "me",
+      "phonemes": "mˈɛ"
+    },
+    "syl:mi": {
+      "text": "[[mˈi]]",
+      "phonemes": "mˈi"
+    },
+    "syl:mo": {
+      "text": "mo",
+      "phonemes": "mˈɔ"
+    },
+    "syl:mu": {
+      "text": "[[mˈu]]",
+      "phonemes": "mˈu"
+    },
+    "syl:my": {
+      "text": "my",
+      "phonemes": "mˈɨ"
+    },
+    "syl:na": {
+      "text": "na",
+      "phonemes": "nˈa"
+    },
+    "syl:nan": {
+      "text": "nan",
+      "phonemes": "nˈan"
+    },
+    "syl:ne": {
+      "text": "ne",
+      "phonemes": "nˈɛ"
+    },
+    "syl:no": {
+      "text": "no",
+      "phonemes": "nˈɔ"
+    },
+    "syl:nos": {
+      "text": "nos",
+      "phonemes": "nˈɔs"
+    },
+    "syl:nu": {
+      "text": "nu",
+      "phonemes": "nˈu"
+    },
+    "syl:ny": {
+      "text": "ny",
+      "phonemes": "nˈɨ"
+    },
+    "syl:pa": {
+      "text": "pa",
+      "phonemes": "pˈa"
+    },
+    "syl:pan": {
+      "text": "pan",
+      "phonemes": "pˈan"
+    },
+    "syl:pe": {
+      "text": "pe",
+      "phonemes": "pˈɛ"
+    },
+    "syl:pi": {
+      "text": "pi",
+      "phonemes": "pˈi"
+    },
+    "syl:po": {
+      "text": "po",
+      "phonemes": "pˈɔ"
+    },
+    "syl:pu": {
+      "text": "pu",
+      "phonemes": "pˈu"
+    },
+    "syl:py": {
+      "text": "py",
+      "phonemes": "pˈɨ"
+    },
+    "syl:ra": {
+      "text": "ra",
+      "phonemes": "rˈa"
+    },
+    "syl:re": {
+      "text": "re",
+      "phonemes": "rˈɛ"
+    },
+    "syl:ro": {
+      "text": "ro",
+      "phonemes": "rˈɔ"
+    },
+    "syl:ru": {
+      "text": "ru",
+      "phonemes": "rˈu"
+    },
+    "syl:ry": {
+      "text": "ry",
+      "phonemes": "rˈɨ"
+    },
+    "syl:sa": {
+      "text": "sa",
+      "phonemes": "sˈa"
+    },
+    "syl:se": {
+      "text": "se",
+      "phonemes": "sˈɛ"
+    },
+    "syl:ser": {
+      "text": "ser",
+      "phonemes": "sˈɛr"
+    },
+    "syl:so": {
+      "text": "so",
+      "phonemes": "sˈɔ"
+    },
+    "syl:sok": {
+      "text": "sok",
+      "phonemes": "sˈɔk"
+    },
+    "syl:su": {
+      "text": "su",
+      "phonemes": "sˈu"
+    },
+    "syl:sy": {
+      "text": "sy",
+      "phonemes": "sˈɨ"
+    },
+    "syl:ta": {
+      "text": "ta",
+      "phonemes": "tˈa"
+    },
+    "syl:tam": {
+      "text": "tam",
+      "phonemes": "tˈam"
+    },
+    "syl:te": {
+      "text": "te",
+      "phonemes": "tˈɛ"
+    },
+    "syl:to": {
+      "text": "[[tˈɔ]]",
+      "phonemes": "tˈɔ"
+    },
+    "syl:tu": {
+      "text": "tu",
+      "phonemes": "tˈu"
+    },
+    "syl:ty": {
+      "text": "ty",
+      "phonemes": "tˈɨ"
+    },
+    "syl:tyl": {
+      "text": "tyl",
+      "phonemes": "tˈɨl"
+    },
+    "syl:wa": {
+      "text": "wa",
+      "phonemes": "vˈa"
+    },
+    "syl:we": {
+      "text": "[[vˈɛ]]",
+      "phonemes": "vˈɛ"
+    },
+    "syl:wer": {
+      "text": "wer",
+      "phonemes": "vˈɛr"
+    },
+    "syl:wi": {
+      "text": "wi",
+      "phonemes": "vˈi"
+    },
+    "syl:wo": {
+      "text": "wo",
+      "phonemes": "vˈɔ"
+    },
+    "syl:wu": {
+      "text": "wu",
+      "phonemes": "vˈu"
+    },
+    "syl:wy": {
+      "text": "wy",
+      "phonemes": "vˈɨ"
+    },
+    "syl:za": {
+      "text": "za",
+      "phonemes": "zˈa"
+    },
+    "syl:ze": {
+      "text": "ze",
+      "phonemes": "zˈɛ"
+    },
+    "syl:zo": {
+      "text": "zo",
+      "phonemes": "zˈɔ"
+    },
+    "syl:zu": {
+      "text": "zu",
+      "phonemes": "zˈu"
+    },
+    "syl:zy": {
+      "text": "zy",
+      "phonemes": "zˈɨ"
+    },
+    "word:ananas": {
+      "text": "ananas",
+      "phonemes": "anˈanas"
+    },
+    "word:ananasy": {
+      "text": "ananasy",
+      "phonemes": "ˌananˈasɨ"
+    },
+    "word:arbuz": {
+      "text": "arbuz",
+      "phonemes": "ˈarbus"
+    },
+    "word:auto": {
+      "text": "auto",
+      "phonemes": "ˈawtɔ"
+    },
+    "word:awokado": {
+      "text": "awokado",
+      "phonemes": "ˌavɔkˈadɔ"
+    },
+    "word:balon": {
+      "text": "balon",
+      "phonemes": "bˈalɔn"
+    },
+    "word:balony": {
+      "text": "balony",
+      "phonemes": "balˈɔnɨ"
+    },
+    "word:banan": {
+      "text": "banan",
+      "phonemes": "bˈanan"
+    },
+    "word:banany": {
+      "text": "banany",
+      "phonemes": "banˈanɨ"
+    },
+    "word:but": {
+      "text": "but",
+      "phonemes": "bˈut"
+    },
+    "word:buty": {
+      "text": "buty",
+      "phonemes": "bˈutɨ"
+    },
+    "word:cebula": {
+      "text": "cebula",
+      "phonemes": "tsɛbˈula"
+    },
+    "word:cytryna": {
+      "text": "cytryna",
+      "phonemes": "tsɨtrˈɨna"
+    },
+    "word:delfin": {
+      "text": "delfin",
+      "phonemes": "dˈɛlfin"
+    },
+    "word:dom": {
+      "text": "dom",
+      "phonemes": "dˈɔm"
+    },
+    "word:domy": {
+      "text": "domy",
+      "phonemes": "dˈɔmɨ"
+    },
+    "word:elf": {
+      "text": "elf",
+      "phonemes": "ˈɛlf"
+    },
+    "word:fasola": {
+      "text": "fasola",
+      "phonemes": "fasˈɔla"
+    },
+    "word:foka": {
+      "text": "foka",
+      "phonemes": "fˈɔka"
+    },
+    "word:frytki": {
+      "text": "frytki",
+      "phonemes": "frˈɨtki"
+    },
+    "word:gazeta": {
+      "text": "gazeta",
+      "phonemes": "ɡazˈɛta"
+    },
+    "word:gitara": {
+      "text": "gitara",
+      "phonemes": "ɡʲitˈara"
+    },
+    "word:goryl": {
+      "text": "goryl",
+      "phonemes": "ɡˈɔrɨl"
+    },
+    "word:goryle": {
+      "text": "goryle",
+      "phonemes": "ɡɔrˈɨlɛ"
+    },
+    "word:helikopter": {
+      "text": "helikopter",
+      "phonemes": "xˌɛlikˈɔptɛr"
+    },
+    "word:hipopotam": {
+      "text": "hipopotam",
+      "phonemes": "çˌipɔpˈɔtam"
+    },
+    "word:igla": {
+      "text": "igła",
+      "phonemes": "ˈiɡwa"
+    },
+    "word:indyk": {
+      "text": "indyk",
+      "phonemes": "ˈindɨk"
+    },
+    "word:jablko": {
+      "text": "jabłko",
+      "phonemes": "jˈapkɔ"
+    },
+    "word:jagody": {
+      "text": "jagody",
+      "phonemes": "jaɡˈɔdɨ"
+    },
+    "word:jajo": {
+      "text": "jajo",
+      "phonemes": "jˈajɔ"
+    },
+    "word:jez": {
+      "text": "jeż",
+      "phonemes": "jˈɛʃ"
+    },
+    "word:kanapa": {
+      "text": "kanapa",
+      "phonemes": "kanˈapa"
+    },
+    "word:kawa": {
+      "text": "kawa",
+      "phonemes": "kˈava"
+    },
+    "word:kiwi": {
+      "text": "kiwi",
+      "phonemes": "kˈivi"
+    },
+    "word:koala": {
+      "text": "koala",
+      "phonemes": "kɔˈala"
+    },
+    "word:korona": {
+      "text": "korona",
+      "phonemes": "kɔrˈɔna"
+    },
+    "word:kot": {
+      "text": "kot",
+      "phonemes": "kˈɔt"
+    },
+    "word:koty": {
+      "text": "koty",
+      "phonemes": "kˈɔtɨ"
+    },
+    "word:koza": {
+      "text": "koza",
+      "phonemes": "kˈɔza"
+    },
+    "word:kura": {
+      "text": "kura",
+      "phonemes": "kˈura"
+    },
+    "word:lama": {
+      "text": "lama",
+      "phonemes": "lˈama"
+    },
+    "word:lamy": {
+      "text": "lamy",
+      "phonemes": "lˈamɨ"
+    },
+    "word:lew": {
+      "text": "lew",
+      "phonemes": "lˈɛf"
+    },
+    "word:lis": {
+      "text": "lis",
+      "phonemes": "lˈis"
+    },
+    "word:lisy": {
+      "text": "lisy",
+      "phonemes": "lˈisɨ"
+    },
+    "word:lody": {
+      "text": "lody",
+      "phonemes": "lˈɔdɨ"
+    },
+    "word:lokomotywa": {
+      "text": "lokomotywa",
+      "phonemes": "lˌɔkɔmɔtˈɨva"
+    },
+    "word:lupa": {
+      "text": "lupa",
+      "phonemes": "lˈupa"
+    },
+    "word:mama": {
+      "text": "mama",
+      "phonemes": "mˈama"
+    },
+    "word:mamuty": {
+      "text": "mamuty",
+      "phonemes": "mamˈutɨ"
+    },
+    "word:mapa": {
+      "text": "mapa",
+      "phonemes": "mˈapa"
+    },
+    "word:medale": {
+      "text": "medale",
+      "phonemes": "mɛdˈalɛ"
+    },
+    "word:meduza": {
+      "text": "meduza",
+      "phonemes": "mɛdˈuza"
+    },
+    "word:mis": {
+      "text": "miś",
+      "phonemes": "mˈiɕ"
+    },
+    "word:motory": {
+      "text": "motory",
+      "phonemes": "mɔtˈɔrɨ"
+    },
+    "word:motyl": {
+      "text": "motyl",
+      "phonemes": "mˈɔtɨl"
+    },
+    "word:motyle": {
+      "text": "motyle",
+      "phonemes": "mɔtˈɨlɛ"
+    },
+    "word:mysz": {
+      "text": "mysz",
+      "phonemes": "mˈɨʃ"
+    },
+    "word:noga": {
+      "text": "noga",
+      "phonemes": "nˈɔɡa"
+    },
+    "word:nos": {
+      "text": "nos",
+      "phonemes": "nˈɔs"
+    },
+    "word:nuty": {
+      "text": "nuty",
+      "phonemes": "nˈutɨ"
+    },
+    "word:oko": {
+      "text": "oko",
+      "phonemes": "ˈɔkɔ"
+    },
+    "word:okulary": {
+      "text": "okulary",
+      "phonemes": "ˌɔkulˈarɨ"
+    },
+    "word:osiol": {
+      "text": "osioł",
+      "phonemes": "ˈɔɕɔw"
+    },
+    "word:paleta": {
+      "text": "paleta",
+      "phonemes": "palˈɛta"
+    },
+    "word:panda": {
+      "text": "panda",
+      "phonemes": "pˈanda"
+    },
+    "word:papuga": {
+      "text": "papuga",
+      "phonemes": "papˈuɡa"
+    },
+    "word:parasole": {
+      "text": "parasole",
+      "phonemes": "pˌarasˈɔlɛ"
+    },
+    "word:pomidor": {
+      "text": "pomidor",
+      "phonemes": "pɔmˈidɔr"
+    },
+    "word:pomidory": {
+      "text": "pomidory",
+      "phonemes": "pˌɔmidˈɔrɨ"
+    },
+    "word:rakieta": {
+      "text": "rakieta",
+      "phonemes": "rakʲˈɛta"
+    },
+    "word:rekiny": {
+      "text": "rekiny",
+      "phonemes": "rɛkˈinɨ"
+    },
+    "word:robaki": {
+      "text": "robaki",
+      "phonemes": "rɔbˈaki"
+    },
+    "word:robot": {
+      "text": "robot",
+      "phonemes": "rˈɔbɔt"
+    },
+    "word:roboty": {
+      "text": "roboty",
+      "phonemes": "rɔbˈɔtɨ"
+    },
+    "word:rower": {
+      "text": "rower",
+      "phonemes": "rˈɔvɛr"
+    },
+    "word:rowery": {
+      "text": "rowery",
+      "phonemes": "rɔvˈɛrɨ"
+    },
+    "word:ryba": {
+      "text": "ryba",
+      "phonemes": "rˈɨba"
+    },
+    "word:samolot": {
+      "text": "samolot",
+      "phonemes": "samˈɔlɔt"
+    },
+    "word:samoloty": {
+      "text": "samoloty",
+      "phonemes": "sˌamɔlˈɔtɨ"
+    },
+    "word:ser": {
+      "text": "ser",
+      "phonemes": "sˈɛr"
+    },
+    "word:serce": {
+      "text": "serce",
+      "phonemes": "sˈɛrtsɛ"
+    },
+    "word:sok": {
+      "text": "sok",
+      "phonemes": "sˈɔk"
+    },
+    "word:sowa": {
+      "text": "sowa",
+      "phonemes": "sˈɔva"
+    },
+    "word:tata": {
+      "text": "tata",
+      "phonemes": "tˈata"
+    },
+    "word:tecza": {
+      "text": "tęcza",
+      "phonemes": "tˈɛntʃa"
+    },
+    "word:telefony": {
+      "text": "telefony",
+      "phonemes": "tˌɛlɛfˈɔnɨ"
+    },
+    "word:tort": {
+      "text": "tort",
+      "phonemes": "tˈɔrt"
+    },
+    "word:tulipan": {
+      "text": "tulipan",
+      "phonemes": "tulˈipan"
+    },
+    "word:tulipany": {
+      "text": "tulipany",
+      "phonemes": "tˌulipˈanɨ"
+    },
+    "word:ucho": {
+      "text": "ucho",
+      "phonemes": "ˈuxɔ"
+    },
+    "word:ufo": {
+      "text": "ufo",
+      "phonemes": "ˈufɔ"
+    },
+    "word:usta": {
+      "text": "usta",
+      "phonemes": "ˈusta"
+    },
+    "word:waz": {
+      "text": "wąż",
+      "phonemes": "vˈɔ̃ʃ"
+    },
+    "word:wilk": {
+      "text": "wilk",
+      "phonemes": "vˈilk"
+    },
+    "word:woda": {
+      "text": "woda",
+      "phonemes": "vˈɔda"
+    },
+    "word:zamek": {
+      "text": "zamek",
+      "phonemes": "zˈamɛk"
+    },
+    "word:zebra": {
+      "text": "zebra",
+      "phonemes": "zˈɛbra"
+    },
+    "word:zupa": {
+      "text": "zupa",
+      "phonemes": "zˈupa"
+    }
+  }
 }

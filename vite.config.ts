@@ -62,8 +62,9 @@ export default defineConfig({
       workbox: {
         // Workbox's default is only js/wasm/css/html. The plugin itself adds manifest.webmanifest,
         // so "webmanifest" is deliberately not listed here.
-        // Etap 3 adds mp3 (and must raise maximumFileSizeToCacheInBytes for files > 2 MiB).
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // mp3: the generated phrases, syllables and words (each a few KB; a file above 2 MiB would
+        // need maximumFileSizeToCacheInBytes).
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,mp3}'],
         cleanupOutdatedCaches: true,
       },
       devOptions: { enabled: false },
