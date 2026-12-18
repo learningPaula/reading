@@ -54,7 +54,7 @@ export interface RecorderDeps {
 
 function errorNameOf(error: unknown): string {
   return typeof error === 'object' && error !== null && 'name' in error
-    ? String((error).name)
+    ? String(error.name)
     : 'Error';
 }
 
