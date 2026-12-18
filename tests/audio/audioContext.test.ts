@@ -4,7 +4,9 @@ import {
   getAudioState,
   installAudioAutoResume,
   isAudioPrepared,
+  FROZEN_CHECK_MS,
   prepareAudio,
+  setAudioSessionType,
   subscribeAudioState,
   unlockAudio,
 } from '../../src/audio/audioContext';
@@ -206,6 +208,69 @@ describe('installAudioAutoResume', () => {
     ctx.setState('suspended');
     document.dispatchEvent(new Event('pointerup'));
     expect(ctx.resume).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('audio watchdog (WebKit 263627)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  });
+
+  async function unlockedContext() {
+    const win = fakeAudioWindow();
+    prepareAudio(win);
+    await unlockAudio(win);
+    return FakeAudioContext.instances[0]!;
+  }
+
+  it('restarts a running context whose clock stands still after returning', async () => {
+    const ctx = await unlockedContext();
+    const uninstall = installAudioAutoResume(document);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(FROZEN_CHECK_MS);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ctx.suspend).toHaveBeenCalledTimes(1);
+    expect(ctx.resume).toHaveBeenCalledTimes(2);
+    expect(ctx.state).toBe('running');
+    uninstall();
+    vi.useRealTimers();
+  });
+
+  it('leaves a context alone when its clock moves', async () => {
+    const ctx = await unlockedContext();
+    const uninstall = installAudioAutoResume(document);
+    document.dispatchEvent(new Event('visibilitychange'));
+    ctx.currentTime = 0.3;
+    vi.advanceTimersByTime(FROZEN_CHECK_MS);
+    expect(ctx.suspend).not.toHaveBeenCalled();
+    uninstall();
+    vi.useRealTimers();
+  });
+
+  it('does nothing before the first unlock', () => {
+    prepareAudio(fakeAudioWindow());
+    const ctx = FakeAudioContext.instances[0]!;
+    ctx.setState('running');
+    const uninstall = installAudioAutoResume(document);
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(FROZEN_CHECK_MS);
+    expect(ctx.suspend).not.toHaveBeenCalled();
+    uninstall();
+    vi.useRealTimers();
+  });
+});
+
+describe('setAudioSessionType', () => {
+  it('switches the iOS audio session and ignores a missing API', () => {
+    const audioSession = { type: 'playback' };
+    const nav = { audioSession } as unknown as Navigator;
+    setAudioSessionType('play-and-record', nav);
+    expect(audioSession.type).toBe('play-and-record');
+    setAudioSessionType('playback', nav);
+    expect(audioSession.type).toBe('playback');
+    expect(() => setAudioSessionType('playback', {} as Navigator)).not.toThrow();
   });
 });
 

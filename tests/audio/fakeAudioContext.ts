@@ -5,7 +5,7 @@ export class FakeAudioContext extends EventTarget {
   static instances: FakeAudioContext[] = [];
   state: string = 'suspended';
   readonly sampleRate = 44100;
-  readonly currentTime = 0;
+  currentTime = 0;
   readonly destination = {};
   readonly startedSources: unknown[] = [];
 
@@ -16,6 +16,11 @@ export class FakeAudioContext extends EventTarget {
 
   resume = vi.fn(() => {
     this.setState('running');
+    return Promise.resolve();
+  });
+
+  suspend = vi.fn(() => {
+    this.setState('suspended');
     return Promise.resolve();
   });
 
