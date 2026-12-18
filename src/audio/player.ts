@@ -2,6 +2,9 @@ import type { AudioKey } from '../content/types';
 import type { RecordingKey, RecordingRecord } from '../storage/types';
 import { audioFilePath } from './audioFiles';
 
+/** A content audio key, or a parent-only slot such as `rec:child_name`. */
+export type PlayableKey = RecordingKey;
+
 export type PlayResult = 'ended' | 'stopped' | 'missing' | 'unavailable';
 export type SequenceResult = 'ended' | 'stopped' | 'unavailable';
 
@@ -9,7 +12,7 @@ export interface AudioPlayerDeps {
   /** The app's single AudioContext (null without Web Audio); never created here. */
   getContext: () => AudioContext | null;
   /** True when public/audio has a generated file for the key. */
-  isBundled: (key: AudioKey) => boolean;
+  isBundled: (key: PlayableKey) => boolean;
   /** Fetches a file relative to the app's base URL, e.g. `audio/syllables/ma.mp3`. */
   fetchFile: (path: string) => Promise<ArrayBuffer>;
   getRecording: (key: RecordingKey) => Promise<Pick<RecordingRecord, 'bytes'> | undefined>;
@@ -19,18 +22,18 @@ export interface AudioPlayerDeps {
 
 export interface AudioPlayer {
   /** Stops whatever plays, then plays the key; resolves when it ends or is interrupted. */
-  play(key: AudioKey): Promise<PlayResult>;
+  play(key: PlayableKey): Promise<PlayResult>;
   /** Plays keys one after another with `gapMs` between them; a missing key is skipped. */
-  playSequence(keys: readonly AudioKey[], gapMs?: number): Promise<SequenceResult>;
+  playSequence(keys: readonly PlayableKey[], gapMs?: number): Promise<SequenceResult>;
   stopAll(): void;
   /** Loads and decodes ahead of time (SPEC §9: assets of the current step preloaded). */
-  preload(keys: readonly AudioKey[]): Promise<void>;
+  preload(keys: readonly PlayableKey[]): Promise<void>;
   /** Drops the decoded sound of a key, e.g. after the parent recorded or deleted it. */
-  forget(key: AudioKey): void;
+  forget(key: PlayableKey): void;
   /** Voice volume, 0..1 (settings.volume). */
   setVolume(volume: number): void;
   /** Keys that had nothing to play since start (SPEC §7.1: shown to the parent). */
-  missingKeys(): ReadonlySet<AudioKey>;
+  missingKeys(): ReadonlySet<PlayableKey>;
   subscribeMissing(listener: () => void): () => void;
 }
 
@@ -51,8 +54,8 @@ const defaultWait = (ms: number) =>
  */
 export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
   const wait = deps.wait ?? defaultWait;
-  const cache = new Map<AudioKey, Promise<AudioBuffer | null>>();
-  const missing = new Set<AudioKey>();
+  const cache = new Map<PlayableKey, Promise<AudioBuffer | null>>();
+  const missing = new Set<PlayableKey>();
   const missingListeners = new Set<() => void>();
   let volume = 1;
   let gain: { context: AudioContext; node: GainNode } | null = null;
@@ -69,7 +72,7 @@ export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
     return gain.node;
   }
 
-  function setMissing(key: AudioKey, isMissing: boolean): void {
+  function setMissing(key: PlayableKey, isMissing: boolean): void {
     if (missing.has(key) === isMissing) return;
     if (isMissing) missing.add(key);
     else missing.delete(key);
@@ -85,7 +88,7 @@ export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
     }
   }
 
-  async function loadUncached(key: AudioKey): Promise<AudioBuffer | null> {
+  async function loadUncached(key: PlayableKey): Promise<AudioBuffer | null> {
     const context = deps.getContext();
     if (!context) return null;
     const recording = await deps.getRecording(key).catch(() => undefined);
@@ -93,13 +96,14 @@ export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
       const buffer = await decode(context, recording.bytes);
       if (buffer) return buffer;
     }
-    const path = deps.isBundled(key) ? audioFilePath(key) : null;
+    const path =
+      !key.startsWith('rec:') && deps.isBundled(key) ? audioFilePath(key as AudioKey) : null;
     if (path === null) return null;
     const bytes = await deps.fetchFile(path).catch(() => null);
     return bytes === null ? null : decode(context, bytes);
   }
 
-  function load(key: AudioKey): Promise<AudioBuffer | null> {
+  function load(key: PlayableKey): Promise<AudioBuffer | null> {
     let pending = cache.get(key);
     if (!pending) {
       pending = loadUncached(key).then((buffer) => {
@@ -125,7 +129,7 @@ export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
     current.finish('stopped');
   }
 
-  async function playKey(key: AudioKey, token: number): Promise<PlayResult> {
+  async function playKey(key: PlayableKey, token: number): Promise<PlayResult> {
     const context = deps.getContext();
     if (!context || context.state === 'closed') return 'unavailable';
     if (context.state !== 'running') context.resume().catch(() => undefined);

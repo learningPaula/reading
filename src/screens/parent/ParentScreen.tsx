@@ -7,6 +7,7 @@ import { detectPlatform } from '../../platform/platform';
 import { getStorageInfo, type StorageInfo } from '../../platform/storage';
 import { usePwaStatus } from '../../pwa/pwaStatus';
 import { useDbStatus } from '../../storage/repositoryContext';
+import { RecordingsPanel } from './RecordingsPanel';
 import type { DbStatus } from '../../storage/types';
 import styles from './ParentScreen.module.css';
 
@@ -47,10 +48,52 @@ interface ParentScreenProps {
   onClose: () => void;
 }
 
-/** Etap 1 placeholder of the parent panel: device diagnostics + install help + app update. */
+type Tab = 'device' | 'recordings';
+const TABS: readonly Tab[] = ['device', 'recordings'];
+
+/** The parent panel (full gate in Etap 7): device check, recordings. */
 export function ParentScreen({ onClose }: ParentScreenProps) {
+  const { checkForUpdate } = usePwaStatus();
+  const [tab, setTab] = useState<Tab>('device');
+
+  // An installed iOS app resumes from the background without a navigation, so the browser
+  // never checks for a new service worker on its own: do it whenever the parent opens this panel.
+  useEffect(() => {
+    void checkForUpdate();
+  }, [checkForUpdate]);
+
+  return (
+    <main className={styles.screen} data-testid="parent-screen">
+      <header className={styles.header}>
+        <h1>{s.title}</h1>
+        <nav className={styles.tabs} aria-label={s.title}>
+          {TABS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={tab === id ? styles.tabActive : styles.tab}
+              aria-pressed={tab === id}
+              onClick={() => {
+                setTab(id);
+              }}
+            >
+              {s.tabs[id]}
+            </button>
+          ))}
+        </nav>
+        <button type="button" className={styles.button} onClick={onClose}>
+          {s.back}
+        </button>
+      </header>
+      {tab === 'device' && <DeviceTab />}
+      {tab === 'recordings' && <RecordingsPanel />}
+    </main>
+  );
+}
+
+/** Device diagnostics, install help and the app update (Etap 1). */
+function DeviceTab() {
   const pwa = usePwaStatus();
-  const { checkForUpdate } = pwa;
   const audioState = useAudioState();
   const dbStatus = useDbStatus();
   const [storage, setStorage] = useState<StorageInfo | null>(null);
@@ -75,12 +118,6 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
     };
   }, []);
 
-  // An installed iOS app resumes from the background without a navigation, so the browser
-  // never checks for a new service worker on its own: do it whenever the parent opens this panel.
-  useEffect(() => {
-    void checkForUpdate();
-  }, [checkForUpdate]);
-
   // [label, value, data-testid of the value]
   const rows: Array<[string, string, string?]> = [
     [s.version, `${__APP_VERSION__} (${__BUILD_SHA__}, ${__BUILD_DATE__.slice(0, 10)})`],
@@ -100,13 +137,7 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
   ];
 
   return (
-    <main className={styles.screen} data-testid="parent-screen">
-      <header className={styles.header}>
-        <h1>{s.title}</h1>
-        <button type="button" className={styles.button} onClick={onClose}>
-          {s.back}
-        </button>
-      </header>
+    <>
       <div className={styles.columns}>
         <section>
           <h2>{s.diagnosticsTitle}</h2>
@@ -161,6 +192,7 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
           </ul>
         </section>
       </div>
-    </main>
+      <p className={styles.credits}>{s.credits}</p>
+    </>
   );
 }

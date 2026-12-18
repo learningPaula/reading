@@ -7,6 +7,7 @@ vi.mock('../../src/platform/storage', () => ({
   ),
 }));
 
+import { AudioServicesContext, createAudioServices } from '../../src/audio/audioServices';
 import { ParentScreen } from '../../src/screens/parent/ParentScreen';
 import { PwaStatusContext, type PwaStatus } from '../../src/pwa/pwaStatus';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
@@ -68,6 +69,37 @@ function rowOf(label: string): HTMLElement {
 }
 
 describe('ParentScreen', () => {
+  it('switches between the device check and the recordings', async () => {
+    const repository = createMemoryRepository();
+    const services = createAudioServices(repository);
+    render(
+      <RepositoryContext.Provider value={repository}>
+        <AudioServicesContext.Provider value={services}>
+          <PwaStatusContext.Provider
+            value={{
+              offlineReady: false,
+              needRefresh: false,
+              applyUpdate: vi.fn(() => Promise.resolve()),
+              checkForUpdate: vi.fn(() => Promise.resolve()),
+            }}
+          >
+            <ParentScreen onClose={vi.fn()} />
+          </PwaStatusContext.Provider>
+        </AudioServicesContext.Provider>
+      </RepositoryContext.Provider>,
+    );
+    await screen.findByText('tak');
+    expect(screen.getByRole('button', { name: 'Urządzenie' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Nagrania' }));
+    expect(screen.getByTestId('recordings-counter')).toHaveTextContent('Nagrano 0 z 127');
+    expect(screen.queryByText('Sprawdzenie urządzenia')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Urządzenie' }));
+    expect(await screen.findByText('Sprawdzenie urządzenia')).toBeInTheDocument();
+  });
+
   it('shows the build version and closes with "Wróć"', async () => {
     const { onClose } = await renderWith({});
     expect(screen.getByText(/0\.0\.0-test/)).toBeInTheDocument();

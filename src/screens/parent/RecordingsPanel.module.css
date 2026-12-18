@@ -1,0 +1,149 @@
+.panel h3 {
+  margin: 28px 0 8px;
+  font-size: 20px;
+}
+
+.panel h4 {
+  margin: 20px 0 4px;
+  font-size: 17px;
+}
+
+.counter {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.needed {
+  padding: 4px 16px 12px;
+  border-radius: 12px;
+  background: #eef3ff;
+}
+
+.needed h3 {
+  margin-top: 12px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid var(--color-focus);
+  font-weight: 600;
+}
+
+.warning {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #fff4d6;
+  border: 2px solid #e0a100;
+  line-height: 1.4;
+}
+
+.instructions {
+  margin-top: 16px;
+  line-height: 1.5;
+}
+
+.instructions summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 5em 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e6e6ef;
+}
+
+.label {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hint,
+.status {
+  color: #555;
+}
+
+.done {
+  color: #1d7a3a;
+  font-weight: 600;
+}
+
+.live,
+.message {
+  font-weight: 600;
+}
+
+.meter {
+  display: block;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 4px;
+  background: #e6e6ef;
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--color-focus);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.button,
+.record,
+.danger {
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 2px solid var(--color-focus);
+  background: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.record {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+
+.danger {
+  background: #c0392b;
+  border-color: #c0392b;
+  color: #fff;
+}
+
+.button:disabled,
+.record:disabled {
+  opacity: 0.4;
+}
