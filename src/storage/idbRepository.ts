@@ -17,6 +17,7 @@ import {
   type RecordingKey,
   type RecordingRecord,
   type Repository,
+  type StoredDump,
   type StoredSnapshot,
 } from './types';
 
@@ -289,6 +290,62 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
           tx.objectStore('sessionState').clear(),
           tx.done,
         ]);
+      }, true);
+    },
+
+    exportAll() {
+      return enqueue(async (db): Promise<StoredDump> => {
+        const tx = db.transaction([...SNAPSHOT_STORES, 'recordings'], 'readonly');
+        const [progress, attempts, sessions, settings, sessionState, recordings] =
+          await Promise.all([
+            tx.objectStore('progress').getAll(),
+            tx.objectStore('attempts').index('byDate').getAll(),
+            tx.objectStore('sessions').getAll(),
+            tx.objectStore('settings').get('settings'),
+            tx.objectStore('sessionState').get('current'),
+            tx.objectStore('recordings').getAll(),
+            tx.done,
+          ]);
+        return {
+          progress,
+          attempts,
+          sessions,
+          settings: normalizeSettings(settings),
+          sessionState: sessionState ?? null,
+          recordings,
+        };
+      });
+    },
+
+    importAll(dumpNow: StoredDump) {
+      if (!dumpNow.recordings.every((r) => isArrayBuffer(r.bytes))) {
+        return Promise.reject(new TypeError('Recording bytes must be an ArrayBuffer'));
+      }
+      const copy = copyNow(dumpNow);
+      return enqueue(async (db) => {
+        const dump = copy();
+        const tx = db.transaction([...SNAPSHOT_STORES, 'recordings'], 'readwrite');
+        const writes: Promise<unknown>[] = [];
+        try {
+          // Every request before the first await (CLAUDE.md: transactions); requests on one
+          // store run in order, so each clear() lands before the puts that follow it.
+          for (const store of ['progress', 'attempts', 'sessions', 'sessionState'] as const) {
+            writes.push(tx.objectStore(store).clear());
+          }
+          for (const item of dump.progress) writes.push(tx.objectStore('progress').put(item));
+          for (const a of dump.attempts) writes.push(tx.objectStore('attempts').put(a));
+          for (const session of dump.sessions) writes.push(tx.objectStore('sessions').put(session));
+          writes.push(tx.objectStore('settings').put(dump.settings, 'settings'));
+          if (dump.sessionState !== null) {
+            writes.push(tx.objectStore('sessionState').put(dump.sessionState, 'current'));
+          }
+          for (const r of dump.recordings) writes.push(tx.objectStore('recordings').put(r));
+        } catch (error) {
+          tx.abort();
+          await Promise.allSettled([...writes, tx.done]);
+          throw error;
+        }
+        await Promise.all([...writes, tx.done]);
       }, true);
     },
 

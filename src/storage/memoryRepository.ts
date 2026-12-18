@@ -13,6 +13,7 @@ import {
   type RecordingRecord,
   type Repository,
   type Settings,
+  type StoredDump,
   type StoredSnapshot,
 } from './types';
 
@@ -133,6 +134,40 @@ export function createMemoryRepository(): Repository {
       state.sessions.clear();
       state.sessionState = null;
       return Promise.resolve();
+    },
+    exportAll() {
+      const snapshot = snapshotOf(state, '');
+      return Promise.resolve(
+        structuredClone({
+          ...snapshot,
+          recordings: [...recordings.values()].sort((a, b) => compareStrings(a.key, b.key)),
+        }),
+      );
+    },
+    importAll(dump: StoredDump) {
+      if (!dump.recordings.every((r) => isArrayBuffer(r.bytes))) {
+        return Promise.reject(new TypeError('Recording bytes must be an ArrayBuffer'));
+      }
+      return new Promise<void>((resolve) => {
+        const copy = structuredClone(dump);
+        refuseInvalidKeys([
+          ...keysOf({ progress: copy.progress, attempts: copy.attempts }),
+          ...copy.sessions.map((s) => s.id),
+          ...copy.recordings.map((r) => r.key),
+        ]);
+        state.progress.clear();
+        state.attempts.clear();
+        state.sessions.clear();
+        writeChangeset(state, {
+          progress: copy.progress,
+          attempts: copy.attempts,
+          settings: copy.settings,
+          sessionState: copy.sessionState,
+        });
+        for (const session of copy.sessions) state.sessions.set(session.id, session);
+        for (const r of copy.recordings) recordings.set(r.key, r);
+        resolve();
+      });
     },
     close: () => undefined,
   };

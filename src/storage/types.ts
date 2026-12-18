@@ -76,6 +76,17 @@ export interface StoredSnapshot {
   sessionState: SessionState | null;
 }
 
+/** Everything stored, for the backup file (export) and to restore it (import). */
+export interface StoredDump {
+  progress: ItemProgress[];
+  /** Every attempt, in the attempts store's read order. */
+  attempts: AttemptLog[];
+  sessions: SessionRecord[];
+  settings: Settings;
+  sessionState: SessionState | null;
+  recordings: RecordingRecord[];
+}
+
 export type DbStatus =
   | { kind: 'opening' }
   | { kind: 'open'; version: number }
@@ -112,6 +123,14 @@ export interface Repository extends DbStatusSource {
   getMeta(): Promise<MetaRecord | undefined>;
   /** Clears progress, attempts, sessions and the running session; keeps settings and recordings (G22). */
   resetProgress(): Promise<void>;
+  /** Every record of every data store, read in one transaction (backup export). */
+  exportAll(): Promise<StoredDump>;
+  /**
+   * Restores a backup in one transaction: progress, attempts, sessions, the running session and
+   * settings are replaced; recordings are merged (an imported key replaces the stored one, other
+   * stored recordings stay). Rejects like putRecording for bytes that are not an ArrayBuffer.
+   */
+  importAll(dump: StoredDump): Promise<void>;
   close(): void;
 }
 
