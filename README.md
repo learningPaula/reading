@@ -8,10 +8,12 @@ zostają na tablecie.
 Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady pracy nad kodem:
 [CLAUDE.md](CLAUDE.md).
 
-Stan: **Etap 2 – treści i silnik** (program nauki sprawdzony testami, silnik sesji z powtórkami
-Leitnera, zapis postępu w bazie na tablecie, symulacja 30 dni). Na Etapie 1 powstał szkielet:
-ekran startowy z odblokowaniem dźwięku, blokada gestów, układ poziomy, instalacja jako PWA,
-działanie offline i wdrożenie na GitHub Pages. Ćwiczeń dziecko jeszcze nie widzi.
+Stan: **Etap 3 – dźwięk i nagrania** (moduł odtwarzania, nagrania rodzica w panelu, 215
+wygenerowanych plików z poleceniami, sylabami i słowami, kopia zapasowa z nagraniami). Wcześniej:
+Etap 2 – program nauki sprawdzony testami, silnik sesji z powtórkami Leitnera, zapis postępu
+w bazie na tablecie, symulacja 30 dni; Etap 1 – szkielet: ekran startowy z odblokowaniem dźwięku,
+blokada gestów, układ poziomy, instalacja jako PWA, działanie offline i wdrożenie na GitHub Pages.
+Ćwiczeń dziecko jeszcze nie widzi (Etap 4).
 
 ## Wymagania
 
@@ -84,6 +86,26 @@ początku sesji nie był do powtórki (G5), za dużo lub za gęsto powtórzeń j
 pasujące do jednego słowa w E7 (G14). Komunikat błędu
 podaje pierwsze naruszenia z numerem ziarna i dnia. Liczby programu (próg 80%, okno 5 prób,
 hamulec…) są w `DEFAULT_ENGINE_PARAMS` (`src/engine/params.ts`).
+
+## Generowanie dźwięków
+
+Polecenia, sylaby i słowa (SPEC §7.3) są wygenerowane wcześniej i leżą w repozytorium
+(`public/audio/`, lista w `src/audio/bundled-audio.json`); aplikacja nigdy nie używa syntezatora.
+Głosek syntezator nie czyta: nagrywa je rodzic w panelu. Po zmianie fraz
+(`src/content/phrases.ts`) albo programu (`src/content/curriculum.ts`) wygeneruj brakujące pliki
+(potrzebne: Python 3, `ffmpeg` z libmp3lame):
+
+```bash
+python3 -m venv .piper.local/venv
+.piper.local/venv/bin/pip install piper-tts==1.9.0
+.piper.local/venv/bin/python -m piper_tts.download_voices pl_PL-gosia-medium --download-dir .piper.local/voices
+npm run audio            # tylko nowe i zmienione; --force: wszystkie; --dry-run: tylko liczby
+```
+
+Potem otwórz w przeglądarce `audio-review.local/index.html` i odsłuchaj nowe pliki (G20). Źle
+wymówiony plik popraw w `scripts/audio/overrides.ts` (inna pisownia albo fonemy w `[[ ]]`)
+i uruchom `npm run audio` ponownie. Katalogi `*.local` nie trafiają do repozytorium.
+Atrybucje głosu: [CREDITS.md](CREDITS.md).
 
 ## Pełne sprawdzenie
 
@@ -162,6 +184,25 @@ Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górny
 
 - [ ] W zainstalowanej aplikacji panel rodzica pokazuje „Baza danych: działa (wersja 1)” (na iPadzie
       sprawdź też po ponownym uruchomieniu z ikony).
+
+## Jak sprawdzić Etap 3 na tablecie
+
+Nagrywaj tylko w aplikacji uruchomionej z ikony (na iPadzie w karcie Safari nagrywanie jest
+zablokowane: dane karty i aplikacji są oddzielne).
+
+- [ ] Panel rodzica → „Nagrania”: widać „Nagrano 0 z 127” i listę „Nagraj najpierw” (A, U i głoski
+      pierwszych słów).
+- [ ] „● Nagraj” przy A: tablet pyta o mikrofon, pojawia się odliczanie 3-2-1 i „Mów teraz”;
+      powiedz „aaa”. Nagranie kończy się samo, od razu je słychać, a wiersz pokazuje „nagrane”.
+- [ ] „▶ Odsłuchaj” przy A odtwarza nagranie (także w trybie cichym), a „▶ Odsłuchaj” przy MA
+      odtwarza wygenerowaną sylabę.
+- [ ] Nagrania nie mają szumu ani ucięć; sss, fff i hhh brzmią naturalnie (bez tłumienia szumu, M3).
+- [ ] Zamknij aplikację, otwórz ją z ikony: nagranie A nadal jest.
+- [ ] Tryb samolotowy: „▶ Odsłuchaj” przy MA nadal działa (pliki są w pamięci offline).
+- [ ] „Kopia zapasowa” → „Przygotuj kopię” → „Udostępnij lub zapisz plik”: na iPadzie otwiera się
+      arkusz udostępniania (np. „Zachowaj w Plikach”).
+- [ ] „Wybierz plik kopii” z zapisanym plikiem pokazuje podsumowanie; po „Zastąp postęp i dołącz
+      nagrania” nagrania z kopii są na liście.
 
 ## Test na prawdziwym tablecie przed wdrożeniem
 

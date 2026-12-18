@@ -53,6 +53,19 @@ Decyzje z planu Etapu 2 (`docs/superpowers/plans/2026-12-10-etap-2-tresci-i-siln
 - **Baza `czytam-z-sowka` w IndexedDB** (`idb` 8.0.4, schemat w wersji 1). Nazwy bazy nie wolno zmienić po pierwszym wydaniu. Nagrania zapisujemy jako `ArrayBuffer` z typem MIME, nigdy jako `Blob` (WebKit 235687). Panel rodzica pokazuje stan bazy, np. „działa (wersja 1)”. Gdy bazę usunięto pod działającą aplikacją (wyczyszczone dane witryny), aplikacja przestaje zapisywać i pokazuje „niedostępna (StorageLostError)”, zamiast po cichu zakładać pustą bazę.
 - **Sesja zapamiętuje swój czas aktywny** (G25), więc po przeładowaniu wznowiona sesja liczy czas dalej. Ekrany z Etapu 4 muszą zaczynać zegar od zapisanej wartości.
 
+## Co zmieniono w Etapie 3
+
+Plan: `docs/superpowers/plans/2026-12-18-etap-3-audio.md`. Na decyzje 3 i 7 nie było odpowiedzi, więc obowiązują rekomendacje.
+
+- **Decyzja 3: głos `pl_PL-gosia-medium`** (Piper 1.9.0). Atrybucja Hi-Fi TTS (CC BY 4.0) w `CREDITS.md` i w panelu rodzica; karta modelu w `docs/audio/`. 215 plików MP3 (12 fraz, 103 sylaby, 100 słów, razem ok. 1,1 MB) leży w repozytorium i w prekeszu. Sylaby MI, MU, TO i WE espeak-ng czytał jak nieakcentowane słowa; mają fonemy z akcentem w `scripts/audio/overrides.ts` (G20).
+- **Decyzja 7: eksport i import w Etapie 3**, nagrania domyślnie w kopii. Eksport to dwa dotknięcia (przygotuj, potem udostępnij), bo `navigator.share()` wymaga świeżej aktywacji. Import zastępuje postęp, sesje, bieżącą sesję i ustawienia, a nagrania dołącza; reset nadal nie kasuje nagrań (G22).
+- **G16: nagrania zapisujemy jako przycięty WAV** (mono, 16 bit, 24 kHz), zdekodowany i przycięty w Web Audio. WAV dekoduje się w każdej przeglądarce, więc omija błąd `decodeAudioData` dla AAC w iPadOS 27.0 i przenosi się między iPadem a Androidem. Gdy dekodowanie zawiedzie, zostają surowe bajty z typem z MediaRecorder.
+- **§3.5 auto-stop:** najwyżej 3 s; koniec 0,6 s po ostatnim dźwięku; brak dźwięku przez 2 s to „nic nie usłyszałem” (nic się nie zapisuje). Odliczanie 3-2-1 jest tylko na ekranie, po otwarciu mikrofonu: dźwięk zostałby nagrany.
+- **G30: imię dziecka** to osobny slot `rec:child_name` na liście nagrań (127 pozycji: imię, 23 głoski, 103 sylaby); słowa są tylko z plików (SPEC §7.2 „opcjonalnie”).
+- **G22: na iOS poza zainstalowaną aplikacją nagrywanie jest zablokowane**; build deweloperski (`import.meta.env.DEV`) pozwala nagrywać wszędzie.
+- **Strażnik zamrożonego `AudioContext`** (WebKit 263627): po powrocie z tła, gdy kontekst jest „running”, a `currentTime` nie rośnie przez 300 ms, aplikacja robi `suspend()` i `resume()`.
+- **Efekty dźwiękowe** (sukces, błąd) będą syntetyzowane w Etapie 4, jak dzwonek z Etapu 1; pliki CC0 nie są potrzebne.
+
 ## Zmiany w stosie technologicznym
 
 | SPEC | Zmiana | Powód |
