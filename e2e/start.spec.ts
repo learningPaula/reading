@@ -131,6 +131,23 @@ test('parent screen needs a 3 s hold, and "Wróć" returns to Start', async ({ p
   await expect(page.getByTestId('start-screen')).toBeVisible();
 });
 
+test('parent panel: recordings and backup tabs', async ({ page }) => {
+  await page.goto('./');
+  await holdParentLock(page);
+  await expect(page.getByTestId('parent-screen')).toBeVisible();
+  await page.getByRole('button', { name: 'Nagrania' }).tap();
+  await expect(page.getByTestId('recordings-counter')).toHaveText('Nagrano 0 z 127');
+  // A fresh database: the first steps need the vowels A and U (G9).
+  await expect(page.getByTestId('recordings-needed').getByText('A', { exact: true })).toBeVisible();
+  // Generated syllables play without a recording.
+  await expect(
+    page.getByTestId('rec-syl:ma').getByRole('button', { name: /Odsłuchaj/ }),
+  ).toBeEnabled();
+  await page.getByRole('button', { name: 'Kopia zapasowa' }).tap();
+  await page.getByRole('button', { name: 'Przygotuj kopię' }).tap();
+  await expect(page.getByTestId('export-summary')).toContainText('nagrania: 0');
+});
+
 test('lifting the finger after the 3 s hold keeps the parent screen open', async ({
   page,
   context,

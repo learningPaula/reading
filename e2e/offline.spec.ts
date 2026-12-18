@@ -23,5 +23,17 @@ test('the app opens offline after the first visit', async ({ page, context, brow
     return faces.length > 0 && faces.every((face) => face.status === 'loaded');
   });
   expect(fontLoaded).toBe(true);
+  // Generated audio is precached too (G21): a phrase and a word load offline and decode.
+  const audio = await page.evaluate(async () => {
+    const results: number[] = [];
+    const ctx = new OfflineAudioContext(1, 1, 22050);
+    for (const path of ['audio/phrases/gdzie_jest.mp3', 'audio/words/sowa.mp3']) {
+      const response = await fetch(path);
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      results.push(buffer.duration);
+    }
+    return results;
+  });
+  expect(audio.every((seconds) => seconds > 0.1 && seconds < 3)).toBe(true);
   await context.setOffline(false);
 });
