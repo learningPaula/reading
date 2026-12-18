@@ -7,6 +7,7 @@ import { detectPlatform } from '../../platform/platform';
 import { getStorageInfo, type StorageInfo } from '../../platform/storage';
 import { usePwaStatus } from '../../pwa/pwaStatus';
 import { useDbStatus } from '../../storage/repositoryContext';
+import { BackupPanel } from './BackupPanel';
 import { RecordingsPanel } from './RecordingsPanel';
 import type { DbStatus } from '../../storage/types';
 import styles from './ParentScreen.module.css';
@@ -48,10 +49,10 @@ interface ParentScreenProps {
   onClose: () => void;
 }
 
-type Tab = 'device' | 'recordings';
-const TABS: readonly Tab[] = ['device', 'recordings'];
+type Tab = 'device' | 'recordings' | 'backup';
+const TABS: readonly Tab[] = ['device', 'recordings', 'backup'];
 
-/** The parent panel (full gate in Etap 7): device check, recordings. */
+/** The parent panel (full gate in Etap 7): device check, recordings, backup. */
 export function ParentScreen({ onClose }: ParentScreenProps) {
   const { checkForUpdate } = usePwaStatus();
   const [tab, setTab] = useState<Tab>('device');
@@ -87,6 +88,7 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
       </header>
       {tab === 'device' && <DeviceTab />}
       {tab === 'recordings' && <RecordingsPanel />}
+      {tab === 'backup' && <BackupPanel />}
     </main>
   );
 }

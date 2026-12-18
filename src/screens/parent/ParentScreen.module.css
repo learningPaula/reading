@@ -126,3 +126,17 @@
 .steps li + li {
   margin-top: 8px;
 }
+
+/* The label is the visible button; the input stays reachable for assistive tech and tests. */
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+label.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}

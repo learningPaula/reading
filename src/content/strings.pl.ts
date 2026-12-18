@@ -90,6 +90,50 @@ export const strings = {
       'Żeby dziecko nie wyszło z aplikacji: iPad – Dostęp nadzorowany (Ustawienia → Dostępność; uruchom w poziomie i wyłącz „Ruch”, wtedy ekran się nie obraca); Android – blokada obrotu i Przypinanie aplikacji z PIN-em (Ustawienia → Bezpieczeństwo).',
     ],
   },
+  backup: {
+    title: 'Kopia zapasowa',
+    intro:
+      'Kopia to jeden plik z postępem, ustawieniami i wszystkimi nagraniami. To jedyny sposób, żeby przenieść dane na inny tablet albo pod inny adres aplikacji. Rób ją regularnie, na iPadzie zawsze w aplikacji uruchomionej z ikony.',
+    privacy:
+      'Plik zawiera imię dziecka i nagrania głosu – przechowuj go prywatnie i nie publikuj go w internecie.',
+    exportTitle: 'Zapisz kopię',
+    prepare: 'Przygotuj kopię',
+    preparing: 'Przygotowuję…',
+    share: 'Udostępnij lub zapisz plik',
+    shared: 'Gotowe.',
+    downloaded: 'Plik został pobrany.',
+    cancelled: 'Anulowano – możesz spróbować ponownie.',
+    importTitle: 'Wczytaj kopię',
+    chooseFile: 'Wybierz plik kopii',
+    reading: 'Czytam plik…',
+    confirmImport: 'Zastąp postęp i dołącz nagrania',
+    importWarning:
+      'Postęp, historia sesji i ustawienia z tego tabletu zostaną zastąpione danymi z kopii. Nagrania z kopii zostaną dołączone (te same głoski i sylaby – zastąpione).',
+    cancel: 'Anuluj',
+    importing: 'Wczytuję…',
+    imported: 'Kopia wczytana.',
+    summary: (
+      sessions: number,
+      from: string | null,
+      to: string | null,
+      items: number,
+      recordings: number,
+    ) =>
+      `Sesje: ${String(sessions)}${from === null || to === null ? '' : ` (od ${from} do ${to})`}; poznane elementy: ${String(items)}; nagrania: ${String(recordings)}.`,
+    fileInfo: (name: string, sizeMb: string) => `Plik: ${name} (${sizeMb})`,
+    exportedAt: (date: string, version: string) => `Kopia z ${date}, wersja aplikacji ${version}.`,
+    errors: {
+      notJson: 'To nie jest plik kopii (nie da się go odczytać).',
+      notBackup: 'To nie jest plik kopii tej aplikacji.',
+      newerFormat:
+        'Ta kopia pochodzi z nowszej wersji aplikacji – najpierw zainstaluj aktualizację.',
+      newerSchema:
+        'Ta kopia pochodzi z nowszej wersji aplikacji – najpierw zainstaluj aktualizację.',
+      invalid: 'Plik kopii jest uszkodzony.',
+      failed: (error: string) => `Nie udało się (${error}).`,
+      noDatabase: 'Baza danych nie działa – sprawdź wiersz „Baza danych” w zakładce Urządzenie.',
+    },
+  },
   recordings: {
     title: 'Nagrania rodzica',
     counter: (done: number, total: number) => `Nagrano ${String(done)} z ${String(total)}`,
