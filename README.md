@@ -247,7 +247,7 @@ z dalszym postępem.
 
 - [ ] „Zjeżdżalnia”: po dotknięciu strzałki (albo pierwszej litery) M zjeżdża, gdy słychać „mmm”,
       A – gdy słychać „aaa”, potem widać jeden kafelek MA i słychać „MA”.
-- [ ] T, P, K, B, D, G nie mają osobnego dźwięku: litery zjeżdżają się w ciszy, potem słychać sylabę.
+- [ ] T, P, K, B, D, G i C nie mają osobnego dźwięku: litery zjeżdżają się w ciszy, potem słychać sylabę.
 - [ ] „Ułóż słowo”: kafelek idzie za palcem **dziecka** bez opóźnienia, a miejsce pod nim się
       podświetla. Sylabę można upuścić na dowolne puste miejsce, do którego pasuje.
 - [ ] Samo dotknięcie kafelka też działa: wchodzi do pierwszego pustego miejsca.
