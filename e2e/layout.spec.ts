@@ -1,0 +1,109 @@
+import { expect, test, type Page } from '@playwright/test';
+import { openTask, type SeededTask } from './seed';
+
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+/** SPEC §9: iPad 1024x768 and 1180x820, Android 1280x800. */
+const VIEWPORTS = [
+  { width: 1024, height: 768 },
+  { width: 1180, height: 820 },
+  { width: 1280, height: 800 },
+];
+
+/** Everything that breaks SPEC §9 on the screen now, as readable messages. */
+async function layoutProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const problems: string[] = [];
+    const round = (n: number) => Math.round(n * 10) / 10;
+    const name = (el: Element) =>
+      `${el.getAttribute('data-testid') ?? el.tagName} "${el.textContent ?? ''}"`;
+    const touch = [
+      ...document.querySelectorAll(
+        '[data-testid^="option-"], [data-testid^="tile-"], [data-testid="hint-button"], [data-testid="blend-arrow"]',
+      ),
+    ];
+    const boxes = [...touch, ...document.querySelectorAll('[data-testid^="slot-"]')];
+    const repeat = document.querySelector('[data-testid="repeat-prompt"]');
+    const dots = document.querySelector('[data-testid="session-progress"]');
+    if (!repeat || !dots) return ['no session screen'];
+    const gap = (a: DOMRect, b: DOMRect) =>
+      Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+
+    for (const el of boxes) {
+      const r = el.getBoundingClientRect();
+      if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) {
+        problems.push(`${name(el)} leaves the screen`);
+      }
+      if (r.top < dots.getBoundingClientRect().bottom) problems.push(`${name(el)} over the dots`);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      if ((el.textContent ?? '') !== '' && (text.left < r.left || text.right > r.right)) {
+        problems.push(`${name(el)}: text ${round(text.width)} px in ${round(r.width)} px`);
+      }
+      const free = gap(r, repeat.getBoundingClientRect());
+      if (free < 24) problems.push(`${name(el)}: ${round(free)} px from 🔊`);
+    }
+    for (const [i, a] of touch.entries()) {
+      const r = a.getBoundingClientRect();
+      if (r.width < 96 || r.height < 96) {
+        problems.push(`${name(a)}: ${round(r.width)}x${round(r.height)} px`);
+      }
+      for (const b of touch.slice(i + 1)) {
+        const free = gap(r, b.getBoundingClientRect());
+        if (free < 23.9) problems.push(`${name(a)} – ${name(b)}: ${round(free)} px`);
+      }
+    }
+    const mascot = document.querySelector('[data-testid="session-mascot"]');
+    if (mascot) {
+      const m = mascot.getBoundingClientRect();
+      for (const el of boxes) {
+        if (gap(el.getBoundingClientRect(), m) < 0) problems.push(`${name(el)} under the owl`);
+      }
+    }
+    if (document.documentElement.scrollHeight > innerHeight) problems.push('the page scrolls');
+    return problems;
+  });
+}
+
+const CASES: readonly (SeededTask & { name: string })[] = [
+  {
+    name: 'four letters under a picture',
+    exercise: 'E3_FIRST_LETTER',
+    target: 'letter:m',
+    options: ['letter:w', 'letter:m', 'letter:n', 'letter:h'],
+  },
+  {
+    name: 'the widest open syllables',
+    exercise: 'E5_FIND_SYLLABLE',
+    target: 'syl:wo',
+    options: ['syl:wo', 'syl:wa', 'syl:mo', 'syl:my'],
+  },
+  {
+    name: 'the widest closed syllables',
+    exercise: 'E5_FIND_SYLLABLE',
+    target: 'syl:dom',
+    options: ['syl:dom', 'syl:wer', 'syl:nan', 'syl:kot'],
+  },
+  { name: 'a word of two syllables', exercise: 'E6_BUILD_WORD', target: 'word:lody' },
+  { name: 'a word with a closed syllable', exercise: 'E6_BUILD_WORD', target: 'word:banan' },
+  { name: 'the longest word', exercise: 'E6_BUILD_WORD', target: 'word:lokomotywa' },
+  { name: 'reading a long word', exercise: 'E7_READ_MATCH', target: 'word:telefony' },
+  { name: 'joining two letters', exercise: 'E4_BLEND', target: 'syl:wo' },
+  { name: 'joining a syllable and a letter', exercise: 'E4_BLEND', target: 'syl:dom' },
+];
+
+for (const { name, ...seeded } of CASES) {
+  test(`fits every tablet: ${name}`, async ({ page }) => {
+    // a full-screen window cannot be resized
+    await page.addInitScript(() => {
+      Element.prototype.requestFullscreen = () => Promise.reject(new Error('off in this test'));
+    });
+    await openTask(page, seeded);
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      const label = `${String(viewport.width)}x${String(viewport.height)}`;
+      expect(await layoutProblems(page), label).toEqual([]);
+    }
+  });
+}
