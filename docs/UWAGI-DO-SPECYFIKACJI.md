@@ -113,6 +113,19 @@ Plan: `docs/superpowers/plans/2026-12-21-etap-6-motywacja.md`.
 - **Nowa fraza:** „Dostajesz naklejkę!”.
 - **Do sprawdzenia przez właściciela** (działa wariant domyślny): nazwa „Kotek”; czy sesja dodatkowa ma dawać naklejkę; czy reset postępu ma opróżniać album.
 
+## Co zmieniono w Etapie 7
+
+Plan: `docs/superpowers/plans/2026-12-21-etap-7-panel-rodzica.md`.
+
+- **Bramka (decyzja 8, G31):** po 3 s przytrzymania liczba zapisana słowem i małymi literami, sześć odpowiedzi cyframi. Błąd blokuje bramkę na 30 s (także po wyjściu) i daje nowe pytanie. Bramka milczy; dziecko wychodzi domkiem, a po minucie bez odpowiedzi aplikacja sama wraca na początek.
+- **Panel zamyka się**, gdy aplikacja była w tle dłużej niż 5 minut: tablet może mieć już dziecko.
+- **Postęp:** stan, ostatnie 10 pierwszych odpowiedzi z dziennika (silnik pamięta tylko 5) i dwie najczęstsze pomyłki z 14 dni, w obie strony. Kalendarz obejmuje 6 tygodni i odróżnia sesje przerwane. Z sylab widać tylko poznane.
+- **Znane litery (Z4)** wchodzą do programu razem z następną nową sesją, a nie od razu; do tego czasu zaznaczenie można cofnąć. Liter będących już w programie nie da się odznaczyć.
+- **Głośność** ma dolną granicę 20%, bo dziecko nie przeczyta polecenia, którego nie słyszy.
+- **Reset** usuwa postęp, historię, album i mapę; zostają nagrania, ustawienia i znane litery. Potwierdzenie wymienia album i proponuje najpierw kopię.
+- **Imię dziecka** służy tylko do nagłówka w panelu; powitanie używa nagrania (G30).
+- **Ukryte:** przełącznik wielkości liter (Z5, decyzja 4). Słowa osobiste (G30) zostają na czas po MVP.
+
 ## Zmiany w stosie technologicznym
 
 | SPEC | Zmiana | Powód |

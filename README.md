@@ -8,8 +8,9 @@ zostają na tablecie.
 Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady pracy nad kodem:
 [CLAUDE.md](CLAUDE.md).
 
-Stan: **Etap 6 – motywacja** (kotek z czterema minami, mapa przygody przed sesją, naklejka za każdą
-sesję i za każdą opanowaną literę, album z naklejkami). Wcześniej: Etap 5 – przeciąganie sylab
+Stan: **Etap 7 – panel rodzica** (bramka, postęp z pomyłkami i kalendarzem, ustawienia, nagrania,
+kopia zapasowa). Wcześniej: Etap 6 – motywacja (kotek z czterema minami, mapa przygody, naklejki
+i album); Etap 5 – przeciąganie sylab
 w „Ułóż słowo” i „Zjeżdżalnia”, w której litery zjeżdżają się w rytm głosek; Etap 4 –
 codzienna sesja: powitanie, zadania wszystkich ośmiu typów E0–E7, informacja zwrotna, podpowiedzi
 po bezczynności, nagroda i „Do jutra” (jedna sesja dziennie, przerwana sesja wraca tego samego
@@ -18,7 +19,7 @@ i nagrania (moduł odtwarzania, nagrania rodzica w panelu, wygenerowane pliki z 
 sylabami i słowami, kopia zapasowa z nagraniami); Etap 2 – program nauki sprawdzony testami, silnik
 sesji z powtórkami Leitnera, zapis postępu w bazie na tablecie, symulacja 30 dni; Etap 1 – szkielet:
 ekran startowy z odblokowaniem dźwięku, blokada gestów, układ poziomy, instalacja jako PWA,
-działanie offline i wdrożenie na GitHub Pages. Pełny panel rodzica dojdzie w Etapie 7.
+działanie offline i wdrożenie na GitHub Pages.
 
 ## Wymagania
 
@@ -145,7 +146,8 @@ danych wymaga eksportu, ponownej instalacji i importu. Szczegóły: [docs/HOSTIN
 
 ## Instalacja na tablecie
 
-Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górnym rogu przez 3 sekundy):
+Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górnym rogu
+przez 3 sekundy, dotknij podanej liczby i wybierz „O aplikacji”):
 
 - iPad (Safari): Udostępnij → „Dodaj do ekranu początkowego”, zostaw włączone „Otwórz jako
   aplikację” → uruchom ikonę „Kotek”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania
@@ -178,16 +180,17 @@ Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górny
 - [ ] Szczypanie (powiększanie), długie przytrzymanie (menu), zaznaczanie tekstu i podwójne
       stuknięcie (powiększanie) nic nie robią.
 - [ ] W karcie Chrome przeciągnięcie palcem w dół od górnej krawędzi nie odświeża strony.
-- [ ] Przytrzymaj kłódkę palcem 3 s i puść – panel rodzica zostaje otwarty (na iPadzie sprawdź
+- [ ] Przytrzymaj kłódkę palcem 3 s i puść – bramka z liczbą zostaje otwarta (na iPadzie sprawdź
       w zainstalowanej aplikacji i w karcie Safari).
-- [ ] Panel rodzica (przytrzymaj kłódkę przez 3 sekundy) pokazuje „Tryb uruchomienia: aplikacja
+- [ ] Panel rodzica → „O aplikacji” pokazuje „Tryb uruchomienia: aplikacja
       z ekranu głównego” (na Androidzie z dopiskiem „(pełny ekran)”), „Działanie offline: gotowe”
       i „Trwała pamięć: tak”.
 - [ ] Zamknij aplikację, włącz tryb samolotowy i otwórz ją ponownie z ikony → działa.
 
 ## Jak sprawdzić Etap 2 na tablecie
 
-- [ ] W zainstalowanej aplikacji panel rodzica pokazuje „Baza danych: działa (wersja 1)” (na iPadzie
+- [ ] W zainstalowanej aplikacji panel rodzica (zakładka „O aplikacji”)
+      pokazuje „Baza danych: działa (wersja 1)” (na iPadzie
       sprawdź też po ponownym uruchomieniu z ikony).
 
 ## Jak sprawdzić Etap 3 na tablecie
@@ -213,7 +216,7 @@ zablokowane: dane karty i aplikacji są oddzielne).
 
 Najpierw nagraj w panelu rodzica co najmniej listę „Nagraj najpierw” (bez nagrań głosek nie da się
 zaplanować żadnego zadania). Drugą sesję tego samego dnia odblokowuje panel rodzica →
-„Urządzenie” → „Pozwól na dodatkową sesję dziś” (jedna dziennie, tylko powtórki).
+„Ustawienia” → „Pozwól na dodatkową sesję dziś” (jedna dziennie, tylko powtórki).
 
 - [ ] Bez żadnych nagrań ▶ wraca na ekran startowy z komunikatem „Brakuje nagrań…”, a Kotek mówi
       „Poproś rodzica o pomoc”.
@@ -237,7 +240,7 @@ zaplanować żadnego zadania). Drugą sesję tego samego dnia odblokowuje panel 
 - [ ] Po ostatnim zadaniu: naklejka (i „Znasz już literkę …”, jeśli litera została opanowana),
       „Do jutra!”, powrót na ekran startowy z księżycem „Dziś już ćwiczyliśmy”.
 - [ ] ▶ tego samego dnia mówi „Dziś już ćwiczyliśmy. Wróć jutro!” i pokazuje album; panel rodzica →
-      „Urządzenie” pokazuje „Dzisiejsza sesja: Zakończona”.
+      „Ustawienia” pokazuje „Dzisiejsza sesja: Zakończona”.
 - [ ] Obrazki i dźwięki działają w trybie samolotowym.
 
 ## Jak sprawdzić Etap 5 na tablecie
@@ -282,6 +285,18 @@ w czasie testu, zostałyby w albumie dziecka.
 - [ ] ▶ po skończonej sesji otwiera album: po lewej litery, po prawej naklejki; strzałki przewracają
       strony (od 13. naklejki), domek wraca na początek.
 - [ ] Czy dziecko po obejrzeniu albumu odkłada tablet bez próśb o „jeszcze”?
+
+## Jak sprawdzić Etap 7 na tablecie
+
+- [ ] Po przytrzymaniu kłódki przez 3 s pojawia się pytanie o liczbę zapisaną słowem. Zła liczba
+      blokuje bramkę na 30 s, także po wyjściu domkiem i ponownym przytrzymaniu.
+- [ ] Daj bramkę dziecku: czy nie umie jej przejść i samo wraca domkiem?
+- [ ] „Postęp”: stany liter zgadzają się z tym, co widzisz przy dziecku; w kalendarzu są dni z sesją.
+- [ ] „Ustawienia”: imię, długość sesji, głośność i mapa zostają po zamknięciu aplikacji.
+- [ ] iPad: po dotknięciu pola z imieniem ekran się nie powiększa, a klawiatura go nie zasłania.
+- [ ] Głośność słychać po „Posłuchaj” i w następnej sesji.
+- [ ] Zaznacz znaną literę (z nagraną głoską): w następnej nowej sesji pojawia się w powtórkach.
+- [ ] Zrób kopię, usuń postęp, sprawdź pusty album, wczytaj kopię – album i postęp wracają.
 
 ## Test na prawdziwym tablecie przed wdrożeniem
 

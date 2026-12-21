@@ -22,7 +22,7 @@ Technicznie:
 - Pełny ekran (Fullscreen API) tylko na Androidzie; na iPadzie nigdy. Wykrywanie instalacji: `getDisplayMode()` (uwzględnia `display-mode: fullscreen`).
 - Na iPadzie nie da się zablokować orientacji: nakładka „obróć tablet” zostaje zawsze.
 - Żadnych przycisków w lewym górnym rogu (kontrolki okna iPadOS 26) i min. `max(env(safe-area-inset-top), 24px)` od górnej krawędzi.
-- Ekran otwierany przytrzymaniem kłódki (panel rodzica, bramka z Etapu 7) nie ma kontrolek pod kłódką.
+- Ekran otwierany przytrzymaniem kłódki (bramka, panel rodzica) nie ma kontrolek pod kłódką. Do panelu prowadzi tylko bramka (`ParentGate`); w testach przechodzą ją `passGate()` (tests/gate.helper.ts) i `openParentPanel()` (e2e/helpers.ts).
 - Service worker w trybie `prompt`: nowa wersja aktywuje się po „Zainstaluj aktualizację” w panelu rodzica albo sama przy następnym uruchomieniu, gdy wszystkie okna aplikacji zostały zamknięte – nigdy w trakcie działania. Migracje danych i przywracanie sesji muszą obsłużyć zmianę wersji przy starcie. Nigdy nie zmieniaj nazwy `sw.js`.
 - Prekeszowanie: lista w `workbox.globPatterns` (jedyne źródło). Nowe typy plików (np. mp3 w Etapie 3) dopisz tam; pliki > 2 MiB wymagają `maximumFileSizeToCacheInBytes`.
 - Czcionka: tylko podzbiory latin + latin-ext Andiki (`src/app/fonts.css`); teksty w treściach w NFC.
@@ -45,6 +45,7 @@ Technicznie:
 - Przeciąganie (E6) tylko przez własny hak `usePointerDrag` (nie dnd-kit). Dotknięcie i przeciągnięcie są równorzędne: naciśnięcie, które nie oddaliło się o 24 px, to dotknięcie. Kafelek przesuwa `translate` (animacje używają `transform`), a `touch-action: none` musi być na kafelku i na `.screen`. Kliknięcie, które przeglądarka wysyła po upuszczeniu, odrzuca hak (osobno dla każdego kafelka) i `isOwnClick()` – pytaj o nie także w tle zadania. Każdy palec ma własne naciśnięcie; dłoń leżąca na innym kafelku (była pierwsza i została po podniesieniu palca) nie jest dotknięciem. Podwójne dotknięcie złego kafelka to jeden błąd. Upuszczenie ocenia `buildDrop()` względem miejsca, na które trafił kafelek; obok miejsc to nie błąd.
 - „Zjeżdżalnia” (E4): ruchem steruje dźwięk (`task.demo`), jeden krok na klucz; ruch trwa `SLIDE_MS` (to samo w CSS), nigdy nie czekaj na `transitionend`.
 - Kotek (`src/ui/Mascot.tsx`): mina to statyczna poza w CSS, animacja tylko dodaje ruch (inaczej zniknie przy „ogranicz ruch”). Każda mina poza `idle` trwa określony czas (`MOOD_MS`) i nie przechodzi do następnego zadania.
+- Ustawienia zmieniaj tylko przez `updateSettings()` (src/session/settings.ts), nigdy przez zapis całej wczytanej wcześniej kopii. Znane litery (`knownLetters`) dopisuje do postępu `openSession()` przy pierwszym zapisie nowej sesji; ekran, który pokazuje postęp, używa `withKnownLetters()`.
 - Album i mapa są wyliczane (`src/engine/album.ts`, `adventureMap.ts`), nigdy zapisywane. Używaj `masteredAt`, nie stanu `mastered`: dziecku nic nie wolno odebrać. Zakończona sesja to grupa (dzień, rodzaj) bez otwartych rekordów, nie `endedAt !== null`. Kolejności w `src/content/stickers.ts` nie zmieniaj, dopisuj tylko na końcu. Naklejki nigdy nie podpisuj słowem (G3).
 - Mapa jest częścią `SessionScreen` (przed pierwszym zadaniem), nie osobnym ekranem; pierwsze zadanie planuj przed jej pokazaniem.
 - E6 pokazuje najwyżej `words.e6MaxTiles` kafelków; dłuższe słowo zaczyna od E7.
