@@ -35,5 +35,11 @@ test('the app opens offline after the first visit', async ({ page, context, brow
     return results;
   });
   expect(audio.every((seconds) => seconds > 0.1 && seconds < 3)).toBe(true);
+  // The curriculum's OpenMoji pictures are precached as svg (Etap 4): the owl of SOWA loads.
+  const picture = await page.evaluate(async () => {
+    const response = await fetch('pictures/1F989.svg');
+    return { ok: response.ok, svg: (await response.text()).includes('<svg') };
+  });
+  expect(picture).toEqual({ ok: true, svg: true });
   await context.setOffline(false);
 });
