@@ -6,8 +6,9 @@
  * first wrong tap greys that option out; the second wrong tap makes the right option pulse and
  * only it reacts then (grade "wrong"). An idle hint (third prompt repeat) or the E7 hint button
  * makes a later right answer "hinted"; only the idle hint also highlights the right option.
- * E6 (tap to place, Etap 4): a tile goes into the first empty slot when it is the slot's part;
- * otherwise it stays (G29: counts as the first error); after the second error the right tile pulses.
+ * E6: a tapped tile goes into the first empty slot, a dragged one into the slot it is dropped on,
+ * when it is that slot's part; otherwise it goes back (G29: counts as the first error); after the
+ * second error the right tile pulses.
  */
 import type {
   AttemptLog,
@@ -209,14 +210,31 @@ export function rightTile(s: BuildState): number | null {
   return index === -1 ? null : index;
 }
 
-export function buildTap(
-  s: BuildState,
-  index: number,
-  at: number,
-): { state: BuildState; outcome: TapOutcome } {
+type BuildResult = { state: BuildState; outcome: TapOutcome };
+
+/** A tapped tile goes to the first empty slot. */
+export function buildTap(s: BuildState, index: number, at: number): BuildResult {
+  return placeTile(s, index, currentSlot(s), at);
+}
+
+/**
+ * A tile dropped on an empty slot is judged against THAT slot: DY on the second slot of LODY is
+ * right even while the first is empty. After two errors only the pulsing tile counts, and it goes
+ * to its own slot whichever slot it was dropped on.
+ */
+export function buildDrop(s: BuildState, index: number, slot: number, at: number): BuildResult {
+  return placeTile(s, index, s.forced ? currentSlot(s) : slot, at);
+}
+
+function placeTile(s: BuildState, index: number, slot: number | null, at: number): BuildResult {
   const item = s.tiles[index];
-  const slot = currentSlot(s);
-  if (s.grade !== null || item === undefined || slot === null || s.placed.includes(index)) {
+  if (
+    s.grade !== null ||
+    item === undefined ||
+    slot === null ||
+    s.placed[slot] !== null ||
+    s.placed.includes(index)
+  ) {
     return { state: s, outcome: 'ignored' };
   }
   if (s.forced && index !== rightTile(s)) return { state: s, outcome: 'ignored' };

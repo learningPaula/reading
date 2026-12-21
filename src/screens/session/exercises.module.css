@@ -199,35 +199,60 @@
   background: var(--color-primary);
 }
 
-/* E4 */
+/* E4: each part slides to the middle while it sounds; then one tile with the syllable. */
 .blend {
   --arrow-w: clamp(110px, 13vw, 150px);
   --blend-gap: clamp(24px, 3vw, 48px);
+  --part-w: clamp(150px, 20vw, 220px);
+  --part-font: min(clamp(90px, 12vw, 150px), calc((var(--part-w) - 24px) / var(--em, 1.04)));
+  --part-way: calc(var(--arrow-w) * 0.5 + var(--blend-gap));
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--blend-gap);
 }
 
-.part {
+.part,
+.merged {
   display: grid;
   place-items: center;
-  width: clamp(150px, 20vw, 220px);
-  height: clamp(150px, 20vw, 220px);
+  height: var(--part-w);
   border-radius: 36px;
   background: var(--color-surface);
   box-shadow: 0 8px 0 rgb(0 0 0 / 0.12);
-  font-size: clamp(90px, 12vw, 150px);
+  font-size: var(--part-font);
   font-weight: 700;
-  transition: transform 600ms ease-in;
+  line-height: 1;
 }
 
-.blend[data-phase='sliding'] .part[data-role='first'] {
-  transform: translateX(calc(var(--arrow-w) * 0.5 + var(--blend-gap)));
+/* 450 ms = SLIDE_MS in Blend.tsx */
+.part {
+  width: var(--part-w);
+  transition:
+    transform 450ms ease-in-out,
+    background-color 150ms ease;
 }
-.blend[data-phase='sliding'] .part[data-role='second'] {
-  transform: translateX(calc(var(--arrow-w) * -0.5 - var(--blend-gap)));
+
+.merged {
+  min-width: calc(var(--part-w) * 2);
+  padding: 0 40px;
+  background: #ffe9a8;
+  animation: merge 300ms ease-out;
 }
-.blend[data-phase='sliding'] .arrow {
+
+.blend:is([data-beat='first'], [data-beat='second'], [data-beat='joined'])
+  .part[data-role='first'] {
+  transform: translateX(var(--part-way));
+}
+.blend:is([data-beat='second'], [data-beat='joined']) .part[data-role='second'] {
+  transform: translateX(calc(var(--part-way) * -1));
+}
+/* The part that sounds now. */
+.blend[data-beat='first'] .part[data-role='first'],
+.blend[data-beat='second'] .part[data-role='second'] {
+  background: #ffe9a8;
+}
+.blend:not([data-beat='parts']) .arrow {
   opacity: 0;
 }
 
@@ -275,6 +300,36 @@
   line-height: 1;
 }
 
+.slot[data-over] {
+  border-color: var(--color-primary);
+  background: #ffe9a8;
+}
+
+/*
+ * A tile that can be dragged (usePointerDrag.ts). touch-action: none, or Chromium takes the
+ * pointer away for scrolling; it moves with `translate`, because the animations own `transform`.
+ */
+.draggable {
+  position: relative;
+  touch-action: none;
+  transition:
+    transform 120ms ease,
+    translate 200ms ease-out,
+    opacity 200ms ease,
+    filter 200ms ease;
+}
+.draggable[data-dragging] {
+  z-index: 2;
+  transition: none;
+  box-shadow: 0 18px 32px rgb(0 0 0 / 0.25);
+}
+
+@keyframes merge {
+  from {
+    transform: scale(0.9);
+  }
+}
+
 @keyframes pulse {
   50% {
     transform: scale(1.08);
@@ -300,10 +355,12 @@
     animation: none;
     outline: 8px solid var(--color-primary);
   }
-  .option[data-shake] {
+  .option[data-shake],
+  .merged {
     animation: none;
   }
-  .part {
+  .part,
+  .draggable {
     transition: none;
   }
 }

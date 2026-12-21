@@ -3,6 +3,7 @@ import { gradeFromAttempts } from '../../src/engine/stats';
 import type { ItemId } from '../../src/engine/types';
 import {
   applyHint,
+  buildDrop,
   buildTap,
   choiceTap,
   createBuild,
@@ -191,5 +192,41 @@ describe('build tasks (E6, tap to place)', () => {
     const end = tapAll(state, 2, 0, 2);
     expect(end.outcomes).toEqual(['ignored', 'placed', 'forcedRight']);
     expect(end.state.grade).toBe('wrong');
+  });
+});
+
+describe('E6: a tile dropped on a slot', () => {
+  const [DY, MA, LO] = [0, 1, 2];
+  const lody = () =>
+    createBuild(
+      { ...meta, exercise: 'E6_BUILD_WORD', target: 'word:lody' },
+      ['syl:dy', 'syl:ma', 'syl:lo'],
+      [LO, DY],
+      0,
+    );
+
+  it('is judged against that slot, in any order', () => {
+    const a = buildDrop(lody(), DY, 1, 10);
+    expect([a.outcome, a.state.placed]).toEqual(['placed', [null, DY]]);
+    const b = buildTap(a.state, LO, 20);
+    expect([b.outcome, b.state.grade, b.state.attempts.length]).toEqual(['right', 'correct', 1]);
+    expect(gradeFromAttempts(b.state.attempts)).toBe('correct');
+    const wrong = buildDrop(lody(), LO, 1, 10);
+    expect(wrong.outcome).toBe('wrong1');
+    expect(wrong.state.attempts[0]).toMatchObject({ chosen: 'syl:lo', expected: 'syl:dy' });
+  });
+
+  it('after two errors only the right tile goes in, into its own slot', () => {
+    let s = buildDrop(lody(), MA, 0, 1).state;
+    s = buildDrop(s, MA, 1, 2).state;
+    expect(buildDrop(s, DY, 1, 3).outcome).toBe('ignored');
+    expect(buildDrop(s, LO, 1, 3).state.placed).toEqual([LO, null]);
+  });
+
+  it('a filled slot takes nothing; equal tiles fit either slot (MAMA)', () => {
+    const a = buildDrop(lody(), LO, 0, 1).state;
+    expect(buildDrop(a, DY, 0, 2).outcome).toBe('ignored');
+    const mama = createBuild(meta, ['syl:ma', 'syl:ma'], [0, 1], 0);
+    expect(buildDrop(buildDrop(mama, 0, 1, 1).state, 1, 0, 2).outcome).toBe('right');
   });
 });

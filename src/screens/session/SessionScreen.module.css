@@ -1,5 +1,7 @@
 .screen {
   position: relative;
+  /* nothing scrolls here; a palm sliding on the screen must not cancel the drag of a tile (E6) */
+  touch-action: none;
   display: flex;
   flex-direction: column;
   width: 100%;

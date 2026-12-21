@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { itemAudioKey } from '../../engine/prompts';
 import type { Task } from '../../engine/types';
 import { Picture } from '../../ui/Picture';
@@ -15,8 +16,13 @@ interface ExerciseProps {
 
 /** The screen of one task (SPEC §4). Remounted for every task (key = task id). */
 export function Exercise({ task, onDone }: ExerciseProps) {
-  const { index } = useSessionUi();
+  const { index, player } = useSessionUi();
   const targetSound = [itemAudioKey(task.target, index)];
+  // SPEC §9: every sound of the task is decoded before the child needs it
+  useEffect(() => {
+    const target = itemAudioKey(task.target, index);
+    void player.preload([...new Set([...task.requiredAudio.map((need) => need.key), target])]);
+  }, [index, player, task]);
   switch (task.exercise) {
     case 'E1_INTRO_LETTER':
       return <IntroLetter task={task} onDone={onDone} />;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { itemAudioKey } from '../../engine/prompts';
 import type { E6Task } from '../../engine/types';
 import {
+  buildDrop,
   buildTap,
   createBuild,
   highlighted,
@@ -10,10 +11,12 @@ import {
   type BuildState,
 } from '../../session/taskMachine';
 import { Picture } from '../../ui/Picture';
+import { dropTarget } from './dropTarget';
 import styles from './exercises.module.css';
 import { fitTiles } from './fit';
 import { useSessionUi } from './sessionUi';
 import { useAnswerClock } from './useAnswerClock';
+import { usePointerDrag, type DragPoint } from './usePointerDrag';
 import { useTaskRuntime } from './useTaskRuntime';
 
 interface BuildWordProps {
@@ -25,7 +28,10 @@ const SHAKE_MS = 500;
 /** Between the soft sound of a wrong tile and the tile's own sound. */
 const AFTER_WRONG_MS = 250;
 
-/** E6 „Ułóż słowo” (Etap 4: a tapped tile goes into the next slot; dragging comes in Etap 5). */
+/**
+ * E6 „Ułóż słowo”: drag a tile onto its slot, or tap it (it goes into the first empty slot). Both
+ * ways are equal: a small child may find dragging hard.
+ */
 export function BuildWord({ task, onDone }: BuildWordProps) {
   const ui = useSessionUi();
   const { say, gap, hush, armIdle, stopIdle, finish, skip, tooSoon, sfx } = useTaskRuntime(onDone);
@@ -62,6 +68,11 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
   };
 
   const onIdle = () => {
+    // Holding a tile is not doing nothing: wait again instead of speaking over the drag.
+    if (isDragging()) {
+      armIdle(onIdle);
+      return;
+    }
     update(idle(stateRef.current).state);
     void intro();
   };
@@ -71,10 +82,9 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ui.replay]);
 
-  const tap = (index: number) => {
-    if (skip() || tooSoon()) return;
-    const r = buildTap(stateRef.current, index, ui.now());
-    if (r.outcome === 'ignored') return;
+  /** Shows and speaks what happened to a tapped or dropped tile; true when a slot took it. */
+  const apply = (index: number, r: ReturnType<typeof buildTap>): boolean => {
+    if (r.outcome === 'ignored') return false;
     update(r.state);
     const tileAudio = task.tiles[index]?.audio ?? null;
     const tileSound = tileAudio === null ? [] : [tileAudio];
@@ -88,7 +98,7 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
           keys: [word],
           praise: ui.nextPraise(),
         });
-        return;
+        return true;
       }
       case 'forcedRight':
         finish(taskResult(task.id, r.state, ui.now()), {
@@ -96,13 +106,13 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
           effect: null,
           keys: [word],
         });
-        return;
+        return true;
       case 'placed':
         stopIdle();
         void (async () => {
           if (await say(tileSound)) armIdle(onIdle);
         })();
-        return;
+        return true;
       default: {
         const error = r.state.attempts.at(-1);
         if (error) ui.saveAttempt(error);
@@ -116,7 +126,41 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
         })();
       }
     }
+    return false;
   };
+
+  const tap = (index: number) => {
+    if (skip() || tooSoon()) return;
+    apply(index, buildTap(stateRef.current, index, ui.now()));
+  };
+
+  const slotRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const slotUnder = ({ tile, x, y }: DragPoint): number | null =>
+    dropTarget(
+      tile,
+      { x, y },
+      stateRef.current.placed.map((filled, slot) =>
+        filled === null ? (slotRefs.current[slot]?.getBoundingClientRect() ?? null) : null,
+      ),
+    );
+  /** The slot that would take the dragged tile now. */
+  const [over, setOver] = useState<number | null>(null);
+
+  const { tileProps, isOwnClick, cancel, isDragging } = usePointerDrag({
+    enabled: () => stateRef.current.grade === null,
+    onTap: tap,
+    onMove: (point) => setOver(slotUnder(point)),
+    // A drop outside every slot is a slip of the hand, not an answer: the tile glides home.
+    onDrop: (point) => {
+      const slot = slotUnder(point);
+      if (slot === null || tooSoon()) return false;
+      return apply(point.index, buildDrop(stateRef.current, point.index, slot, ui.now()));
+    },
+    onEnd: () => setOver(null),
+  });
+  useEffect(() => {
+    if (ui.paused) cancel();
+  }, [cancel, ui.paused]);
 
   const pulse = highlighted(state);
   return (
@@ -127,8 +171,8 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
       data-target={task.target}
       data-parts={state.slots.join(' ')}
       style={fitTiles(task.tiles.map((t) => t.text))}
-      onClick={() => {
-        skip();
+      onClick={(event) => {
+        if (!isOwnClick(event)) skip();
       }}
     >
       <div className={styles.header}>
@@ -138,7 +182,15 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
       </div>
       <div className={styles.slots}>
         {state.placed.map((tile, slot) => (
-          <span key={slot} className={styles.slot} data-testid={`slot-${String(slot)}`}>
+          <span
+            key={slot}
+            ref={(el) => {
+              slotRefs.current[slot] = el;
+            }}
+            className={styles.slot}
+            data-testid={`slot-${String(slot)}`}
+            data-over={over === slot || undefined}
+          >
             {tile === null ? '' : task.tiles[tile]?.text}
           </span>
         ))}
@@ -148,7 +200,7 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
           <button
             key={`${tile.item}-${String(i)}`}
             type="button"
-            className={styles.option}
+            className={`${styles.option ?? ''} ${styles.draggable ?? ''}`}
             data-testid={`tile-${String(i)}`}
             data-item={tile.item}
             data-variant="text"
@@ -157,10 +209,7 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
             data-shake={shaking === i || undefined}
             disabled={state.placed.includes(i)}
             aria-label={tile.text ?? undefined}
-            onClick={(event) => {
-              event.stopPropagation();
-              tap(i);
-            }}
+            {...tileProps(i)}
           >
             <span className={styles.optionText}>{tile.text}</span>
           </button>

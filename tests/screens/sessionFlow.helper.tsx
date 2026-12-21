@@ -111,7 +111,7 @@ export async function answerShownTask(): Promise<string> {
     default: {
       if (kind === 'E4_BLEND') {
         fireEvent.click(screen.getByTestId('blend-arrow'));
-        await waitFor(() => expect(screen.queryByTestId('blend-arrow')).toBeNull(), SLOW);
+        await waitFor(() => expect(screen.queryByTestId('blend')).toBeNull(), SLOW);
       }
       const current = await screen.findByTestId('exercise');
       last = current;

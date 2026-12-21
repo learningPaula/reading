@@ -1,0 +1,221 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+
+vi.mock('../../src/audio/sfx', () => ({ playSfx: vi.fn(), sfxDurationMs: () => 300 }));
+
+import { playSfx } from '../../src/audio/sfx';
+import type { E6Task } from '../../src/engine/types';
+import { IDLE_MS } from '../../src/screens/session/useTaskRuntime';
+import { run, showTask, TASK_BASE } from './exerciseHarness';
+
+const tile = (syllable: string) => ({
+  item: `syl:${syllable}` as const,
+  text: syllable.toUpperCase(),
+  image: null,
+  audio: `syl:${syllable}` as const,
+});
+const PROMPT = ['phr:to_sa', 'word:lody', 'phr:uloz_to_slowo'] as const;
+const LODY: E6Task = {
+  ...TASK_BASE,
+  exercise: 'E6_BUILD_WORD',
+  target: 'word:lody',
+  image: '1F368',
+  prompt: PROMPT,
+  tiles: [tile('dy'), tile('ma'), tile('lo')],
+  solution: [2, 0],
+};
+const [DY, MA, LO] = [0, 1, 2];
+
+/** Slots at y 200..300, tiles at y 400..500; column i at x = i * 120. */
+function rectOf(el: Element): DOMRect {
+  const [, kind, n] = /^(slot|tile)-(\d)$/.exec(el.getAttribute('data-testid') ?? '') ?? [];
+  if (kind === undefined) return new DOMRect(0, 0, 0, 0);
+  const moved = /^(-?[\d.]+)px (-?[\d.]+)px$/.exec((el as HTMLElement).style.translate);
+  const x = Number(n) * 120 + Number(moved?.[1] ?? 0);
+  const y = (kind === 'slot' ? 200 : 400) + Number(moved?.[2] ?? 0);
+  return new DOMRect(x, y, 100, 100);
+}
+
+const tileEl = (i: number) => screen.getByTestId(`tile-${String(i)}`);
+const slots = () => [0, 1].map((i) => screen.getByTestId(`slot-${String(i)}`).textContent);
+const at = (i: number, row: 'slot' | 'tile') => ({
+  clientX: i * 120 + 50,
+  clientY: row === 'slot' ? 250 : 450,
+});
+
+function lift(i: number, pointerId = 1) {
+  fireEvent.pointerDown(tileEl(i), { pointerId, button: 0, ...at(i, 'tile') });
+}
+function moveTo(i: number, to: { clientX: number; clientY: number }, pointerId = 1) {
+  fireEvent.pointerMove(tileEl(i), { pointerId, ...to });
+}
+/** The browser sends a click after pointerup when the finger is still over the tile. */
+function dropAt(i: number, to: { clientX: number; clientY: number }, pointerId = 1) {
+  moveTo(i, to, pointerId);
+  fireEvent.pointerUp(tileEl(i), { pointerId, ...to });
+  fireEvent.click(tileEl(i), { detail: 1, ...to });
+}
+function drag(i: number, slot: number) {
+  lift(i);
+  dropAt(i, at(slot, 'slot'));
+}
+
+describe('E6: building a word', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return rectOf(this);
+    });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.mocked(playSfx).mockClear();
+  });
+
+  it('dragging: every tile is read, then success and the whole word', async () => {
+    const { keys, answers, onDone } = showTask(LODY);
+    await run(700);
+    drag(LO, 0);
+    expect(slots()).toEqual(['LO', '']);
+    await run(300);
+    drag(DY, 1);
+    expect(answers).toMatchObject([{ answer: 'correct' }]);
+    expect(answers[0]?.attempts).toHaveLength(1);
+    await run(3000);
+    expect(keys()).toEqual([PROMPT.join(' '), 'syl:lo', 'syl:dy', 'word:lody']);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('the slot under the tile counts: the last syllable may go first', async () => {
+    const { answers, attempts } = showTask(LODY);
+    await run(700);
+    drag(DY, 1);
+    expect(slots()).toEqual(['', 'DY']);
+    drag(LO, 0);
+    expect(attempts).toEqual([]);
+    expect(answers).toMatchObject([{ answer: 'correct' }]);
+  });
+
+  it('a wrong drop goes back, is read, then the word again; it counts as the first error', async () => {
+    const { keys, attempts, answers } = showTask(LODY);
+    await run(700);
+    drag(MA, 1);
+    expect(slots()).toEqual(['', '']);
+    expect(tileEl(MA).style.translate).toBe('');
+    expect(tileEl(MA)).toHaveAttribute('data-shake', 'true');
+    expect(attempts).toMatchObject([{ chosen: 'syl:ma', expected: 'syl:dy', attemptNo: 1 }]);
+    await run(1000);
+    expect(keys().at(-1)).toBe('syl:ma word:lody');
+    drag(LO, 0);
+    drag(DY, 1);
+    expect(answers).toMatchObject([{ answer: 'secondTry' }]);
+  });
+
+  it('a drop outside the slots is no answer', async () => {
+    const { attempts, keys } = showTask(LODY);
+    await run(700);
+    lift(LO);
+    dropAt(LO, { clientX: 600, clientY: 100 });
+    expect(slots()).toEqual(['', '']);
+    expect(tileEl(LO).style.translate).toBe('');
+    expect(attempts).toEqual([]);
+    expect(playSfx).not.toHaveBeenCalled();
+    expect(keys()).toHaveLength(1);
+  });
+
+  it('a tap with a wobbling finger is one tap: the tile goes into the first empty slot', async () => {
+    const { keys } = showTask(LODY);
+    await run(700);
+    lift(LO);
+    const near = { clientX: at(LO, 'tile').clientX + 15, clientY: at(LO, 'tile').clientY + 12 };
+    dropAt(LO, near);
+    expect(slots()).toEqual(['LO', '']);
+    expect(tileEl(LO).style.translate).toBe('');
+    await run(300);
+    expect(keys().slice(1)).toEqual(['syl:lo']);
+  });
+
+  it('a palm resting on another tile does not block the drag', async () => {
+    showTask(LODY);
+    await run(700);
+    // the palm is the primary pointer, on the picture; the finger is the second one
+    fireEvent.pointerDown(screen.getByTestId('exercise'), { pointerId: 1, button: 0 });
+    lift(LO, 2);
+    dropAt(LO, at(0, 'slot'), 2);
+    expect(slots()).toEqual(['LO', '']);
+  });
+
+  it('a tap during the praise skips it with the click, not before', async () => {
+    const { onDone } = showTask(LODY);
+    await run(700);
+    drag(LO, 0);
+    await run(300);
+    drag(DY, 1);
+    await run(100);
+    expect(onDone).not.toHaveBeenCalled(); // the click after the drop is no tap
+    fireEvent.pointerDown(tileEl(MA), { pointerId: 3, button: 0, ...at(MA, 'tile') });
+    fireEvent.pointerUp(tileEl(MA), { pointerId: 3, ...at(MA, 'tile') });
+    expect(onDone).not.toHaveBeenCalled(); // its click would answer the next task
+    fireEvent.click(tileEl(MA), { detail: 1 });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows which slot would take the tile', async () => {
+    showTask(LODY);
+    await run(700);
+    lift(LO);
+    moveTo(LO, at(1, 'slot'));
+    expect(screen.getByTestId('slot-1')).toHaveAttribute('data-over', 'true');
+    moveTo(LO, { clientX: 600, clientY: 100 });
+    expect(screen.getByTestId('slot-1')).not.toHaveAttribute('data-over');
+  });
+
+  it('after two errors only the pulsing tile is taken, into its own slot', async () => {
+    const { answers } = showTask(LODY);
+    await run(700);
+    drag(MA, 0);
+    await run(1000);
+    drag(MA, 1);
+    expect(tileEl(LO)).toHaveAttribute('data-pulse', 'true');
+    drag(DY, 1);
+    expect(slots()).toEqual(['', '']);
+    drag(LO, 1);
+    expect(slots()).toEqual(['LO', '']);
+    drag(DY, 1);
+    expect(answers).toMatchObject([{ answer: 'wrong' }]);
+  });
+
+  it('the idle prompt waits while a tile is held', async () => {
+    const { keys } = showTask(LODY);
+    await run(700);
+    lift(LO);
+    moveTo(LO, at(0, 'slot'));
+    await run(IDLE_MS + 100);
+    expect(keys()).toHaveLength(1);
+    dropAt(LO, { clientX: 600, clientY: 100 });
+    await run(IDLE_MS + 100);
+    expect(keys()).toHaveLength(2);
+  });
+
+  it('the pause screen and a lost pointer put the tile back without an answer', async () => {
+    const { provide, attempts } = showTask(LODY);
+    await run(700);
+    lift(LO);
+    moveTo(LO, at(1, 'slot'));
+    provide({ paused: true });
+    expect(tileEl(LO).style.translate).toBe('');
+    expect(screen.getByTestId('slot-1')).not.toHaveAttribute('data-over');
+    dropAt(LO, at(1, 'slot'));
+    provide({ paused: false, replay: 1 });
+    await run(700);
+    lift(LO);
+    moveTo(LO, at(1, 'slot'));
+    fireEvent.pointerCancel(tileEl(LO), { pointerId: 1 });
+    expect(tileEl(LO).style.translate).toBe('');
+    expect(attempts).toEqual([]);
+    expect(slots()).toEqual(['', '']);
+  });
+});
