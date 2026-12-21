@@ -64,6 +64,7 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
       correctIndex,
       ui.now(),
       ui.priorAttempts,
+      ui.priorHint,
     ),
   );
   const stateRef = useRef(state);
@@ -82,6 +83,7 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
   const onIdle = () => {
     const r = idle(stateRef.current);
     update(r.state);
+    if (r.hint) ui.saveHint();
     void introRef.current();
   };
 
@@ -145,8 +147,9 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
   };
 
   const onHint = () => {
-    if (skip()) return;
+    if (skip() || tooSoon()) return;
     update(applyHint(stateRef.current));
+    ui.saveHint();
     stopIdle();
     void (async () => {
       if (hint && (await say(hint))) armIdle(onIdle);

@@ -8,10 +8,12 @@ vi.mock('../../src/audio/audioContext', () => ({
   useAudioState: vi.fn(() => 'running'),
   getAudioContext: vi.fn(() => null),
 }));
-vi.mock('../../src/platform/display', () => ({
+vi.mock('../../src/platform/display', async (original) => ({
+  ...(await original<typeof import('../../src/platform/display')>()),
   enterFullscreen: vi.fn(() => Promise.resolve(false)),
 }));
-vi.mock('../../src/platform/storage', () => ({
+vi.mock('../../src/platform/storage', async (original) => ({
+  ...(await original<typeof import('../../src/platform/storage')>()),
   requestPersistentStorage: vi.fn(() => Promise.resolve('granted')),
 }));
 
@@ -189,6 +191,7 @@ describe('the session while the app is hidden, left or open overnight', () => {
     const { repository } = await setup();
     play();
     await run(1200);
+    await run(450); // taps in the first 400 ms do not count
     const letter = screen.getByTestId('intro-letter');
     const target = screen.getByTestId('exercise').dataset.target;
     for (let i = 0; i < 3; i++) fireEvent.click(letter);
@@ -201,6 +204,50 @@ describe('the session while the app is hidden, left or open overnight', () => {
     fireEvent.click(screen.getByTestId('resume-session'));
     await run(100);
     expect(screen.getByTestId('exercise').dataset.target).not.toBe(target);
+  });
+
+  it('hidden between two sounds of the feedback: the phrase of the pause is not cut', async () => {
+    const { keys, cut } = await setup();
+    play();
+    await run(1200);
+    await run(450);
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByTestId('intro-letter'));
+    await run(550); // the letter's sound ended, the last 300 ms run
+    setVisible('hidden');
+    await run(20);
+    setVisible('visible');
+    await run(600);
+    expect(keys().at(-1)).toBe('phr:czekam_na_ciebie');
+    expect(cut.flat()).not.toContain('phr:czekam_na_ciebie');
+  });
+
+  it('left alone on a visible screen it rests, and the next day starts a new session', async () => {
+    const { nextDay, repository, keys } = await setup();
+    play();
+    await run(1200);
+    await run(12 * 60 * 1000);
+    expect(screen.getByTestId('session-paused')).toBeInTheDocument();
+    const spoken = keys().length;
+    await run(60 * 60 * 1000);
+    expect(keys()).toHaveLength(spoken);
+    nextDay();
+    fireEvent.click(screen.getByTestId('resume-session'));
+    await run(1500);
+    await run(50);
+    expect(await sessions(repository)).toEqual(['2026-12-21#1', '2026-12-22#1']);
+  });
+
+  it('the notice about missing recordings goes away once the parent opened the panel', async () => {
+    await setup({ audio: false });
+    play();
+    await run(1500);
+    await run(50);
+    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'needsParent');
+    fireEvent.pointerDown(screen.getByTestId('parent-lock'), { pointerId: 1, button: 0 });
+    await run(3100);
+    fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
+    await run(50);
+    expect(screen.queryByTestId('start-notice')).toBeNull();
   });
 
   it('resumed on another day: today’s session starts, yesterday’s does not go on', async () => {

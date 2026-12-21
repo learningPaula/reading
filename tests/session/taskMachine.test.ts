@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gradeFromAttempts } from '../../src/engine/stats';
-import type { ItemId } from '../../src/engine/types';
+import type { AttemptLog, ItemId } from '../../src/engine/types';
 import {
   applyHint,
   buildDrop,
@@ -228,5 +228,25 @@ describe('E6: a tile dropped on a slot', () => {
     expect(buildDrop(a, DY, 0, 2).outcome).toBe('ignored');
     const mama = createBuild(meta, ['syl:ma', 'syl:ma'], [0, 1], 0);
     expect(buildDrop(buildDrop(mama, 0, 1, 1).state, 1, 0, 2).outcome).toBe('right');
+  });
+});
+
+describe('a task that was interrupted', () => {
+  const options: ItemId[] = ['letter:m', 'letter:a'];
+  const choice = (prior: AttemptLog[], hinted = false) =>
+    createChoice({ ...meta, target: 'letter:a' }, options, 1, 0, prior, hinted);
+
+  it('numbers restored errors again: one that was never stored leaves no gap', () => {
+    const first = choiceTap(choice([]), 0, 10).state.attempts[0];
+    if (first === undefined) throw new Error('no attempt');
+    const restored = choice([{ ...first, attemptNo: 2 }]);
+    expect(restored.forced).toBe(false);
+    const done = choiceTap(restored, 1, 20).state;
+    expect(done.attempts.map((a) => a.attemptNo)).toEqual([1, 2]);
+    expect(done.grade).toBe('secondTry');
+  });
+
+  it('keeps a hint that was already given', () => {
+    expect(choiceTap(choice([], true), 1, 10).state.grade).toBe('hinted');
   });
 });

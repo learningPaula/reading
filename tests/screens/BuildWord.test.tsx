@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 
 vi.mock('../../src/audio/sfx', () => ({ playSfx: vi.fn(), sfxDurationMs: () => 300 }));
 
@@ -138,14 +138,108 @@ describe('E6: building a word', () => {
     expect(keys().slice(1)).toEqual(['syl:lo']);
   });
 
-  it('a palm resting on another tile does not block the drag', async () => {
-    showTask(LODY);
+  const press = (i: number, pointerId: number, timeStamp: number) =>
+    fire(i, 'pointerdown', pointerId, timeStamp);
+  const lift1 = (i: number, pointerId: number, timeStamp: number) =>
+    fire(i, 'pointerup', pointerId, timeStamp);
+  /** A real event with its own time stamp (fireEvent cannot set it). */
+  function fire(i: number, type: string, pointerId: number, timeStamp: number) {
+    const event = new PointerEvent(type, { bubbles: true, button: 0, pointerId, ...at(i, 'tile') });
+    Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+    act(() => {
+      tileEl(i).dispatchEvent(event);
+    });
+  }
+
+  it('a palm resting on another tile neither blocks the drag nor answers', async () => {
+    const { attempts } = showTask(LODY);
     await run(700);
-    // the palm is the primary pointer, on the picture; the finger is the second one
-    fireEvent.pointerDown(screen.getByTestId('exercise'), { pointerId: 1, button: 0 });
-    lift(LO, 2);
-    dropAt(LO, at(0, 'slot'), 2);
+    press(MA, 1, 1000);
+    press(LO, 2, 1200);
+    moveTo(LO, at(0, 'slot'), 2);
+    fireEvent.pointerUp(tileEl(LO), { pointerId: 2, ...at(0, 'slot') });
     expect(slots()).toEqual(['LO', '']);
+    lift1(MA, 1, 9000);
+    expect(attempts).toEqual([]);
+  });
+
+  it('two quick thumbs are two taps', async () => {
+    const { answers } = showTask(LODY);
+    await run(700);
+    press(LO, 1, 1000);
+    press(DY, 2, 1050);
+    lift1(LO, 1, 1100);
+    lift1(DY, 2, 1150);
+    expect(slots()).toEqual(['LO', 'DY']);
+    expect(answers).toMatchObject([{ answer: 'correct' }]);
+  });
+
+  it('a double tap on a wrong tile is one error', async () => {
+    const { attempts } = showTask(LODY);
+    await run(700);
+    const tap = () => {
+      lift(MA);
+      dropAt(MA, at(MA, 'tile'));
+    };
+    tap();
+    await run(150);
+    tap();
+    expect(attempts).toHaveLength(1);
+    await run(1500);
+    tap(); // later it is a new answer
+    expect(attempts).toHaveLength(2);
+  });
+
+  it('a click that comes after the next press is not a second tap', async () => {
+    const { attempts } = showTask(LODY);
+    await run(700);
+    lift(MA);
+    fireEvent.pointerUp(tileEl(MA), { pointerId: 1, ...at(MA, 'tile') });
+    lift(LO, 2);
+    await run(900); // past the double-tap guard
+    const click = new MouseEvent('click', { bubbles: true, detail: 1 });
+    Object.defineProperty(click, 'timeStamp', { value: performance.now() - 850 });
+    act(() => {
+      tileEl(MA).dispatchEvent(click);
+    });
+    expect(attempts).toHaveLength(1);
+  });
+
+  it('a hint given is stored at once and an interrupted task stays hinted', async () => {
+    const first = showTask(LODY);
+    await run(700);
+    for (let i = 0; i < 3; i++) await run(IDLE_MS + 700);
+    expect(tileEl(LO)).toHaveAttribute('data-pulse', 'true');
+    expect(first.saveHint).toHaveBeenCalledTimes(1);
+    cleanup();
+    const again = showTask(LODY, 200, { priorHint: true });
+    await run(700);
+    drag(LO, 0);
+    drag(DY, 1);
+    expect(again.answers).toMatchObject([{ answer: 'hinted' }]);
+  });
+
+  it('nobody answers for about two minutes: the session rests', async () => {
+    const { rest, keys } = showTask(LODY);
+    await run(700);
+    for (let i = 0; i < 12; i++) await run(IDLE_MS + 600);
+    expect(rest).not.toHaveBeenCalled();
+    const spoken = keys().length;
+    await run(IDLE_MS + 600);
+    expect(rest).toHaveBeenCalledTimes(1);
+    expect(keys()).toHaveLength(spoken);
+  });
+
+  it('the second tap of a double tap on ▶ after a pause is no answer', async () => {
+    const { provide, attempts } = showTask(LODY);
+    await run(700);
+    provide({ paused: true });
+    await run(5000);
+    provide({ paused: false, replay: 1 });
+    await run(150);
+    lift(MA);
+    dropAt(MA, at(MA, 'tile'));
+    expect(attempts).toEqual([]);
   });
 
   it('a tap during the praise skips it with the click, not before', async () => {

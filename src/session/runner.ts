@@ -7,6 +7,7 @@ import { addDays } from '../engine/dates';
 import {
   answerTask,
   canResume,
+  hintGiven,
   nextTask,
   sessionForToday,
   sessionRecordOf,
@@ -45,6 +46,8 @@ export type NextStep =
       total: number;
       /** Errors already made in this task before the session was interrupted. */
       attempts: readonly AttemptLog[];
+      /** A hint was already given in this task before the interruption. */
+      hinted: boolean;
     }
   | { kind: 'end'; reason: SessionEndReason };
 
@@ -58,6 +61,8 @@ export interface SessionHandle {
   next(activeMs: number): Promise<NextStep>;
   /** Stores an error at once, so that interrupting the task does not erase it. */
   logAttempt(attempt: AttemptLog): Promise<void>;
+  /** Stores at once that the pending task got a hint (same reason). */
+  logHint(): Promise<void>;
   /** Applies and stores the answer of the pending task; returns the engine's events. */
   answer(result: TaskResult): Promise<readonly EngineEvent[]>;
   /** Items mastered in this session (letter stickers on the reward screen). */
@@ -177,9 +182,16 @@ function createHandle(
       if (changed || !stored) await store();
       const { task } = result;
       const attempts = prior.filter((a) => a.taskIndex === task.index);
-      return { kind: 'task', task, index: task.index, total, attempts };
+      const hinted = state.tasks.at(-1)?.hinted === true;
+      return { kind: 'task', task, index: task.index, total, attempts, hinted };
     },
     logAttempt: (attempt) => repository.commit({ attempts: [attempt] }),
+    async logHint() {
+      const changed = hintGiven(state);
+      if (changed === state) return;
+      state = changed;
+      await repository.commit({ sessionState: state });
+    },
     async answer(result) {
       const answered = answerTask(ctx, state, result);
       state = answered.state;

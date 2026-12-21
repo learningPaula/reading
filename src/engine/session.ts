@@ -23,7 +23,7 @@ import type {
   Task,
 } from './types';
 
-export { answerTask, sessionRecordOf } from './sessionAnswer';
+export { answerTask, hintGiven, sessionRecordOf } from './sessionAnswer';
 export { canResume, sessionForToday, startSession } from './sessionStart';
 export type { TodaySession } from './sessionStart';
 

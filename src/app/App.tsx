@@ -65,8 +65,13 @@ export function App() {
     if (screen.name === 'start' || screen.name === 'parent') screenWakeLock().release();
   }, [screen]);
 
-  const openSessionScreen = () =>
+  /** Recordings may be added or the database work again: only a new try can tell. */
+  const forgetProblem = () => setNotice((n) => (n === 'doneForToday' ? n : null));
+
+  const openSessionScreen = () => {
+    forgetProblem();
     setScreen((s) => ({ name: 'session', run: s.name === 'session' ? s.run + 1 : 0 }));
+  };
 
   const play =
     deps === null
@@ -107,7 +112,10 @@ export function App() {
     setScreen({ name: 'start' });
   };
 
-  const openParent = () => setScreen({ name: 'parent' });
+  const openParent = () => {
+    forgetProblem();
+    setScreen({ name: 'parent' });
+  };
   return (
     <div className={styles.app}>
       {screen.name === 'start' && (

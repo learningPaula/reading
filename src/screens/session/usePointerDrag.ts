@@ -1,21 +1,36 @@
-import { useCallback, useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react';
 
 /** Finger travel after which the tile follows the finger. */
 export const DRAG_START_PX = 10;
 /** A press that never got farther than this from its start is a tap: a child's finger wobbles. */
 export const TAP_MAX_PX = 24;
+/**
+ * A press that was there before another one and is still down after it is a resting palm or thumb:
+ * lifting it is not a tap once it lasted this long. A lone long press stays a tap: small children
+ * press long.
+ */
+export const REST_MS = 300;
 /** The browser's own click follows pointerup within this time; the press was already handled. */
 const CLICK_AFTER_MS = 700;
 
 interface Press {
-  pointer: number;
   index: number;
   el: HTMLElement;
   x: number;
   y: number;
+  at: number;
   dragging: boolean;
-  /** Put back by cancel(); kept until the finger is lifted, so the click that follows is known. */
+  /** Put back by cancel() or never followed; kept until the finger lifts, to know its click. */
   cancelled: boolean;
+  /** Another press began later and ended earlier. */
+  outlived: boolean;
   /** Farthest distance from the start so far. */
   far: number;
 }
@@ -39,81 +54,103 @@ interface PointerDragOptions {
   onEnd?: () => void;
 }
 
+/** Puts the tile back; without `glide` at once, because it was accepted and is gone. */
+function release(p: Press, glide: boolean): void {
+  if (glide) delete p.el.dataset.dragging;
+  p.el.style.translate = '';
+  if (!glide) {
+    void p.el.offsetWidth; // apply the new place without a transition
+    delete p.el.dataset.dragging;
+  }
+}
+
+function pointOf(p: Press, event: PointerEvent<HTMLElement>): DragPoint {
+  return {
+    index: p.index,
+    tile: p.el.getBoundingClientRect(),
+    x: event.clientX,
+    y: event.clientY,
+  };
+}
+
 /**
  * Tap or drag a tile with a finger, a mouse or a pen (Pointer Events). Our own hook instead of
  * dnd-kit (docs/UWAGI-DO-SPECYFIKACJI.md, Etap 5): dnd-kit loses taps that wobble by 5 px and all
  * input while a palm rests on the screen, and adds 33 KB. Rules:
  * - tapping stays a full alternative, so a short press is a tap even when the tile moved a little;
- * - no isPrimary check: a palm that touched the screen first must not block the finger;
+ * - every pointer has its own press: a palm or thumb resting on one tile blocks no other tile;
  * - the tile needs `touch-action: none`, or Chromium takes the pointer away for scrolling;
  * - it moves with `translate`, because the pulse and shake animations own `transform`.
  */
 export function usePointerDrag({ enabled, onTap, onMove, onDrop, onEnd }: PointerDragOptions) {
-  const press = useRef<Press | null>(null);
-  const handledAt = useRef(-Infinity);
+  /** By pointerId. */
+  const [presses] = useState(() => new Map<number, Press>());
+  /**
+   * Tiles whose press was handled at pointerup, with the time: one click each is still to come.
+   * By tile, because with two fingers the click may arrive after the next pointerdown.
+   */
+  const [clicksToCome] = useState(() => new Map<number, number>());
+  const onEndRef = useRef(onEnd);
+  useEffect(() => {
+    onEndRef.current = onEnd;
+  });
 
-  const release = (p: Press, glide: boolean) => {
-    if (glide) delete p.el.dataset.dragging;
-    p.el.style.translate = '';
-    if (!glide) {
-      void p.el.offsetWidth; // apply the new place without a transition
-      delete p.el.dataset.dragging;
-    }
-  };
-
-  /** Puts the tile back without an answer (the pause screen, the browser took the pointer). */
-  const cancel = useCallback(() => {
-    const p = press.current;
-    if (p === null || p.cancelled) return;
+  const cancelPress = useCallback((p: Press) => {
+    if (p.cancelled) return;
     p.cancelled = true;
     release(p, true);
-    if (p.dragging) onEnd?.();
-  }, [onEnd]);
+    if (p.dragging) onEndRef.current?.();
+  }, []);
+
+  /** Puts every tile back without an answer (the pause screen). */
+  const cancel = useCallback(() => {
+    for (const p of presses.values()) cancelPress(p);
+  }, [cancelPress, presses]);
 
   useEffect(
     () => () => {
-      press.current = null;
+      presses.clear();
     },
-    [],
+    [presses],
   );
 
-  const pointOf = (p: Press, event: PointerEvent<HTMLElement>): DragPoint => ({
-    index: p.index,
-    tile: p.el.getBoundingClientRect(),
-    x: event.clientX,
-    y: event.clientY,
-  });
-
   const lost = (event: PointerEvent<HTMLElement>) => {
-    if (press.current?.pointer !== event.pointerId) return;
-    cancel();
-    press.current = null;
+    const p = presses.get(event.pointerId);
+    if (p === undefined) return;
+    presses.delete(event.pointerId);
+    cancelPress(p);
+  };
+
+  const takeClick = (index: number, event: MouseEvent): boolean => {
+    const at = clicksToCome.get(index);
+    if (at === undefined || event.detail === 0) return false;
+    clicksToCome.delete(index);
+    return event.timeStamp - at < CLICK_AFTER_MS;
   };
 
   /**
-   * The click a browser sends after a press on a tile was handled. After a drag it may land on
-   * the tile or on whatever lies behind it, so the background has to ask too.
+   * For the background: the click a browser sends after a press on a tile was handled. After a
+   * drag it may land on whatever lies behind the tile.
    */
-  const isOwnClick = (event: MouseEvent) =>
-    event.detail !== 0 && event.timeStamp - handledAt.current < CLICK_AFTER_MS;
+  const isOwnClick = (event: MouseEvent): boolean =>
+    [...clicksToCome.keys()].filter((index) => takeClick(index, event)).length > 0;
 
   const tileProps = (index: number) => ({
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
       const el = event.currentTarget;
-      const held = press.current;
-      if (event.button !== 0 || (held !== null && !held.cancelled) || el.disabled) return;
-      handledAt.current = -Infinity;
-      if (!enabled()) return;
-      press.current = {
-        pointer: event.pointerId,
+      if (event.button !== 0 || el.disabled || !enabled()) return;
+      const others = [...presses.values()].filter((p) => !p.cancelled);
+      presses.set(event.pointerId, {
         index,
         el,
         x: event.clientX,
         y: event.clientY,
+        at: event.timeStamp,
         dragging: false,
-        cancelled: false,
+        cancelled: others.some((p) => p.index === index), // a second finger on the same tile
+        outlived: false,
         far: 0,
-      };
+      });
       try {
         el.setPointerCapture(event.pointerId);
       } catch {
@@ -121,8 +158,8 @@ export function usePointerDrag({ enabled, onTap, onMove, onDrop, onEnd }: Pointe
       }
     },
     onPointerMove: (event: PointerEvent<HTMLButtonElement>) => {
-      const p = press.current;
-      if (p === null || p.cancelled || p.pointer !== event.pointerId) return;
+      const p = presses.get(event.pointerId);
+      if (p === undefined || p.cancelled) return;
       const dx = event.clientX - p.x;
       const dy = event.clientY - p.y;
       p.far = Math.max(p.far, Math.hypot(dx, dy));
@@ -135,16 +172,18 @@ export function usePointerDrag({ enabled, onTap, onMove, onDrop, onEnd }: Pointe
       onMove?.(pointOf(p, event));
     },
     onPointerUp: (event: PointerEvent<HTMLButtonElement>) => {
-      const p = press.current;
-      if (p === null || p.pointer !== event.pointerId) return;
-      press.current = null;
+      const p = presses.get(event.pointerId);
+      if (p === undefined) return;
+      presses.delete(event.pointerId);
+      for (const other of presses.values()) if (other.at <= p.at) other.outlived = true;
       // also after a cancelled press: the click that follows it is no tap
-      handledAt.current = event.timeStamp;
+      clicksToCome.set(p.index, event.timeStamp);
       if (p.cancelled) return;
       if (p.far < TAP_MAX_PX) {
         release(p, true);
         if (p.dragging) onEnd?.();
-        onTap(p.index);
+        const rested = p.outlived && event.timeStamp - p.at > REST_MS;
+        if (!rested) onTap(p.index);
         return;
       }
       const accepted = onDrop(pointOf(p, event));
@@ -155,13 +194,13 @@ export function usePointerDrag({ enabled, onTap, onMove, onDrop, onEnd }: Pointe
     onLostPointerCapture: lost,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       event.stopPropagation();
-      if (!isOwnClick(event)) onTap(index); // keyboard or assistive technology
+      if (!takeClick(index, event)) onTap(index); // keyboard, assistive technology, or not enabled
     },
   });
 
   const isDragging = useCallback(
-    () => press.current?.dragging === true && !press.current.cancelled,
-    [],
+    () => [...presses.values()].some((p) => p.dragging && !p.cancelled),
+    [presses],
   );
 
   return { tileProps, isOwnClick, cancel, isDragging };

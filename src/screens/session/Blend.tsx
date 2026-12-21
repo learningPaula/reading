@@ -48,11 +48,13 @@ function demoBeats(task: E4Task, index: ContentIndex): { key: AudioKey; beat: Be
  */
 export function Blend({ task, onDone }: BlendProps) {
   const ui = useSessionUi();
-  const { say, gap, hush, armIdle, stopIdle, finish, skip } = useTaskRuntime(onDone);
+  const runtime = useTaskRuntime(onDone);
+  const { say, gap, hush, armIdle, stopIdle, finish, isFinished, skip, tooSoon } = runtime;
   const [beat, setBeat] = useState<Beat>('parts');
   const [asking, setAsking] = useState(false);
 
   const intro = async () => {
+    if (isFinished()) return; // the joined syllable stays until the next task
     stopIdle();
     // 🔊 or a pause during the slide: the demo starts over (it was cut)
     setBeat('parts');
@@ -84,7 +86,7 @@ export function Blend({ task, onDone }: BlendProps) {
   };
 
   const slide = () => {
-    if (skip() || beat !== 'parts') return;
+    if (skip() || tooSoon() || beat !== 'parts') return;
     ui.setMood('happy');
     hush();
     void (async () => {

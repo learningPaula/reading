@@ -27,10 +27,16 @@ export interface SessionUi {
   paused: boolean;
   /** Errors made in this task before the session was interrupted. */
   priorAttempts: readonly AttemptLog[];
+  /** A hint was already given in this task before the session was interrupted. */
+  priorHint: boolean;
   /** Stores an error at once: interrupting the task does not erase it. */
   saveAttempt: (attempt: AttemptLog) => void;
+  /** Stores at once that this task got a hint. */
+  saveHint: () => void;
   /** Stores the finished answer at once, before its feedback plays. */
   saveAnswer: (result: TaskResult) => void;
+  /** Nobody answers for a long time: shows the pause screen and lets the tablet sleep. */
+  rest: () => void;
 }
 
 export const SessionUiContext = createContext<SessionUi | null>(null);

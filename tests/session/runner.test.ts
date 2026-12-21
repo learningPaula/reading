@@ -153,6 +153,18 @@ describe('session runner', () => {
     expect(logged.map((a) => a.attemptNo)).toEqual([1, 2]);
   });
 
+  it('a hint given is stored at once and comes back with the interrupted task', async () => {
+    const { deps, repository } = setup();
+    await repository.open();
+    const first = await openSession(deps);
+    const step = await first?.next(0);
+    expect(step?.kind === 'task' && step.hinted).toBe(false);
+    await first?.logHint();
+    const again = await openSession(deps);
+    const resumed = await again?.next(0);
+    expect(resumed?.kind === 'task' && resumed.hinted).toBe(true);
+  });
+
   it('a session that cannot be resumed keeps the day until its replacement is stored', async () => {
     const { deps, repository } = setup();
     await repository.open();

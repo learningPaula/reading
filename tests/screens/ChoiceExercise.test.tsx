@@ -72,7 +72,10 @@ function setup({ task: shown = task, msPerKey = 200, prior = [], hint = false }:
     replay: 0,
     paused: false,
     priorAttempts: prior,
+    priorHint: false,
     saveAttempt: (a) => attempts.push(a),
+    saveHint: vi.fn(),
+    rest: vi.fn(),
     saveAnswer: (r) => answers.push(r),
   };
   const screenOf = (ui: SessionUi) => (

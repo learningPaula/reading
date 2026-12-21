@@ -8,11 +8,13 @@ import { SessionUiContext, type SessionUi } from '../../src/screens/session/sess
 import { createTimedPlayer } from '../session/timedPlayer';
 
 /** Shows one task the way SessionScreen does, with a player whose sounds take time. */
-export function showTask(task: Task, msPerKey = 200) {
+export function showTask(task: Task, msPerKey = 200, change: Partial<SessionUi> = {}) {
   const timed = createTimedPlayer(msPerKey);
   const answers: TaskResult[] = [];
   const attempts: AttemptLog[] = [];
   const onDone = vi.fn();
+  const saveHint = vi.fn();
+  const rest = vi.fn();
   let ui: SessionUi = {
     player: timed.player,
     index: indexContent(curriculum),
@@ -24,8 +26,12 @@ export function showTask(task: Task, msPerKey = 200) {
     replay: 0,
     paused: false,
     priorAttempts: [],
+    priorHint: false,
     saveAttempt: (a) => attempts.push(a),
+    saveHint,
     saveAnswer: (r) => answers.push(r),
+    rest,
+    ...change,
   };
   const view = () => (
     <SessionUiContext.Provider value={ui}>
@@ -38,6 +44,8 @@ export function showTask(task: Task, msPerKey = 200) {
     answers,
     attempts,
     onDone,
+    saveHint,
+    rest,
     provide(change: Partial<SessionUi>) {
       ui = { ...ui, ...change };
       act(() => rerender(view()));

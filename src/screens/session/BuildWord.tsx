@@ -27,6 +27,8 @@ interface BuildWordProps {
 const SHAKE_MS = 500;
 /** Between the soft sound of a wrong tile and the tile's own sound. */
 const AFTER_WRONG_MS = 250;
+/** A tap on the same wrong tile this soon is the second tap of a double tap, not a new answer. */
+const SAME_TILE_MS = 800;
 
 /**
  * E6 „Ułóż słowo”: drag a tile onto its slot, or tap it (it goes into the first empty slot). Both
@@ -50,6 +52,7 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
       task.solution,
       ui.now(),
       ui.priorAttempts,
+      ui.priorHint,
     ),
   );
   const stateRef = useRef(state);
@@ -57,6 +60,7 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
     stateRef.current = next;
     setState(next);
   };
+  const lastWrong = useRef<{ index: number; at: number } | null>(null);
   const [shaking, setShaking] = useState<number | null>(null);
   const word = itemAudioKey(task.target, ui.index);
 
@@ -73,7 +77,9 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
       armIdle(onIdle);
       return;
     }
-    update(idle(stateRef.current).state);
+    const r = idle(stateRef.current);
+    update(r.state);
+    if (r.hint) ui.saveHint();
     void intro();
   };
 
@@ -117,6 +123,7 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
         const error = r.state.attempts.at(-1);
         if (error) ui.saveAttempt(error);
         // G29: the tile goes back and is read; then the word again (SPEC §4)
+        lastWrong.current = { index, at: ui.now() };
         setShaking(index);
         window.setTimeout(() => setShaking(null), SHAKE_MS);
         hush();
@@ -131,6 +138,8 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
 
   const tap = (index: number) => {
     if (skip() || tooSoon()) return;
+    const wrong = lastWrong.current;
+    if (wrong?.index === index && ui.now() - wrong.at < SAME_TILE_MS) return;
     apply(index, buildTap(stateRef.current, index, ui.now()));
   };
 

@@ -512,6 +512,8 @@ export interface SessionStartInput {
 export interface SessionTaskEntry {
   task: Task;
   result: TaskResult | null;
+  /** A hint was given while the task was pending: an interruption must not erase it. */
+  hinted?: true;
 }
 
 export interface BlockEntry {

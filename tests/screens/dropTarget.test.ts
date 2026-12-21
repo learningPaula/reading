@@ -20,6 +20,11 @@ describe('dropTarget', () => {
     expect(dropTarget(rect(124, 85), FAR, slots)).toBeNull();
     expect(dropTarget(rect(300, 300), { x: 50, y: 110 }, slots)).toBe(0);
   });
+  it('what the child sees counts: a finger in the gap or at the edge does not move the tile', () => {
+    // tile mostly on slot 0, the finger 4 px before slot 1 and then just inside it
+    expect(dropTarget(rect(20, 0), { x: 120, y: 50 }, slots)).toBe(0);
+    expect(dropTarget(rect(30, 0), { x: 126, y: 50 }, slots)).toBe(0);
+  });
   it('the finger decides when the tile covers two slots', () => {
     expect(dropTarget(rect(66, 0), { x: 90, y: 50 }, slots)).toBe(0);
   });

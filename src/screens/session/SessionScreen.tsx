@@ -48,6 +48,7 @@ interface Current {
   index: number;
   total: number;
   attempts: readonly AttemptLog[];
+  hinted: boolean;
 }
 
 /**
@@ -125,6 +126,7 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
       index: step.index,
       total: step.total,
       attempts: step.attempts,
+      hinted: step.hinted,
     });
   }, [end]);
 
@@ -189,11 +191,14 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
     return () => window.clearTimeout(timer);
   }, [mood]);
 
-  // The tasks' way to store (through refs, so it never changes during a session).
+  // The tasks' way to store and to rest (through refs, so it never changes during a session).
   const [store] = useState(() => ({
     saveAttempt: (attempt: AttemptLog) => {
       // Best effort: the same attempt is written again with the answer.
       handleRef.current?.logAttempt(attempt).catch(() => undefined);
+    },
+    saveHint: () => {
+      handleRef.current?.logHint().catch(() => undefined);
     },
     saveAnswer: (result: TaskResult) => {
       const handle = handleRef.current;
@@ -202,6 +207,12 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
         () => true,
         () => false,
       );
+    },
+    /** Nobody answers: like hiding the app, but the screen may now go dark. */
+    rest: () => {
+      clockRef.current?.pause();
+      screenWakeLock().release();
+      pause();
     },
   }));
 
@@ -236,6 +247,7 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
       replay,
       paused,
       priorAttempts: current.attempts,
+      priorHint: current.hinted,
       ...store,
     };
   }, [current, deps, nextPraise, paused, player, replay, session, store]);

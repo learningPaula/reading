@@ -80,15 +80,24 @@ export type TapOutcome =
 
 /**
  * `prior`: attempts of this same task stored before the session was interrupted. The errors stay
- * made, so an interruption never turns a wrong answer into a right one.
+ * made, so an interruption never turns a wrong answer into a right one. Storing an error may have
+ * failed, so they are numbered again: a gap would make every later answer invalid.
  */
-function track(meta: AttemptMeta, shownAt: number, prior: readonly AttemptLog[]): Tracking {
-  const attempts = prior.filter((a) => !a.correct).slice(0, 2);
+function track(
+  meta: AttemptMeta,
+  shownAt: number,
+  prior: readonly AttemptLog[],
+  hinted: boolean,
+): Tracking {
+  const attempts = prior
+    .filter((a) => !a.correct)
+    .slice(0, 2)
+    .map((a, i): AttemptLog => ({ ...a, attemptNo: i === 0 ? 1 : 2 }));
   return {
     meta,
     shownAt,
     attempts,
-    hinted: attempts.some((a) => a.hintUsed),
+    hinted: hinted || attempts.some((a) => a.hintUsed),
     reveal: false,
     forced: attempts.length === 2,
     idleRepeats: 0,
@@ -102,8 +111,9 @@ export function createChoice(
   correctIndex: number,
   shownAt: number,
   prior: readonly AttemptLog[] = [],
+  hinted = false,
 ): ChoiceState {
-  const tracking = track(meta, shownAt, prior);
+  const tracking = track(meta, shownAt, prior, hinted);
   const disabled = tracking.attempts.map((a) => options.indexOf(a.chosen)).filter((i) => i !== -1);
   return { ...tracking, kind: 'choice', options, correctIndex, disabled };
 }
@@ -114,6 +124,7 @@ export function createBuild(
   solution: readonly number[],
   shownAt: number,
   prior: readonly AttemptLog[] = [],
+  hinted = false,
 ): BuildState {
   const slots = solution.map((tile) => {
     const item = tiles[tile];
@@ -121,7 +132,7 @@ export function createBuild(
     return item;
   });
   return {
-    ...track(meta, shownAt, prior),
+    ...track(meta, shownAt, prior, hinted),
     kind: 'build',
     tiles,
     slots,

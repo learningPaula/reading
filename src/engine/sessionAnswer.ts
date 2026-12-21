@@ -22,6 +22,13 @@ const ERRORS: Readonly<Record<TaskGrade, number>> = {
   wrong: 2,
 };
 
+/** The pending task's answer will count as hinted, also after the session was interrupted. */
+export function hintGiven(state: SessionState): SessionState {
+  const pending = state.tasks.at(-1);
+  if (pending === undefined || pending.result !== null || pending.hinted) return state;
+  return { ...state, tasks: [...state.tasks.slice(0, -1), { ...pending, hinted: true }] };
+}
+
 /**
  * Applies the answer of the pending task. Introduces task.introduces (engine record), grades a
  * graded task with the G5 day ledger, counts in-session errors (G15): at maxErrorsPerItem the

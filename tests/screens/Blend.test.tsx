@@ -78,7 +78,7 @@ describe('E4: the slide follows the sounds', () => {
 
   it('a stop has no sound of its own: both tiles meet in silence, then the syllable', async () => {
     const { keys } = showTask(TA, 500);
-    await run(100); // the prompt still speaks: the tap cuts it
+    await run(450); // the prompt still speaks: the tap cuts it
     start();
     expect(beat()).toBe('joined');
     await run(SLIDE_MS - 20);
@@ -120,6 +120,23 @@ describe('E4: the slide follows the sounds', () => {
     await run(100);
     expect([beat(), keys().at(-1)]).toEqual(['parts', 'phr:polacz_literki']);
     expect(screen.getByTestId('blend-arrow')).toBeEnabled();
+  });
+
+  it('🔊 after the end does not split the joined syllable again', async () => {
+    const { provide, answers } = showTask(TA, 500);
+    await run(600);
+    start();
+    await run(SLIDE_MS + 500 + 120 + 600 + 50);
+    expect(answers).toHaveLength(1);
+    provide({ replay: 1 });
+    expect(beat()).toBe('merged');
+  });
+
+  it('a tap left over from the previous task does not start the slide', async () => {
+    showTask(MA);
+    await run(100);
+    start();
+    expect(beat()).toBe('parts');
   });
 
   it('a tap on the first letter starts the same slide', async () => {

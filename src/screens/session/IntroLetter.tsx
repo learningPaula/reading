@@ -15,7 +15,7 @@ interface IntroLetterProps {
 /** E1: the new letter, big; each touch plays its sound; not graded (SPEC §4). */
 export function IntroLetter({ task, onDone }: IntroLetterProps) {
   const ui = useSessionUi();
-  const { say, armIdle, stopIdle, finish, skip } = useTaskRuntime(onDone);
+  const { say, armIdle, stopIdle, finish, skip, tooSoon } = useTaskRuntime(onDone);
   const [touches, setTouches] = useState(0);
   const touchesRef = useRef(0);
   const sound = itemAudioKey(task.letter, ui.index);
@@ -31,7 +31,7 @@ export function IntroLetter({ task, onDone }: IntroLetterProps) {
   }, [ui.replay]);
 
   const touch = () => {
-    if (skip()) return;
+    if (skip() || tooSoon()) return;
     const count = touchesRef.current + 1;
     if (count > task.touches) return;
     touchesRef.current = count;

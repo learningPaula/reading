@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { playSfx, sfxDurationMs, type SfxKind } from '../../audio/sfx';
 import type { PlayableKey } from '../../audio/player';
 import type { TaskResult } from '../../engine/types';
@@ -19,6 +19,12 @@ const PRAISE_MAX_MS = 1000;
  * nobody has heard the prompt yet, so it is no answer.
  */
 export const SETTLE_MS = 400;
+/**
+ * Idle repeats in one task after which the session rests (about 2 minutes): nobody is there. The
+ * wake lock would keep the screen on and the mascot talking all night, and the first tap in the
+ * morning would count for the day before.
+ */
+export const IDLE_REPEATS_BEFORE_REST = 12;
 
 export interface Feedback {
   /** Before the effect: the last tile's own sound (E6). Not counted in MAX_FEEDBACK_MS. */
@@ -34,14 +40,16 @@ export interface Feedback {
  * by an old continuation and nothing speaks behind the pause screen (G25).
  */
 export function useTaskRuntime(onDone: () => void) {
-  const { player, paused, saveAnswer, now } = useSessionUi();
+  const { player, paused, saveAnswer, now, rest } = useSessionUi();
   const generation = useRef(0);
   const mounted = useRef(true);
   const finished = useRef(false);
   const pausedRef = useRef(paused);
   const idleTimer = useRef<number | undefined>(undefined);
   const skipFeedback = useRef<(() => void) | null>(null);
-  const [appearedAt] = useState(now);
+  /** When the task appeared, or came back from the pause screen. */
+  const settleFrom = useRef(0);
+  const idleRepeats = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -55,10 +63,15 @@ export function useTaskRuntime(onDone: () => void) {
   // Before the task's own effects: a replay requested together with the end of the pause runs.
   useLayoutEffect(() => {
     pausedRef.current = paused;
-    if (!paused) return;
+    if (!paused) {
+      settleFrom.current = now();
+      idleRepeats.current = 0;
+      return;
+    }
     generation.current += 1;
     window.clearTimeout(idleTimer.current);
-  }, [paused]);
+    skipFeedback.current?.(); // hiding the app ends the feedback, also between its sounds
+  }, [now, paused]);
 
   const live = useCallback(() => mounted.current && !finished.current && !pausedRef.current, []);
 
@@ -115,10 +128,13 @@ export function useTaskRuntime(onDone: () => void) {
       window.clearTimeout(idleTimer.current);
       if (!live()) return;
       idleTimer.current = window.setTimeout(() => {
-        if (live()) onIdle();
+        if (!live()) return;
+        idleRepeats.current += 1;
+        if (idleRepeats.current > IDLE_REPEATS_BEFORE_REST) rest();
+        else onIdle();
       }, IDLE_MS);
     },
-    [live],
+    [live, rest],
   );
 
   /**
@@ -183,8 +199,11 @@ export function useTaskRuntime(onDone: () => void) {
     return true;
   }, []);
 
-  /** True while a tap may still belong to the previous task (SETTLE_MS). */
-  const tooSoon = useCallback(() => now() - appearedAt < SETTLE_MS, [appearedAt, now]);
+  /** True while a tap may still belong to the previous task or to ▶ on the pause screen. */
+  const tooSoon = useCallback(() => now() - settleFrom.current < SETTLE_MS, [now]);
 
-  return { say, gap, hush, sfx, armIdle, stopIdle, finish, skip, tooSoon };
+  /** True once finish() was called: the picture must not change any more. */
+  const isFinished = useCallback(() => finished.current, []);
+
+  return { say, gap, hush, sfx, armIdle, stopIdle, finish, isFinished, skip, tooSoon };
 }
