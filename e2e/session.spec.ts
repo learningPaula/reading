@@ -74,7 +74,13 @@ test('a whole first session: greeting, tasks, reward, then the day is done', asy
   await page.reload();
   await expect(page.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
   await page.getByTestId('play-button').click();
+  // ▶ opens the album with the sticker of this session; the house leads back to Start
+  await expect(page.getByTestId('album-screen')).toHaveAttribute('data-ready', 'true');
+  await expect(page.getByTestId('sticker-0')).toBeVisible();
   await expect(page.getByTestId('session-screen')).toHaveCount(0);
+  await page.waitForTimeout(SETTLE_MS);
+  await page.getByTestId('album-close').click();
+  await expect(page.getByTestId('start-screen')).toBeVisible();
 });
 
 test('without recordings ▶ sends the child to the parent', async ({ page }) => {

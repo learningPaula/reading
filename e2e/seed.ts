@@ -77,7 +77,48 @@ function recordsFor({ exercise, target, box = 3, options }: SeededTask) {
   if (built === null) throw new Error(`cannot build ${exercise} for ${target}`);
   const task = options === undefined ? built : withOptions(built, options);
   const withTask = { ...state, tasks: [{ task, result: null }] };
-  return { task, progress, sessionState: withTask, session: sessionRecordOf(withTask, null) };
+  return { task, progress, sessionState: withTask, sessions: [sessionRecordOf(withTask, null)] };
+}
+
+export interface SeededHistory {
+  /** Finished sessions, one a day, the last one yesterday (or today). */
+  sessions: number;
+  /** The program's first steps, introduced whole. */
+  steps: number;
+  /** How many of their letters have a sticker. */
+  won: number;
+  doneToday?: boolean;
+}
+
+/** Records of a child who has been playing for a while. */
+function historyFor({ sessions, steps, won, doneToday = false }: SeededHistory) {
+  const today = localToday();
+  const last = doneToday ? today : addDays(today, -1);
+  const known = curriculum.steps.slice(0, steps);
+  const letters = known.flatMap((s) => (s.letter === null ? [] : [s.letter]));
+  const day = addDays(today, -10);
+  const progress = known
+    .flatMap((s): ItemId[] => [...(s.letter === null ? [] : [s.letter]), ...s.syllables])
+    .map((id) => ({
+      ...newProgress(id, itemKindOf(id), day, 'engine', ctx.params),
+      masteredAt: (letters as ItemId[]).indexOf(id) in letters.slice(0, won) ? day : null,
+    }));
+  const records = Array.from({ length: sessions }, (_, i) => {
+    const date = addDays(last, i + 1 - sessions);
+    const state = startSession(ctx, {
+      id: `${date}#1`,
+      kind: 'regular',
+      today: date,
+      now: i + 1,
+      seed: 1,
+      length: 'normal',
+      progress: {},
+      attempts: [],
+      sessions: [],
+    });
+    return { ...sessionRecordOf(state, i + 2), endReason: 'complete' as const };
+  });
+  return { task: null, progress, sessionState: null, sessions: records };
 }
 
 function withOptions(task: Task, ids: readonly ItemId[]): Task {
@@ -90,18 +131,29 @@ function withOptions(task: Task, ids: readonly ItemId[]): Task {
   return { ...task, ...fields };
 }
 
+/** Like seedApp, with finished sessions and learned letters (map, album). */
+export async function seedHistory(page: Page, history: SeededHistory): Promise<void> {
+  await store(page, historyFor(history));
+}
+
 /**
  * Opens the app once (it creates the database), stores a short tone as the parent's recording of
  * every key and, when given, a session that waits in `seeded`; then reloads so the app reads it.
  */
 export async function seedApp(page: Page, seeded?: SeededTask): Promise<Task | null> {
+  return store(page, seeded === undefined ? null : recordsFor(seeded));
+}
+
+async function store(
+  page: Page,
+  records: ReturnType<typeof recordsFor> | ReturnType<typeof historyFor> | null,
+): Promise<Task | null> {
   await page.goto('./');
   await expect(page.getByTestId('start-screen')).toBeVisible();
   await page.waitForFunction(async () => {
     const dbs = await indexedDB.databases();
     return dbs.some((db) => db.name === 'czytam-z-sowka');
   });
-  const records = seeded === undefined ? null : recordsFor(seeded);
   await page.evaluate(
     async ({ keys, records }) => {
       // 150 ms of a 440 Hz tone, mono 16-bit WAV at 24 kHz
@@ -151,8 +203,10 @@ export async function seedApp(page: Page, seeded?: SeededTask): Promise<Task | n
           }
           if (records !== null) {
             for (const item of records.progress) tx.objectStore('progress').put(item);
-            tx.objectStore('sessions').put(records.session);
-            tx.objectStore('sessionState').put(records.sessionState, 'current');
+            for (const s of records.sessions) tx.objectStore('sessions').put(s);
+            if (records.sessionState !== null) {
+              tx.objectStore('sessionState').put(records.sessionState, 'current');
+            }
           }
           tx.oncomplete = () => {
             db.close();
