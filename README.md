@@ -210,8 +210,8 @@ zablokowane: dane karty i aplikacji są oddzielne).
 ## Jak sprawdzić Etap 4 na tablecie
 
 Najpierw nagraj w panelu rodzica co najmniej listę „Nagraj najpierw” (bez nagrań głosek nie da się
-zaplanować żadnego zadania). Kolejne sesje tego samego dnia odblokowuje panel rodzica →
-„Urządzenie” → „Pozwól na dodatkową sesję dziś” (taka sesja ma tylko powtórki).
+zaplanować żadnego zadania). Drugą sesję tego samego dnia odblokowuje panel rodzica →
+„Urządzenie” → „Pozwól na dodatkową sesję dziś” (jedna dziennie, tylko powtórki).
 
 - [ ] Bez żadnych nagrań ▶ wraca na ekran startowy z komunikatem „Brakuje nagrań…”, a Sówka mówi
       „Poproś rodzica o pomoc”.
@@ -228,7 +228,9 @@ zaplanować żadnego zadania). Kolejne sesje tego samego dnia odblokowuje panel 
 - [ ] Ekran nie gaśnie w trakcie sesji (Wake Lock; jeśli gaśnie, wyłącz autoblokadę w Dostępie
       nadzorowanym).
 - [ ] Przejdź do ekranu początkowego i wróć: sesja czeka na ekranie z ▶; jego dotknięcie wznawia
-      dźwięk i powtarza polecenie. Czas w tle nie liczy się do limitu sesji.
+      dźwięk i powtarza polecenie. W tle i na ekranie z ▶ aplikacja milczy i nie daje podpowiedzi.
+      Czas w tle nie liczy się do limitu sesji.
+- [ ] Zostaw aplikację na noc na ekranie startowym: rano ▶ zaczyna nową sesję.
 - [ ] Zamknij aplikację w połowie sesji i otwórz ją z ikony: ▶ wraca do tego samego zadania.
 - [ ] Po ostatnim zadaniu: gwiazdka (i „Znasz już literkę …”, jeśli litera została opanowana),
       „Do jutra!”, powrót na ekran startowy z księżycem „Dziś już ćwiczyliśmy”.

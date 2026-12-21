@@ -83,6 +83,9 @@ Plan: `docs/superpowers/plans/2026-12-21-etap-4-sesja.md`. Na pytania z G24 nie 
 - **Nagroda (album naklejek dopiero w Etapie 6):** szczęśliwa sowa, gwiazdka i litery opanowane w tej sesji („Znasz już literkę M!” z głoską), potem „Do jutra!” i ekran startowy w stanie „Dziś już ćwiczyliśmy”.
 - **Sesja dodatkowa do testów (G24):** panel rodzica → „Urządzenie” pokazuje stan dzisiejszej sesji i przycisk „Pozwól na dodatkową sesję dziś” (`extraSessionDate` = dziś, tylko powtórki). W Etapie 7 przejdzie do ustawień.
 - **G9: brak dźwięku do każdego zadania** wraca na ekran startowy z komunikatem dla rodzica, a Sówka mówi „Poproś rodzica o pomoc”; zakładka „Nagrania” wymienia, co nagrać najpierw.
+- **Poprawki po przeglądzie (2026-12-21).** Pauza zatrzymuje całe zadanie: w tle i na ekranie z ▶ nie ma poleceń, licznika bezczynności ani podpowiedzi. Aplikacja otwarta przez noc zaczyna nową sesję (z ekranu startowego i z ekranu pauzy). Błąd i odpowiedź zapisują się od razu, więc przerwanie zadania ich nie kasuje. Pochwałę pomija koniec dotknięcia, a dotknięcia w pierwszych 400 ms zadania się nie liczą. Podpowiedź w E7 tylko czyta sylaby i nie wskazuje obrazka. Pochwała nie zaczyna się później niż 1,6 s po dotknięciu, żeby jej nie ucinać.
+- **Kafelki:** rozmiar wynika z najdłuższego napisu w zadaniu, więc sylaby zamknięte (DOM, WER) mieszczą się na kafelku; pojedyncze litery mają ok. 120 px (§9). Dolny pas ekranu jest zarezerwowany dla 🔊 i sowy.
+- **Sesja dodatkowa:** jedna dziennie; po niej panel rodzica nie pokazuje już przycisku.
 
 ## Zmiany w stosie technologicznym
 
