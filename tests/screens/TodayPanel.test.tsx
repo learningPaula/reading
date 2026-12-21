@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { curriculum } from '../../src/content/curriculum';
+import { indexContent } from '../../src/content/index';
+import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
+import { TodayPanel } from '../../src/screens/parent/TodayPanel';
+import { openSession, type RunnerDeps } from '../../src/session/runner';
+import { RunnerDepsContext } from '../../src/session/runnerDeps';
+import { createMemoryRepository } from '../../src/storage/memoryRepository';
+import { answerLikeScreen } from '../session/answerTask.helper';
+
+async function setup(playToday: boolean) {
+  const repository = createMemoryRepository();
+  await repository.open();
+  let now = Date.UTC(2026, 11, 21, 9);
+  const deps: RunnerDeps = {
+    repository,
+    ctx: {
+      index: indexContent(curriculum),
+      params: DEFAULT_ENGINE_PARAMS,
+      audio: { has: () => true, isRecorded: () => true },
+    },
+    now: () => (now += 1000),
+    today: () => '2026-12-21',
+    seed: () => 1,
+  };
+  if (playToday) {
+    const handle = await openSession(deps);
+    if (!handle) throw new Error('no session');
+    for (let step = await handle.next(0); step.kind === 'task'; step = await handle.next(0)) {
+      await handle.answer(answerLikeScreen(step.task, handle.id, '2026-12-21', now));
+    }
+    await handle.finish();
+  }
+  render(
+    <RunnerDepsContext.Provider value={deps}>
+      <TodayPanel />
+    </RunnerDepsContext.Provider>,
+  );
+}
+
+describe('TodayPanel', () => {
+  it('shows that today’s session has not run yet, without the extra-session button', async () => {
+    await setup(false);
+    expect(await screen.findByTestId('today-status')).toHaveAttribute('data-today', 'regular');
+    expect(screen.queryByTestId('allow-extra')).toBeNull();
+  });
+
+  it('after today’s session the parent can allow an extra one', async () => {
+    await setup(true);
+    expect(await screen.findByTestId('today-status')).toHaveAttribute('data-today', 'doneForToday');
+    fireEvent.click(screen.getByTestId('allow-extra'));
+    await waitFor(() =>
+      expect(screen.getByTestId('today-status')).toHaveAttribute('data-today', 'extra'),
+    );
+  });
+});

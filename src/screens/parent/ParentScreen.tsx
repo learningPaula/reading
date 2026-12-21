@@ -9,6 +9,7 @@ import { usePwaStatus } from '../../pwa/pwaStatus';
 import { useDbStatus } from '../../storage/repositoryContext';
 import { BackupPanel } from './BackupPanel';
 import { RecordingsPanel } from './RecordingsPanel';
+import { TodayPanel } from './TodayPanel';
 import type { DbStatus } from '../../storage/types';
 import styles from './ParentScreen.module.css';
 
@@ -185,6 +186,7 @@ function DeviceTab() {
             )}
           </div>
         </section>
+        <TodayPanel />
         <section>
           <h2>{s.installTitle}</h2>
           <ul className={styles.steps}>

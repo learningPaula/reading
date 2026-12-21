@@ -92,6 +92,16 @@ export const strings = {
     supported: 'obsługiwana',
     notSupported: 'nieobsługiwana',
     installTitle: 'Instalacja i sprawdzenie',
+    today: {
+      title: 'Dzisiejsza sesja',
+      states: {
+        regular: 'Jeszcze się nie odbyła – dziecko zaczyna ją przyciskiem ▶.',
+        resume: 'Przerwana – ▶ wznowi ją od miejsca przerwania.',
+        extra: 'Dodatkowa sesja dozwolona – ▶ ją zacznie (tylko powtórki).',
+        doneForToday: 'Zakończona. Następna jutro.',
+      },
+      allowExtra: 'Pozwól na dodatkową sesję dziś',
+    },
     tabs: {
       device: 'Urządzenie',
       recordings: 'Nagrania',
