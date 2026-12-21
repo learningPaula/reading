@@ -14,9 +14,12 @@ import { useRunnerDeps } from '../../session/runnerDeps';
 import { screenWakeLock } from '../../platform/wakeLock';
 import { Mascot, type MascotMood } from '../../ui/Mascot';
 import { PlayIcon, SpeakerIcon } from '../../ui/icons';
+import type { AdventureMap as AdventureMapData } from '../../engine/adventureMap';
+import { AdventureMap } from './AdventureMap';
 import { Exercise } from './Exercise';
 import styles from './SessionScreen.module.css';
 import { SessionUiContext, type SessionUi } from './sessionUi';
+import { SETTLE_MS } from './useTaskRuntime';
 
 export type SessionOutcome =
   | { kind: 'ended'; reason: SessionEndReason; handle: SessionHandle }
@@ -31,7 +34,14 @@ interface SessionScreenProps {
   onOpenParent: () => void;
 }
 
-const HAPPY_MS = 1200;
+/** A mood lasts this long, then the mascot is itself again. */
+const MOOD_MS: Readonly<Record<Exclude<MascotMood, 'idle'>, number>> = {
+  happy: 1200,
+  thinking: 2600,
+  waving: 3000,
+};
+/** The map stays at least this long (SPEC §3.2: a few seconds); ▶ on it goes on at once. */
+export const MAP_MIN_MS = 3000;
 
 /** Praise every second right answer, taking turns through the pool (G28). */
 function createPraiser(): () => PhraseKey | null {
@@ -52,7 +62,7 @@ interface Current {
 }
 
 /**
- * The running session (SPEC §3.3, §5.1): greeting, then one task screen after another; every
+ * The running session (SPEC §3.3, §5.1): greeting with the adventure map, then one task screen after another; every
  * answer is stored before the next task is planned. Only visible time counts (G25): hiding the app
  * pauses the session; back from the background a pause screen waits for a tap, which resumes audio
  * and repeats the prompt. Nothing speaks, waits or advances behind the pause screen.
@@ -63,6 +73,10 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
   const recorded = useRecordedKeys();
   const [current, setCurrent] = useState<Current | null>(null);
   const [mood, setMood] = useState<MascotMood>('idle');
+  /** The greeting before the first task, with the map of the day (or without one). */
+  const [opening, setOpening] = useState<{ map: AdventureMapData | null } | null>(null);
+  const skipOpening = useRef<(() => void) | null>(null);
+  const openedAt = useRef(0);
   const [paused, setPaused] = useState(false);
   const [replay, setReplay] = useState(0);
   const handleRef = useRef<SessionHandle | null>(null);
@@ -107,30 +121,37 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
     [],
   );
 
-  const advance = useCallback(async () => {
+  /** Plans and stores the next task; ends the session when there is none. */
+  const plan = useCallback(async (): Promise<Current | null> => {
     const handle = handleRef.current;
     const clock = clockRef.current;
-    if (handle === null || clock === null || ended.current) return;
+    if (handle === null || clock === null || ended.current) return null;
     const step = await handle.next(clock.activeMs());
-    if (ended.current) return;
+    if (ended.current) return null;
     if (step.kind === 'end') {
       end(
         step.reason === 'needsParent'
           ? { kind: 'needsParent' }
           : { kind: 'ended', reason: step.reason, handle },
       );
-      return;
+      return null;
     }
-    setCurrent({
+    return {
       task: step.task,
       index: step.index,
       total: step.total,
       attempts: step.attempts,
       hinted: step.hinted,
-    });
+    };
   }, [end]);
 
-  // Open the session, greet, plan the first task.
+  const show = useCallback((next: Current | null) => {
+    if (next === null) return;
+    setMood('idle');
+    setCurrent(next);
+  }, []);
+
+  // Open the session, plan the first task (no map and no greeting when there is none), greet.
   useEffect(() => {
     let cancelled = false;
     ended.current = false;
@@ -150,15 +171,27 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
           doc: document,
           onHidden: pause,
         });
-        setMood('happy');
+        const first = await plan();
+        if (cancelled || first === null) return;
+        openedAt.current = Date.now();
+        setOpening({ map: handle.map });
+        setMood('waving');
         const greeting: PlayableKey[] = ['phr:czesc'];
         if (recorded.has(CHILD_NAME_KEY)) greeting.push(CHILD_NAME_KEY);
         greeting.push('phr:poczytamy');
-        if (!pausedRef.current) await player.playSequence(greeting);
+        if (!pausedRef.current) {
+          const seen = handle.map === null ? 0 : MAP_MIN_MS;
+          await Promise.race([
+            Promise.all([
+              player.playSequence(greeting),
+              new Promise((resolve) => window.setTimeout(resolve, seen)),
+            ]),
+            new Promise<void>((resolve) => (skipOpening.current = resolve)),
+          ]);
+        }
         await untilResumed();
         if (cancelled) return;
-        setMood('idle');
-        await advance();
+        show(first);
       } catch {
         if (!cancelled) end({ kind: 'failed' });
       }
@@ -186,8 +219,8 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
   }, [paused, player]);
 
   useEffect(() => {
-    if (mood !== 'happy') return;
-    const timer = window.setTimeout(() => setMood('idle'), HAPPY_MS);
+    if (mood === 'idle') return;
+    const timer = window.setTimeout(() => setMood('idle'), MOOD_MS[mood]);
     return () => window.clearTimeout(timer);
   }, [mood]);
 
@@ -225,12 +258,12 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
           return;
         }
         await untilResumed();
-        await advance();
+        show(await plan());
       } catch {
         end({ kind: 'failed' });
       }
     })();
-  }, [advance, end, untilResumed]);
+  }, [end, plan, show, untilResumed]);
 
   const [nextPraise] = useState(createPraiser);
 
@@ -254,6 +287,13 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
 
   const repeatPrompt = () => {
     setReplay((r) => r + 1);
+  };
+
+  /** ▶ on the map: do not wait for the greeting. A double tap on Start's ▶ must not do it. */
+  const skipMap = () => {
+    if (Date.now() - openedAt.current < SETTLE_MS) return;
+    player.stopAll();
+    skipOpening.current?.();
   };
 
   const resume = () => {
@@ -294,13 +334,15 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
           <SessionUiContext.Provider value={ui}>
             <Exercise key={current.task.id} task={current.task} onDone={onDone} />
           </SessionUiContext.Provider>
-        ) : (
+        ) : opening === null ? null : opening.map === null ? (
           <Mascot mood={mood} className={styles.greeter} />
+        ) : (
+          <AdventureMap map={opening.map} mood={mood} onPlay={skipMap} />
         )}
       </div>
       {current !== null && (
         <>
-          <Mascot mood={mood} className={styles.cornerMascot} testId="session-mascot" />
+          <Mascot mood={mood} pose="peek" className={styles.cornerMascot} testId="session-mascot" />
           <button
             type="button"
             className={styles.repeat}
@@ -314,7 +356,7 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
       )}
       {paused && (
         <div className={styles.pause} data-testid="session-paused">
-          <Mascot mood="idle" className={styles.pauseMascot} />
+          <Mascot mood="waving" className={styles.pauseMascot} />
           <button
             type="button"
             className={styles.pausePlay}

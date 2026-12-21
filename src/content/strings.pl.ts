@@ -18,8 +18,24 @@ export const strings = {
     blend: 'Połącz',
     resume: 'Wróć do ćwiczeń',
   },
+  map: {
+    title: 'Mapa przygody',
+    unknown: '?',
+    /** Read by a screen reader only. */
+    here: 'Tu jesteśmy',
+    play: 'Graj',
+  },
+  album: {
+    title: 'Album z naklejkami',
+    letters: 'Naklejki z literkami',
+    stickers: 'Naklejki za sesje',
+    sticker: 'Naklejka',
+    previous: 'Poprzednia strona',
+    next: 'Następna strona',
+    close: 'Wróć na początek',
+  },
   reward: {
-    star: 'Gwiazdka',
+    sticker: 'Nowa naklejka',
     mastered: (glyph: string) => `Znasz już literkę ${glyph}`,
     untilTomorrow: 'Do jutra',
   },
@@ -109,7 +125,7 @@ export const strings = {
       backup: 'Kopia zapasowa',
     },
     credits:
-      'Głos poleceń i słów: Piper, głos pl_PL-gosia-medium (model bazowy z Hi-Fi TTS, CC BY 4.0). Czcionka Andika (SIL OFL). Szczegóły w pliku CREDITS.md w repozytorium aplikacji.',
+      'Głos poleceń i słów: Piper, głos pl_PL-gosia-medium (model bazowy z Hi-Fi TTS, CC BY 4.0). Czcionka Andika (SIL OFL). Obrazki i naklejki: OpenMoji 17.0.0 (CC BY-SA 4.0). Szczegóły w pliku CREDITS.md w repozytorium aplikacji.',
     installSteps: [
       `iPad (Safari): Udostępnij → „Dodaj do ekranu początkowego”, zostaw włączone „Otwórz jako aplikację” → uruchom ikonę „${appConfig.shortName}”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania należą do tej ikony.`,
       'Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”).',

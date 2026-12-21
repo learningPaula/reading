@@ -1,0 +1,39 @@
+/* Sized by the parent: width and height, and font-size for a letter. */
+.sticker,
+.letter {
+  display: grid;
+  place-items: center;
+  border-radius: 26%;
+  background: var(--sticker-edge, #ffffff);
+  box-shadow: 0 3px 8px rgb(27 27 58 / 0.28);
+}
+
+/* The picture file stays as it is (CC BY-SA); the edge is only the card around it. */
+.sticker {
+  padding: 6%;
+}
+
+.sticker img {
+  width: 100%;
+  height: 100%;
+  padding: 6%;
+  border-radius: 22%;
+  background: #f4fbff;
+  object-fit: contain;
+}
+
+.sticker[data-edge='gold'] {
+  --sticker-edge: linear-gradient(135deg, #ffe27a, #f0ab00 55%, #ffd84d);
+}
+
+.sticker[data-edge='rainbow'] {
+  --sticker-edge: linear-gradient(135deg, #ff7a7a, #ffd84d 30%, #7ed957 55%, #5bb8ff 80%, #c08bff);
+}
+
+.letter {
+  border: 0.07em solid #ffffff;
+  background: #ffd84d;
+  color: var(--color-ink);
+  font-weight: 700;
+  line-height: 1;
+}

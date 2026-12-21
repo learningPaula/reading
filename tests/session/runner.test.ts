@@ -3,7 +3,7 @@ import { curriculum } from '../../src/content/curriculum';
 import { indexContent } from '../../src/content/index';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
 import type { AudioAvailability, EngineContext } from '../../src/engine/types';
-import { openSession, todaySession, type RunnerDeps } from '../../src/session/runner';
+import { loadAlbum, openSession, todaySession, type RunnerDeps } from '../../src/session/runner';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { answerLikeScreen } from './answerTask.helper';
 
@@ -151,6 +151,40 @@ describe('session runner', () => {
     const { attempts } = await repository.loadSnapshot('2026-12-22');
     const logged = attempts.filter((a) => a.taskIndex === task.index && a.sessionId === first.id);
     expect(logged.map((a) => a.attemptNo)).toEqual([1, 2]);
+  });
+
+  it('the sticker number stays the same in a repeated reward and matches the album', async () => {
+    const { deps, tick, repository, nextDay } = setup();
+    await repository.open();
+    expect(await loadAlbum(deps)).toMatchObject({ stickers: 0, letters: [], totalLetters: 23 });
+    const first = await playWhole(deps, tick);
+    expect(first.handle.sticker()).toBe(0);
+    expect((await loadAlbum(deps)).stickers).toBe(1);
+    nextDay();
+    // the app is closed on the reward screen before the session was closed
+    const second = await openSession(deps);
+    if (second === null) throw new Error('no session');
+    for (let step = await second.next(0); step.kind === 'task'; step = await second.next(0)) {
+      await second.answer(answerLikeScreen(step.task, second.id, '2026-12-22', tick(1000)));
+    }
+    expect(second.sticker()).toBe(1);
+    expect((await loadAlbum(deps)).stickers).toBe(1);
+    const again = await openSession(deps);
+    expect(again?.sticker()).toBe(1);
+    expect(again?.map).toBeNull();
+    await again?.finish();
+    expect(again?.sticker()).toBe(1);
+    expect((await loadAlbum(deps)).stickers).toBe(2);
+  });
+
+  it('the map belongs to a new session and can be switched off', async () => {
+    const { deps, repository } = setup();
+    await repository.open();
+    const handle = await openSession(deps);
+    expect(handle?.map?.islands).toHaveLength(curriculum.steps.length);
+    const { settings } = await repository.loadSnapshot('2026-01-01');
+    await repository.commit({ settings: { ...settings, showMap: false } });
+    expect((await openSession(deps))?.map).toBeNull();
   });
 
   it('a hint given is stored at once and comes back with the interrupted task', async () => {

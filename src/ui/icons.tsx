@@ -85,6 +85,18 @@ export function StarIcon() {
   );
 }
 
+/** The way out of the album: a little house. */
+export function HouseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M11.3 3.3a1 1 0 0 1 1.4 0l8 7.6a1 1 0 0 1-.7 1.8H19V20a1 1 0 0 1-1 1h-3.5v-5.5h-5V21H6a1 1 0 0 1-1-1v-7.3H4a1 1 0 0 1-.7-1.8l8-7.6Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 export function MoonIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

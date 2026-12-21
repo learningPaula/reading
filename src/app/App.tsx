@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import { AudioServicesContext } from '../audio/audioServices';
 import type { LocalDate } from '../content/types';
 import type { TodaySession } from '../engine/session';
+import { AlbumScreen } from '../screens/album/AlbumScreen';
 import { RewardScreen } from '../screens/reward/RewardScreen';
 import { ParentScreen } from '../screens/parent/ParentScreen';
 import { SessionScreen, type SessionOutcome } from '../screens/session/SessionScreen';
@@ -18,12 +19,14 @@ type Screen =
   /** `run` differs for every session opened, so a new one never reuses the old screen. */
   | { name: 'session'; run: number }
   | { name: 'reward'; handle: SessionHandle }
+  | { name: 'album' }
   | { name: 'parent' };
 
 /**
  * Screens are plain state: no router and no URL paths (works on GitHub Pages without rewrites).
  * Start → session → reward → Start (SPEC §3); the parent lock opens the panel from Start and from
- * the session (the session is stored after every answer and resumes on the next ▶).
+ * the session (the session is stored after every answer and resumes on the next ▶). When today is
+ * done, ▶ opens the sticker album (SPEC §3.1).
  */
 export function App() {
   const deps = useContext(RunnerDepsContext);
@@ -62,7 +65,7 @@ export function App() {
 
   // The screen stays on only during a session and its reward (▶ takes the lock).
   useEffect(() => {
-    if (screen.name === 'start' || screen.name === 'parent') screenWakeLock().release();
+    if (screen.name !== 'session' && screen.name !== 'reward') screenWakeLock().release();
   }, [screen]);
 
   /** Recordings may be added or the database work again: only a new try can tell. */
@@ -79,8 +82,7 @@ export function App() {
       : () => {
           // Yesterday's "done" does not count: the session screen then decides from the database.
           if (today?.which === 'doneForToday' && today.date === deps.today()) {
-            screenWakeLock().release();
-            void audio?.player.play('phr:dzis_juz_cwiczylismy');
+            setScreen({ name: 'album' });
             return;
           }
           openSessionScreen();
@@ -94,8 +96,8 @@ export function App() {
         return;
       case 'doneForToday':
         setNotice('doneForToday');
-        void audio?.player.play('phr:dzis_juz_cwiczylismy');
-        break;
+        setScreen({ name: 'album' });
+        return;
       case 'newDay':
         setNotice(null);
         openSessionScreen();
@@ -127,6 +129,7 @@ export function App() {
       {screen.name === 'reward' && (
         <RewardScreen handle={screen.handle} onClose={() => setScreen({ name: 'start' })} />
       )}
+      {screen.name === 'album' && <AlbumScreen onClose={() => setScreen({ name: 'start' })} />}
       {screen.name === 'parent' && <ParentScreen onClose={() => setScreen({ name: 'start' })} />}
       <RotateOverlay />
     </div>

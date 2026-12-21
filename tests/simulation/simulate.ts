@@ -5,6 +5,7 @@
  */
 import { curriculum } from '../../src/content/curriculum';
 import { indexContent } from '../../src/content/index';
+import { adventureMap } from '../../src/engine/adventureMap';
 import { addDays } from '../../src/engine/dates';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
 import { createRng } from '../../src/engine/rng';
@@ -37,10 +38,12 @@ import {
   displayViolations,
   firstWordViolations,
   gateViolations,
+  mapViolations,
   startedSteps,
   taskShapeViolations,
   weakDayViolations,
   type SessionAnswer,
+  type MapWatch,
 } from './checks';
 
 export const SIMULATION_START: LocalDate = '2027-01-04';
@@ -112,6 +115,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
   const days: DayReport[] = [];
   const stepDays = new Map<StepId, number>();
   const violations: string[] = [];
+  const watch: MapWatch = { here: 0, won: new Set() };
 
   for (let day = 1; day <= (options.days ?? SIMULATION_DAYS); day++) {
     const today = addDays(SIMULATION_START, day - 1);
@@ -127,6 +131,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
     const sessionId = `${today}#1`;
     const startProgress = progressMapOf(snapshot.progress);
     leitner.startSession(startProgress, today);
+    report(mapViolations(adventureMap(index, startProgress), index, startProgress, watch));
     let state = startSession(ctx, {
       id: sessionId,
       kind: 'regular',

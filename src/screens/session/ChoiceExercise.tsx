@@ -135,6 +135,7 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
       default: {
         const error = r.state.attempts.at(-1);
         if (error) ui.saveAttempt(error);
+        ui.setMood('thinking');
         setShaking(index);
         window.setTimeout(() => setShaking(null), SHAKE_MS);
         hush();
@@ -150,6 +151,7 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
     if (skip() || tooSoon()) return;
     update(applyHint(stateRef.current));
     ui.saveHint();
+    ui.setMood('thinking');
     stopIdle();
     void (async () => {
       if (hint && (await say(hint))) armIdle(onIdle);

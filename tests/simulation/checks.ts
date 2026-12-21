@@ -4,6 +4,7 @@
  * functions, so an engine bug cannot hide behind the same bug in its own helper.
  */
 import { decodingViolations } from '../../src/content/graphemes';
+import type { AdventureMap } from '../../src/engine/adventureMap';
 import type {
   AttemptLog,
   Box,
@@ -189,6 +190,36 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
     );
     if (conflict) violations.push(`G14 E7 picture conflict: ${conflict.join(',')}`);
   }
+  return violations;
+}
+
+/** What the map showed so far: it never takes anything back. */
+export interface MapWatch {
+  here: number;
+  won: Set<StepId>;
+}
+
+/** SPEC §3.2 with 13.4: labels are decodable, islands stay won, the child never walks back. */
+export function mapViolations(
+  map: AdventureMap,
+  index: ContentIndex,
+  progress: ProgressMap,
+  watch: MapWatch,
+): string[] {
+  const known = introducedGlyphSet(index, progress);
+  const violations: string[] = [];
+  for (const { step, label, won } of map.islands) {
+    if (label !== null) {
+      for (const reason of decodingViolations(label, known)) {
+        violations.push(`map ${step}: "${label}": ${reason}`);
+      }
+    }
+    if (won) watch.won.add(step);
+    else if (watch.won.has(step)) violations.push(`map ${step}: lost its sticker`);
+  }
+  const here = map.here ?? map.islands.length;
+  if (here < watch.here) violations.push(`map: walked back to island ${String(here)}`);
+  watch.here = here;
   return violations;
 }
 

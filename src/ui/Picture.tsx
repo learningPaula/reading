@@ -1,15 +1,11 @@
 import type { WordId } from '../content/types';
 import { wordPictures } from '../content/curriculum';
 import styles from './Picture.module.css';
+import { picturePath } from './picturePath';
 
 interface PictureProps {
   word: WordId;
   className?: string;
-}
-
-/** Path of a picture copied by `npm run pictures` (OpenMoji 17.0.0 SVG). */
-function picturePath(hexcode: string): string {
-  return `${import.meta.env.BASE_URL}pictures/${hexcode}.svg`;
 }
 
 /**

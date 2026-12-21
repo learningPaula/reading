@@ -1,0 +1,57 @@
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../src/audio/audioContext', () => ({ getAudioContext: vi.fn(() => null) }));
+
+import { AudioServicesContext, type AudioServices } from '../../src/audio/audioServices';
+import { RewardScreen } from '../../src/screens/reward/RewardScreen';
+import type { SessionHandle } from '../../src/session/runner';
+import { CONTENT_INDEX } from '../../src/session/runnerDeps';
+import { createTimedPlayer } from '../session/timedPlayer';
+
+const run = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+
+describe('RewardScreen', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('gives the sticker, then a letter sticker with its sound, then says goodbye', async () => {
+    const { player, keys } = createTimedPlayer(500);
+    const letter = CONTENT_INDEX.letters.get('letter:m');
+    if (letter === undefined) throw new Error('content');
+    const finish = vi.fn(() => Promise.reject(new Error('full')));
+    const onClose = vi.fn();
+    const handle = { sticker: () => 4, newLetters: () => [letter], finish };
+    render(
+      <AudioServicesContext.Provider value={{ player } as unknown as AudioServices}>
+        <RewardScreen handle={handle as unknown as SessionHandle} onClose={onClose} />
+      </AudioServicesContext.Provider>,
+    );
+    await run(100);
+    // even when the session could not be stored
+    expect(screen.getByTestId('sticker-4')).toBeInTheDocument();
+    expect(screen.queryByTestId('mastered-letter:m')).toBeNull();
+    await run(2400);
+    const album = screen.getByTestId('reward-album');
+    expect(album).toContainElement(screen.getByTestId('sticker-4'));
+    expect(screen.getByTestId('mastered-letter:m')).toHaveTextContent('M');
+    await run(2400);
+    expect(album).toContainElement(screen.getByTestId('mastered-letter:m'));
+    expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'waving');
+    expect(keys()).toEqual([
+      'phr:dostajesz_naklejke',
+      'phr:znasz_juz_literke ph:m',
+      'phr:do_jutra',
+    ]);
+    expect(onClose).not.toHaveBeenCalled();
+    await run(3000);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(finish).toHaveBeenCalledTimes(1);
+  });
+});

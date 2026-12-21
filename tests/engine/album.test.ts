@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { letterStickers, sessionStickers, unannounced } from '../../src/engine/album';
+import type { SessionRecord } from '../../src/engine/types';
+import { INDEX, item, masteredItem, progressOf, sessionRecord } from './fixtures';
+
+const session = (id: string, change: Partial<SessionRecord> = {}) =>
+  sessionRecord({
+    id,
+    date: id.slice(0, 10),
+    kind: 'regular',
+    startedAt: Date.parse(id.slice(0, 10)) + Number(id.slice(11)),
+    endedAt: 1,
+    endReason: 'complete',
+    mastered: [],
+    ...change,
+  });
+
+describe('sessionStickers', () => {
+  it('one for every finished session, also a first one that ran out of material', () => {
+    expect(sessionStickers([])).toBe(0);
+    expect(
+      sessionStickers([
+        session('2027-01-01#1', { endReason: 'noMaterial' }),
+        session('2027-01-02#1', { endReason: 'timeLimit' }),
+        session('2027-01-02#2', { kind: 'extra' }),
+      ]),
+    ).toBe(3);
+  });
+
+  it('none for a session left unfinished, one for a day whose session was replaced', () => {
+    expect(sessionStickers([session('2027-01-01#1', { endedAt: null })])).toBe(0);
+    const replaced = session('2027-01-02#1', { endReason: 'noMaterial' });
+    expect(sessionStickers([replaced, session('2027-01-02#2')])).toBe(1);
+    expect(sessionStickers([replaced, session('2027-01-02#2', { endedAt: null })])).toBe(0);
+  });
+
+  it('does not count a damaged record from a backup', () => {
+    const damaged = { ...session('2027-01-01#1'), endedAt: undefined } as unknown;
+    expect(sessionStickers([damaged as SessionRecord])).toBe(0);
+  });
+});
+
+describe('letterStickers', () => {
+  it('lists letters once earned, oldest first, even when the box dropped', () => {
+    const progress = progressOf(
+      masteredItem('letter:o', { masteredAt: '2027-01-03' }),
+      masteredItem('letter:a', { masteredAt: '2027-01-05', box: 0 }),
+      masteredItem('letter:u', { masteredAt: '2027-01-03' }),
+      masteredItem('syl:ma'),
+      item('letter:e'),
+    );
+    expect(letterStickers(INDEX, progress)).toEqual(['letter:o', 'letter:u', 'letter:a']);
+  });
+});
+
+describe('unannounced', () => {
+  it('letters of sessions left before their reward, only since the last finished one', () => {
+    const left = (id: string, letter: string) =>
+      session(id, { endedAt: null, mastered: [letter as 'letter:a'] });
+    const sessions = [
+      left('2027-01-01#1', 'letter:a'),
+      session('2027-01-02#1', { mastered: ['letter:o'] }),
+      left('2027-01-03#1', 'letter:u'),
+    ];
+    expect(unannounced(sessions)).toEqual(['letter:u']);
+    expect(unannounced([])).toEqual([]);
+  });
+});

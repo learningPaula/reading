@@ -42,7 +42,8 @@ describe('a whole session through the screens', () => {
 
     const reward = screen.getByTestId('reward-screen');
     await waitFor(() => expect(reward.dataset.canClose).toBe('true'), SLOW);
-    expect(player.playSequence).toHaveBeenCalledWith(['phr:do_jutra'], 400);
+    expect(player.playSequence).toHaveBeenCalledWith(['phr:dostajesz_naklejke'], 200);
+    expect(player.play).toHaveBeenCalledWith('phr:do_jutra');
     fireEvent.click(reward);
 
     expect(await screen.findByTestId('start-notice', {}, SLOW)).toHaveAttribute(
@@ -57,6 +58,7 @@ describe('a whole session through the screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Zaczynamy!' }));
     expect(player.play).toHaveBeenCalledWith('phr:dzis_juz_cwiczylismy');
     expect(screen.queryByTestId('session-screen')).toBeNull();
+    expect(await screen.findByTestId('sticker-0')).toBeInTheDocument();
   }, 30_000);
 
   it('without any recording the child is sent to the parent and nothing is stored', async () => {

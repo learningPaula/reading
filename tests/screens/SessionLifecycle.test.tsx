@@ -26,6 +26,7 @@ import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
 import { openSession, type RunnerDeps } from '../../src/session/runner';
 import { RunnerDepsContext } from '../../src/session/runnerDeps';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
+import { DEFAULT_SETTINGS } from '../../src/storage/types';
 import { RepositoryContext } from '../../src/storage/repositoryContext';
 import { answerLikeScreen } from '../session/answerTask.helper';
 import { createTimedPlayer } from '../session/timedPlayer';
@@ -49,9 +50,10 @@ async function run(ms: number) {
   });
 }
 
-async function setup({ playedToday = false, audio = true } = {}) {
+async function setup({ playedToday = false, audio = true, map = false } = {}) {
   const repository = createMemoryRepository();
   await repository.open();
+  await repository.commit({ settings: { ...DEFAULT_SETTINGS, showMap: map } });
   let today = '2026-12-21';
   const deps: RunnerDeps = {
     repository,
@@ -122,8 +124,11 @@ describe('the session while the app is hidden, left or open overnight', () => {
     const { nextDay, keys, repository } = await setup({ playedToday: true });
     expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
     play();
+    expect(screen.getByTestId('album-screen')).toBeInTheDocument();
     expect(keys()).toEqual([DONE_PHRASE]);
     await run(1000);
+    fireEvent.click(screen.getByTestId('album-close'));
+    await run(50);
     nextDay(); // the screen stayed on: no visibilitychange
     play();
     await run(50);
@@ -150,8 +155,88 @@ describe('the session while the app is hidden, left or open overnight', () => {
     await renderAgain();
     play();
     await run(50);
-    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
+    expect(screen.getByTestId('album-screen')).toBeInTheDocument();
     expect(keys()).toEqual([DONE_PHRASE]);
+    // the second tap of a double tap does not close it at once
+    fireEvent.click(screen.getByTestId('album-close'));
+    await run(400);
+    fireEvent.click(screen.getByTestId('album-close'));
+    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
+  });
+
+  it('the album closes when the app is hidden: the next day starts from Start', async () => {
+    const { nextDay } = await setup({ playedToday: true });
+    play();
+    await run(1000);
+    setVisible('hidden');
+    nextDay();
+    setVisible('visible');
+    await run(50);
+    expect(screen.queryByTestId('album-screen')).toBeNull();
+    expect(screen.queryByTestId('start-notice')).toBeNull();
+  });
+
+  it('the map is shown with the greeting, then the first task comes by itself', async () => {
+    const { keys } = await setup({ map: true });
+    play();
+    await run(100);
+    expect(screen.getByTestId('adventure-map')).toBeInTheDocument();
+    expect(screen.getByTestId('map-mascot')).toHaveAttribute('data-mood', 'waving');
+    expect(keys()).toEqual(['phr:czesc phr:poczytamy']);
+    await run(2500);
+    expect(screen.queryByTestId('exercise')).toBeNull();
+    await run(500);
+    expect(screen.queryByTestId('adventure-map')).toBeNull();
+    expect(screen.getByTestId('exercise')).toBeInTheDocument();
+  });
+
+  it('▶ on the map goes on at once, but not as the second tap of a double tap', async () => {
+    const { keys } = await setup({ map: true });
+    play();
+    await run(100);
+    fireEvent.click(screen.getByTestId('map-play'));
+    await run(300);
+    expect(screen.getByTestId('adventure-map')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('map-play'));
+    await run(50);
+    expect(screen.getByTestId('exercise')).toBeInTheDocument();
+    await run(4000); // the skipped timer opens nothing twice
+    expect(keys().filter((k) => k.startsWith('phr:to_jest_literka'))).toHaveLength(1);
+  });
+
+  it('hidden on the map: the first task waits for the tap', async () => {
+    await setup({ map: true });
+    play();
+    await run(500);
+    setVisible('hidden');
+    await run(20_000);
+    expect(screen.queryByTestId('exercise')).toBeNull();
+    setVisible('visible');
+    fireEvent.click(screen.getByTestId('resume-session'));
+    await run(100);
+    expect(screen.getByTestId('exercise')).toBeInTheDocument();
+  });
+
+  it('an interrupted session comes back without the map', async () => {
+    const { renderAgain } = await setup({ map: true });
+    play();
+    await run(3200);
+    expect(screen.getByTestId('exercise')).toBeInTheDocument();
+    cleanup();
+    await renderAgain();
+    play();
+    await run(100);
+    expect(screen.queryByTestId('adventure-map')).toBeNull();
+    await run(1200);
+    expect(screen.getByTestId('exercise')).toBeInTheDocument();
+  });
+
+  it('without recordings the child is not shown an adventure that does not come', async () => {
+    const { keys } = await setup({ map: true, audio: false });
+    play();
+    await run(100);
+    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'needsParent');
+    expect(keys()).toEqual(['phr:popros_rodzica']);
   });
 
   it('hidden during a prompt: silent and without hints until the tap on the pause screen', async () => {
@@ -297,8 +382,12 @@ describe('the session while the app is hidden, left or open overnight', () => {
     expect(keys()).toHaveLength(before);
     setVisible('visible');
     await run(100);
-    expect(keys().at(-1)).toContain('phr:do_jutra');
-    await run(5000);
+    // from the beginning, with the same sticker
+    expect(keys().at(-1)).toBe('phr:dostajesz_naklejke');
+    expect(screen.getByTestId('sticker-0')).toBeInTheDocument();
+    await run(3000);
+    expect(keys().at(-1)).toBe('phr:do_jutra');
+    await run(3000);
     expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
   });
 });

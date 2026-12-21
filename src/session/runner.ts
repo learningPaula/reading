@@ -3,6 +3,9 @@
  * plan the next task, store every answer, close the session when the reward was shown (G25).
  * Time, day and seed are injected, so tests run it on the memory repository.
  */
+import type { LetterDef } from '../content/types';
+import { adventureMap, type AdventureMap } from '../engine/adventureMap';
+import { letterStickers, sessionStickers, unannounced } from '../engine/album';
 import { addDays } from '../engine/dates';
 import {
   answerTask,
@@ -14,6 +17,7 @@ import {
   startSession,
   type TodaySession,
 } from '../engine/session';
+import { isLetterId } from '../engine/ids';
 import type {
   AttemptLog,
   EngineContext,
@@ -57,6 +61,8 @@ export interface SessionHandle {
   readonly date: LocalDate;
   /** Active time stored with the session (the clock counts on from it, G25). */
   readonly activeMs: number;
+  /** The map to show before the first task; null when resumed or switched off (SPEC §3.2). */
+  readonly map: AdventureMap | null;
   /** Plans (or returns again) the next task; stores the session once it has a task. */
   next(activeMs: number): Promise<NextStep>;
   /** Stores an error at once, so that interrupting the task does not erase it. */
@@ -65,8 +71,13 @@ export interface SessionHandle {
   logHint(): Promise<void>;
   /** Applies and stores the answer of the pending task; returns the engine's events. */
   answer(result: TaskResult): Promise<readonly EngineEvent[]>;
-  /** Items mastered in this session (letter stickers on the reward screen). */
-  mastered(): readonly ItemId[];
+  /** Number of this session's sticker in the album, from 0 (the same when the reward repeats). */
+  sticker(): number;
+  /**
+   * Letters mastered in this session, and in earlier ones left before their reward: the reward
+   * screen names each once.
+   */
+  newLetters(): readonly LetterDef[];
   /** Closes the session after the reward was shown: it counts for today from now on (G25). */
   finish(): Promise<void>;
 }
@@ -138,7 +149,32 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
     stored = false;
   }
   const prior = snapshot.attempts.filter((a) => a.sessionId === state.id);
-  return createHandle(deps, state, stored, closing, prior);
+  const map = stored || !snapshot.settings.showMap ? null : adventureMap(ctx.index, state.progress);
+  return createHandle(deps, state, stored, closing, prior, map);
+}
+
+export interface Album {
+  /** Stickers for sessions: the first n of the list (src/content/stickers.ts). */
+  stickers: number;
+  /** Letters with a sticker, in the order they were earned. */
+  letters: readonly LetterDef[];
+  /** Letters of the whole program: the free places in the album. */
+  totalLetters: number;
+}
+
+/** The sticker album, derived from the stored sessions and progress. */
+export async function loadAlbum(deps: RunnerDeps): Promise<Album> {
+  const { index } = deps.ctx;
+  const snapshot = await snapshotFor(deps, deps.today());
+  return {
+    stickers: sessionStickers(snapshot.sessions),
+    letters: lettersOf(deps, letterStickers(index, progressMapOf(snapshot.progress))),
+    totalLetters: index.content.letters.length,
+  };
+}
+
+function lettersOf(deps: RunnerDeps, ids: readonly ItemId[]): LetterDef[] {
+  return [...new Set(ids)].filter(isLetterId).flatMap((id) => deps.ctx.index.letters.get(id) ?? []);
 }
 
 function createHandle(
@@ -147,6 +183,7 @@ function createHandle(
   initiallyStored: boolean,
   closing: readonly SessionRecord[],
   prior: readonly AttemptLog[],
+  map: AdventureMap | null,
 ) {
   const { ctx, repository } = deps;
   let state = initial;
@@ -168,6 +205,7 @@ function createHandle(
     kind: state.kind,
     date: state.date,
     activeMs: state.activeMs,
+    map,
     async next(activeMs) {
       const result = nextTask(ctx, state, { activeMs });
       const changed = result.state !== state;
@@ -203,7 +241,8 @@ function createHandle(
       });
       return answered.events;
     },
-    mastered: () => state.masteredInSession,
+    sticker: () => sessionStickers([...state.sessions, sessionRecordOf(state, 0)]) - 1,
+    newLetters: () => lettersOf(deps, [...unannounced(state.sessions), ...state.masteredInSession]),
     async finish() {
       if (!stored) return;
       await repository.commit({ session: sessionRecordOf(state, deps.now()), sessionState: null });

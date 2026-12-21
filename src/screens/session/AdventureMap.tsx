@@ -1,0 +1,110 @@
+import { useState } from 'react';
+import { strings } from '../../content/strings.pl';
+import type { AdventureMap as MapData, MapIsland } from '../../engine/adventureMap';
+import { Mascot, type MascotMood } from '../../ui/Mascot';
+import { PlayIcon } from '../../ui/icons';
+import styles from './AdventureMap.module.css';
+import { MAP_HEIGHT, MAP_WIDTH, mapLayout, type MapPoint } from './mapLayout';
+
+interface AdventureMapProps {
+  map: MapData;
+  mood: MascotMood;
+  onPlay: () => void;
+}
+
+/**
+ * The adventure map (SPEC §3.2): one island per step of the program. It only informs: nothing on
+ * it can be tapped but ▶, which merely shortens it. The first task comes by itself after the
+ * greeting, so the child needs no instruction here.
+ */
+export function AdventureMap({ map, mood, onPlay }: AdventureMapProps) {
+  const [layout] = useState(() => mapLayout(map.islands.length));
+  const { points, radius, path } = layout;
+  const end = points.at(-1);
+  return (
+    <div className={styles.map} data-testid="adventure-map">
+      <svg
+        className={styles.sea}
+        viewBox={`0 0 ${String(MAP_WIDTH)} ${String(MAP_HEIGHT)}`}
+        role="img"
+        aria-label={strings.map.title}
+      >
+        <path className={styles.path} d={path} />
+        {map.complete && end !== undefined && <Flag at={end} radius={radius} />}
+        {map.islands.map((island, i) => {
+          const point = points[i];
+          return point === undefined ? null : (
+            <Island
+              key={island.step}
+              island={island}
+              point={point}
+              radius={radius}
+              here={i === map.here}
+            />
+          );
+        })}
+      </svg>
+      <div className={styles.strip}>
+        <Mascot mood={mood} pose="peek" className={styles.mascot} testId="map-mascot" />
+        <button
+          type="button"
+          className={styles.play}
+          aria-label={strings.map.play}
+          data-testid="map-play"
+          onClick={onPlay}
+        >
+          <PlayIcon />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface IslandProps {
+  island: MapIsland;
+  point: MapPoint;
+  radius: number;
+  here: boolean;
+}
+
+function Island({ island, point, radius, here }: IslandProps) {
+  const { label, won } = island;
+  const state = won ? 'won' : label === null ? 'unknown' : 'open';
+  const size = radius * (label !== null && label.length > 1 ? 0.72 : 1.22);
+  return (
+    <g
+      transform={`translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})`}
+      className={styles.island}
+      data-state={state}
+      data-here={here || undefined}
+      data-testid={`island-${island.step}`}
+    >
+      {here && <circle className={styles.here} r={radius * 1.1} />}
+      <ellipse className={styles.sand} cy={radius * 0.35} rx={radius * 1.05} ry={radius * 0.8} />
+      <circle className={styles.top} r={radius * 0.86} />
+      <text className={styles.label} dy="0.36em" fontSize={size}>
+        {label ?? strings.map.unknown}
+      </text>
+      {won && (
+        <path
+          className={styles.star}
+          transform={`translate(${String(radius * 0.4)} ${String(-radius * 1.2)}) scale(${String(radius / 38)})`}
+          d="m12 2.8 2.8 5.7 6.3.9-4.5 4.4 1 6.3L12 17.2l-5.6 2.9 1-6.3-4.5-4.4 6.3-.9L12 2.8Z"
+        />
+      )}
+    </g>
+  );
+}
+
+/** The end of the adventure (M6). */
+function Flag({ at, radius }: { at: MapPoint; radius: number }) {
+  const top = at.y - radius * 2.6;
+  return (
+    <g className={styles.flag} data-testid="map-flag">
+      <path d={`M${String(at.x)} ${String(at.y)}V${String(top)}`} />
+      <path
+        d={`M${String(at.x)} ${String(top)}l${String(-radius)} ${String(radius * 0.4)}l${String(radius)} ${String(radius * 0.4)}Z`}
+      />
+    </g>
+  );
+}

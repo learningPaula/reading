@@ -122,6 +122,7 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
       default: {
         const error = r.state.attempts.at(-1);
         if (error) ui.saveAttempt(error);
+        ui.setMood('thinking');
         // G29: the tile goes back and is read; then the word again (SPEC §4)
         lastWrong.current = { index, at: ui.now() };
         setShaking(index);

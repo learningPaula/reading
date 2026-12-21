@@ -49,6 +49,8 @@ export const SCREEN_PHRASES: Readonly<Record<PhraseKey, string>> = {
   'phr:brawo': 'Brawo!',
   'phr:super': 'Super!',
   'phr:swietnie': 'Świetnie!',
+  // Reward: the sticker of the session (SPEC §3.4).
+  'phr:dostajesz_naklejke': 'Dostajesz naklejkę!',
   // Reward: followed by the letter's sound from the parent's recording (G19).
   'phr:znasz_juz_literke': 'Znasz już literkę',
 };
