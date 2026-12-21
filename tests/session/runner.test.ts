@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import { curriculum } from '../../src/content/curriculum';
+import { indexContent } from '../../src/content/index';
+import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
+import type { AudioAvailability, EngineContext } from '../../src/engine/types';
+import { openSession, todaySession, type RunnerDeps } from '../../src/session/runner';
+import { createMemoryRepository } from '../../src/storage/memoryRepository';
+import { answerLikeScreen } from './answerTask.helper';
+
+const index = indexContent(curriculum);
+const allAudio: AudioAvailability = { has: () => true, isRecorded: () => true };
+const noAudio: AudioAvailability = { has: () => false, isRecorded: () => false };
+
+function setup(audio: AudioAvailability = allAudio) {
+  const repository = createMemoryRepository();
+  let now = Date.UTC(2026, 11, 21, 9);
+  let today = '2026-12-21';
+  const ctx: EngineContext = { index, params: DEFAULT_ENGINE_PARAMS, audio };
+  const deps: RunnerDeps = {
+    repository,
+    ctx,
+    now: () => now,
+    today: () => today,
+    seed: () => 42,
+  };
+  return {
+    deps,
+    repository,
+    tick: (ms: number) => (now += ms),
+    nextDay: () => {
+      today = '2026-12-22';
+      now += 24 * 3600_000;
+    },
+  };
+}
+
+async function playWhole(deps: RunnerDeps, tick: (ms: number) => number) {
+  const handle = await openSession(deps);
+  if (handle === null) throw new Error('no session');
+  const exercises: string[] = [];
+  let active = 0;
+  for (;;) {
+    const step = await handle.next(active);
+    if (step.kind === 'end') {
+      await handle.finish();
+      return { handle, exercises, reason: step.reason };
+    }
+    exercises.push(step.task.exercise);
+    const at = tick(4000);
+    active += 4000;
+    await handle.answer(answerLikeScreen(step.task, handle.id, deps.today(), at));
+  }
+}
+
+describe('session runner', () => {
+  it('plays a whole first session and closes the day', async () => {
+    const { deps, tick, repository } = setup();
+    await repository.open();
+    expect(await todaySession(deps)).toBe('regular');
+    // the first day is short: A and the E0 side path (G8)
+    const { exercises, reason } = await playWhole(deps, tick);
+    expect(reason).toBe('noMaterial');
+    expect(exercises[0]).toBe('E1_INTRO_LETTER');
+    expect(await todaySession(deps)).toBe('doneForToday');
+    expect(await openSession(deps)).toBeNull();
+    const snapshot = await repository.loadSnapshot('2026-01-01');
+    expect(snapshot.sessionState).toBeNull();
+    expect(snapshot.sessions[0]?.endedAt).not.toBeNull();
+    expect(snapshot.progress.length).toBeGreaterThan(0);
+    expect(snapshot.attempts.length).toBeGreaterThan(0);
+  });
+
+  it('a new day brings a new regular session', async () => {
+    const { deps, tick, repository } = setup();
+    await repository.open();
+    await playWhole(deps, tick);
+    for (const day of ['2026-12-22', '2026-12-23', '2026-12-24']) {
+      deps.today = () => day;
+      expect(await todaySession(deps)).toBe('regular');
+      const { exercises } = await playWhole(deps, tick);
+      expect(exercises.length).toBeGreaterThan(3);
+      expect(exercises.length).toBeLessThanOrEqual(DEFAULT_ENGINE_PARAMS.session.length.normal);
+    }
+  });
+
+  it('resumes an interrupted session with the same pending task and active time', async () => {
+    const { deps, tick, repository } = setup();
+    await repository.open();
+    await playWhole(deps, tick);
+    deps.today = () => '2026-12-22';
+    const first = await openSession(deps);
+    if (first === null) throw new Error('no session');
+    let pending = await first.next(0);
+    for (let i = 0; i < 3 && pending.kind === 'task'; i++) {
+      await first.answer(answerLikeScreen(pending.task, first.id, '2026-12-22', tick(3000)));
+      pending = await first.next((i + 1) * 3000);
+    }
+    expect(await todaySession(deps)).toBe('resume');
+    const again = await openSession(deps);
+    if (again === null || pending.kind !== 'task') throw new Error('no resume');
+    expect(again.id).toBe(first.id);
+    expect(again.activeMs).toBe(9000);
+    const step = await again.next(0);
+    expect(step.kind === 'task' && step.task.id).toBe(pending.task.id);
+  });
+
+  it('a wrong first answer is stored as two attempts', async () => {
+    const { deps, tick, repository } = setup();
+    await repository.open();
+    const handle = await openSession(deps);
+    if (handle === null) throw new Error('no session');
+    let step = await handle.next(0);
+    while (step.kind === 'task' && !step.task.graded) {
+      await handle.answer(answerLikeScreen(step.task, handle.id, '2026-12-21', tick(1000)));
+      step = await handle.next(0);
+    }
+    if (step.kind !== 'task') throw new Error('no graded task');
+    await handle.answer(answerLikeScreen(step.task, handle.id, '2026-12-21', tick(1000), true));
+    const snapshot = await repository.loadSnapshot('2026-01-01');
+    const logged = snapshot.attempts.filter((a) => a.taskIndex === step.task.index);
+    expect(logged.map((a) => [a.attemptNo, a.correct])).toEqual([
+      [1, false],
+      [2, true],
+    ]);
+  });
+
+  it('without the audio for any task nothing is stored and the day stays open (G9)', async () => {
+    const { deps, repository } = setup(noAudio);
+    await repository.open();
+    const handle = await openSession(deps);
+    if (handle === null) throw new Error('no session');
+    expect(await handle.next(0)).toEqual({ kind: 'end', reason: 'needsParent' });
+    await handle.finish();
+    expect((await repository.loadSnapshot('2026-01-01')).sessions).toEqual([]);
+    expect(await todaySession(deps)).toBe('regular');
+  });
+
+  it('an extra session runs when the parent allowed it today', async () => {
+    const { deps, tick, repository } = setup();
+    await repository.open();
+    await playWhole(deps, tick);
+    const { settings } = await repository.loadSnapshot('2026-12-21');
+    await repository.commit({ settings: { ...settings, extraSessionDate: '2026-12-21' } });
+    expect(await todaySession(deps)).toBe('extra');
+    const { handle, reason } = await playWhole(deps, tick);
+    expect(handle.kind).toBe('extra');
+    expect(handle.id).toBe('2026-12-21#2');
+    expect(['complete', 'noMaterial']).toContain(reason);
+    expect(await todaySession(deps)).toBe('doneForToday');
+  });
+});
