@@ -128,6 +128,16 @@ Plan: `docs/superpowers/plans/2026-12-21-etap-7-panel-rodzica.md`.
 - **Imię dziecka** służy tylko do nagłówka w panelu; powitanie używa nagrania (G30).
 - **Ukryte:** przełącznik wielkości liter (Z5, decyzja 4). Słowa osobiste (G30) zostają na czas po MVP.
 
+## Co zmieniono w Etapie 8
+
+Plan: `docs/superpowers/plans/2026-12-22-etap-8-szlif.md`.
+
+- **Pełna sesja w Playwright** na obu urządzeniach: od ▶ przez mapę i 20 zadań do naklejki i albumu, bez dotykania mapy ani nagrody, bez błędów i bez żądań poza adres aplikacji (13.2, 13.8). Osobny test przechodzi całą sesję w trybie samolotowym (Chromium).
+- **Zamiast Lighthouse:** Chromium podaje listę powodów, dla których aplikacji nie da się zainstalować, i błędów manifestu; obie muszą być puste.
+- **13.3 ma liczbę w panelu:** „Sesja trwa zwykle ok. N min” to mediana z pięciu ostatnich ukończonych sesji, od ▶ do nagrody. Wlicza przerwy, bo zapis sesji zna tylko początek i koniec, więc wartość może być zawyżona.
+- **Po przeglądzie Etapu 7:** bramka porzucona bez odpowiedzi nie kasuje komunikatu o brakujących nagraniach; po błędzie bazy panel otwiera się na „O aplikacji”; „Postęp” i „Ustawienia” mówią, że baza nie odpowiada, zamiast pokazywać pustą zakładkę; kopia z uszkodzonymi odpowiedziami jest odrzucana przed wczytaniem.
+- **Zostaje właścicielowi:** odbiór na tablecie z dzieckiem (README, „Odbiór: test na tablecie z dzieckiem”), decyzja o adresie aplikacji przed pierwszym nagraniem i odsłuch poleceń, zwłaszcza „Dostajesz naklejkę!”.
+
 ## Zmiany w stosie technologicznym
 
 | SPEC | Zmiana | Powód |

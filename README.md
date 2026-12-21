@@ -8,8 +8,9 @@ zostają na tablecie.
 Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady pracy nad kodem:
 [CLAUDE.md](CLAUDE.md).
 
-Stan: **Etap 7 – panel rodzica** (bramka, postęp z pomyłkami i kalendarzem, ustawienia, nagrania,
-kopia zapasowa). Wcześniej: Etap 6 – motywacja (kotek z czterema minami, mapa przygody, naklejki
+Stan: **Etap 8 – szlif i testy**: wszystkie etapy MVP są zaprogramowane, zostaje
+[odbiór na tablecie z dzieckiem](#odbiór-test-na-tablecie-z-dzieckiem). Wcześniej: Etap 7 – panel
+rodzica (bramka, postęp z pomyłkami i kalendarzem, ustawienia, nagrania, kopia zapasowa); Etap 6 – motywacja (kotek z czterema minami, mapa przygody, naklejki
 i album); Etap 5 – przeciąganie sylab
 w „Ułóż słowo” i „Zjeżdżalnia”, w której litery zjeżdżają się w rytm głosek; Etap 4 –
 codzienna sesja: powitanie, zadania wszystkich ośmiu typów E0–E7, informacja zwrotna, podpowiedzi
@@ -53,6 +54,9 @@ i serwuje ją przez `vite preview` na porcie 4373 (innym niż domyślne porty `n
 i `npm run preview`). Testy działają w dwóch projektach: `android-tablet` (Chromium, Galaxy Tab S4
 poziomo) i `ipad` (WebKit, iPad Pro 11 poziomo). Service worker i tryb offline da się sprawdzić
 tylko w Chromium.
+
+Na macOS ekran musi być włączony: gdy zgaśnie, WebKit przestaje rysować klatki i testy `ipad`
+kończą się przekroczeniem czasu. Pomaga `caffeinate -dimsu npm run test:e2e`.
 
 ## Symulacja 30 dni
 
@@ -297,6 +301,48 @@ w czasie testu, zostałyby w albumie dziecka.
 - [ ] Głośność słychać po „Posłuchaj” i w następnej sesji.
 - [ ] Zaznacz znaną literę (z nagraną głoską): w następnej nowej sesji pojawia się w powtórkach.
 - [ ] Zrób kopię, usuń postęp, sprawdź pusty album, wczytaj kopię – album i postęp wracają.
+
+## Odbiór: test na tablecie z dzieckiem
+
+Testy automatyczne sprawdzają całą sesję, tryb samolotowy i instalowalność, ale nie sprawdzą
+prawdziwego tabletu ani tego, czy dziecko rozumie polecenia. Zrób to w tej kolejności.
+
+**1. Przygotowanie (rodzic, raz)**
+
+- [ ] Ustal ostateczny adres aplikacji, **zanim** cokolwiek nagrasz ([docs/HOSTING.md](docs/HOSTING.md)).
+- [ ] Zainstaluj aplikację i uruchom ją z ikony z internetem. Panel rodzica → „O aplikacji” pokazuje
+      „Działanie offline: gotowe”.
+- [ ] Nagraj listę „Nagraj najpierw” (potem resztę) i zrób kopię zapasową.
+- [ ] Posłuchaj poleceń w kilku zadaniach: czy głos jest zrozumiały i nigdzie nie czyta nazwy litery.
+- [ ] Włącz tryb samolotowy, zamknij aplikację i otwórz ją z ikony: ▶ zaczyna sesję, są obrazki
+      i dźwięk.
+- [ ] iPad z wyciszonym dzwonkiem: dźwięk nadal słychać. Jeśli nie, zapisz model i wersję systemu.
+- [ ] Obróć tablet pionowo: nakładka „Obróć tablet”. Szczypanie, przesuwanie i podwójne dotknięcie
+      nie powiększają ekranu.
+
+**2. Trzy sesje z dzieckiem w trzy różne dni (13.2)**
+
+Siedź obok i milcz. Pomoc to każde słowo, gest albo dotknięcie; zapisz ich liczbę i miejsce.
+
+| Dzień | Pomoc (ile razy, gdzie) | Czas od ▶ do naklejki | Uwagi |
+| ----- | ----------------------- | --------------------- | ----- |
+| 1     |                         |                       |       |
+| 2     |                         |                       |       |
+| 3     |                         |                       |       |
+
+- [ ] Dziecko samo przechodzi od ▶ do naklejki: 0 pomocy w trzech sesjach.
+- [ ] Rozumie każde polecenie bez pomocy. Jeśli nie: które zadanie i co zrobiło zamiast tego?
+- [ ] Trafia palcem w kafelki, 🔊 i klocki w „Ułóż słowo”; dłoń oparta o ekran nic nie psuje.
+- [ ] Rozpoznaje obrazki (sam obrazek, bez słowa). Zapisz te, które nazywa inaczej.
+- [ ] Zły kafelek go nie smuci ani nie bawi bardziej niż dobry.
+- [ ] Nie prosi o „jeszcze” po „Do jutra” i nie przechodzi bramki rodzica.
+
+**3. Po co najmniej pięciu sesjach (13.3)**
+
+- [ ] Panel rodzica → „Postęp”: „Sesja trwa zwykle ok. … min” mieści się w 4–10. Za długo: wybierz
+      krótką sesję w „Ustawieniach”.
+- [ ] Stany liter w tabeli zgadzają się z tym, co dziecko umie; najwyżej jedna nowa litera na sesję.
+- [ ] Zrób nową kopię zapasową.
 
 ## Test na prawdziwym tablecie przed wdrożeniem
 

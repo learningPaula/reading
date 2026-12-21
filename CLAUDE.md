@@ -50,5 +50,7 @@ Technicznie:
 - Mapa jest częścią `SessionScreen` (przed pierwszym zadaniem), nie osobnym ekranem; pierwsze zadanie planuj przed jej pokazaniem.
 - E6 pokazuje najwyżej `words.e6MaxTiles` kafelków; dłuższe słowo zaczyna od E7.
 - Obrazki tylko z `public/pictures/` (kopiuje je `npm run pictures` z pakietu OpenMoji; plików nie edytuj – licencja CC BY-SA).
+- E2e na macOS tylko przy włączonym ekranie (`caffeinate -dimsu npm run test:e2e`): po jego wygaszeniu WebKit nie rysuje klatek i testy `ipad` przekraczają czas. Dowolne zadanie rozwiązuje `answerTask()`, całą sesję `playToReward()` (e2e/play.ts).
+- Panel rodzica czyta bazę przez `withLimit()` i kończy komunikatem, nigdy pustą zakładką. Problem, na który trafił ▶, znika z ekranu startowego dopiero po otwarciu panelu, nie bramki.
 - Animacja zachęty (pulsowanie) jest nieskończona; e2e, które klikają kafelki, ustawiają `reducedMotion: 'reduce'` albo klikają z `force: true`, inaczej Playwright nie uzna kafelka za stabilny. Dotyk w Chromium: klasa `Finger` w e2e/drag.spec.ts (CDP); w WebKicie tylko mysz.
 - Komendy: `npm run dev`, `npm test`, `npm run test:e2e`, `npm run simulate` (symulacja 30 dni z tabelami), `npm run audio` (generowanie plików audio), `npm run pictures` (kopiowanie obrazków OpenMoji), `npm run check` (lint + typy + testy + build + budżet rozmiaru).
