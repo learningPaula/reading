@@ -1,6 +1,26 @@
 {
   "voice": "pl_PL-gosia-medium",
   "files": {
+    "phr:brawo": {
+      "text": "Brawo!",
+      "phonemes": "brˈavɔ!"
+    },
+    "phr:czekam_na_ciebie": {
+      "text": "Czekam na ciebie.",
+      "phonemes": "tʃˈɛkam na tɕˈɛbjɛ."
+    },
+    "phr:czesc": {
+      "text": "Cześć!",
+      "phonemes": "tʃˈɛɕtɕ!"
+    },
+    "phr:do_jutra": {
+      "text": "Do jutra!",
+      "phonemes": "dɔ jˈutra!"
+    },
+    "phr:dzis_juz_cwiczylismy": {
+      "text": "Dziś już ćwiczyliśmy. Wróć jutro!",
+      "phonemes": "dʑˈiɕ jˈuʃ tɕfitʃˈɨliɕmˌɨ. vrˈutɕ jˈutrɔ!"
+    },
     "phr:gdzie_jest": {
       "text": "Gdzie jest",
       "phonemes": "ɡdʑˈɛ jˈɛst"
@@ -16,6 +36,10 @@
     "phr:na_jaka_literke_zaczyna_sie_to_slowo": {
       "text": "Na jaką literkę zaczyna się to słowo?",
       "phonemes": "na jˈakɔ̃ litˈɛrkɛ zatʃˈɨna ɕɛ tɔ swˈɔvɔ?"
+    },
+    "phr:poczytamy": {
+      "text": "Poczytamy?",
+      "phonemes": "pˌɔtʃɨtˈamɨ?"
     },
     "phr:polacz_literki": {
       "text": "Połącz literki!",
@@ -33,6 +57,14 @@
       "text": "Przeczytaj i pokaż obrazek.",
       "phonemes": "pʃɛtʃˈɨtaj i pˈɔkaʃ ɔbrˈazɛk."
     },
+    "phr:super": {
+      "text": "Super!",
+      "phonemes": "sˈupɛr!"
+    },
+    "phr:swietnie": {
+      "text": "Świetnie!",
+      "phonemes": "ɕfʲˈɛtɲʲɛ!"
+    },
     "phr:to_jest": {
       "text": "To jest",
       "phonemes": "tɔ jˈɛst"
@@ -48,6 +80,10 @@
     "phr:uloz_to_slowo": {
       "text": "Ułóż to słowo.",
       "phonemes": "ˈuwuʃ tɔ swˈɔvɔ."
+    },
+    "phr:znasz_juz_literke": {
+      "text": "Znasz już literkę",
+      "phonemes": "znˈaʃ jˈuʃ litˈɛrkɛ"
     },
     "syl:ba": {
       "text": "ba",

@@ -38,7 +38,23 @@ export const ENGINE_PHRASES: Readonly<Record<EnginePhraseKey, string>> = {
 /** Phrases that screens play, not the engine (G9: the session cannot go on without audio). */
 export const SCREEN_PHRASES: Readonly<Record<PhraseKey, string>> = {
   'phr:popros_rodzica': 'Poproś rodzica o pomoc.',
+  // Start and end of the day (SPEC §3.1, §3.4). The child's name comes from `rec:child_name`.
+  'phr:czesc': 'Cześć!',
+  'phr:poczytamy': 'Poczytamy?',
+  'phr:do_jutra': 'Do jutra!',
+  'phr:dzis_juz_cwiczylismy': 'Dziś już ćwiczyliśmy. Wróć jutro!',
+  // Back from the background (G25): the screen waits for a tap.
+  'phr:czekam_na_ciebie': 'Czekam na ciebie.',
+  // Praise after a correct answer (SPEC §4, G28: every 2nd-3rd one).
+  'phr:brawo': 'Brawo!',
+  'phr:super': 'Super!',
+  'phr:swietnie': 'Świetnie!',
+  // Reward: followed by the letter's sound from the parent's recording (G19).
+  'phr:znasz_juz_literke': 'Znasz już literkę',
 };
+
+/** Praise pool (SPEC §4). */
+export const PRAISE: readonly PhraseKey[] = ['phr:brawo', 'phr:super', 'phr:swietnie'];
 
 /** Every phrase Etap 3 has to generate. */
 export const PHRASES: Readonly<Record<PhraseKey, string>> = {
