@@ -336,6 +336,21 @@ describe('buildTask: E6', () => {
     }
   });
 
+  it('never shows more than e6MaxTiles: no extra tile at the limit, no task above it', () => {
+    const progress = progressOf(
+      ...LEARNED.map((id) => item(id, { box: 2 })),
+      item('word:motyle', { box: 2 }),
+    );
+    const limited = (e6MaxTiles: number) =>
+      viewOf(progress, { params: { ...PARAMS, words: { ...PARAMS.words, e6MaxTiles } } });
+    for (let seed = 1; seed <= 20; seed++) {
+      const task = build(req('word:motyle', 'E6_BUILD_WORD'), limited(3), seed);
+      if (task?.exercise !== 'E6_BUILD_WORD') throw new Error('no E6');
+      expect(task.tiles.map((t) => t.text).sort()).toEqual(['LE', 'MO', 'TY']);
+    }
+    expect(build(req('word:motyle', 'E6_BUILD_WORD'), limited(2))).toBeNull();
+  });
+
   it('uses the vowel letter as the tile of a one-letter part (G11: E-MU)', () => {
     const task = build(req('word:emu', 'E6_BUILD_WORD'), learnedView());
     if (task?.exercise !== 'E6_BUILD_WORD') throw new Error('no E6');

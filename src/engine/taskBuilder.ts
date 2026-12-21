@@ -63,7 +63,7 @@ function playableCue(ids: readonly ItemId[], view: PlanningView, rng: Rng): Word
 /**
  * Builds one task, or returns null when it cannot be played as specified: unknown target or a
  * target of the wrong kind, no valid distractor (E0/E2/E3/E5), no cue word with audio (E0/E3), a
- * review E4 without a question, an E6 word with fewer than 2 parts, no G13 distractors (E7), or
+ * review E4 without a question, an E6 word with fewer than 2 parts or more than e6MaxTiles, no G13 distractors (E7), or
  * any required audio missing (G9: such a task is never planned).
  */
 export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task | null {
@@ -193,6 +193,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
     case 'E6_BUILD_WORD': {
       const word = isWordId(item) ? index.words.get(item) : undefined;
       if (word === undefined || word.parts.length < 2) return null;
+      if (word.parts.length > params.words.e6MaxTiles) return null;
       const extra = chooseExtraTile(word.id, view, rng, req.exclude);
       const tileIds: ItemId[] = extra === null ? [...word.parts] : [...word.parts, extra];
       const order = shuffle(

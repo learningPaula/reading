@@ -64,6 +64,7 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   words: {
     delayDays: 1, // R3: words come the day after their last part (G7 literally: 0; decision 36)
     e6ExtraTileFromBox: 2,
+    e6MaxTiles: 4,
     e7PreferredFromBox: 2,
     e7MinMatchingDistractors: 1,
     e7MinWords: 3,
@@ -91,6 +92,9 @@ export function paramsProblems(p: EngineParams): string[] {
   if (o.e7 < 2 || o.e7 > 4) problems.push('options.e7 must lie between 2 and 4');
   if (p.words.e7MinMatchingDistractors > o.e7 - 1) {
     problems.push('words.e7MinMatchingDistractors above the E7 distractors (options.e7 - 1)');
+  }
+  if (p.words.e6MaxTiles < 2) {
+    problems.push('words.e6MaxTiles below 2: no word could be built (E6)');
   }
   if (p.session.maxSamePositionInRow < 1) {
     problems.push('session.maxSamePositionInRow must be at least 1');

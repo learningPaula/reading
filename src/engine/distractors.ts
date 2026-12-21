@@ -136,7 +136,7 @@ export function placeCorrect<T>(
 /**
  * G29: the extra (wrong) E6 tile from word box e6ExtraTileFromBox on: an introduced open syllable
  * that is not new today, not one of the word's parts and not excluded; syllables starting like
- * one of the parts are preferred.
+ * one of the parts are preferred. None when the word's own parts already fill e6MaxTiles.
  */
 export function chooseExtraTile(
   word: WordId,
@@ -148,6 +148,7 @@ export function chooseExtraTile(
   const def = view.index.words.get(word);
   if (progress === undefined || def === undefined) return null;
   if (progress.box < view.params.words.e6ExtraTileFromBox) return null;
+  if (def.parts.length >= view.params.words.e6MaxTiles) return null;
   const partTexts = new Set(def.parts.map((p) => itemText(view.index, p)));
   const partStarts = new Set(def.parts.map((p) => firstGrapheme(view, p)));
   const pool = view.index.content.syllables.filter(

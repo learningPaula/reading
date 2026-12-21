@@ -35,16 +35,17 @@ export function exercisesFor(item: ItemId, view: PlanningView, purpose: TaskSour
   }
   const word = view.index.words.get(item);
   if (word === undefined || word.role !== 'reading' || easy) return [];
-  const multiPart = word.parts.length >= 2;
+  // E6 introduces every word it can show; the others (one part, or too many tiles) start with E7
+  const buildable = word.parts.length >= 2 && word.parts.length <= view.params.words.e6MaxTiles;
   const seenBefore = progress !== undefined && progress.introducedAt < view.today;
   const e7 =
     word.e7Eligible &&
-    (seenBefore || !multiPart) &&
+    (seenBefore || !buildable) &&
     e7PictureCount(view) >= view.params.words.e7MinWords;
   const out: ExerciseId[] = [];
   const preferE7 = progress !== undefined && progress.box >= view.params.words.e7PreferredFromBox;
   if (e7 && preferE7) out.push('E7_READ_MATCH');
-  if (multiPart) out.push('E6_BUILD_WORD');
+  if (buildable) out.push('E6_BUILD_WORD');
   if (e7 && !out.includes('E7_READ_MATCH')) out.push('E7_READ_MATCH');
   return out;
 }

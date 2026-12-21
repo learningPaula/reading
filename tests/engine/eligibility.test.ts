@@ -91,6 +91,17 @@ describe('exercisesFor: words (G4)', () => {
     ]);
   });
 
+  it('starts a word with more parts than E6 has tiles with E7, and never builds it', () => {
+    const short: EngineParams = { ...PARAMS, words: { ...PARAMS.words, e6MaxTiles: 1 } };
+    const view = { ...viewOf(progressOf(...READING)), params: short };
+    expect(exercisesFor('word:lama', view, 'firstWord')).toEqual(['E7_READ_MATCH']);
+    expect(exercisesFor('word:mama', view, 'firstWord')).toEqual([]);
+    const seen = viewOf(progressOf(...READING, item('word:lama', { box: 1 })));
+    expect(exercisesFor('word:lama', { ...seen, params: short }, 'review')).toEqual([
+      'E7_READ_MATCH',
+    ]);
+  });
+
   it('never gives E7 to a word that is not e7Eligible', () => {
     const view = viewOf(progressOf(...READING, item('word:mama', { box: 3 })));
     expect(exercisesFor('word:mama', view, 'review')).toEqual(['E6_BUILD_WORD']);

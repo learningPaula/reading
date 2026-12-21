@@ -155,6 +155,11 @@ export interface EngineParams {
     delayDays: number;
     /** E6 gets one extra (wrong) syllable tile from this word box on (G29). */
     e6ExtraTileFromBox: Box;
+    /**
+     * E6 shows at most this many tiles (SPEC §4: 2-4 options): a word with as many parts gets no
+     * extra tile, a longer one is never built and starts with E7.
+     */
+    e6MaxTiles: number;
     /** E7 comes before E6 from this word box on; below it E7 is the second choice. */
     e7PreferredFromBox: Box;
     /**
