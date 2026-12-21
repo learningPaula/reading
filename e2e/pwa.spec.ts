@@ -76,3 +76,20 @@ test('the service worker precaches the app shell and only the Polish font subset
     urls.filter((url) => /^audio\/(phrases|syllables|words)\/[a-z0-9_]+\.mp3$/.test(url)),
   ).toHaveLength(Object.keys(bundled.files).length);
 });
+
+test('Chromium finds nothing that prevents installation', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Chrome DevTools Protocol');
+  await page.goto('./');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  // What DevTools shows under Application → Manifest → Installability (Lighthouse 12 has no PWA audit).
+  const devtools = await page.context().newCDPSession(page);
+  const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors');
+  // Playwright's own pages are always incognito
+  expect(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito')).toEqual(
+    [],
+  );
+  const { errors } = await devtools.send('Page.getAppManifest');
+  expect(errors).toEqual([]);
+});

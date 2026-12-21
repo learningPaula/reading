@@ -1,8 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { playToReward } from './play';
+import { seedApp } from './seed';
 
-test('the app opens offline after the first visit', async ({ page, context, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Offline service-worker emulation is verified in Chromium');
-  await page.goto('./');
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+/** The page is under the service worker, the tablet in airplane mode, the app opened again. */
+async function openOffline(page: Page, context: BrowserContext): Promise<void> {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
@@ -11,11 +14,16 @@ test('the app opens offline after the first visit', async ({ page, context, brow
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
     .toBe(true);
-
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByTestId('start-screen')).toBeVisible();
   await expect(page.getByTestId('play-button')).toBeVisible();
+}
+
+test('the app opens offline after the first visit', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Offline service-worker emulation is verified in Chromium');
+  await page.goto('./');
+  await openOffline(page, context);
+  await expect(page.getByTestId('start-screen')).toBeVisible();
   // document.fonts.check() returns true when no @font-face matches at all, so load explicitly:
   // load() rejects if the font file cannot be fetched (i.e. it was not precached).
   const fontLoaded = await page.evaluate(async () => {
@@ -41,5 +49,20 @@ test('the app opens offline after the first visit', async ({ page, context, brow
     return { ok: response.ok, svg: (await response.text()).includes('<svg') };
   });
   expect(picture).toEqual({ ok: true, svg: true });
+  await context.setOffline(false);
+});
+
+test('a whole session runs in airplane mode', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Offline service-worker emulation is verified in Chromium');
+  test.setTimeout(120_000);
+  const failed: string[] = [];
+  await seedApp(page);
+  await openOffline(page, context);
+  page.on('requestfailed', (request) => failed.push(request.url()));
+  await page.getByTestId('play-button').click({ force: true });
+  expect(await playToReward(page)).toContain('E1_INTRO_LETTER');
+  await expect(page.getByTestId('sticker-0')).toBeVisible();
+  // pictures and voices came from the precache
+  expect(failed.filter((url) => /\.(mp3|svg|js|css|woff2)$/.test(url))).toEqual([]);
   await context.setOffline(false);
 });
