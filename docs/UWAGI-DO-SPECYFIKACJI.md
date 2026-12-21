@@ -66,6 +66,23 @@ Plan: `docs/superpowers/plans/2026-12-18-etap-3-audio.md`. Na decyzje 3 i 7 nie 
 - **Strażnik zamrożonego `AudioContext`** (WebKit 263627): po powrocie z tła, gdy kontekst jest „running”, a `currentTime` nie rośnie przez 300 ms, aplikacja robi `suspend()` i `resume()`.
 - **Efekty dźwiękowe** (sukces, błąd) będą syntetyzowane w Etapie 4, jak dzwonek z Etapu 1; pliki CC0 nie są potrzebne.
 
+## Co zmieniono w Etapie 4
+
+Plan: `docs/superpowers/plans/2026-12-21-etap-4-sesja.md`. Na pytania z G24 nie było odpowiedzi, więc obowiązują rekomendacje.
+
+- **G24: wszystkie osiem typów ćwiczeń już w Etapie 4, obsługiwane dotknięciem.** Silnik z Etapu 2 planuje E0–E7, a build z samymi E1–E3 zatrzymałby dziecko na samogłoskach. W E4 główną akcją jest dotknięcie strzałki (G29), w E6 dotknięcie kafelka wkłada go do pierwszego pustego miejsca. Etap 5 dodaje przeciąganie (dnd-kit) i animację „zjeżdżalni”.
+- **Przycisk 🔊 „powtórz polecenie” stoi w lewym dolnym rogu**, nie w lewym górnym (§3.3): tam leżą kontrolki okna iPadOS 26. Kropki postępu są u góry, kłódka w prawym górnym rogu.
+- **G28: informacja zwrotna.** Po dobrej odpowiedzi: dźwięk sukcesu i nagranie elementu, pochwała co drugą dobrą odpowiedź (kolejno z puli Brawo / Super / Świetnie). Następne zadanie po końcu sekwencji, najpóźniej po ok. 2 s; dotknięcie ekranu pomija resztę.
+- **Błędy i bezczynność (§4, G25).** Pierwsza zła odpowiedź: łagodny dźwięk, kafelek się trzęsie i szarzeje, polecenie wraca. Druga: poprawny kafelek pulsuje i tylko on reaguje; ocena `wrong`. Licznik bezczynności rusza po końcu polecenia: po 8 s polecenie wraca, po trzecim powtórzeniu poprawny kafelek jest podświetlony, a ocena to `hinted`.
+- **G25: liczy się tylko czas widocznej aplikacji.** Po powrocie z tła sesja czeka na ekranie z ▶ (fraza „Czekam na ciebie.”); jego dotknięcie wznawia dźwięk, blokadę wygaszania i powtarza polecenie. Przerwana sesja wraca tego samego dnia od przerwanego zadania; sesja liczy się jako dzisiejsza po pokazaniu nagrody.
+- **Wake Lock:** blokada wygaszania ekranu w dotknięciu ▶ (po `persist()`, przed pełnym ekranem) i w dotknięciu, które wznawia sesję; zwalniana na ekranie startowym i w panelu rodzica. Odmowę systemu aplikacja pomija.
+- **Efekty dźwiękowe są syntetyzowane** (sukces i łagodny dźwięk błędu, jak dzwonek z Etapu 1), cichsze niż głos; plików CC0 nie ma.
+- **Nowe frazy:** „Cześć!”, „Poczytamy?”, „Do jutra!”, „Dziś już ćwiczyliśmy. Wróć jutro!”, „Czekam na ciebie.”, pochwały i „Znasz już literkę” (po niej głoska z nagrania rodzica, G19). Imię dziecka w powitaniu tylko z nagrania `rec:child_name` (G30).
+- **Obrazki:** SVG z OpenMoji używane przez program kopiuje `npm run pictures` do `public/pictures/<kod>.svg`; pliki są w repozytorium i w prekeszu (svg), a test pilnuje, że są identyczne z plikami pakietu.
+- **Nagroda (album naklejek dopiero w Etapie 6):** szczęśliwa sowa, gwiazdka i litery opanowane w tej sesji („Znasz już literkę M!” z głoską), potem „Do jutra!” i ekran startowy w stanie „Dziś już ćwiczyliśmy”.
+- **Sesja dodatkowa do testów (G24):** panel rodzica → „Urządzenie” pokazuje stan dzisiejszej sesji i przycisk „Pozwól na dodatkową sesję dziś” (`extraSessionDate` = dziś, tylko powtórki). W Etapie 7 przejdzie do ustawień.
+- **G9: brak dźwięku do każdego zadania** wraca na ekran startowy z komunikatem dla rodzica, a Sówka mówi „Poproś rodzica o pomoc”; zakładka „Nagrania” wymienia, co nagrać najpierw.
+
 ## Zmiany w stosie technologicznym
 
 | SPEC | Zmiana | Powód |

@@ -8,12 +8,15 @@ zostają na tablecie.
 Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady pracy nad kodem:
 [CLAUDE.md](CLAUDE.md).
 
-Stan: **Etap 3 – dźwięk i nagrania** (moduł odtwarzania, nagrania rodzica w panelu, 215
-wygenerowanych plików z poleceniami, sylabami i słowami, kopia zapasowa z nagraniami). Wcześniej:
-Etap 2 – program nauki sprawdzony testami, silnik sesji z powtórkami Leitnera, zapis postępu
-w bazie na tablecie, symulacja 30 dni; Etap 1 – szkielet: ekran startowy z odblokowaniem dźwięku,
-blokada gestów, układ poziomy, instalacja jako PWA, działanie offline i wdrożenie na GitHub Pages.
-Ćwiczeń dziecko jeszcze nie widzi (Etap 4).
+Stan: **Etap 4 – sesja i ćwiczenia** (codzienna sesja: powitanie, zadania wszystkich ośmiu typów
+E0–E7 obsługiwane dotknięciem, informacja zwrotna, podpowiedzi po bezczynności, nagroda i „Do
+jutra”; jedna sesja dziennie, przerwana sesja wraca tego samego dnia). Wcześniej: Etap 3 – dźwięk
+i nagrania (moduł odtwarzania, nagrania rodzica w panelu, wygenerowane pliki z poleceniami,
+sylabami i słowami, kopia zapasowa z nagraniami); Etap 2 – program nauki sprawdzony testami, silnik
+sesji z powtórkami Leitnera, zapis postępu w bazie na tablecie, symulacja 30 dni; Etap 1 – szkielet:
+ekran startowy z odblokowaniem dźwięku, blokada gestów, układ poziomy, instalacja jako PWA,
+działanie offline i wdrożenie na GitHub Pages. Przeciąganie i animacje „zjeżdżalni” dojdą
+w Etapie 5, maskotka, album naklejek i mapa w Etapie 6.
 
 ## Wymagania
 
@@ -203,6 +206,35 @@ zablokowane: dane karty i aplikacji są oddzielne).
       arkusz udostępniania (np. „Zachowaj w Plikach”).
 - [ ] „Wybierz plik kopii” z zapisanym plikiem pokazuje podsumowanie; po „Zastąp postęp i dołącz
       nagrania” nagrania z kopii są na liście.
+
+## Jak sprawdzić Etap 4 na tablecie
+
+Najpierw nagraj w panelu rodzica co najmniej listę „Nagraj najpierw” (bez nagrań głosek nie da się
+zaplanować żadnego zadania). Kolejne sesje tego samego dnia odblokowuje panel rodzica →
+„Urządzenie” → „Pozwól na dodatkową sesję dziś” (taka sesja ma tylko powtórki).
+
+- [ ] Bez żadnych nagrań ▶ wraca na ekran startowy z komunikatem „Brakuje nagrań…”, a Sówka mówi
+      „Poproś rodzica o pomoc”.
+- [ ] Po nagraniu ▶ zaczyna sesję: powitanie, potem „Poznaj literkę” (A); każde dotknięcie litery
+      odtwarza nagraną głoskę.
+- [ ] Polecenie pada samo po wejściu w zadanie; 🔊 w lewym dolnym rogu je powtarza. Kropki postępu
+      są u góry, kłódka w prawym górnym rogu, w lewym górnym rogu nie ma nic.
+- [ ] Dobra odpowiedź: dźwięk sukcesu, nagranie elementu, co druga – pochwała; zadanie zmienia się
+      samo (najpóźniej po ok. 2 s, dotknięcie ekranu przyspiesza).
+- [ ] Zła odpowiedź: łagodny dźwięk, kafelek się trzęsie i szarzeje, polecenie wraca; druga zła:
+      poprawny kafelek pulsuje i tylko on reaguje.
+- [ ] Bez dotykania przez ok. 8 s polecenie się powtarza; po trzecim powtórzeniu poprawny kafelek
+      jest podświetlony.
+- [ ] Ekran nie gaśnie w trakcie sesji (Wake Lock; jeśli gaśnie, wyłącz autoblokadę w Dostępie
+      nadzorowanym).
+- [ ] Przejdź do ekranu początkowego i wróć: sesja czeka na ekranie z ▶; jego dotknięcie wznawia
+      dźwięk i powtarza polecenie. Czas w tle nie liczy się do limitu sesji.
+- [ ] Zamknij aplikację w połowie sesji i otwórz ją z ikony: ▶ wraca do tego samego zadania.
+- [ ] Po ostatnim zadaniu: gwiazdka (i „Znasz już literkę …”, jeśli litera została opanowana),
+      „Do jutra!”, powrót na ekran startowy z księżycem „Dziś już ćwiczyliśmy”.
+- [ ] ▶ tego samego dnia tylko mówi „Dziś już ćwiczyliśmy. Wróć jutro!”; panel rodzica →
+      „Urządzenie” pokazuje „Dzisiejsza sesja: Zakończona”.
+- [ ] Obrazki i dźwięki działają w trybie samolotowym.
 
 ## Test na prawdziwym tablecie przed wdrożeniem
 
