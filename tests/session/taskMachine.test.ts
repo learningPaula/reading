@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import { gradeFromAttempts } from '../../src/engine/stats';
+import type { ItemId } from '../../src/engine/types';
+import {
+  applyHint,
+  buildTap,
+  choiceTap,
+  createBuild,
+  createChoice,
+  highlighted,
+  idle,
+  rightTile,
+  taskResult,
+  type AttemptMeta,
+  type BuildState,
+  type ChoiceState,
+} from '../../src/session/taskMachine';
+
+const meta: AttemptMeta = {
+  sessionId: '2026-12-21#1',
+  date: '2026-12-21',
+  taskIndex: 3,
+  exercise: 'E2_FIND_LETTER',
+  target: 'letter:m',
+  scheduled: true,
+};
+const options: ItemId[] = ['letter:a', 'letter:m', 'letter:u'];
+
+function choice(): ChoiceState {
+  return createChoice(meta, options, 1, 1000);
+}
+
+function taps(s: ChoiceState, ...indexes: number[]) {
+  let state = s;
+  const outcomes: string[] = [];
+  indexes.forEach((index, i) => {
+    const r = choiceTap(state, index, 2000 + i * 1000);
+    state = r.state;
+    outcomes.push(r.outcome);
+  });
+  return { state, outcomes };
+}
+
+describe('choice tasks', () => {
+  it('a right first tap is correct and logs one attempt', () => {
+    const { state, outcomes } = taps(choice(), 1);
+    expect(outcomes).toEqual(['right']);
+    expect(state.grade).toBe('correct');
+    expect(state.attempts).toEqual([
+      {
+        at: 2000,
+        date: '2026-12-21',
+        sessionId: '2026-12-21#1',
+        taskIndex: 3,
+        exercise: 'E2_FIND_LETTER',
+        target: 'letter:m',
+        expected: null,
+        chosen: 'letter:m',
+        options,
+        correct: true,
+        attemptNo: 1,
+        hintUsed: false,
+        responseMs: 1000,
+        scheduled: true,
+      },
+    ]);
+  });
+
+  it('a wrong tap greys the option out; a right second tap is secondTry', () => {
+    const { state, outcomes } = taps(choice(), 0, 0, 1);
+    expect(outcomes).toEqual(['wrong1', 'ignored', 'right']);
+    expect(state.disabled).toEqual([0]);
+    expect(state.grade).toBe('secondTry');
+    expect(state.attempts.map((a) => [a.attemptNo, a.chosen, a.correct])).toEqual([
+      [1, 'letter:a', false],
+      [2, 'letter:m', true],
+    ]);
+  });
+
+  it('after two errors only the right option reacts, then the task is wrong', () => {
+    const first = taps(choice(), 0, 2);
+    expect(first.outcomes).toEqual(['wrong1', 'wrong2']);
+    expect(highlighted(first.state)).toBe(1);
+    expect(first.state.grade).toBeNull();
+    const { state, outcomes } = taps(first.state, 1);
+    expect(outcomes).toEqual(['forcedRight']);
+    expect(state.grade).toBe('wrong');
+    expect(state.attempts).toHaveLength(2);
+    expect(choiceTap(state, 1, 9000).outcome).toBe('ignored');
+  });
+
+  it('the third idle repeat highlights the answer and makes it hinted', () => {
+    let s = choice();
+    const hints: boolean[] = [];
+    for (let i = 0; i < 3; i++) {
+      const r = idle(s);
+      s = r.state;
+      hints.push(r.hint);
+    }
+    expect(hints).toEqual([false, false, true]);
+    expect(highlighted(s)).toBe(1);
+    const { state } = taps(s, 1);
+    expect(state.grade).toBe('hinted');
+    expect(state.attempts[0]?.hintUsed).toBe(true);
+  });
+
+  it('the E7 hint button makes a right answer hinted', () => {
+    const { state } = taps(applyHint(choice()), 1);
+    expect(state.grade).toBe('hinted');
+  });
+
+  it('every finished state gives a result the engine grades the same way', () => {
+    for (const seq of [[1], [0, 1], [0, 2, 1], [2, 0, 1]]) {
+      const { state } = taps(choice(), ...seq);
+      const result = taskResult('t', state, 5000);
+      expect(gradeFromAttempts(result.attempts)).toBe(result.answer);
+    }
+    expect(() => taskResult('t', choice(), 0)).toThrow('not finished');
+  });
+});
+
+describe('build tasks (E6, tap to place)', () => {
+  // MAMA from tiles [MA, LA, MA]: slots MA, MA
+  const tiles: ItemId[] = ['syl:ma', 'syl:la', 'syl:ma'];
+  const build = (): BuildState =>
+    createBuild({ ...meta, exercise: 'E6_BUILD_WORD', target: 'word:mama' }, tiles, [0, 2], 1000);
+
+  function tapAll(s: BuildState, ...indexes: number[]) {
+    let state = s;
+    const outcomes: string[] = [];
+    for (const index of indexes) {
+      const r = buildTap(state, index, 3000);
+      state = r.state;
+      outcomes.push(r.outcome);
+    }
+    return { state, outcomes };
+  }
+
+  it('fills the slots in order; either copy of a repeated syllable fits', () => {
+    const { state, outcomes } = tapAll(build(), 2, 0);
+    expect(outcomes).toEqual(['placed', 'right']);
+    expect(state.placed).toEqual([2, 0]);
+    expect(state.grade).toBe('correct');
+    expect(state.attempts[0]).toMatchObject({
+      expected: 'syl:ma',
+      chosen: 'syl:ma',
+      correct: true,
+    });
+  });
+
+  it('a wrong tile stays out and is the first error; finishing then is secondTry', () => {
+    const { state, outcomes } = tapAll(build(), 0, 1, 2);
+    expect(outcomes).toEqual(['placed', 'wrong1', 'right']);
+    expect(state.grade).toBe('secondTry');
+    expect(state.attempts[0]).toMatchObject({
+      attemptNo: 1,
+      expected: 'syl:ma',
+      chosen: 'syl:la',
+      correct: false,
+    });
+    expect(gradeFromAttempts(state.attempts)).toBe('secondTry');
+  });
+
+  it('after the second error the right tile pulses and the task ends wrong', () => {
+    const { state, outcomes } = tapAll(build(), 1, 1);
+    expect(outcomes).toEqual(['wrong1', 'wrong2']);
+    expect(rightTile(state)).toBe(0);
+    expect(highlighted(state)).toBe(0);
+    const end = tapAll(state, 2, 0, 2);
+    expect(end.outcomes).toEqual(['ignored', 'placed', 'forcedRight']);
+    expect(end.state.grade).toBe('wrong');
+  });
+});
