@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAudioPlayer, type AudioPlayerDeps } from '../../src/audio/player';
+import { createAudioPlayer, PLAY_END_GRACE_MS, type AudioPlayerDeps } from '../../src/audio/player';
 import type { AudioKey } from '../../src/content/types';
 import { bytes, FakeContext, flush, type FakeBuffer } from './fakeAudio';
 
@@ -174,5 +174,50 @@ describe('createAudioPlayer: volume', () => {
     expect(gain?.gain.value).toBe(0.4);
     t.player.setVolume(2);
     expect(gain?.gain.value).toBe(1);
+  });
+});
+
+describe('createAudioPlayer: a sound that never reports its end', () => {
+  // A frozen or interrupted AudioContext (WebKit 263627, iOS after the background) may never fire
+  // `ended`; a session awaiting the greeting or a prompt would then wait forever.
+  function withTimers() {
+    const timers: { ms: number; fn: () => void; cleared: boolean }[] = [];
+    const setup_ = setup({ files: { 'phr:czesc': 'hi' } });
+    const player = createAudioPlayer({
+      ...setup_.deps,
+      setTimer: (fn, ms) => {
+        const timer = { ms, fn, cleared: false };
+        timers.push(timer);
+        return () => {
+          timer.cleared = true;
+        };
+      },
+    });
+    return { ...setup_, player, timers };
+  }
+
+  it('ends it anyway after its duration plus a grace period', async () => {
+    const { player, timers, lastSource } = withTimers();
+    const result = player.play('phr:czesc');
+    await flush();
+    expect(timers).toHaveLength(1);
+    expect(timers[0]?.ms).toBe(PLAY_END_GRACE_MS);
+    timers[0]?.fn();
+    await expect(result).resolves.toBe('ended');
+    expect(lastSource()?.stopped).toBe(true);
+  });
+
+  it('cancels the guard when the sound ends or is stopped', async () => {
+    const { player, timers, lastSource } = withTimers();
+    const first = player.play('phr:czesc');
+    await flush();
+    lastSource()?.end();
+    await expect(first).resolves.toBe('ended');
+    expect(timers[0]?.cleared).toBe(true);
+    const second = player.play('phr:czesc');
+    await flush();
+    player.stopAll();
+    await expect(second).resolves.toBe('stopped');
+    expect(timers[1]?.cleared).toBe(true);
   });
 });

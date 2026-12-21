@@ -18,7 +18,16 @@ export interface AudioPlayerDeps {
   getRecording: (key: RecordingKey) => Promise<Pick<RecordingRecord, 'bytes'> | undefined>;
   /** Waits between the sounds of a sequence (injected for tests). */
   wait?: (ms: number) => Promise<void>;
+  /** Starts a timer and returns its cancel function (injected for tests). */
+  setTimer?: (fn: () => void, ms: number) => () => void;
 }
+
+/**
+ * A sound that has not reported its end this long after its duration is ended by the player: a
+ * frozen or interrupted AudioContext (WebKit 263627, iOS after the background) may never fire
+ * `ended`, and the session awaits every prompt.
+ */
+export const PLAY_END_GRACE_MS = 1500;
 
 export interface AudioPlayer {
   /** Stops whatever plays, then plays the key; resolves when it ends or is interrupted. */
@@ -42,6 +51,11 @@ interface Playing {
   finish: (result: 'ended' | 'stopped') => void;
 }
 
+const defaultSetTimer = (fn: () => void, ms: number) => {
+  const id = setTimeout(fn, ms);
+  return () => clearTimeout(id);
+};
+
 const defaultWait = (ms: number) =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
@@ -54,6 +68,7 @@ const defaultWait = (ms: number) =>
  */
 export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
   const wait = deps.wait ?? defaultWait;
+  const setTimer = deps.setTimer ?? defaultSetTimer;
   const cache = new Map<PlayableKey, Promise<AudioBuffer | null>>();
   const missing = new Set<PlayableKey>();
   const missingListeners = new Set<() => void>();
@@ -144,18 +159,35 @@ export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
     source.buffer = buffer;
     source.connect(voiceGain(context));
     return new Promise<PlayResult>((resolve) => {
+      let cancelGuard: () => void = () => undefined;
       const entry: Playing = {
         source,
         finish: (result) => {
+          cancelGuard();
           resolve(result);
         },
       };
       source.onended = () => {
         if (playing === entry) playing = null;
-        resolve('ended');
+        entry.finish('ended');
       };
       playing = entry;
       source.start();
+      const seconds = Number.isFinite(buffer.duration) ? buffer.duration : 0;
+      cancelGuard = setTimer(
+        () => {
+          if (playing !== entry) return;
+          playing = null;
+          source.onended = null;
+          try {
+            source.stop();
+          } catch {
+            // Already stopped.
+          }
+          entry.finish('ended');
+        },
+        seconds * 1000 + PLAY_END_GRACE_MS,
+      );
     });
   }
 
