@@ -33,14 +33,14 @@ export function letterStickers(index: ContentIndex, progress: ProgressMap): Lett
 }
 
 /**
- * Items mastered in sessions that were left before their reward, since the last finished one: the
- * next reward names them too, or a letter would get into the album without a word.
+ * Letters with a sticker that no reward has handed over yet, oldest first. A finished session lists
+ * in `mastered` everything its reward named, so nothing here depends on the device's clock.
  */
-export function unannounced(sessions: readonly SessionRecord[]): ItemId[] {
-  const finished = finishedSlots(sessions);
-  const rewarded = sessions.filter((s) => finished.has(slotOf(s)));
-  const since = Math.max(0, ...rewarded.map((s) => s.startedAt));
-  return sessions
-    .filter((s) => !finished.has(slotOf(s)) && s.startedAt > since)
-    .flatMap((s) => s.mastered);
+export function unannounced(
+  index: ContentIndex,
+  progress: ProgressMap,
+  sessions: readonly SessionRecord[],
+): LetterId[] {
+  const named = new Set<ItemId>(sessions.filter(isClosed).flatMap((s) => s.mastered));
+  return letterStickers(index, progress).filter((id) => !named.has(id));
 }

@@ -100,9 +100,12 @@ function resumable(ctx: EngineContext, state: SessionState | null, today: LocalD
   return canResume(ctx, state, today);
 }
 
-/** The stored record of an abandoned session, closed now so that it no longer blocks a resume. */
+/**
+ * The stored record of an abandoned session, closed now so that it no longer blocks a resume. It had
+ * no reward: what it mastered is left for the next one to name.
+ */
 function closed(record: SessionRecord, at: number): SessionRecord {
-  return { ...record, endedAt: at, endReason: record.endReason ?? 'noMaterial' };
+  return { ...record, endedAt: at, endReason: record.endReason ?? 'noMaterial', mastered: [] };
 }
 
 /**
@@ -200,6 +203,8 @@ function createHandle(
     stored = true;
   };
 
+  const newLetterIds = () => unannounced(ctx.index, state.progress, state.sessions);
+
   const handle: SessionHandle = {
     id: state.id,
     kind: state.kind,
@@ -242,10 +247,12 @@ function createHandle(
       return answered.events;
     },
     sticker: () => sessionStickers([...state.sessions, sessionRecordOf(state, 0)]) - 1,
-    newLetters: () => lettersOf(deps, [...unannounced(state.sessions), ...state.masteredInSession]),
+    newLetters: () => lettersOf(deps, newLetterIds()),
     async finish() {
       if (!stored) return;
-      await repository.commit({ session: sessionRecordOf(state, deps.now()), sessionState: null });
+      const record = sessionRecordOf(state, deps.now());
+      const mastered = [...new Set([...record.mastered, ...newLetterIds()])];
+      await repository.commit({ session: { ...record, mastered }, sessionState: null });
     },
   };
   return handle;

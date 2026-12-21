@@ -54,15 +54,16 @@ describe('letterStickers', () => {
 });
 
 describe('unannounced', () => {
-  it('letters of sessions left before their reward, only since the last finished one', () => {
-    const left = (id: string, letter: string) =>
-      session(id, { endedAt: null, mastered: [letter as 'letter:a'] });
-    const sessions = [
-      left('2027-01-01#1', 'letter:a'),
-      session('2027-01-02#1', { mastered: ['letter:o'] }),
-      left('2027-01-03#1', 'letter:u'),
-    ];
-    expect(unannounced(sessions)).toEqual(['letter:u']);
-    expect(unannounced([])).toEqual([]);
+  it('letters with a sticker that no finished session named', () => {
+    const progress = progressOf(
+      masteredItem('letter:u', { masteredAt: '2027-01-03' }),
+      masteredItem('letter:a', { masteredAt: '2027-01-01' }),
+      masteredItem('letter:o', { masteredAt: '2027-01-02' }),
+      masteredItem('syl:ma'),
+    );
+    const left = session('2027-01-03#1', { endedAt: null, mastered: ['letter:u'] });
+    const finished = session('2027-01-02#1', { mastered: ['letter:o'] });
+    expect(unannounced(INDEX, progress, [left, finished])).toEqual(['letter:a', 'letter:u']);
+    expect(unannounced(INDEX, progressOf(), [])).toEqual([]);
   });
 });
