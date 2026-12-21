@@ -87,8 +87,8 @@ const CASES: readonly (SeededTask & { name: string })[] = [
   },
   { name: 'a word of two syllables', exercise: 'E6_BUILD_WORD', target: 'word:lody' },
   { name: 'a word with a closed syllable', exercise: 'E6_BUILD_WORD', target: 'word:banan' },
-  { name: 'the longest word', exercise: 'E6_BUILD_WORD', target: 'word:lokomotywa' },
-  { name: 'reading a long word', exercise: 'E7_READ_MATCH', target: 'word:telefony' },
+  { name: 'the most tiles', exercise: 'E6_BUILD_WORD', target: 'word:awokado' },
+  { name: 'reading a long word', exercise: 'E7_READ_MATCH', target: 'word:lokomotywa' },
   { name: 'joining two letters', exercise: 'E4_BLEND', target: 'syl:wo' },
   { name: 'joining a syllable and a letter', exercise: 'E4_BLEND', target: 'syl:dom' },
 ];

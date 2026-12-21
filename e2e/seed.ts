@@ -172,7 +172,9 @@ export async function seedApp(page: Page, seeded?: SeededTask): Promise<Task | n
 export async function openTask(page: Page, seeded: SeededTask): Promise<Task> {
   const task = await seedApp(page, seeded);
   if (task === null) throw new Error('no task');
-  await page.getByTestId('play-button').click();
+  // force: ▶ and other hints pulse without end, so Playwright never sees them as stable
+  await expect(page.getByTestId('play-button')).toBeEnabled();
+  await page.getByTestId('play-button').click({ force: true });
   const exercise = page.getByTestId('exercise');
   await expect(exercise).toHaveAttribute('data-exercise', seeded.exercise, { timeout: 20_000 });
   await expect(exercise).toHaveAttribute('data-target', seeded.target);
