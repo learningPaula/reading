@@ -9,7 +9,7 @@
 3. **The album is derived**, not stored (`src/engine/album.ts`): one sticker per (day, kind) whose sessions are all closed, letters by `masteredAt`. No migration; old records count; backup and album cannot disagree.
 4. **Sticker n is entry n of a frozen list** (`src/content/stickers.ts`): 72 OpenMoji pictures the app ships anyway, then the same with a gold and a rainbow edge (216 sessions).
 5. **One island per program step** (25). Won = `masteredAt`, never the derived state: 92% of simulated children lose the state at least once in 30 days. The child stands on the step in progress, else on the last finished one.
-6. **The map is the opening of the session**, not a separate screen: it shares the pause, the lock and the new-day logic. It shows for at least 3 s with the greeting and goes on by itself; ▶ only shortens it, so no new instruction is needed. Not on a resumed session, not with `showMap: false`. The first task is planned before the map: without recordings the child sees no map.
+6. **The map is the opening of the session**, not a separate screen: it shares the pause, the lock and the new-day logic. It goes on by itself 2.5 s after the greeting; ▶ and the pulsing island only shorten it, so no new instruction is needed. Not on a resumed session, not with `showMap: false`. The first task is planned before the map: without recordings the child sees no map.
 7. **The reward** hands over the sticker, then one per mastered letter, each flying into the album. Letters mastered in a session that was left before its reward are named by the next one.
 8. **▶ on a finished day opens the album** (SPEC §3.1). It closes when the app is hidden.
 

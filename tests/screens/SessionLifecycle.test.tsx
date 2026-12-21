@@ -183,26 +183,29 @@ describe('the session while the app is hidden, left or open overnight', () => {
     expect(screen.getByTestId('adventure-map')).toBeInTheDocument();
     expect(screen.getByTestId('map-mascot')).toHaveAttribute('data-mood', 'waving');
     expect(keys()).toEqual(['phr:czesc phr:poczytamy']);
-    await run(2500);
+    await run(3200); // the greeting (1 s here), then time to look
     expect(screen.queryByTestId('exercise')).toBeNull();
-    await run(500);
+    await run(400);
     expect(screen.queryByTestId('adventure-map')).toBeNull();
     expect(screen.getByTestId('exercise')).toBeInTheDocument();
   });
 
-  it('▶ on the map goes on at once, but not as the second tap of a double tap', async () => {
-    const { keys } = await setup({ map: true });
-    play();
-    await run(100);
-    fireEvent.click(screen.getByTestId('map-play'));
-    await run(300);
-    expect(screen.getByTestId('adventure-map')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('map-play'));
-    await run(50);
-    expect(screen.getByTestId('exercise')).toBeInTheDocument();
-    await run(4000); // the skipped timer opens nothing twice
-    expect(keys().filter((k) => k.startsWith('phr:to_jest_literka'))).toHaveLength(1);
-  });
+  it.each(['map-play', 'island-step:a'])(
+    '%s goes on at once, a double tap does not',
+    async (id) => {
+      const { keys } = await setup({ map: true });
+      play();
+      await run(100);
+      fireEvent.click(screen.getByTestId(id));
+      await run(300);
+      expect(screen.getByTestId('adventure-map')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId(id));
+      await run(50);
+      expect(screen.getByTestId('exercise')).toBeInTheDocument();
+      await run(4000); // the skipped timer opens nothing twice
+      expect(keys().filter((k) => k.startsWith('phr:to_jest_literka'))).toHaveLength(1);
+    },
+  );
 
   it('hidden on the map: the first task waits for the tap', async () => {
     await setup({ map: true });
@@ -220,7 +223,7 @@ describe('the session while the app is hidden, left or open overnight', () => {
   it('an interrupted session comes back without the map', async () => {
     const { renderAgain } = await setup({ map: true });
     play();
-    await run(3200);
+    await run(3700);
     expect(screen.getByTestId('exercise')).toBeInTheDocument();
     cleanup();
     await renderAgain();

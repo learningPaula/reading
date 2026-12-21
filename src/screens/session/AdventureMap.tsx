@@ -14,7 +14,8 @@ interface AdventureMapProps {
 
 /**
  * The adventure map (SPEC §3.2): one island per step of the program. It only informs: nothing on
- * it can be tapped but ▶, which merely shortens it. The first task comes by itself after the
+ * it can be chosen. ▶ merely shortens it, and so does the island where the child is: it pulses,
+ * and everywhere else in the app that means "touch me". The first task comes by itself after the
  * greeting, so the child needs no instruction here.
  */
 export function AdventureMap({ map, mood, onPlay }: AdventureMapProps) {
@@ -39,7 +40,7 @@ export function AdventureMap({ map, mood, onPlay }: AdventureMapProps) {
               island={island}
               point={point}
               radius={radius}
-              here={i === map.here}
+              onPlay={i === map.here ? onPlay : null}
             />
           );
         })}
@@ -64,10 +65,12 @@ interface IslandProps {
   island: MapIsland;
   point: MapPoint;
   radius: number;
-  here: boolean;
+  /** Only for the island where the child is. */
+  onPlay: (() => void) | null;
 }
 
-function Island({ island, point, radius, here }: IslandProps) {
+function Island({ island, point, radius, onPlay }: IslandProps) {
+  const here = onPlay !== null;
   const { label, won } = island;
   const state = won ? 'won' : label === null ? 'unknown' : 'open';
   const size = radius * (label !== null && label.length > 1 ? 0.72 : 1.22);
@@ -77,8 +80,10 @@ function Island({ island, point, radius, here }: IslandProps) {
       className={styles.island}
       data-state={state}
       data-here={here || undefined}
+      onClick={onPlay ?? undefined}
       data-testid={`island-${island.step}`}
     >
+      {here && <circle className={styles.touch} r={Math.max(radius * 1.1, 50)} />}
       {here && <circle className={styles.here} r={radius * 1.1} />}
       <ellipse className={styles.sand} cy={radius * 0.35} rx={radius * 1.05} ry={radius * 0.8} />
       <circle className={styles.top} r={radius * 0.86} />

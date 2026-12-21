@@ -108,7 +108,7 @@ Plan: `docs/superpowers/plans/2026-12-21-etap-6-motywacja.md`.
 - **Album nie jest zapisywany** (inaczej niż `sticker` w §8 i G16): wynika z zakończonych sesji i `masteredAt`. Jedna naklejka za dzień i rodzaj sesji, także za sesję dodatkową. Sesja porzucona do następnego dnia nie daje naklejki (G25). Reset postępu opróżni też album.
 - **Naklejki to 72 obrazki OpenMoji**, które i tak są w aplikacji, w zamrożonej kolejności; potem te same ze złotą i tęczową ramką (razem 216 sesji).
 - **Mapa: jedna wyspa na krok programu (25).** Zdobyta wyspa (`masteredAt`) nigdy nie traci koloru, choć element może wrócić do nauki. Kroki z sylabami zamkniętymi pokazują sylabę (KOT). Bieżąca wyspa to krok w toku albo ostatni ukończony, bo następna litera bywa odległa o kilka dni.
-- **Mapa sama przechodzi do pierwszego zadania** po ok. 3 s; „▶ Graj” z §3.2 tylko to przyspiesza, więc dziecko nie potrzebuje polecenia. Przerwana sesja wraca bez mapy. Wyłącznik (`showMap`) dojdzie w panelu w Etapie 7.
+- **Mapa sama przechodzi do pierwszego zadania** 2,5 s po powitaniu; „▶ Graj” z §3.2 i pulsująca wyspa tylko to przyspieszają (pulsowanie wszędzie w aplikacji znaczy „dotknij”), więc dziecko nie potrzebuje polecenia. Przerwana sesja wraca bez mapy. Wyłącznik (`showMap`) dojdzie w panelu w Etapie 7.
 - **Koniec przygody (M6):** ostatnia wyspa jest zdobyta i stoi na niej chorągiewka.
 - **Nowa fraza:** „Dostajesz naklejkę!”.
 - **Do sprawdzenia przez właściciela** (działa wariant domyślny): nazwa „Kotek”; czy sesja dodatkowa ma dawać naklejkę; czy reset postępu ma opróżniać album.

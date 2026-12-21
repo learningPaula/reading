@@ -58,6 +58,11 @@
   stroke-width: 1.4;
 }
 
+/* At least 96 px to touch (SPEC §9). */
+.touch {
+  fill: transparent;
+}
+
 /* The ring is always there; only its pulse is an animation. */
 .here {
   fill: none;

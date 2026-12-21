@@ -40,8 +40,11 @@ const MOOD_MS: Readonly<Record<Exclude<MascotMood, 'idle'>, number>> = {
   thinking: 2600,
   waving: 3000,
 };
-/** The map stays at least this long (SPEC §3.2: a few seconds); ▶ on it goes on at once. */
-export const MAP_MIN_MS = 3000;
+/**
+ * The map stays this long after „Poczytamy?” (SPEC §3.2: a few seconds in all): counted from the
+ * end, so that ▶ does not vanish under a finger that reaches for it. ▶ goes on at once.
+ */
+export const MAP_AFTER_GREETING_MS = 2500;
 
 /** Praise every second right answer, taking turns through the pool (G28). */
 function createPraiser(): () => PhraseKey | null {
@@ -180,12 +183,13 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
         if (recorded.has(CHILD_NAME_KEY)) greeting.push(CHILD_NAME_KEY);
         greeting.push('phr:poczytamy');
         if (!pausedRef.current) {
-          const seen = handle.map === null ? 0 : MAP_MIN_MS;
+          const greet = async () => {
+            await player.playSequence(greeting);
+            if (handle.map === null) return;
+            await new Promise((resolve) => window.setTimeout(resolve, MAP_AFTER_GREETING_MS));
+          };
           await Promise.race([
-            Promise.all([
-              player.playSequence(greeting),
-              new Promise((resolve) => window.setTimeout(resolve, seen)),
-            ]),
+            greet(),
             new Promise<void>((resolve) => (skipOpening.current = resolve)),
           ]);
         }

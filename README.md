@@ -267,8 +267,11 @@ z dalszym postępem.
 > może zachować starą nazwę i obrazek. Nie usuwaj jej bez kopii zapasowej (panel rodzica → „Kopia
 > zapasowa”) – z ikoną znika postęp i nagrania. Aplikacja w środku i tak pokaże kotka.
 
-- [ ] Po ▶ kotek macha i wita się, a na mapie widać poznane litery; po ok. 3 sekundach samo zaczyna
-      się pierwsze zadanie. ▶ na mapie tylko to przyspiesza.
+Zapisz najpierw kopię zapasową (panel rodzica), a po próbach ją wczytaj: naklejki, które zdobędziesz
+w czasie testu, zostałyby w albumie dziecka.
+
+- [ ] Po ▶ kotek macha i wita się, a na mapie widać poznane litery; po 4–5 sekundach samo zaczyna się
+      pierwsze zadanie. ▶ na mapie (albo pulsująca wyspa) tylko to przyspiesza.
 - [ ] Opanowane litery są złote z gwiazdką, bieżąca wyspa ma pulsującą obwódkę, nieznane mają „?”.
       Po gorszym dniu żadna wyspa nie traci koloru.
 - [ ] Przerwana sesja po ▶ wraca prosto do zadania, bez mapy.
