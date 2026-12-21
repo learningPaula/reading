@@ -16,6 +16,7 @@ import {
 import type {
   EngineContext,
   EngineEvent,
+  ItemId,
   LocalDate,
   SessionEndReason,
   SessionKind,
@@ -42,6 +43,7 @@ export type NextStep =
 export interface SessionHandle {
   readonly id: string;
   readonly kind: SessionKind;
+  readonly date: LocalDate;
   /** Active time stored with the session (the clock counts on from it, G25). */
   readonly activeMs: number;
   /** Plans (or returns again) the next task; stores the session once it has a task. */
@@ -49,7 +51,7 @@ export interface SessionHandle {
   /** Applies and stores the answer of the pending task; returns the engine's events. */
   answer(result: TaskResult): Promise<readonly EngineEvent[]>;
   /** Items mastered in this session (letter stickers on the reward screen). */
-  mastered(): readonly string[];
+  mastered(): readonly ItemId[];
   /** Closes the session after the reward was shown: it counts for today from now on (G25). */
   finish(): Promise<void>;
 }
@@ -132,6 +134,7 @@ function createHandle(deps: RunnerDeps, initial: SessionState, initiallyStored: 
   const handle: SessionHandle = {
     id: state.id,
     kind: state.kind,
+    date: state.date,
     activeMs: state.activeMs,
     async next(activeMs) {
       const result = nextTask(ctx, state, { activeMs });

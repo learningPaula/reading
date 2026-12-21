@@ -4,6 +4,24 @@ import { appConfig } from '../config/app.config';
 export const strings = {
   start: {
     play: 'Zaczynamy!',
+    /** Under the mascot after today's session (Start screen, SPEC §3.1). */
+    doneForToday: 'Dziś już ćwiczyliśmy – do jutra!',
+    /** No task could be built: recordings are missing (G9). For the parent. */
+    needsParent: 'Brakuje nagrań – nagraj je w panelu rodzica (zakładka „Nagrania”).',
+    /** The session could not be stored. For the parent. */
+    failed: 'Nie udało się zapisać postępu – sprawdź „Baza danych” w panelu rodzica.',
+  },
+  session: {
+    progress: 'Postęp sesji',
+    repeat: 'Powtórz polecenie',
+    hint: 'Podpowiedź',
+    blend: 'Połącz',
+    resume: 'Wróć do ćwiczeń',
+  },
+  reward: {
+    star: 'Gwiazdka',
+    mastered: (glyph: string) => `Znasz już literkę ${glyph}`,
+    untilTomorrow: 'Do jutra',
   },
   parentLock: {
     label: 'Panel rodzica – przytrzymaj 3 sekundy',

@@ -21,9 +21,37 @@
   height: 100%;
 }
 
+.mascotColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
 .mascot {
   height: min(62vh, 440px);
   width: auto;
+}
+
+/* For the parent: the child does not read it (the mascot says it). */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 34ch;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.8);
+  font-size: 18px;
+  text-align: center;
+}
+
+.notice svg {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: #e0a800;
 }
 
 /* ▶'s place, kept before ▶ appears (after the audio context exists): nothing moves then. */

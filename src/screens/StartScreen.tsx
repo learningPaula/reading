@@ -7,7 +7,7 @@ import { enterFullscreen } from '../platform/display';
 import { tryLockLandscape } from '../platform/orientation';
 import { requestPersistentStorage } from '../platform/storage';
 import { usePwaStatus } from '../pwa/pwaStatus';
-import { PlayIcon } from '../ui/icons';
+import { MoonIcon, PlayIcon } from '../ui/icons';
 import { Mascot, type MascotMood } from '../ui/Mascot';
 import styles from './StartScreen.module.css';
 
@@ -15,11 +15,20 @@ const HAPPY_MS = 1500;
 /** ▶ appears at the latest this long after mounting, even when no frame has come. */
 const PLAY_FAILSAFE_MS = 1000;
 
+/** What Start shows under the mascot: today's session is done, or something needs the parent. */
+export type StartNotice = 'doneForToday' | 'needsParent' | 'failed' | null;
+
 interface StartScreenProps {
   onOpenParent: () => void;
+  /**
+   * Called on ▶ right after everything that needs the tap (audio unlock, fullscreen) was started:
+   * the app opens the session or says that today's session is done. Without it ▶ plays a chime.
+   */
+  onPlay?: () => void;
+  notice?: StartNotice;
 }
 
-export function StartScreen({ onOpenParent }: StartScreenProps) {
+export function StartScreen({ onOpenParent, onPlay, notice = null }: StartScreenProps) {
   const audioState = useAudioState();
   const { needRefresh } = usePwaStatus();
   const [mood, setMood] = useState<MascotMood>('idle');
@@ -78,6 +87,10 @@ export function StartScreen({ onOpenParent }: StartScreenProps) {
     const fullscreen = enterFullscreen();
     // Android allows lock() only when fullscreen or installed; elsewhere it is a no-op.
     void fullscreen.then((ok) => (ok ? tryLockLandscape() : false));
+    if (onPlay) {
+      onPlay();
+      return;
+    }
     void audio.then((state) => {
       if (state === 'running') playChime();
     });
@@ -87,7 +100,15 @@ export function StartScreen({ onOpenParent }: StartScreenProps) {
     <main className={styles.screen} data-testid="start-screen" data-audio-state={audioState}>
       <ParentLockButton onUnlock={onOpenParent} badge={needRefresh} />
       <div className={styles.stage}>
-        <Mascot mood={mood} className={styles.mascot} />
+        <div className={styles.mascotColumn}>
+          <Mascot mood={mood} className={styles.mascot} />
+          {notice !== null && (
+            <p className={styles.notice} data-testid="start-notice" data-notice={notice}>
+              {notice === 'doneForToday' && <MoonIcon />}
+              <span>{strings.start[notice]}</span>
+            </p>
+          )}
+        </div>
         {/* The slot keeps ▶'s place before it appears: nothing on the screen moves then. */}
         <div className={styles.playSlot}>
           {playReady && (

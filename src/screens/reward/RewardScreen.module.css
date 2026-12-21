@@ -1,0 +1,75 @@
+.screen {
+  width: 100%;
+  height: 100%;
+  padding: max(env(safe-area-inset-top), 24px) var(--gap) var(--gap);
+  background: linear-gradient(to bottom, #ffe9b8, var(--color-bg));
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(32px, 6vw, 96px);
+  height: 100%;
+}
+
+.mascot {
+  height: min(56vh, 400px);
+  width: auto;
+}
+
+.prizes {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  max-width: 50vw;
+}
+
+.star {
+  display: grid;
+  width: clamp(140px, 22vh, 200px);
+  height: clamp(140px, 22vh, 200px);
+  color: #ffc21a;
+  filter: drop-shadow(0 8px 0 #e0a000);
+  animation: fly-in 600ms ease-out both;
+}
+
+.sticker {
+  display: grid;
+  place-items: center;
+  width: clamp(120px, 18vh, 170px);
+  height: clamp(120px, 18vh, 170px);
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: clamp(72px, 11vh, 110px);
+  font-weight: 700;
+  box-shadow: 0 8px 0 var(--color-primary-dark);
+  animation: fly-in 600ms 300ms ease-out both;
+}
+
+.moon {
+  position: absolute;
+  top: 0;
+  right: 12%;
+  width: 96px;
+  height: 96px;
+  color: #f3c84b;
+  opacity: 0.85;
+}
+
+@keyframes fly-in {
+  from {
+    transform: translateY(-40vh) scale(0.4) rotate(-30deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star,
+  .sticker {
+    animation: none;
+  }
+}

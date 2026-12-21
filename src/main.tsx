@@ -9,6 +9,7 @@ import { installGestureGuards } from './platform/gestures';
 import { PwaProvider } from './pwa/PwaProvider';
 import { createIdbRepository } from './storage/idbRepository';
 import { RepositoryContext } from './storage/repositoryContext';
+import { createAppRunnerDeps, RunnerDepsContext } from './session/runnerDeps';
 
 installGestureGuards(document);
 installAudioAutoResume(document);
@@ -18,6 +19,7 @@ const repository = createIdbRepository();
 void repository.open();
 const audio = createAudioServices(repository);
 void audio.recordings.refresh().catch(() => undefined);
+const runnerDeps = createAppRunnerDeps(repository, audio.recordings);
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Missing #root element');
@@ -26,9 +28,11 @@ createRoot(rootElement).render(
   <StrictMode>
     <RepositoryContext.Provider value={repository}>
       <AudioServicesContext.Provider value={audio}>
-        <PwaProvider>
-          <App />
-        </PwaProvider>
+        <RunnerDepsContext.Provider value={runnerDeps}>
+          <PwaProvider>
+            <App />
+          </PwaProvider>
+        </RunnerDepsContext.Provider>
       </AudioServicesContext.Provider>
     </RepositoryContext.Provider>
   </StrictMode>,

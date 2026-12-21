@@ -1,0 +1,93 @@
+import { itemAudioKey } from '../../engine/prompts';
+import type { Task, TaskResult } from '../../engine/types';
+import { Picture } from '../../ui/Picture';
+import { Blend } from './Blend';
+import { BuildWord } from './BuildWord';
+import { ChoiceExercise } from './ChoiceExercise';
+import styles from './exercises.module.css';
+import { IntroLetter } from './IntroLetter';
+import { useSessionUi } from './sessionUi';
+
+interface ExerciseProps {
+  task: Task;
+  onDone: (result: TaskResult) => void;
+}
+
+/** The screen of one task (SPEC §4). Remounted for every task (key = task id). */
+export function Exercise({ task, onDone }: ExerciseProps) {
+  const { index } = useSessionUi();
+  const targetSound = [itemAudioKey(task.target, index)];
+  switch (task.exercise) {
+    case 'E1_INTRO_LETTER':
+      return <IntroLetter task={task} onDone={onDone} />;
+    case 'E4_BLEND':
+      return <Blend task={task} onDone={onDone} />;
+    case 'E6_BUILD_WORD':
+      return <BuildWord task={task} onDone={onDone} />;
+    case 'E0_FIRST_SOUND_PIC':
+      return (
+        <ChoiceExercise
+          task={task}
+          prompt={task.prompt}
+          options={task.options}
+          correctIndex={task.correctIndex}
+          variant="sound"
+          header={
+            <div className={styles.cuePicture}>
+              <Picture word={task.cueWord} />
+            </div>
+          }
+          rightKeys={targetSound}
+          onDone={onDone}
+        />
+      );
+    case 'E3_FIRST_LETTER':
+      return (
+        <ChoiceExercise
+          task={task}
+          prompt={task.prompt}
+          options={task.options}
+          correctIndex={task.correctIndex}
+          variant="text"
+          header={
+            <div className={styles.cuePicture}>
+              <Picture word={task.cueWord} />
+            </div>
+          }
+          rightKeys={targetSound}
+          onDone={onDone}
+        />
+      );
+    case 'E7_READ_MATCH':
+      return (
+        <ChoiceExercise
+          task={task}
+          prompt={task.prompt}
+          options={task.options}
+          correctIndex={task.correctIndex}
+          variant="picture"
+          header={
+            <span className={styles.readWord} data-testid="read-word">
+              {task.text}
+            </span>
+          }
+          hint={task.hint}
+          rightKeys={task.reward}
+          onDone={onDone}
+        />
+      );
+    case 'E2_FIND_LETTER':
+    case 'E5_FIND_SYLLABLE':
+      return (
+        <ChoiceExercise
+          task={task}
+          prompt={task.prompt}
+          options={task.options}
+          correctIndex={task.correctIndex}
+          variant="text"
+          rightKeys={targetSound}
+          onDone={onDone}
+        />
+      );
+  }
+}

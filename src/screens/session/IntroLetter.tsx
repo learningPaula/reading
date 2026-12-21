@@ -1,0 +1,82 @@
+import { useEffect, useRef, useState } from 'react';
+import { itemAudioKey } from '../../engine/prompts';
+import type { E1Task, TaskResult } from '../../engine/types';
+import { ungradedResult } from '../../session/taskMachine';
+import { Picture } from '../../ui/Picture';
+import styles from './exercises.module.css';
+import { useSessionUi } from './sessionUi';
+import { useTaskRuntime } from './useTaskRuntime';
+
+interface IntroLetterProps {
+  task: E1Task;
+  onDone: (result: TaskResult) => void;
+}
+
+/** E1: the new letter, big; each touch plays its sound; not graded (SPEC §4). */
+export function IntroLetter({ task, onDone }: IntroLetterProps) {
+  const ui = useSessionUi();
+  const { say, armIdle, stopIdle, finish, skip } = useTaskRuntime(onDone);
+  const [touches, setTouches] = useState(0);
+  const touchesRef = useRef(0);
+  const sound = itemAudioKey(task.letter, ui.index);
+
+  const intro = async () => {
+    stopIdle();
+    if (await say(task.prompt)) armIdle(() => void intro());
+  };
+
+  useEffect(() => {
+    void intro();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui.replay]);
+
+  const touch = () => {
+    if (skip()) return;
+    const count = touchesRef.current + 1;
+    if (count > task.touches) return;
+    touchesRef.current = count;
+    setTouches(count);
+    ui.setMood('happy');
+    if (count === task.touches) {
+      finish(ungradedResult(task.id, ui.now()), [sound], null);
+      return;
+    }
+    stopIdle();
+    void (async () => {
+      if (await say([sound])) armIdle(() => void intro());
+    })();
+  };
+
+  return (
+    <div
+      className={styles.exercise}
+      data-testid="exercise"
+      data-exercise={task.exercise}
+      data-target={task.target}
+      data-touches={task.touches}
+    >
+      <div className={styles.intro}>
+        <button
+          type="button"
+          className={styles.bigLetter}
+          data-testid="intro-letter"
+          data-pulse={touches === 0 || undefined}
+          aria-label={task.glyph}
+          onClick={touch}
+        >
+          {task.glyph}
+        </button>
+        {task.cueWord !== null && (
+          <div className={styles.introPicture}>
+            <Picture word={task.cueWord} />
+          </div>
+        )}
+      </div>
+      <div className={styles.touchDots} aria-hidden="true">
+        {Array.from({ length: task.touches }, (_, i) => (
+          <span key={i} data-on={i < touches || undefined} />
+        ))}
+      </div>
+    </div>
+  );
+}

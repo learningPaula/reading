@@ -1,0 +1,207 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { PlayableKey } from '../../audio/player';
+import type { AudioKey } from '../../content/types';
+import type { Task, TaskOption, TaskResult } from '../../engine/types';
+import {
+  applyHint,
+  choiceTap,
+  createChoice,
+  highlighted,
+  idle,
+  taskResult,
+  type ChoiceState,
+} from '../../session/taskMachine';
+import { Picture } from '../../ui/Picture';
+import { BulbIcon, SpeakerIcon } from '../../ui/icons';
+import { strings } from '../../content/strings.pl';
+import styles from './exercises.module.css';
+import { useSessionUi } from './sessionUi';
+import { useTaskRuntime } from './useTaskRuntime';
+
+export type ChoiceVariant = 'text' | 'picture' | 'sound';
+
+interface ChoiceExerciseProps {
+  task: Task;
+  prompt: readonly AudioKey[];
+  options: readonly TaskOption[];
+  correctIndex: number;
+  variant: ChoiceVariant;
+  /** Above the options: the picture (E3), the word to read (E7). */
+  header?: ReactNode;
+  /** E7 hint button: the word's parts one by one. */
+  hint?: readonly AudioKey[];
+  /** Spoken after the right answer (the target's sound; E7: the word as a reward). */
+  rightKeys: readonly PlayableKey[];
+  onDone: (result: TaskResult) => void;
+}
+
+/** Pause between the sounds of E0's buttons, played one by one after the prompt (G29). */
+const OPTION_GAP_MS = 350;
+const SHAKE_MS = 500;
+
+/** E2, E3, E5, E7, E0 and the E4 question: tap the right option (SPEC §4). */
+export function ChoiceExercise(props: ChoiceExerciseProps) {
+  const { task, prompt, options, correctIndex, variant, header, hint, rightKeys, onDone } = props;
+  const ui = useSessionUi();
+  const runtime = useTaskRuntime(onDone);
+  const { say, wait, armIdle, stopIdle, finish, skip, sfx } = runtime;
+  const [state, setState] = useState<ChoiceState>(() =>
+    createChoice(
+      {
+        sessionId: ui.sessionId,
+        date: ui.date,
+        taskIndex: task.index,
+        exercise: task.exercise,
+        target: task.target,
+        scheduled: task.scheduled,
+      },
+      options.map((o) => o.item),
+      correctIndex,
+      ui.now(),
+    ),
+  );
+  const stateRef = useRef(state);
+  const update = (next: ChoiceState) => {
+    stateRef.current = next;
+    setState(next);
+  };
+  // E0: taps count only after every option was heard once (G29).
+  const [ready, setReady] = useState(variant !== 'sound');
+  const [playing, setPlaying] = useState<number | null>(null);
+  const [shaking, setShaking] = useState<number | null>(null);
+
+  // intro and onIdle call each other; the effects reach intro through a ref.
+  const introRef = useRef<() => Promise<void>>(() => Promise.resolve());
+
+  const onIdle = () => {
+    const r = idle(stateRef.current);
+    update(r.state);
+    void introRef.current();
+  };
+
+  const intro = async () => {
+    stopIdle();
+    if (!(await say(prompt))) return;
+    if (variant === 'sound') {
+      for (const [i, option] of options.entries()) {
+        if (option.audio === null) continue;
+        setPlaying(i);
+        const ok = await say([option.audio]);
+        setPlaying(null);
+        if (!ok) return;
+        await wait(OPTION_GAP_MS);
+      }
+      setReady(true);
+    }
+    const s = stateRef.current;
+    if (s.attempts.length === 0) update({ ...s, shownAt: ui.now() });
+    armIdle(onIdle);
+  };
+
+  useLayoutEffect(() => {
+    introRef.current = intro;
+  });
+
+  // The first intro, and again for every replay request (🔊, back from the pause screen).
+  useEffect(() => {
+    void introRef.current();
+  }, [ui.replay]);
+
+  const tap = (index: number) => {
+    if (skip()) return;
+    if (!ready) return;
+    const r = choiceTap(stateRef.current, index, ui.now());
+    if (r.outcome === 'ignored') return;
+    update(r.state);
+    switch (r.outcome) {
+      case 'right': {
+        ui.setMood('happy');
+        const praise = ui.nextPraise();
+        finish(
+          taskResult(task.id, r.state, ui.now()),
+          praise === null ? rightKeys : [...rightKeys, praise],
+          'success',
+        );
+        return;
+      }
+      case 'forcedRight':
+        finish(taskResult(task.id, r.state, ui.now()), rightKeys, null);
+        return;
+      default:
+        setShaking(index);
+        window.setTimeout(() => setShaking(null), SHAKE_MS);
+        sfx('soft');
+        void (async () => {
+          await wait(250);
+          if (!runtime.isFinished()) void introRef.current();
+        })();
+    }
+  };
+
+  const onHint = () => {
+    if (skip()) return;
+    update(applyHint(stateRef.current));
+    stopIdle();
+    void (async () => {
+      if (hint && (await say(hint))) armIdle(onIdle);
+    })();
+  };
+
+  const pulse = highlighted(state);
+  return (
+    <div
+      className={styles.exercise}
+      data-testid="exercise"
+      data-exercise={task.exercise}
+      data-target={task.target}
+      data-ready={ready}
+      onPointerDown={() => {
+        skip();
+      }}
+    >
+      {header !== undefined && <div className={styles.header}>{header}</div>}
+      <div className={styles.options} data-variant={variant} data-count={options.length}>
+        {options.map((option, i) => (
+          <button
+            key={`${option.item}-${String(i)}`}
+            type="button"
+            className={styles.option}
+            data-testid={`option-${String(i)}`}
+            data-item={option.item}
+            data-variant={variant}
+            data-color={i}
+            data-off={state.disabled.includes(i) || undefined}
+            data-pulse={pulse === i || undefined}
+            data-shake={shaking === i || undefined}
+            data-playing={playing === i || undefined}
+            aria-label={variant === 'text' ? (option.text ?? undefined) : `${String(i + 1)}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              tap(i);
+            }}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+            }}
+          >
+            {variant === 'text' && <span className={styles.optionText}>{option.text}</span>}
+            {variant === 'picture' && option.item.startsWith('word:') && (
+              <Picture word={option.item as `word:${string}`} />
+            )}
+            {variant === 'sound' && <SpeakerIcon />}
+          </button>
+        ))}
+      </div>
+      {hint !== undefined && (
+        <button
+          type="button"
+          className={styles.hintButton}
+          data-testid="hint-button"
+          aria-label={strings.session.hint}
+          onClick={onHint}
+        >
+          <BulbIcon />
+        </button>
+      )}
+    </div>
+  );
+}
