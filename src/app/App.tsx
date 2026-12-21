@@ -8,6 +8,7 @@ import { StartScreen, type StartNotice } from '../screens/StartScreen';
 import type { SessionHandle } from '../session/runner';
 import { todaySession } from '../session/runner';
 import { RunnerDepsContext } from '../session/runnerDeps';
+import { screenWakeLock } from '../platform/wakeLock';
 import styles from './App.module.css';
 import { RotateOverlay } from './RotateOverlay';
 
@@ -47,11 +48,17 @@ export function App() {
     };
   }, [deps, screen]);
 
+  // The screen stays on only during a session and its reward (▶ takes the lock).
+  useEffect(() => {
+    if (screen.name === 'start' || screen.name === 'parent') screenWakeLock().release();
+  }, [screen]);
+
   const play =
     deps === null
       ? undefined
       : () => {
           if (today === 'doneForToday') {
+            screenWakeLock().release();
             void audio?.player.play('phr:dzis_juz_cwiczylismy');
             return;
           }

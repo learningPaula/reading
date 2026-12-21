@@ -17,6 +17,8 @@ vi.mock('../../src/platform/orientation', () => ({
 vi.mock('../../src/platform/storage', () => ({
   requestPersistentStorage: vi.fn(() => Promise.resolve('granted')),
 }));
+const wakeLock = { request: vi.fn(), release: vi.fn() };
+vi.mock('../../src/platform/wakeLock', () => ({ screenWakeLock: () => wakeLock }));
 
 import { StartScreen } from '../../src/screens/StartScreen';
 import { isAudioPrepared, prepareAudio, unlockAudio } from '../../src/audio/audioContext';
@@ -56,6 +58,9 @@ describe('StartScreen', () => {
     expect(firstCall(vi.mocked(requestPersistentStorage))).toBeLessThan(
       firstCall(vi.mocked(enterFullscreen)),
     );
+    // The screen wake lock needs the activation too (iOS), so it also precedes fullscreen.
+    expect(wakeLock.request).toHaveBeenCalledTimes(1);
+    expect(firstCall(wakeLock.request)).toBeLessThan(firstCall(vi.mocked(enterFullscreen)));
     // Let the tap's async continuation settle inside the test (act environment).
     await waitFor(() => expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy'));
   });

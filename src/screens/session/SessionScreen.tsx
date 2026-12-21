@@ -11,6 +11,7 @@ import type { SessionEndReason, Task, TaskResult } from '../../engine/types';
 import { createActiveClock, type ActiveClock } from '../../session/activeClock';
 import { openSession, type SessionHandle } from '../../session/runner';
 import { useRunnerDeps } from '../../session/runnerDeps';
+import { screenWakeLock } from '../../platform/wakeLock';
 import { Mascot, type MascotMood } from '../../ui/Mascot';
 import { PlayIcon, SpeakerIcon } from '../../ui/icons';
 import { Exercise } from './Exercise';
@@ -196,6 +197,8 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
   const resume = () => {
     // From a tap: resumes a suspended or interrupted AudioContext (iOS after the background).
     void unlockAudio();
+    // The system dropped the screen lock in the background; this tap may take it again.
+    screenWakeLock().request();
     clockRef.current?.resume();
     setPaused(false);
     setReplay((r) => r + 1);

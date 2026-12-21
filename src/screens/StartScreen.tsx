@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { isAudioPrepared, prepareAudio, unlockAudio, useAudioState } from '../audio/audioContext';
 import { playChime } from '../audio/chime';
 import { ParentLockButton } from '../app/ParentLockButton';
+import { screenWakeLock } from '../platform/wakeLock';
 import { strings } from '../content/strings.pl';
 import { enterFullscreen } from '../platform/display';
 import { tryLockLandscape } from '../platform/orientation';
@@ -84,6 +85,7 @@ export function StartScreen({ onOpenParent, onPlay, notice = null }: StartScreen
     // Order matters: audio first, fullscreen last (requesting it may consume the activation).
     const audio = unlockAudio();
     void requestPersistentStorage();
+    screenWakeLock().request();
     const fullscreen = enterFullscreen();
     // Android allows lock() only when fullscreen or installed; elsewhere it is a no-op.
     void fullscreen.then((ok) => (ok ? tryLockLandscape() : false));
