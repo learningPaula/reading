@@ -8,8 +8,9 @@ export const strings = {
     doneForToday: 'Dziś już ćwiczyliśmy – do jutra!',
     /** No task could be built: recordings are missing (G9). For the parent. */
     needsParent: 'Brakuje nagrań – nagraj je w panelu rodzica (zakładka „Nagrania”).',
-    /** The session could not be stored. For the parent. */
-    failed: 'Nie udało się zapisać postępu – sprawdź „Baza danych” w panelu rodzica.',
+    /** The database does not answer or cannot store the session. For the parent. */
+    failed:
+      'Nie udało się odczytać albo zapisać postępu – uruchom aplikację ponownie. Szczegóły: „Baza danych” w panelu rodzica.',
   },
   session: {
     progress: 'Postęp sesji',

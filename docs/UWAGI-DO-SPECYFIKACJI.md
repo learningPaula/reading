@@ -111,6 +111,8 @@ Plan: `docs/superpowers/plans/2026-12-21-etap-6-motywacja.md`.
 - **Mapa sama przechodzi do pierwszego zadania** 2,5 s po powitaniu; „▶ Graj” z §3.2 i pulsująca wyspa tylko to przyspieszają (pulsowanie wszędzie w aplikacji znaczy „dotknij”), więc dziecko nie potrzebuje polecenia. Przerwana sesja wraca bez mapy. Wyłącznik (`showMap`) dojdzie w panelu w Etapie 7.
 - **Koniec przygody (M6):** ostatnia wyspa jest zdobyta i stoi na niej chorągiewka.
 - **Nowa fraza:** „Dostajesz naklejkę!”.
+- **Baza, która nie odpowiada:** WebKit raz przez ponad 5 s nie odpowiedział po dwóch szybkich uruchomieniach. Po 8 s aplikacja wraca na początek i mówi „Poproś rodzica o pomoc”, zamiast pokazywać pusty ekran.
+- **Poprawki po przeglądzie (2026-12-21).** Zakończona sesja zapisuje litery, które nazwała nagroda, więc każda litera jest ogłaszana dokładnie raz, także po zmianie zegara tabletu i po zastąpieniu sesji. Drugi błąd i podpowiedź po bezczynności też wywołują minę „myśli”.
 - **Do sprawdzenia przez właściciela** (działa wariant domyślny): nazwa „Kotek”; czy sesja dodatkowa ma dawać naklejkę; czy reset postępu ma opróżniać album.
 
 ## Zmiany w stosie technologicznym

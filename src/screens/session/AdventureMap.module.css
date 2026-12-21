@@ -58,7 +58,6 @@
   stroke-width: 1.4;
 }
 
-/* At least 96 px to touch (SPEC §9). */
 .touch {
   fill: transparent;
 }

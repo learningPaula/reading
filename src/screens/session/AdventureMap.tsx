@@ -61,6 +61,9 @@ export function AdventureMap({ map, mood, onPlay }: AdventureMapProps) {
   );
 }
 
+/** In map units: at least 96 px to touch (SPEC §9) also where a small tablet shrinks the map. */
+const TOUCH_RADIUS = 62;
+
 interface IslandProps {
   island: MapIsland;
   point: MapPoint;
@@ -83,7 +86,7 @@ function Island({ island, point, radius, onPlay }: IslandProps) {
       onClick={onPlay ?? undefined}
       data-testid={`island-${island.step}`}
     >
-      {here && <circle className={styles.touch} r={Math.max(radius * 1.1, 50)} />}
+      {here && <circle className={styles.touch} r={Math.max(radius * 1.1, TOUCH_RADIUS)} />}
       {here && <circle className={styles.here} r={radius * 1.1} />}
       <ellipse className={styles.sand} cy={radius * 0.35} rx={radius * 1.05} ry={radius * 0.8} />
       <circle className={styles.top} r={radius * 0.86} />
