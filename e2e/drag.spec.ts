@@ -103,28 +103,30 @@ test.describe('E6: dragging syllables', () => {
     await expect(slot(page, 1)).toHaveText('');
   });
 
-  test('a palm resting and sliding on the screen does not stop the drag', async ({
+  test('a palm resting on another tile neither stops the drag nor answers', async ({
     page,
     browserName,
   }) => {
     test.skip(browserName !== 'chromium', 'two fingers need CDP touch events');
     const finger = await Finger.on(page, browserName);
-    const size = page.viewportSize() ?? { width: 1024, height: 768 };
-    const palm = { x: size.width / 2, y: size.height - 60 };
+    const palm = await centre(tile(page, 'dy'));
     await finger.down(palm, 7);
     const from = await centre(tile(page, 'lo'));
     const to = await centre(slot(page, 0));
     await finger.down(from);
     for (let i = 1; i <= 8; i++) {
-      await finger.move({ x: palm.x, y: palm.y - i * 4 }, 7);
+      await finger.move({ x: palm.x, y: palm.y + i * 2 }, 7);
       await finger.move({
         x: from.x + ((to.x - from.x) * i) / 8,
         y: from.y + ((to.y - from.y) * i) / 8,
       });
     }
     await finger.up();
+    await page.waitForTimeout(300);
     await finger.up(7);
+    await page.waitForTimeout(300);
     await expect(slot(page, 0)).toHaveText('LO');
+    await expect(slot(page, 1)).toHaveText('');
   });
 });
 

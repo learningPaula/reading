@@ -21,6 +21,7 @@ async function answerTask(page: Page): Promise<string> {
   });
   if (kind === 'E1_INTRO_LETTER') {
     const touches = Number(await exercise.getAttribute('data-touches'));
+    await page.waitForTimeout(SETTLE_MS);
     for (let i = 0; i < touches; i++) await page.getByTestId('intro-letter').click();
   } else if (kind === 'E6_BUILD_WORD') {
     await page.waitForTimeout(SETTLE_MS);
@@ -37,7 +38,10 @@ async function answerTask(page: Page): Promise<string> {
       }
     }
   } else {
-    if (kind === 'E4_BLEND') await page.getByTestId('blend-arrow').click();
+    if (kind === 'E4_BLEND') {
+      await page.waitForTimeout(SETTLE_MS);
+      await page.getByTestId('blend-arrow').click();
+    }
     const current = page.locator('[data-testid="exercise"][data-ready="true"]');
     await expect(current).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(SETTLE_MS);
