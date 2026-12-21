@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../src/app/App';
+import { passGate } from '../gate.helper';
 import { __resetAudioForTests } from '../../src/audio/audioContext';
 
 describe('App', () => {
@@ -37,6 +38,7 @@ describe('App', () => {
     act(() => {
       vi.advanceTimersByTime(3000);
     });
+    passGate();
     expect(screen.getByTestId('parent-screen')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
     expect(screen.getByTestId('start-screen')).toBeInTheDocument();

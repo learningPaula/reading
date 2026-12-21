@@ -1,0 +1,224 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { AudioServicesContext, type AudioServices } from '../../src/audio/audioServices';
+import { createRecordingStore } from '../../src/audio/recordingStore';
+import { curriculum } from '../../src/content/curriculum';
+import { indexContent } from '../../src/content/index';
+import { newProgress } from '../../src/engine/leitner';
+import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
+import { ProgressPanel } from '../../src/screens/parent/ProgressPanel';
+import { SettingsPanel } from '../../src/screens/parent/SettingsPanel';
+import { openSession, type RunnerDeps } from '../../src/session/runner';
+import { RunnerDepsContext } from '../../src/session/runnerDeps';
+import { applyStoredVolume, readSettings, updateSettings } from '../../src/session/settings';
+import { createMemoryRepository } from '../../src/storage/memoryRepository';
+import { normalizeSettings } from '../../src/storage/types';
+import { answerLikeScreen } from '../session/answerTask.helper';
+import { createTimedPlayer } from '../session/timedPlayer';
+
+const TODAY = '2026-12-21';
+
+async function setup(
+  panel: 'settings' | 'progress',
+  prepare?: (deps: RunnerDeps) => Promise<void>,
+) {
+  const repository = createMemoryRepository();
+  await repository.open();
+  let now = Date.UTC(2026, 11, 21, 9);
+  const deps: RunnerDeps = {
+    repository,
+    ctx: {
+      index: indexContent(curriculum),
+      params: DEFAULT_ENGINE_PARAMS,
+      audio: { has: () => true, isRecorded: () => true },
+    },
+    now: () => (now += 1000),
+    today: () => TODAY,
+    seed: () => 3,
+  };
+  await prepare?.(deps);
+  const { player } = createTimedPlayer(10);
+  const setVolume = vi.spyOn(player, 'setVolume');
+  const services: AudioServices = {
+    player,
+    recordings: createRecordingStore(repository, () => undefined),
+    record: vi.fn(),
+  };
+  const onOpenBackup = vi.fn();
+  render(
+    <AudioServicesContext.Provider value={services}>
+      <RunnerDepsContext.Provider value={deps}>
+        {panel === 'settings' ? <SettingsPanel onOpenBackup={onOpenBackup} /> : <ProgressPanel />}
+      </RunnerDepsContext.Provider>
+    </AudioServicesContext.Provider>,
+  );
+  await screen.findByTestId(`${panel}-panel`);
+  return { deps, repository, setVolume, onOpenBackup, stored: () => readSettings(repository) };
+}
+
+async function play(deps: RunnerDeps) {
+  const handle = await openSession(deps);
+  if (!handle) throw new Error('no session');
+  for (let step = await handle.next(0); step.kind === 'task'; step = await handle.next(0)) {
+    await handle.answer(answerLikeScreen(step.task, handle.id, TODAY, deps.now()));
+  }
+  await handle.finish();
+}
+
+afterEach(cleanup);
+
+describe('SettingsPanel', () => {
+  it('stores every change at once and keeps the other fields', async () => {
+    const { stored, setVolume } = await setup('settings');
+    fireEvent.change(screen.getByLabelText('Imię dziecka'), { target: { value: 'Ola' } });
+    fireEvent.click(screen.getByRole('button', { name: /Krótka/ }));
+    fireEvent.click(screen.getByLabelText(/Pokazuj mapę/));
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '0.5' } });
+    expect(setVolume).toHaveBeenLastCalledWith(0.5);
+    fireEvent.click(screen.getByTestId('known-letter:m'));
+    await waitFor(async () =>
+      expect(await stored()).toEqual({
+        childName: 'Ola',
+        sessionLength: 'short',
+        showMap: false,
+        volume: 0.5,
+        knownLetters: ['letter:m'],
+        extraSessionDate: null,
+      }),
+    );
+    // a mark can be taken back
+    fireEvent.click(screen.getByTestId('known-letter:m'));
+    await waitFor(async () => expect((await stored()).knownLetters).toEqual([]));
+  });
+
+  it('a letter already in the program cannot be marked', async () => {
+    await setup('settings', async ({ repository }) => {
+      const a = newProgress('letter:a', 'letter', TODAY, 'engine', DEFAULT_ENGINE_PARAMS);
+      await repository.commit({ progress: [a] });
+    });
+    expect(screen.getByTestId('known-letter:a')).toBeDisabled();
+    expect(screen.getByTestId('known-letter:u')).toBeEnabled();
+  });
+
+  it('reset asks first, offers a backup, and keeps the settings', async () => {
+    const { repository, stored, onOpenBackup } = await setup('settings', async (deps) => {
+      await play(deps);
+      await updateSettings(deps.repository, { childName: 'Ola', extraSessionDate: TODAY });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Usuń postęp…' }));
+    const confirm = screen.getByTestId('reset-confirm');
+    expect(confirm).toHaveTextContent('album z naklejkami');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Najpierw zrób kopię' }));
+    expect(onOpenBackup).toHaveBeenCalledTimes(1);
+    expect((await repository.loadSnapshot(TODAY)).sessions).toHaveLength(1);
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Usuń postęp na zawsze' }));
+    expect(await screen.findByText(/Postęp usunięty/)).toBeInTheDocument();
+    const after = await repository.loadSnapshot('2026-01-01');
+    expect([after.sessions, after.progress, after.attempts]).toEqual([[], [], []]);
+    expect(await stored()).toMatchObject({ childName: 'Ola', extraSessionDate: null });
+    // today's session is open again
+    await waitFor(() =>
+      expect(screen.getByTestId('today-status')).toHaveAttribute('data-today', 'regular'),
+    );
+  });
+
+  it('says so when a change could not be stored', async () => {
+    const { repository } = await setup('settings');
+    vi.spyOn(repository, 'commit').mockRejectedValue(
+      new DOMException('full', 'QuotaExceededError'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Krótka/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('QuotaExceededError');
+  });
+});
+
+describe('ProgressPanel', () => {
+  it('shows letters, the child’s name, marked letters and today’s session', async () => {
+    await setup('progress', async (deps) => {
+      await play(deps);
+      await updateSettings(deps.repository, { childName: 'Ola', knownLetters: ['letter:m'] });
+      const at = deps.now();
+      const tried = {
+        at,
+        date: TODAY,
+        sessionId: `${TODAY}#1`,
+        exercise: 'E2_FIND_LETTER',
+      } as const;
+      const answer = {
+        target: 'letter:a',
+        expected: null,
+        chosen: 'letter:u',
+        options: [],
+      } as const;
+      await deps.repository.commit({
+        attempts: [90, 91, 92, 93].map((taskIndex) => ({
+          ...tried,
+          ...answer,
+          chosen: taskIndex === 90 ? 'letter:u' : 'letter:a',
+          correct: taskIndex !== 90,
+          taskIndex,
+          attemptNo: 1,
+          hintUsed: false,
+          responseMs: 900,
+          scheduled: true,
+        })),
+      });
+    });
+    expect(screen.getByRole('heading', { name: 'Postęp: Ola' })).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^progress-letter:/)).toHaveLength(23);
+    expect(screen.getByTestId('progress-letter:a')).toHaveAttribute('data-state', 'learning');
+    expect(screen.getByTestId('progress-letter:a')).toHaveTextContent('75% (3 z 4)U 1×');
+    expect(screen.getByTestId('progress-letter:m')).toHaveTextContent('zaznaczona jako znana');
+    expect(screen.getByTestId('progress-letter:f')).toHaveAttribute('data-state', 'new');
+    const day = screen.getByTestId('session-calendar').querySelector(`[data-date="${TODAY}"]`);
+    expect(day).toHaveAttribute('data-day', 'done');
+    expect(screen.queryByTestId('adventure-complete')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Sylaby \(0 z/ }));
+    expect(screen.getByText(/Sylab jeszcze nie było/)).toBeInTheDocument();
+  });
+
+  it('tells the parent when the adventure is complete (M6)', async () => {
+    await setup('progress', async ({ repository }) => {
+      const all = [
+        ...curriculum.letters.map((l) =>
+          newProgress(l.id, 'letter', TODAY, 'engine', DEFAULT_ENGINE_PARAMS),
+        ),
+        ...curriculum.syllables.map((s) =>
+          newProgress(s.id, 'syllable', TODAY, 'engine', DEFAULT_ENGINE_PARAMS),
+        ),
+      ];
+      await repository.commit({ progress: all });
+    });
+    expect(screen.getByTestId('adventure-complete')).toHaveTextContent('Koniec przygody');
+  });
+});
+
+describe('settings store', () => {
+  it('changes made at the same moment do not overwrite each other', async () => {
+    const repository = createMemoryRepository();
+    await repository.open();
+    await Promise.all([
+      updateSettings(repository, { childName: 'Ola' }),
+      updateSettings(repository, { volume: 0.4 }),
+      updateSettings(repository, { showMap: false }),
+    ]);
+    expect(await readSettings(repository)).toMatchObject({
+      childName: 'Ola',
+      volume: 0.4,
+      showMap: false,
+    });
+    const setVolume = vi.fn();
+    await applyStoredVolume(repository, { setVolume });
+    expect(setVolume).toHaveBeenCalledWith(0.4);
+  });
+
+  it('a damaged record from a backup falls back to safe values', () => {
+    const damaged = { volume: 'loud', sessionLength: 'long', knownLetters: null } as unknown;
+    expect(normalizeSettings(damaged as Parameters<typeof normalizeSettings>[0])).toMatchObject({
+      volume: 1,
+      sessionLength: 'normal',
+      knownLetters: [],
+    });
+    expect(normalizeSettings({ volume: 7 }).volume).toBe(1);
+  });
+});

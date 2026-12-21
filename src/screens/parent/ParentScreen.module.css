@@ -28,15 +28,16 @@
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-right: auto;
-  margin-left: 16px;
+  margin-left: 8px;
 }
 
 .tab,
 .tabActive {
   min-height: 48px;
-  padding: 0 18px;
+  padding: 0 14px;
   border-radius: 24px;
   border: 2px solid var(--color-focus);
   background: #fff;
@@ -49,8 +50,16 @@
   color: #fff;
 }
 
+.dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
 .credits {
-  margin-top: 32px;
   color: #555;
   font-size: 14px;
   line-height: 1.4;

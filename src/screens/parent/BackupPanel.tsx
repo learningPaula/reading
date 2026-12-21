@@ -10,6 +10,7 @@ import {
   parseBackupJson,
   type BackupMeta,
 } from '../../storage/backup';
+import { applyStoredVolume } from '../../session/settings';
 import { SCHEMA_VERSION } from '../../storage/migrations';
 import { RepositoryContext } from '../../storage/repositoryContext';
 import { errorName, type StoredDump } from '../../storage/types';
@@ -46,7 +47,7 @@ type ImportState =
 /** Export and import of everything stored (decision 7: moved to Etap 3, recordings included). */
 export function BackupPanel() {
   const repository = useContext(RepositoryContext);
-  const { recordings } = useAudioServices();
+  const { player, recordings } = useAudioServices();
   const [exportState, setExportState] = useState<ExportState>({ kind: 'idle' });
   const [importState, setImportState] = useState<ImportState>({ kind: 'idle' });
 
@@ -117,7 +118,7 @@ export function BackupPanel() {
     setImportState({ kind: 'importing' });
     repository
       .importAll(dump)
-      .then(() => recordings.refresh())
+      .then(() => Promise.all([recordings.refresh(), applyStoredVolume(repository, player)]))
       .then(
         () => {
           setImportState({ kind: 'done' });

@@ -31,7 +31,14 @@ export const DEFAULT_SETTINGS: Settings = {
  * migration step (the settings record is the only one normalised on read).
  */
 export function normalizeSettings(stored: Partial<Settings> | undefined): Settings {
-  return { ...DEFAULT_SETTINGS, ...stored };
+  const all = { ...DEFAULT_SETTINGS, ...stored };
+  // A damaged backup must not break the sound or the plan.
+  return {
+    ...all,
+    volume: Number.isFinite(all.volume) ? Math.max(0, Math.min(1, all.volume)) : 1,
+    sessionLength: all.sessionLength === 'short' ? 'short' : 'normal',
+    knownLetters: Array.isArray(all.knownLetters) ? all.knownLetters : [],
+  };
 }
 
 /** Content audio keys plus parent-only slots such as `rec:child_name` (G30). */

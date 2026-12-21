@@ -6,10 +6,10 @@ import type { ContentIndex, ItemId, LetterId, ProgressMap, SessionRecord } from 
  */
 
 const isClosed = (s: SessionRecord): boolean => typeof s.endedAt === 'number';
-const slotOf = (s: SessionRecord): string => `${s.date} ${s.kind}`;
+export const slotOf = (s: SessionRecord): string => `${s.date} ${s.kind}`;
 
 /** Days and kinds whose session is over: nothing of them is open any more. */
-function finishedSlots(sessions: readonly SessionRecord[]): Set<string> {
+export function finishedSlots(sessions: readonly SessionRecord[]): Set<string> {
   const slots = new Set(sessions.map(slotOf));
   for (const s of sessions) if (!isClosed(s)) slots.delete(slotOf(s));
   return slots;

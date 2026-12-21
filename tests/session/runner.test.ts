@@ -177,6 +177,35 @@ describe('session runner', () => {
     expect((await loadAlbum(deps)).stickers).toBe(2);
   });
 
+  it('letters marked as known enter the progress with the next new session, not before', async () => {
+    const { deps, tick, repository, nextDay } = setup();
+    await repository.open();
+    const { settings } = await repository.loadSnapshot('2026-01-01');
+    const known = [
+      'letter:m',
+      'letter:from-another-version',
+    ] as (typeof settings.knownLetters)[0][];
+    await repository.commit({ settings: { ...settings, knownLetters: known } });
+    const handle = await openSession(deps);
+    // opening alone stores nothing: the parent could still take the mark back
+    expect((await repository.loadSnapshot('2026-01-01')).progress).toEqual([]);
+    expect(handle?.map?.islands.find((i) => i.step === 'step:m')?.label).toBe('M');
+    await handle?.next(0);
+    const stored = (await repository.loadSnapshot('2026-01-01')).progress;
+    expect(stored).toMatchObject([
+      { id: 'letter:m', introducedBy: 'parent', box: 3, introducedAt: '2026-12-21' },
+    ]);
+    await playWhole(deps, tick);
+    nextDay();
+    await playWhole(deps, tick);
+    // created once: the second session did not start it over
+    const m = (await repository.loadSnapshot('2026-01-01')).progress.find(
+      (p) => p.id === 'letter:m',
+    );
+    expect(m).toMatchObject({ introducedAt: '2026-12-21' });
+    expect(m?.gradedCount).toBeGreaterThan(0);
+  });
+
   it('the map belongs to a new session and can be switched off', async () => {
     const { deps, repository } = setup();
     await repository.open();

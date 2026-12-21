@@ -8,8 +8,9 @@ import { getStorageInfo, type StorageInfo } from '../../platform/storage';
 import { usePwaStatus } from '../../pwa/pwaStatus';
 import { useDbStatus } from '../../storage/repositoryContext';
 import { BackupPanel } from './BackupPanel';
+import { ProgressPanel } from './ProgressPanel';
 import { RecordingsPanel } from './RecordingsPanel';
-import { TodayPanel } from './TodayPanel';
+import { SettingsPanel } from './SettingsPanel';
 import type { DbStatus } from '../../storage/types';
 import styles from './ParentScreen.module.css';
 
@@ -46,17 +47,19 @@ function describeDb(status: DbStatus): string {
   }
 }
 
+export type ParentTab = 'progress' | 'recordings' | 'settings' | 'backup' | 'about';
+const TABS: readonly ParentTab[] = ['progress', 'recordings', 'settings', 'backup', 'about'];
+
 interface ParentScreenProps {
   onClose: () => void;
+  /** Where the reason for the visit is, e.g. the recordings that ▶ asked for. */
+  initialTab?: ParentTab;
 }
 
-type Tab = 'device' | 'recordings' | 'backup';
-const TABS: readonly Tab[] = ['device', 'recordings', 'backup'];
-
-/** The parent panel (full gate in Etap 7): device check, recordings, backup. */
-export function ParentScreen({ onClose }: ParentScreenProps) {
-  const { checkForUpdate } = usePwaStatus();
-  const [tab, setTab] = useState<Tab>('device');
+/** The parent panel (SPEC §3.5), behind the gate: progress, recordings, settings, backup, about. */
+export function ParentScreen({ onClose, initialTab = 'progress' }: ParentScreenProps) {
+  const { checkForUpdate, needRefresh } = usePwaStatus();
+  const [tab, setTab] = useState<ParentTab>(initialTab);
 
   // An installed iOS app resumes from the background without a navigation, so the browser
   // never checks for a new service worker on its own: do it whenever the parent opens this panel.
@@ -80,6 +83,9 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
               }}
             >
               {s.tabs[id]}
+              {id === 'about' && needRefresh && (
+                <span className={styles.dot} aria-label={s.updateAvailable} role="img" />
+              )}
             </button>
           ))}
         </nav>
@@ -87,15 +93,17 @@ export function ParentScreen({ onClose }: ParentScreenProps) {
           {s.back}
         </button>
       </header>
-      {tab === 'device' && <DeviceTab />}
+      {tab === 'progress' && <ProgressPanel />}
       {tab === 'recordings' && <RecordingsPanel />}
+      {tab === 'settings' && <SettingsPanel onOpenBackup={() => setTab('backup')} />}
       {tab === 'backup' && <BackupPanel />}
+      {tab === 'about' && <AboutTab />}
     </main>
   );
 }
 
-/** Device diagnostics, install help and the app update (Etap 1). */
-function DeviceTab() {
+/** Device diagnostics, install help, the app update and the credits. */
+function AboutTab() {
   const pwa = usePwaStatus();
   const audioState = useAudioState();
   const dbStatus = useDbStatus();
@@ -186,7 +194,6 @@ function DeviceTab() {
             )}
           </div>
         </section>
-        <TodayPanel />
         <section>
           <h2>{s.installTitle}</h2>
           <ul className={styles.steps}>
@@ -194,9 +201,16 @@ function DeviceTab() {
               <li key={step}>{step}</li>
             ))}
           </ul>
+          <h2>{s.childLockTitle}</h2>
+          <ul className={styles.steps}>
+            {s.childLockSteps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ul>
+          <h2>{s.aboutTitle}</h2>
+          <p className={styles.credits}>{s.credits}</p>
         </section>
       </div>
-      <p className={styles.credits}>{s.credits}</p>
     </>
   );
 }

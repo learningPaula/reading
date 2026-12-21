@@ -18,12 +18,15 @@ import {
   type TodaySession,
 } from '../engine/session';
 import { isLetterId } from '../engine/ids';
+import { applyKnownLetters, progressRecords } from '../engine/leitner';
 import type {
   AttemptLog,
   EngineContext,
   EngineEvent,
+  EngineSettings,
   ItemId,
   LocalDate,
+  ProgressMap,
   SessionEndReason,
   SessionKind,
   SessionRecord,
@@ -31,7 +34,12 @@ import type {
   Task,
   TaskResult,
 } from '../engine/types';
-import { progressMapOf, type Repository, type StoredSnapshot } from '../storage/types';
+import {
+  progressMapOf,
+  type Changeset,
+  type Repository,
+  type StoredSnapshot,
+} from '../storage/types';
 
 export interface RunnerDeps {
   repository: Repository;
@@ -109,7 +117,8 @@ function closed(record: SessionRecord, at: number): SessionRecord {
  * Opens today's session: resumes the stored one, or starts a new one. Returns null when today is
  * done. An unfinished session that cannot be resumed (another day's state, changed content) is
  * replaced by a new one of the same kind; it is closed in the transaction that first stores the new
- * one, so an app closed in between does not lose the day.
+ * one, so an app closed in between does not lose the day. Letters the parent marked as known (Z4)
+ * enter the progress here, with the new session: until then the parent can take a mark back.
  */
 export async function openSession(deps: RunnerDeps): Promise<SessionHandle | null> {
   const { ctx } = deps;
@@ -120,7 +129,7 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
 
   let state: SessionState;
   let stored: boolean;
-  let closing: SessionRecord[] = [];
+  let first: Changeset = {};
   if (which === 'resume' && resumable(ctx, snapshot.sessionState, today)) {
     state = snapshot.sessionState as SessionState;
     stored = true;
@@ -131,9 +140,16 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
       const open = sessions.filter((s) => s.date === today && s.endedAt === null);
       kind = open[0]?.kind ?? 'regular';
       const at = deps.now();
-      closing = open.map((r) => closed(r, at));
+      const closing = open.map((r) => closed(r, at));
+      first = { closedSessions: closing };
       for (const r of closing) sessions[sessions.findIndex((s) => s.id === r.id)] = r;
     }
+    const before = progressMapOf(snapshot.progress);
+    const progress = withKnownLetters(ctx, before, snapshot.settings, today);
+    first = {
+      ...first,
+      progress: progressRecords(progress).filter((p) => before[p.id] === undefined),
+    };
     const n = sessions.filter((s) => s.date === today).length + 1;
     state = startSession(ctx, {
       id: `${today}#${String(n)}`,
@@ -142,7 +158,7 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
       now: deps.now(),
       seed: deps.seed(),
       length: snapshot.settings.sessionLength,
-      progress: progressMapOf(snapshot.progress),
+      progress,
       attempts: snapshot.attempts,
       sessions,
     });
@@ -150,7 +166,18 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
   }
   const prior = snapshot.attempts.filter((a) => a.sessionId === state.id);
   const map = stored || !snapshot.settings.showMap ? null : adventureMap(ctx.index, state.progress);
-  return createHandle(deps, state, stored, closing, prior, map);
+  return createHandle(deps, state, stored, first, prior, map);
+}
+
+/** The progress with the letters the parent marked as known; unknown ids (old backups) are left out. */
+export function withKnownLetters(
+  ctx: Pick<EngineContext, 'index' | 'params'>,
+  progress: ProgressMap,
+  settings: EngineSettings,
+  today: LocalDate,
+): ProgressMap {
+  const known = settings.knownLetters.filter((id) => ctx.index.letters.has(id));
+  return applyKnownLetters(progress, known, today, ctx.params);
 }
 
 export interface Album {
@@ -181,7 +208,7 @@ function createHandle(
   deps: RunnerDeps,
   initial: SessionState,
   initiallyStored: boolean,
-  closing: readonly SessionRecord[],
+  first: Changeset,
   prior: readonly AttemptLog[],
   map: AdventureMap | null,
 ) {
@@ -190,10 +217,10 @@ function createHandle(
   let stored = initiallyStored;
   const total = ctx.params.session.length[state.length];
 
-  /** Stores the session as it is now; the first time together with the sessions it replaces. */
+  /** Stores the session as it is now; the first time with what its opening changed (`first`). */
   const store = async () => {
     await repository.commit({
-      ...(stored ? {} : { closedSessions: closing }),
+      ...(stored ? {} : first),
       session: sessionRecordOf(state, null),
       sessionState: state,
     });

@@ -11,8 +11,7 @@ interface ParentLockButtonProps {
 }
 
 /**
- * Small corner button that opens the parent area after a continuous hold.
- * Etap 7 adds the second step of the gate (tap the number written in words).
+ * Small corner button that opens the parent gate after a continuous hold.
  */
 export function ParentLockButton({
   onUnlock,

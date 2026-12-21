@@ -16,6 +16,7 @@ import type { ProgressMap } from '../../engine/types';
 import { localToday } from '../../platform/clock';
 import { getDisplayMode } from '../../platform/display';
 import { detectPlatform } from '../../platform/platform';
+import { withKnownLetters } from '../../session/runner';
 import { RepositoryContext } from '../../storage/repositoryContext';
 import { progressMapOf, type RecordingKey } from '../../storage/types';
 import styles from './RecordingsPanel.module.css';
@@ -23,6 +24,7 @@ import styles from './RecordingsPanel.module.css';
 const s = strings.recordings;
 const LIST = recordingList(curriculum);
 const INDEX = indexContent(curriculum);
+const ENGINE = { index: INDEX, params: DEFAULT_ENGINE_PARAMS };
 const LIST_KEYS: ReadonlySet<RecordingKey> = new Set(LIST.allKeys);
 const LABELS = new Map<RecordingKey, string>([
   [CHILD_NAME_KEY, s.nameLabel],
@@ -108,8 +110,9 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
     repository.loadSnapshot(localToday()).then(
       (snapshot) => {
         if (!alive) return;
+        const stored = progressMapOf(snapshot.progress);
         setProgress({
-          progress: progressMapOf(snapshot.progress),
+          progress: withKnownLetters(ENGINE, stored, snapshot.settings, localToday()),
           e0Done: e0Status(snapshot.sessions, DEFAULT_ENGINE_PARAMS).done,
         });
       },
@@ -125,7 +128,13 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
   const needed = useMemo(() => {
     if (progress === null || progress === 'error') return [];
     const availability = createAudioAvailability(BUNDLED_AUDIO, recorded);
-    return missingAudioForNextSteps(
+    // Letters already in the program (also the ones marked as known) are not practised without
+    // their sound either.
+    const met = curriculum.letters
+      .filter((letter) => progress.progress[letter.id] !== undefined)
+      .map((letter): RecordingKey => `ph:${letter.phoneme}`)
+      .filter((key) => !recorded.has(key));
+    const next = missingAudioForNextSteps(
       INDEX,
       progress.progress,
       availability,
@@ -133,8 +142,9 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
       progress.e0Done,
       2,
     )
-      .map((need) => need.key)
+      .map((need): RecordingKey => need.key)
       .filter((key) => LIST_KEYS.has(key));
+    return [...new Set([...met, ...next])];
   }, [progress, recorded]);
 
   const recordedOnList = LIST.allKeys.filter((key) => recorded.has(key)).length;

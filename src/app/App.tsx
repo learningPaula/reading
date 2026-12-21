@@ -1,10 +1,11 @@
-import { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { AudioServicesContext } from '../audio/audioServices';
 import type { LocalDate } from '../content/types';
 import type { TodaySession } from '../engine/session';
 import { AlbumScreen } from '../screens/album/AlbumScreen';
 import { RewardScreen } from '../screens/reward/RewardScreen';
-import { ParentScreen } from '../screens/parent/ParentScreen';
+import { GATE_LOCK_MS, ParentGate } from '../screens/parent/ParentGate';
+import { ParentScreen, type ParentTab } from '../screens/parent/ParentScreen';
 import { SessionScreen, type SessionOutcome } from '../screens/session/SessionScreen';
 import { StartScreen, type StartNotice } from '../screens/StartScreen';
 import type { SessionHandle } from '../session/runner';
@@ -20,11 +21,15 @@ type Screen =
   | { name: 'session'; run: number }
   | { name: 'reward'; handle: SessionHandle }
   | { name: 'album' }
-  | { name: 'parent' };
+  | { name: 'gate'; tab: ParentTab }
+  | { name: 'parent'; tab: ParentTab };
+
+/** An open panel closes when the app comes back after this long: the child may have the tablet. */
+export const PARENT_AWAY_MS = 5 * 60_000;
 
 /**
  * Screens are plain state: no router and no URL paths (works on GitHub Pages without rewrites).
- * Start → session → reward → Start (SPEC §3); the parent lock opens the panel from Start and from
+ * Start → session → reward → Start (SPEC §3); the parent lock opens the gate and the panel from Start and from
  * the session (the session is stored after every answer and resumes on the next ▶). When today is
  * done, ▶ opens the sticker album (SPEC §3.1).
  */
@@ -35,6 +40,7 @@ export function App() {
   /** What ▶ does, and the day it was read for: the app may stay open overnight. */
   const [today, setToday] = useState<{ which: TodaySession; date: LocalDate } | null>(null);
   const [notice, setNotice] = useState<StartNotice>(null);
+  const [gateLockedUntil, setGateLockedUntil] = useState(0);
 
   // What ▶ does today; read again whenever Start shows or the app comes back from the background.
   useEffect(() => {
@@ -114,23 +120,43 @@ export function App() {
     setScreen({ name: 'start' });
   };
 
-  const openParent = () => {
+  const openGate = () => {
     forgetProblem();
-    setScreen({ name: 'parent' });
+    setScreen({ name: 'gate', tab: notice === 'needsParent' ? 'recordings' : 'progress' });
   };
+  const toStart = useCallback(() => setScreen({ name: 'start' }), []);
+
+  const inParentArea = screen.name === 'parent';
+  useEffect(() => {
+    if (!inParentArea) return;
+    let hiddenAt: number | null = null;
+    const onChange = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt !== null && Date.now() - hiddenAt > PARENT_AWAY_MS) toStart();
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, [inParentArea, toStart]);
+
   return (
     <div className={styles.app}>
       {screen.name === 'start' && (
-        <StartScreen onOpenParent={openParent} onPlay={play} notice={notice} />
+        <StartScreen onOpenParent={openGate} onPlay={play} notice={notice} />
       )}
       {screen.name === 'session' && (
-        <SessionScreen key={screen.run} onEnd={sessionEnded} onOpenParent={openParent} />
+        <SessionScreen key={screen.run} onEnd={sessionEnded} onOpenParent={openGate} />
       )}
-      {screen.name === 'reward' && (
-        <RewardScreen handle={screen.handle} onClose={() => setScreen({ name: 'start' })} />
+      {screen.name === 'reward' && <RewardScreen handle={screen.handle} onClose={toStart} />}
+      {screen.name === 'album' && <AlbumScreen onClose={toStart} />}
+      {screen.name === 'gate' && (
+        <ParentGate
+          lockedUntil={gateLockedUntil}
+          onWrong={() => setGateLockedUntil(Date.now() + GATE_LOCK_MS)}
+          onPass={() => setScreen({ name: 'parent', tab: screen.tab })}
+          onClose={toStart}
+        />
       )}
-      {screen.name === 'album' && <AlbumScreen onClose={() => setScreen({ name: 'start' })} />}
-      {screen.name === 'parent' && <ParentScreen onClose={() => setScreen({ name: 'start' })} />}
+      {screen.name === 'parent' && <ParentScreen initialTab={screen.tab} onClose={toStart} />}
       <RotateOverlay />
     </div>
   );

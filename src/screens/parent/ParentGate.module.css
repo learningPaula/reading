@@ -1,0 +1,59 @@
+.screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  height: 100%;
+  /* The house button keeps the bottom strip; nothing sits under the padlock (top right). */
+  padding: calc(96px + env(safe-area-inset-top)) 32px 152px;
+  background: var(--color-surface);
+  font-family: system-ui, sans-serif;
+  text-align: center;
+}
+
+.screen h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.question {
+  margin: 0;
+  font-size: 28px;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(6, 88px);
+  gap: 16px;
+}
+
+.options button {
+  height: 88px;
+  border: 2px solid var(--color-focus);
+  border-radius: 16px;
+  background: #fff;
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.close {
+  position: absolute;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border: none;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #fff;
+  translate: -50% 0;
+}
+
+.close svg {
+  width: 56%;
+  height: 56%;
+}

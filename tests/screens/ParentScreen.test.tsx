@@ -30,7 +30,7 @@ async function renderWith(
   render(
     <RepositoryContext.Provider value={repository}>
       <PwaStatusContext.Provider value={value}>
-        <ParentScreen onClose={onClose} />
+        <ParentScreen onClose={onClose} initialTab="about" />
       </PwaStatusContext.Provider>
     </RepositoryContext.Provider>,
   );
@@ -83,20 +83,20 @@ describe('ParentScreen', () => {
               checkForUpdate: vi.fn(() => Promise.resolve()),
             }}
           >
-            <ParentScreen onClose={vi.fn()} />
+            <ParentScreen onClose={vi.fn()} initialTab="about" />
           </PwaStatusContext.Provider>
         </AudioServicesContext.Provider>
       </RepositoryContext.Provider>,
     );
     await screen.findByText('tak');
-    expect(screen.getByRole('button', { name: 'Urządzenie' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'O aplikacji' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Nagrania' }));
     expect(screen.getByTestId('recordings-counter')).toHaveTextContent('Nagrano 0 z 127');
     expect(screen.queryByText('Sprawdzenie urządzenia')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Urządzenie' }));
+    fireEvent.click(screen.getByRole('button', { name: 'O aplikacji' }));
     expect(await screen.findByText('Sprawdzenie urządzenia')).toBeInTheDocument();
   });
 

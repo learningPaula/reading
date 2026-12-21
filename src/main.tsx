@@ -10,6 +10,7 @@ import { PwaProvider } from './pwa/PwaProvider';
 import { createIdbRepository } from './storage/idbRepository';
 import { RepositoryContext } from './storage/repositoryContext';
 import { createAppRunnerDeps, RunnerDepsContext } from './session/runnerDeps';
+import { applyStoredVolume } from './session/settings';
 
 installGestureGuards(document);
 installAudioAutoResume(document);
@@ -19,6 +20,7 @@ const repository = createIdbRepository();
 void repository.open();
 const audio = createAudioServices(repository);
 void audio.recordings.refresh().catch(() => undefined);
+void applyStoredVolume(repository, audio.player).catch(() => undefined);
 const runnerDeps = createAppRunnerDeps(repository, audio.recordings);
 
 const rootElement = document.getElementById('root');

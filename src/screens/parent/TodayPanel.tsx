@@ -3,13 +3,14 @@ import { strings } from '../../content/strings.pl';
 import type { TodaySession } from '../../engine/session';
 import { todaySession } from '../../session/runner';
 import { RunnerDepsContext } from '../../session/runnerDeps';
+import { updateSettings } from '../../session/settings';
 import styles from './ParentScreen.module.css';
 
 const s = strings.parent.today;
 
 /**
  * Today's session for the parent: done, waiting or interrupted; and the extra session (SPEC §3.5,
- * G16: settings.extraSessionDate = today), one a day. Etap 7 moves the button to the settings.
+ * G16: settings.extraSessionDate = today), one a day. Part of the settings.
  */
 export function TodayPanel() {
   const deps = useContext(RunnerDepsContext);
@@ -38,9 +39,7 @@ export function TodayPanel() {
   const { which, extraUsed } = status;
 
   const allowExtra = async () => {
-    const today = deps.today();
-    const { settings } = await deps.repository.loadSnapshot(today);
-    await deps.repository.commit({ settings: { ...settings, extraSessionDate: today } });
+    await updateSettings(deps.repository, { extraSessionDate: deps.today() });
     setVersion((v) => v + 1);
   };
 

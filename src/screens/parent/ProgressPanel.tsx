@@ -1,0 +1,171 @@
+import { useContext, useEffect, useState } from 'react';
+import { strings } from '../../content/strings.pl';
+import {
+  progressReport,
+  sessionCalendar,
+  type CalendarDay,
+  type ItemReport,
+  type ProgressReport,
+} from '../../engine/progressReport';
+import { withKnownLetters } from '../../session/runner';
+import { RunnerDepsContext } from '../../session/runnerDeps';
+import { progressMapOf } from '../../storage/types';
+import styles from './ProgressPanel.module.css';
+
+const s = strings.progress;
+
+/** Before every stored date: the table needs all tries, however long ago they were. */
+const ALL_ATTEMPTS = '0000-01-01';
+const WEEKS = 6;
+
+interface Data {
+  report: ProgressReport;
+  calendar: CalendarDay[][];
+  sessions: number;
+  childName: string;
+}
+
+/** What the child knows, mixes up and when it practised (SPEC §3.5). */
+export function ProgressPanel() {
+  const deps = useContext(RunnerDepsContext);
+  const [data, setData] = useState<Data | 'error' | null>(null);
+  const [shown, setShown] = useState<'letters' | 'syllables'>('letters');
+
+  useEffect(() => {
+    if (deps === null) return;
+    let alive = true;
+    const today = deps.today();
+    deps.repository.loadSnapshot(ALL_ATTEMPTS).then(
+      ({ progress, attempts, sessions, settings }) => {
+        if (!alive) return;
+        const known = withKnownLetters(deps.ctx, progressMapOf(progress), settings, today);
+        const calendar = sessionCalendar(sessions, today, WEEKS);
+        setData({
+          report: progressReport(deps.ctx.index, known, attempts, today, deps.ctx.params),
+          calendar,
+          sessions: calendar.flat().reduce((n, day) => n + day.sessions, 0),
+          childName: settings.childName,
+        });
+      },
+      () => {
+        if (alive) setData('error');
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [deps]);
+
+  if (deps === null || data === 'error') return <p role="alert">{s.unavailable}</p>;
+  if (data === null) return null;
+  const { report } = data;
+  const count = (state: ItemReport['state']) =>
+    report.letters.filter((l) => l.state === state).length;
+  const met = report.syllables.filter((i) => i.state !== 'new');
+  const rows = shown === 'letters' ? report.letters : met;
+
+  return (
+    <section className={styles.panel} aria-labelledby="progress-title" data-testid="progress-panel">
+      <div className={styles.table}>
+        <h2 id="progress-title">{s.title(data.childName)}</h2>
+        <p data-testid="progress-summary">
+          {s.summary(count('mastered'), count('learning'), report.letters.length)}
+        </p>
+        {report.complete && (
+          <p className={styles.note} role="note" data-testid="adventure-complete">
+            {s.complete}
+          </p>
+        )}
+        <div className={styles.switch}>
+          {(['letters', 'syllables'] as const).map((id) => (
+            <button key={id} type="button" aria-pressed={shown === id} onClick={() => setShown(id)}>
+              {id === 'letters' ? s.letters : s.syllables(met.length, data.report.syllables.length)}
+            </button>
+          ))}
+        </div>
+        {rows.length === 0 ? (
+          <p>{s.noSyllables}</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                {s.columns.map((label) => (
+                  <th key={label} scope="col">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((item) => (
+                <Row key={item.id} item={item} />
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className={styles.small}>{s.legend(deps.ctx.params.session.confusionWindowDays)}</p>
+      </div>
+      <Calendar weeks={data.calendar} sessions={data.sessions} />
+    </section>
+  );
+}
+
+function Row({ item }: { item: ItemReport }) {
+  const { count, correct } = item.tries;
+  return (
+    <tr data-testid={`progress-${item.id}`} data-state={item.state}>
+      <th scope="row">{item.text}</th>
+      <td>
+        <span className={styles.state}>{s.states[item.state]}</span>
+        {item.byParent && <span className={styles.small}> {s.byParent}</span>}
+      </td>
+      <td>{count === 0 ? '–' : s.tries(Math.round((100 * correct) / count), correct, count)}</td>
+      <td>
+        {item.confused.length === 0
+          ? '–'
+          : item.confused.map((c) => s.confused(c.text, c.count)).join(', ')}
+      </td>
+    </tr>
+  );
+}
+
+function Calendar({ weeks, sessions }: { weeks: CalendarDay[][]; sessions: number }) {
+  return (
+    <div className={styles.calendar}>
+      <h2>{s.calendarTitle}</h2>
+      <p>{s.calendarSummary(sessions, weeks.length)}</p>
+      <table data-testid="session-calendar">
+        <thead>
+          <tr>
+            {s.weekdays.map((day) => (
+              <th key={day} scope="col">
+                {day}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week) => (
+            <tr key={week[0]?.date}>
+              {week.map((day) => (
+                <td
+                  key={day.date}
+                  data-date={day.date}
+                  data-day={
+                    day.future ? 'future' : day.sessions > 0 ? 'done' : day.left ? 'left' : 'none'
+                  }
+                  title={s.day(day.sessions, day.left)}
+                >
+                  {Number(day.date.slice(8))}
+                  {/^\d{4}-\d{2}-01$/.test(day.date) && <small>.{day.date.slice(5, 7)}</small>}
+                  {day.sessions > 1 && <small> ×{day.sessions}</small>}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className={styles.small}>{s.calendarLegend}</p>
+    </div>
+  );
+}

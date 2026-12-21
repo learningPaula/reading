@@ -29,6 +29,7 @@ import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { DEFAULT_SETTINGS } from '../../src/storage/types';
 import { RepositoryContext } from '../../src/storage/repositoryContext';
 import { answerLikeScreen } from '../session/answerTask.helper';
+import { passGate } from '../gate.helper';
 import { createTimedPlayer } from '../session/timedPlayer';
 
 const PLAY = { name: 'Zaczynamy!' };
@@ -333,6 +334,9 @@ describe('the session while the app is hidden, left or open overnight', () => {
     expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'needsParent');
     fireEvent.pointerDown(screen.getByTestId('parent-lock'), { pointerId: 1, button: 0 });
     await run(3100);
+    passGate();
+    // the panel opens where the missing recordings are
+    expect(screen.getByTestId('recordings-counter')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
     await run(50);
     expect(screen.queryByTestId('start-notice')).toBeNull();

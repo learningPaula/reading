@@ -1,0 +1,118 @@
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 32px;
+  margin-top: 16px;
+}
+
+.panel h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.panel p {
+  margin: 0 0 12px;
+  line-height: 1.4;
+}
+
+.panel table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid #e6e6ef;
+  text-align: left;
+}
+
+.table tbody th {
+  font-size: 20px;
+}
+
+.state {
+  font-weight: 600;
+}
+
+[data-state='mastered'] .state {
+  color: #1f6b2c;
+}
+
+[data-state='learning'] .state {
+  color: #8a4b00;
+}
+
+[data-state='new'] .state {
+  color: #555;
+  font-weight: 400;
+}
+
+.small,
+.panel .small {
+  color: #555;
+  font-size: 14px;
+}
+
+.note {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #e5f6e2;
+}
+
+.switch {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.switch button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--color-focus);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 16px;
+}
+
+.switch button[aria-pressed='true'] {
+  background: var(--color-focus);
+  color: #fff;
+}
+
+.calendar table {
+  table-layout: fixed;
+  margin-bottom: 12px;
+}
+
+.calendar th {
+  color: #555;
+  font-size: 14px;
+}
+
+.calendar td {
+  height: 40px;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.calendar td[data-day='done'] {
+  background: #2f7d3b;
+  color: #fff;
+  font-weight: 700;
+}
+
+.calendar td[data-day='left'] {
+  background: #ffe2b0;
+}
+
+.calendar td[data-day='future'] {
+  color: #b5b5c4;
+}
+
+.calendar table {
+  border-collapse: separate;
+  border-spacing: 0;
+}

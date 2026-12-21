@@ -39,6 +39,90 @@ export const strings = {
     mastered: (glyph: string) => `Znasz już literkę ${glyph}`,
     untilTomorrow: 'Do jutra',
   },
+  /** The second step of the parent gate (G31): not for the child, so nothing is spoken. */
+  gate: {
+    title: 'Panel rodzica',
+    question: 'Dotknij liczby:',
+    /** Each one has letters outside the MVP (Ę, Ś, Ć), in small letters, which are not taught. */
+    numerals: {
+      5: 'pięć',
+      6: 'sześć',
+      9: 'dziewięć',
+      10: 'dziesięć',
+      11: 'jedenaście',
+      12: 'dwanaście',
+      13: 'trzynaście',
+      14: 'czternaście',
+      15: 'piętnaście',
+      16: 'szesnaście',
+      17: 'siedemnaście',
+      18: 'osiemnaście',
+      19: 'dziewiętnaście',
+    },
+    locked: (seconds: number) => `To nie ta liczba. Nowe pytanie za ${String(seconds)} s.`,
+    close: 'Wróć na początek',
+  },
+  progress: {
+    title: (name: string) => (name.trim() === '' ? 'Literki i sylaby' : `Postęp: ${name.trim()}`),
+    summary: (mastered: number, learning: number, total: number) =>
+      `Literki: opanowane ${String(mastered)} z ${String(total)}, w nauce ${String(learning)}.`,
+    complete:
+      'Koniec przygody: wszystkie kroki programu są już wprowadzone. Kolejne sesje to powtórki.',
+    letters: 'Literki',
+    syllables: (met: number, total: number) => `Sylaby (${String(met)} z ${String(total)})`,
+    noSyllables: 'Sylab jeszcze nie było – pojawią się po samogłoskach.',
+    columns: ['', 'Stan', 'Ostatnie próby', 'Mylone z'],
+    states: { new: 'nowa', learning: 'w nauce', mastered: 'opanowana' },
+    byParent: '(zaznaczona jako znana)',
+    tries: (percent: number, correct: number, count: number) =>
+      `${String(percent)}% (${String(correct)} z ${String(count)})`,
+    confused: (text: string, count: number) => `${text} ${String(count)}×`,
+    legend: (days: number) =>
+      `Ostatnie próby: najwyżej 10 pierwszych odpowiedzi, bez podpowiedzi. Pomyłki z ostatnich ${String(days)} dni, w obie strony. Opanowana litera może po słabszym dniu wrócić do nauki – naklejka i wyspa na mapie zostają.`,
+    calendarTitle: 'Dni z sesją',
+    calendarSummary: (sessions: number, weeks: number) =>
+      `Ukończone sesje z ostatnich ${String(weeks)} tygodni: ${String(sessions)}.`,
+    calendarLegend: 'Zielony – sesja ukończona, pomarańczowy – przerwana.',
+    weekdays: ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'],
+    day: (sessions: number, left: boolean) =>
+      sessions > 1
+        ? 'sesja i sesja dodatkowa'
+        : sessions === 1
+          ? 'sesja ukończona'
+          : left
+            ? 'sesja przerwana'
+            : 'bez sesji',
+    unavailable: 'Nie udało się odczytać postępu – sprawdź „Baza danych” w zakładce „O aplikacji”.',
+  },
+  settings: {
+    childTitle: 'Dziecko',
+    childName: 'Imię dziecka',
+    childNameHint:
+      'Tylko do nagłówka w tym panelu; zostaje na tablecie i w kopii zapasowej. Żeby kotek witał dziecko po imieniu, nagraj je w zakładce „Nagrania”.',
+    lengthTitle: 'Długość sesji',
+    lengths: {
+      short: (tasks: number) => `Krótka – ok. 5 minut (${String(tasks)} zadań)`,
+      normal: (tasks: number) => `Normalna – ok. 8 minut (${String(tasks)} zadań)`,
+    },
+    soundTitle: 'Głośność głosu',
+    volume: (percent: number) => `${String(percent)}%`,
+    volumeHint: 'Głośność całego tabletu ustaw przyciskami na obudowie.',
+    listen: 'Posłuchaj',
+    mapTitle: 'Mapa przygody',
+    showMap: 'Pokazuj mapę na początku sesji',
+    knownTitle: 'Litery, które dziecko już zna',
+    knownHint:
+      'Zaznacz tylko te, które dziecko czyta jako głoski („m”, nie „em”). Zaczną się od powtórek w następnej nowej sesji; do tego czasu możesz zmienić zdanie. Szare litery są już w programie. Nagraj też ich głoski – bez nagrania litera się nie pojawi.',
+    resetTitle: 'Zacznij od nowa',
+    reset: 'Usuń postęp…',
+    resetWarning:
+      'Znikną: postęp wszystkich liter, historia sesji, album z naklejkami i mapa. Zostaną: nagrania, ustawienia i zaznaczone znane litery. Tego nie da się cofnąć bez kopii zapasowej.',
+    resetBackup: 'Najpierw zrób kopię',
+    resetConfirm: 'Usuń postęp na zawsze',
+    resetCancel: 'Anuluj',
+    resetDone: 'Postęp usunięty. Następna sesja zacznie program od początku.',
+    failed: (error: string) => `Nie udało się (${error}). Zmiana nie została zapisana.`,
+  },
   parentLock: {
     label: 'Panel rodzica – przytrzymaj 3 sekundy',
   },
@@ -107,6 +191,7 @@ export const strings = {
     unknown: 'nieznane',
     supported: 'obsługiwana',
     notSupported: 'nieobsługiwana',
+    aboutTitle: 'Autorzy i licencje',
     installTitle: 'Instalacja i sprawdzenie',
     today: {
       title: 'Dzisiejsza sesja',
@@ -120,19 +205,25 @@ export const strings = {
       extraUsed: 'Zakończona, dodatkowa też już była. Następna jutro.',
     },
     tabs: {
-      device: 'Urządzenie',
+      progress: 'Postęp',
       recordings: 'Nagrania',
+      settings: 'Ustawienia',
       backup: 'Kopia zapasowa',
+      about: 'O aplikacji',
     },
     credits:
-      'Głos poleceń i słów: Piper, głos pl_PL-gosia-medium (model bazowy z Hi-Fi TTS, CC BY 4.0). Czcionka Andika (SIL OFL). Obrazki i naklejki: OpenMoji 17.0.0 (CC BY-SA 4.0). Szczegóły w pliku CREDITS.md w repozytorium aplikacji.',
+      'Głos poleceń i słów: Piper, głos pl_PL-gosia-medium (model bazowy z Hi-Fi TTS, CC BY 4.0). Czcionka Andika (SIL OFL). Obrazki i naklejki: OpenMoji 17.0.0 (CC BY-SA 4.0). Kotek i dźwięki reakcji: własne. Szczegóły w pliku CREDITS.md w repozytorium aplikacji.',
     installSteps: [
       `iPad (Safari): Udostępnij → „Dodaj do ekranu początkowego”, zostaw włączone „Otwórz jako aplikację” → uruchom ikonę „${appConfig.shortName}”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania należą do tej ikony.`,
       'Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”).',
       'Cały ekran: na iPadzie z iPadOS 26 lub nowszym wybierz w ustawieniach wielozadaniowości tryb, w którym aplikacje zajmują cały ekran (nie aplikacje w oknach ani Stage Manager) – wtedy kontrolki okna nie zasłaniają lewego górnego rogu. Na Androidzie nie otwieraj aplikacji na podzielonym ekranie ani w wyskakującym okienku.',
       'Test offline: uruchom zainstalowaną aplikację z internetem i poczekaj, aż „Działanie offline” pokaże „gotowe”. Potem zamknij ją, włącz tryb samolotowy i otwórz ponownie z ikony.',
       'Brak dźwięku? Podgłośnij tablet, sprawdź tryb cichy i dotknij ▶ na ekranie startowym.',
-      'Żeby dziecko nie wyszło z aplikacji: iPad – Dostęp nadzorowany (Ustawienia → Dostępność; uruchom w poziomie i wyłącz „Ruch”, wtedy ekran się nie obraca); Android – blokada obrotu i Przypinanie aplikacji z PIN-em (Ustawienia → Bezpieczeństwo).',
+    ],
+    childLockTitle: 'Żeby dziecko nie wyszło z aplikacji',
+    childLockSteps: [
+      'iPad – Dostęp nadzorowany: włącz go w Ustawienia → Dostępność. Potem otwórz aplikację, połóż tablet poziomo i naciśnij trzy razy górny przycisk (albo przycisk Początek). Wyłącz „Ruch”, wtedy ekran się nie obraca.',
+      'Android – Przypinanie aplikacji: włącz je w Ustawienia → Bezpieczeństwo, z pytaniem o PIN. Potem w widoku ostatnich aplikacji dotknij ikony aplikacji i wybierz „Przypnij”. Włącz też blokadę obrotu.',
     ],
   },
   backup: {
