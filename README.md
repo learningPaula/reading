@@ -1,4 +1,4 @@
-# Czytam z Sówką
+# Czytam z Kotkiem
 
 Aplikacja PWA do codziennej, krótkiej nauki czytania po polsku dla 5-latka. Działa na tablecie
 jak zwykła aplikacja (iPad: Safari → ekran początkowy, Android: Chrome → „Zainstaluj aplikację”),
@@ -8,8 +8,9 @@ zostają na tablecie.
 Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady pracy nad kodem:
 [CLAUDE.md](CLAUDE.md).
 
-Stan: **Etap 5 – przeciąganie i „zjeżdżalnia”** (sylaby w „Ułóż słowo” można przeciągać albo
-dotykać; w „Zjeżdżalni” litery zjeżdżają się w rytm głosek i łączą w sylabę). Wcześniej: Etap 4 –
+Stan: **Etap 6 – motywacja** (kotek z czterema minami, mapa przygody przed sesją, naklejka za każdą
+sesję i za każdą opanowaną literę, album z naklejkami). Wcześniej: Etap 5 – przeciąganie sylab
+w „Ułóż słowo” i „Zjeżdżalnia”, w której litery zjeżdżają się w rytm głosek; Etap 4 –
 codzienna sesja: powitanie, zadania wszystkich ośmiu typów E0–E7, informacja zwrotna, podpowiedzi
 po bezczynności, nagroda i „Do jutra” (jedna sesja dziennie, przerwana sesja wraca tego samego
 dnia); Etap 3 – dźwięk
@@ -17,7 +18,7 @@ i nagrania (moduł odtwarzania, nagrania rodzica w panelu, wygenerowane pliki z 
 sylabami i słowami, kopia zapasowa z nagraniami); Etap 2 – program nauki sprawdzony testami, silnik
 sesji z powtórkami Leitnera, zapis postępu w bazie na tablecie, symulacja 30 dni; Etap 1 – szkielet:
 ekran startowy z odblokowaniem dźwięku, blokada gestów, układ poziomy, instalacja jako PWA,
-działanie offline i wdrożenie na GitHub Pages. Maskotka, album naklejek i mapa dojdą w Etapie 6.
+działanie offline i wdrożenie na GitHub Pages. Pełny panel rodzica dojdzie w Etapie 7.
 
 ## Wymagania
 
@@ -147,7 +148,7 @@ danych wymaga eksportu, ponownej instalacji i importu. Szczegóły: [docs/HOSTIN
 Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górnym rogu przez 3 sekundy):
 
 - iPad (Safari): Udostępnij → „Dodaj do ekranu początkowego”, zostaw włączone „Otwórz jako
-  aplikację” → uruchom ikonę „Sówka”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania
+  aplikację” → uruchom ikonę „Kotek”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania
   należą do tej ikony.
 - Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”).
 - Cały ekran: na iPadzie z iPadOS 26 lub nowszym wybierz w ustawieniach wielozadaniowości tryb,
@@ -166,10 +167,10 @@ Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górny
 
 ## Jak sprawdzić Etap 1 na tablecie
 
-- [ ] Ikona „Sówka” jest na ekranie głównym (początkowym).
+- [ ] Ikona „Kotek” jest na ekranie głównym (początkowym).
 - [ ] Aplikacja otwiera się bez pasków przeglądarki: Android – na pełnym ekranie; iPad – jako
       osobna aplikacja z widocznym paskiem stanu (to oczekiwane, iPad nie pozwala go ukryć).
-- [ ] ▶ odtwarza krótki dźwięk, a sowa podskakuje – także wtedy, gdy iPad jest w trybie cichym.
+- [ ] ▶ odtwarza krótki dźwięk, a kotek podnosi łapki – także wtedy, gdy iPad jest w trybie cichym.
 - [ ] W pionie widać nakładkę „Obróć tablet poziomo”.
 - [ ] iPad z iPadOS 26+: w trybie wielozadaniowości, w którym aplikacje zajmują cały ekran,
       aplikacja wypełnia ekran, w lewym górnym rogu nie ma kontrolek okna, a w poziomie nie
@@ -214,7 +215,7 @@ Najpierw nagraj w panelu rodzica co najmniej listę „Nagraj najpierw” (bez n
 zaplanować żadnego zadania). Drugą sesję tego samego dnia odblokowuje panel rodzica →
 „Urządzenie” → „Pozwól na dodatkową sesję dziś” (jedna dziennie, tylko powtórki).
 
-- [ ] Bez żadnych nagrań ▶ wraca na ekran startowy z komunikatem „Brakuje nagrań…”, a Sówka mówi
+- [ ] Bez żadnych nagrań ▶ wraca na ekran startowy z komunikatem „Brakuje nagrań…”, a Kotek mówi
       „Poproś rodzica o pomoc”.
 - [ ] Po nagraniu ▶ zaczyna sesję: powitanie, potem „Poznaj literkę” (A); każde dotknięcie litery
       odtwarza nagraną głoskę.
@@ -233,9 +234,9 @@ zaplanować żadnego zadania). Drugą sesję tego samego dnia odblokowuje panel 
       Czas w tle nie liczy się do limitu sesji.
 - [ ] Zostaw aplikację na noc na ekranie startowym: rano ▶ zaczyna nową sesję.
 - [ ] Zamknij aplikację w połowie sesji i otwórz ją z ikony: ▶ wraca do tego samego zadania.
-- [ ] Po ostatnim zadaniu: gwiazdka (i „Znasz już literkę …”, jeśli litera została opanowana),
+- [ ] Po ostatnim zadaniu: naklejka (i „Znasz już literkę …”, jeśli litera została opanowana),
       „Do jutra!”, powrót na ekran startowy z księżycem „Dziś już ćwiczyliśmy”.
-- [ ] ▶ tego samego dnia tylko mówi „Dziś już ćwiczyliśmy. Wróć jutro!”; panel rodzica →
+- [ ] ▶ tego samego dnia mówi „Dziś już ćwiczyliśmy. Wróć jutro!” i pokazuje album; panel rodzica →
       „Urządzenie” pokazuje „Dzisiejsza sesja: Zakończona”.
 - [ ] Obrazki i dźwięki działają w trybie samolotowym.
 
@@ -259,6 +260,25 @@ z dalszym postępem.
 - [ ] Wyjdź do ekranu początkowego, trzymając kafelek: po powrocie i ▶ kafelek leży na swoim
       miejscu, a błędu nie zapisano.
 - [ ] Z włączoną opcją systemu „Ogranicz ruch” litery łączą się bez animacji.
+
+## Jak sprawdzić Etap 6 na tablecie
+
+> **Jeśli aplikacja jest już zainstalowana jako „Sówka”:** na iPadzie ikona na ekranie początkowym
+> może zachować starą nazwę i obrazek. Nie usuwaj jej bez kopii zapasowej (panel rodzica → „Kopia
+> zapasowa”) – z ikoną znika postęp i nagrania. Aplikacja w środku i tak pokaże kotka.
+
+- [ ] Po ▶ kotek macha i wita się, a na mapie widać poznane litery; po ok. 3 sekundach samo zaczyna
+      się pierwsze zadanie. ▶ na mapie tylko to przyspiesza.
+- [ ] Opanowane litery są złote z gwiazdką, bieżąca wyspa ma pulsującą obwódkę, nieznane mają „?”.
+      Po gorszym dniu żadna wyspa nie traci koloru.
+- [ ] Przerwana sesja po ▶ wraca prosto do zadania, bez mapy.
+- [ ] Po złej odpowiedzi kotek „myśli” (łapka przy pyszczku), nie jest smutny.
+- [ ] Nagroda: „Dostajesz naklejkę!”, naklejka wlatuje do albumu; za opanowaną literę druga naklejka
+      i „Znasz już literkę …” z Twoim nagraniem; potem kotek macha: „Do jutra!”.
+- [ ] Posłuchaj nowej frazy „Dostajesz naklejkę!” (głos z syntezatora).
+- [ ] ▶ po skończonej sesji otwiera album: po lewej litery, po prawej naklejki; strzałki przewracają
+      strony (od 13. naklejki), domek wraca na początek.
+- [ ] Czy dziecko po obejrzeniu albumu odkłada tablet bez próśb o „jeszcze”?
 
 ## Test na prawdziwym tablecie przed wdrożeniem
 

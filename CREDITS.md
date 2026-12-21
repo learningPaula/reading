@@ -21,5 +21,11 @@ z pakietu `@fontsource/andika`.
 
 ## Obrazki
 
-Od Etapu 4: [OpenMoji](https://openmoji.org/) 17.0.0, CC BY-SA 4.0 – zdanie atrybucji pojawi się
-tutaj i w panelu rodzica razem z obrazkami.
+Obrazki słów i naklejki w `public/pictures/`: [OpenMoji](https://openmoji.org/) 17.0.0 – projekt
+emoji o otwartych źródłach studentów i wykładowców HfG Schwäbisch Gmünd. Licencja
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Plików nie zmieniono (kopiuje je
+`npm run pictures`); ramkę naklejki dodaje arkusz stylów aplikacji.
+
+## Maskotka
+
+Długi szary kotek (`src/ui/Mascot.tsx`) i ikona aplikacji to własne rysunki tego projektu.

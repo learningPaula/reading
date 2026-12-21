@@ -100,6 +100,19 @@ Plan: `docs/superpowers/plans/2026-12-21-etap-5-przeciaganie.md`.
 - **Poprawki po przeglądzie (2026-12-21).** Podwójne dotknięcie złego kafelka to jeden błąd, a nie dwa. Dłoń oparta na innym kafelku nie blokuje przeciągania i nie odpowiada. O miejscu upuszczenia decyduje to, co widać: miejsce zakryte przez kafelek, a palec tylko rozstrzyga między sąsiadami. Dotknięcia z pierwszych 400 ms nie liczą się też w E1 i E4 oraz po powrocie z pauzy. Podpowiedź zapisuje się od razu, więc przerwane zadanie po powrocie nadal ma ocenę `hinted`. Gdy przez 12 powtórzeń polecenia nikt nie odpowiada (ok. 2 minuty), sesja przechodzi na ekran z ▶, milknie i pozwala wygasić ekran.
 - **Do sprawdzenia przez właściciela** (działa wariant domyślny): czy dobra sylaba na złym miejscu ma być błędem; czy słowo jednosylabowe w E7 ma mieć podpowiedź, która czyta je w całości.
 
+## Co zmieniono w Etapie 6
+
+Plan: `docs/superpowers/plans/2026-12-21-etap-6-motywacja.md`.
+
+- **Maskotką jest długi, szczupły szary kotek** (życzenie właściciela z 2026-12-21, wzorem pluszak 70 cm), a nie sówka ze SPEC. Rysunek jest własny. Aplikacja nazywa się „Czytam z Kotkiem”, ikona „Kotek” (`src/config/app.config.ts`). Nazwy bazy, formatu kopii i pakietu zostają z „sowka”, bo od nich zależą dane. SPEC.md i ANALIZA.md zostają w pierwotnym brzmieniu.
+- **Album nie jest zapisywany** (inaczej niż `sticker` w §8 i G16): wynika z zakończonych sesji i `masteredAt`. Jedna naklejka za dzień i rodzaj sesji, także za sesję dodatkową. Sesja porzucona do następnego dnia nie daje naklejki (G25). Reset postępu opróżni też album.
+- **Naklejki to 72 obrazki OpenMoji**, które i tak są w aplikacji, w zamrożonej kolejności; potem te same ze złotą i tęczową ramką (razem 216 sesji).
+- **Mapa: jedna wyspa na krok programu (25).** Zdobyta wyspa (`masteredAt`) nigdy nie traci koloru, choć element może wrócić do nauki. Kroki z sylabami zamkniętymi pokazują sylabę (KOT). Bieżąca wyspa to krok w toku albo ostatni ukończony, bo następna litera bywa odległa o kilka dni.
+- **Mapa sama przechodzi do pierwszego zadania** po ok. 3 s; „▶ Graj” z §3.2 tylko to przyspiesza, więc dziecko nie potrzebuje polecenia. Przerwana sesja wraca bez mapy. Wyłącznik (`showMap`) dojdzie w panelu w Etapie 7.
+- **Koniec przygody (M6):** ostatnia wyspa jest zdobyta i stoi na niej chorągiewka.
+- **Nowa fraza:** „Dostajesz naklejkę!”.
+- **Do sprawdzenia przez właściciela** (działa wariant domyślny): nazwa „Kotek”; czy sesja dodatkowa ma dawać naklejkę; czy reset postępu ma opróżniać album.
+
 ## Zmiany w stosie technologicznym
 
 | SPEC | Zmiana | Powód |
