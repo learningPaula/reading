@@ -70,7 +70,7 @@ Plan: `docs/superpowers/plans/2026-12-18-etap-3-audio.md`. Na decyzje 3 i 7 nie 
 
 Plan: `docs/superpowers/plans/2026-12-21-etap-4-sesja.md`. Na pytania z G24 nie było odpowiedzi, więc obowiązują rekomendacje.
 
-- **G24: wszystkie osiem typów ćwiczeń już w Etapie 4, obsługiwane dotknięciem.** Silnik z Etapu 2 planuje E0–E7, a build z samymi E1–E3 zatrzymałby dziecko na samogłoskach. W E4 główną akcją jest dotknięcie strzałki (G29), w E6 dotknięcie kafelka wkłada go do pierwszego pustego miejsca. Etap 5 dodaje przeciąganie (dnd-kit) i animację „zjeżdżalni”.
+- **G24: wszystkie osiem typów ćwiczeń już w Etapie 4, obsługiwane dotknięciem.** Silnik z Etapu 2 planuje E0–E7, a build z samymi E1–E3 zatrzymałby dziecko na samogłoskach. W E4 główną akcją jest dotknięcie strzałki (G29), w E6 dotknięcie kafelka wkłada go do pierwszego pustego miejsca. Etap 5 dodaje przeciąganie i animację „zjeżdżalni”.
 - **Przycisk 🔊 „powtórz polecenie” stoi w lewym dolnym rogu**, nie w lewym górnym (§3.3): tam leżą kontrolki okna iPadOS 26. Kropki postępu są u góry, kłódka w prawym górnym rogu.
 - **G28: informacja zwrotna.** Po dobrej odpowiedzi: dźwięk sukcesu i nagranie elementu, pochwała co drugą dobrą odpowiedź (kolejno z puli Brawo / Super / Świetnie). Następne zadanie po końcu sekwencji, najpóźniej po ok. 2 s; dotknięcie ekranu pomija resztę.
 - **Błędy i bezczynność (§4, G25).** Pierwsza zła odpowiedź: łagodny dźwięk, kafelek się trzęsie i szarzeje, polecenie wraca. Druga: poprawny kafelek pulsuje i tylko on reaguje; ocena `wrong`. Licznik bezczynności rusza po końcu polecenia: po 8 s polecenie wraca, po trzecim powtórzeniu poprawny kafelek jest podświetlony, a ocena to `hinted`.
@@ -87,12 +87,25 @@ Plan: `docs/superpowers/plans/2026-12-21-etap-4-sesja.md`. Na pytania z G24 nie 
 - **Kafelki:** rozmiar wynika z najdłuższego napisu w zadaniu, więc sylaby zamknięte (DOM, WER) mieszczą się na kafelku; pojedyncze litery mają ok. 120 px (§9). Dolny pas ekranu jest zarezerwowany dla 🔊 i sowy.
 - **Sesja dodatkowa:** jedna dziennie; po niej panel rodzica nie pokazuje już przycisku.
 
+## Co zmieniono w Etapie 5
+
+Plan: `docs/superpowers/plans/2026-12-21-etap-5-przeciaganie.md`.
+
+- **E6: przeciąganie i dotknięcie są równorzędne.** Dotknięty kafelek wchodzi do pierwszego pustego miejsca, przeciągnięty tam, gdzie go upuszczono. Naciśnięcie, które oddaliło się o mniej niż 24 px, to dotknięcie: palec pięciolatka drży.
+- **Upuszczenie ocenia się względem miejsca, na które trafił kafelek**, w dowolnej kolejności: DY na drugim miejscu LODY jest dobrze, choć pierwsze jest puste. Dobra sylaba na złym miejscu to błąd (G29). Upuszczenie obok miejsc, przerwane przeciągnięcie i pauza nie są odpowiedzią. Wystarczy przykryć jedną piątą miejsca (ANALIZA §4: „z dużą tolerancją upuszczenia”).
+- **Po drugim błędzie** tylko pulsujący kafelek daje się wstawić i zawsze trafia na swoje miejsce.
+- **E4: ruchem steruje dźwięk.** Każda część zjeżdża, gdy ją słychać, potem obie stają się jednym kafelkiem z sylabą. Głoski zwarte nie mają osobnego dźwięku (G10), więc litery zjeżdżają się w ciszy. Jeden ruch trwa 450 ms (§4: najwyżej 600 ms). Zaczyna dotknięcie strzałki albo pierwszej litery; przeciągania w E4 nie ma (ANALIZA §4 dopuszcza je tylko w „Ułóż słowo”).
+- **E6 pokazuje najwyżej 4 kafelki** (`words.e6MaxTiles`; §4: 2–4 opcje). Słowo z czterech sylab (AWOKADO) nie dostaje kafelka nadmiarowego, a LOKOMOTYWA (pięć sylab) nie trafia do E6 i zaczyna od E7.
+- **Dźwięki zadania są dekodowane, gdy zadanie się pojawia** (`preload`), więc reakcja nie czeka na plik.
+- **Do sprawdzenia przez właściciela** (działa wariant domyślny): czy dobra sylaba na złym miejscu ma być błędem; czy słowo jednosylabowe w E7 ma mieć podpowiedź, która czyta je w całości.
+
 ## Zmiany w stosie technologicznym
 
 | SPEC | Zmiana | Powód |
 |---|---|---|
 | Audio: Howler.js (albo własny wrapper) | Własny moduł Web Audio: `play`, `playSequence`, `stopAll`, `preload`; jeden `AudioContext`, osobne `GainNode` dla głosu i efektów | Howler też gra przez Web Audio; własny moduł jest potrzebny, bo musi sam sterować `audioSession` i wznawianiem po przerwach (G21, G25). Howler nie ma wydania nowszego niż 2.2.4 (2023-09-19; potem tylko zmiany README i BACKERS), a zgłoszenie „No sound on IOS 26” (#1767) jest otwarte. |
-| Przeciąganie: `@dnd-kit/core` | `@dnd-kit/react` 0.5.3 i `@dnd-kit/dom` 0.5.3, wersje przypięte; aktywacja dotykiem po ok. 4 px ruchu; `touch-action: none` na kafelkach | Dokumentacja dnd-kit nazywa `@dnd-kit/core` „legacy”, a jego ostatnie wydanie (6.3.1) pochodzi z 2024-12-05. Nowy pakiet jest rozwijany, ale ma wersję 0.x. Domyślna aktywacja dotykiem to opóźnienie 250 ms. Przeciąganie jest główną akcją tylko w E6; w E4 główną akcją jest dotknięcie strzałki, a przeciąganie zostaje opcjonalne (G29). |
+| Przeciąganie: `@dnd-kit/core` | Własny hak `usePointerDrag` (Pointer Events), ok. 1 KB | Porównanie na prototypach (Etap 5): `@dnd-kit/react` 0.5.3 dokłada 33 KB gzip, przy progu 4 px gubi dotknięcia, w których palec drgnie o 5 px lub więcej, i ignoruje palec, gdy na ekranie leży dłoń. Przeciąganie jest tylko w E6, a dotknięcie musi działać tak samo dobrze. |
+| Animacje: Framer Motion | Przejścia i animacje CSS | „Zjeżdżalnią” steruje dźwięk, więc biblioteka nic nie upraszcza, a budżet to 500 KB. |
 | Dane lokalne: idb-keyval lub Dexie | `idb` 8.0.4 | `createStore` z idb-keyval nie tworzy kilku magazynów w jednej bazie; autor odsyła do `idb` przy wielu magazynach, transakcjach i migracjach. SPEC potrzebuje magazynów na postęp, log, ustawienia i nagrania oraz migracji. Dexie też by zadziałał. |
 | Build: TypeScript (strict) | TypeScript 6.0.3, przypięty | Tag `latest` w npm wskazuje 7.0.2, które nie ma API kompilatora. typescript-eslint 8.75.0 wymaga `typescript >=4.8.4 <6.1.0`. |
 | Style: CSS Modules lub Tailwind | CSS Modules | §2 każe wybrać jedno rozwiązanie i stosować je konsekwentnie; wybór zapadł w Etapie 1. |

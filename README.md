@@ -8,15 +8,16 @@ zostają na tablecie.
 Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady pracy nad kodem:
 [CLAUDE.md](CLAUDE.md).
 
-Stan: **Etap 4 – sesja i ćwiczenia** (codzienna sesja: powitanie, zadania wszystkich ośmiu typów
-E0–E7 obsługiwane dotknięciem, informacja zwrotna, podpowiedzi po bezczynności, nagroda i „Do
-jutra”; jedna sesja dziennie, przerwana sesja wraca tego samego dnia). Wcześniej: Etap 3 – dźwięk
+Stan: **Etap 5 – przeciąganie i „zjeżdżalnia”** (sylaby w „Ułóż słowo” można przeciągać albo
+dotykać; w „Zjeżdżalni” litery zjeżdżają się w rytm głosek i łączą w sylabę). Wcześniej: Etap 4 –
+codzienna sesja: powitanie, zadania wszystkich ośmiu typów E0–E7, informacja zwrotna, podpowiedzi
+po bezczynności, nagroda i „Do jutra” (jedna sesja dziennie, przerwana sesja wraca tego samego
+dnia); Etap 3 – dźwięk
 i nagrania (moduł odtwarzania, nagrania rodzica w panelu, wygenerowane pliki z poleceniami,
 sylabami i słowami, kopia zapasowa z nagraniami); Etap 2 – program nauki sprawdzony testami, silnik
 sesji z powtórkami Leitnera, zapis postępu w bazie na tablecie, symulacja 30 dni; Etap 1 – szkielet:
 ekran startowy z odblokowaniem dźwięku, blokada gestów, układ poziomy, instalacja jako PWA,
-działanie offline i wdrożenie na GitHub Pages. Przeciąganie i animacje „zjeżdżalni” dojdą
-w Etapie 5, maskotka, album naklejek i mapa w Etapie 6.
+działanie offline i wdrożenie na GitHub Pages. Maskotka, album naklejek i mapa dojdą w Etapie 6.
 
 ## Wymagania
 
@@ -237,6 +238,27 @@ zaplanować żadnego zadania). Drugą sesję tego samego dnia odblokowuje panel 
 - [ ] ▶ tego samego dnia tylko mówi „Dziś już ćwiczyliśmy. Wróć jutro!”; panel rodzica →
       „Urządzenie” pokazuje „Dzisiejsza sesja: Zakończona”.
 - [ ] Obrazki i dźwięki działają w trybie samolotowym.
+
+## Jak sprawdzić Etap 5 na tablecie
+
+„Zjeżdżalnia” pojawia się po poznaniu samogłosek i pierwszej spółgłoski, „Ułóż słowo” – po
+pierwszych sylabach (na nowym profilu po kilku–kilkunastu dniach). Szybciej: wczytaj kopię zapasową
+z dalszym postępem.
+
+- [ ] „Zjeżdżalnia”: po dotknięciu strzałki (albo pierwszej litery) M zjeżdża, gdy słychać „mmm”,
+      A – gdy słychać „aaa”, potem widać jeden kafelek MA i słychać „MA”.
+- [ ] T, P, K, B, D, G nie mają osobnego dźwięku: litery zjeżdżają się w ciszy, potem słychać sylabę.
+- [ ] „Ułóż słowo”: kafelek idzie za palcem **dziecka** bez opóźnienia, a miejsce pod nim się
+      podświetla. Sylabę można upuścić na dowolne puste miejsce, do którego pasuje.
+- [ ] Samo dotknięcie kafelka też działa: wchodzi do pierwszego pustego miejsca.
+- [ ] Zła sylaba wraca i jest czytana, potem słychać całe słowo. Upuszczenie obok miejsc to nie
+      błąd: kafelek po prostu wraca.
+- [ ] Przeciągaj z dłonią opartą o ekran – na iPadzie i na Androidzie.
+- [ ] **iPad:** przeciąganie palcem nie przewija ani nie „odbija” ekranu (automatyczne testy
+      w WebKicie używają myszy, więc palec trzeba sprawdzić ręcznie).
+- [ ] Wyjdź do ekranu początkowego, trzymając kafelek: po powrocie i ▶ kafelek leży na swoim
+      miejscu, a błędu nie zapisano.
+- [ ] Z włączoną opcją systemu „Ogranicz ruch” litery łączą się bez animacji.
 
 ## Test na prawdziwym tablecie przed wdrożeniem
 

@@ -42,6 +42,9 @@ Technicznie:
 - Dzień (`today()`) sprawdzaj przy każdym dotknięciu ▶: aplikacja bywa otwarta przez noc.
 - Rozmiar kafelków z tekstem liczy `fitTiles()` (src/screens/session/fit.ts) z najdłuższego napisu; w zadaniu wszystkie kafelki są równe. Dolny pas ekranu (120 px) jest dla 🔊 i sowy. Pilnuje tego e2e/layout.spec.ts na 1024×768, 1180×820 i 1280×800.
 - Testy ekranów z dźwiękiem: odtwarzacz `createTimedPlayer()` (tests/session/timedPlayer.ts), bo atrapa kończąca dźwięk natychmiast ukrywa błędy przerwania. E2e zaczynające od konkretnego zadania: `openTask()` z e2e/seed.ts.
+- Przeciąganie (E6) tylko przez własny hak `usePointerDrag` (nie dnd-kit). Dotknięcie i przeciągnięcie są równorzędne: naciśnięcie, które nie oddaliło się o 24 px, to dotknięcie. Kafelek przesuwa `translate` (animacje używają `transform`), a `touch-action: none` musi być na kafelku i na `.screen`. Kliknięcie, które przeglądarka wysyła po upuszczeniu, odrzuca `isOwnClick()` – pytaj o nie także w tle zadania. Upuszczenie ocenia `buildDrop()` względem miejsca, na które trafił kafelek; obok miejsc to nie błąd.
+- „Zjeżdżalnia” (E4): ruchem steruje dźwięk (`task.demo`), jeden krok na klucz; ruch trwa `SLIDE_MS` (to samo w CSS), nigdy nie czekaj na `transitionend`.
+- E6 pokazuje najwyżej `words.e6MaxTiles` kafelków; dłuższe słowo zaczyna od E7.
 - Obrazki tylko z `public/pictures/` (kopiuje je `npm run pictures` z pakietu OpenMoji; plików nie edytuj – licencja CC BY-SA).
-- Animacja zachęty (pulsowanie) jest nieskończona; e2e, które klikają kafelki, ustawiają `reducedMotion: 'reduce'`, inaczej Playwright nie uzna kafelka za stabilny.
+- Animacja zachęty (pulsowanie) jest nieskończona; e2e, które klikają kafelki, ustawiają `reducedMotion: 'reduce'` albo klikają z `force: true`, inaczej Playwright nie uzna kafelka za stabilny. Dotyk w Chromium: klasa `Finger` w e2e/drag.spec.ts (CDP); w WebKicie tylko mysz.
 - Komendy: `npm run dev`, `npm test`, `npm run test:e2e`, `npm run simulate` (symulacja 30 dni z tabelami), `npm run audio` (generowanie plików audio), `npm run pictures` (kopiowanie obrazków OpenMoji), `npm run check` (lint + typy + testy + build + budżet rozmiaru).
