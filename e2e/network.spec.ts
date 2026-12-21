@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { holdParentLock } from './helpers';
+import { openParentPanel } from './helpers';
 
 test('no request leaves the app origin and no CSP violations occur', async ({
   page,
@@ -27,8 +27,7 @@ test('no request leaves the app origin and no CSP violations occur', async ({
   // ▶ opens the session, which (no recordings yet) returns to Start with a notice; hold the
   // lock only after that, or the hold starts on a lock that is about to unmount.
   await expect(page.getByTestId('start-notice')).toHaveAttribute('data-notice', 'needsParent');
-  await holdParentLock(page);
-  await expect(page.getByTestId('parent-screen')).toBeVisible();
+  await openParentPanel(page);
   await page.waitForLoadState('networkidle');
 
   expect(foreign).toEqual([]);

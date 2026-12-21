@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { holdParentLock } from './helpers';
+import { holdParentLock, openParentPanel, passGate } from './helpers';
 
 interface Box {
   x: number;
@@ -119,10 +119,18 @@ test('parent screen needs a 3 s hold, and "Wróć" returns to Start', async ({ p
   await expect(page.getByTestId('parent-screen')).toBeHidden();
   const lockBox = await page.getByTestId('parent-lock').boundingBox();
   await holdParentLock(page);
-  await expect(page.getByTestId('parent-screen')).toBeVisible();
+  await expect(page.getByTestId('parent-gate')).toBeVisible();
+  await expect(page.getByTestId('parent-screen')).toBeHidden();
+  // The finger that held the lock is still down: no control of the new screen may sit under it.
+  for (const button of await page.getByTestId('parent-gate').getByRole('button').all()) {
+    const box = await button.boundingBox();
+    if (!lockBox || !box) throw new Error('parent lock or a gate button not visible');
+    expect(overlaps(lockBox, box)).toBe(false);
+  }
+  await passGate(page);
+  await page.getByRole('button', { name: 'O aplikacji' }).tap();
   // Real IndexedDB, idb and migration v1 in this engine (the row waits while "otwieranie…").
   await expect(page.getByTestId('db-status')).toHaveText('działa (wersja 1)');
-  // The finger that held the lock is still down: no control of the new screen may sit under it.
   const back = page.getByRole('button', { name: 'Wróć' });
   const backBox = await back.boundingBox();
   if (!lockBox || !backBox) throw new Error('parent lock or "Wróć" not visible');
@@ -133,8 +141,7 @@ test('parent screen needs a 3 s hold, and "Wróć" returns to Start', async ({ p
 
 test('parent panel: recordings and backup tabs', async ({ page }) => {
   await page.goto('./');
-  await holdParentLock(page);
-  await expect(page.getByTestId('parent-screen')).toBeVisible();
+  await openParentPanel(page);
   await page.getByRole('button', { name: 'Nagrania' }).tap();
   await expect(page.getByTestId('recordings-counter')).toHaveText('Nagrano 0 z 127');
   // A fresh database: the first steps need the vowels A and U (G9).
@@ -148,7 +155,7 @@ test('parent panel: recordings and backup tabs', async ({ page }) => {
   await expect(page.getByTestId('export-summary')).toContainText('nagrania: 0');
 });
 
-test('lifting the finger after the 3 s hold keeps the parent screen open', async ({
+test('lifting the finger after the 3 s hold keeps the gate open', async ({
   page,
   context,
   browserName,
@@ -166,5 +173,5 @@ test('lifting the finger after the 3 s hold keeps the parent screen open', async
   await page.waitForTimeout(3300);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(500);
-  await expect(page.getByTestId('parent-screen')).toBeVisible();
+  await expect(page.getByTestId('parent-gate')).toBeVisible();
 });

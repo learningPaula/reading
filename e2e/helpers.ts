@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { strings } from '../src/content/strings.pl';
 
 /**
  * Press and hold the parent lock for `ms` milliseconds.
@@ -22,4 +23,19 @@ export async function holdParentLock(page: Page, ms = 3300): Promise<void> {
   await page.mouse.down();
   await page.waitForTimeout(ms);
   await page.mouse.up();
+}
+
+/** Touches the right number in the open gate (G31). */
+export async function passGate(page: Page): Promise<void> {
+  const word = await page.getByTestId('gate-question').locator('strong').innerText();
+  const numeral = Object.entries(strings.gate.numerals).find(([, name]) => name === word);
+  if (!numeral) throw new Error(`no numeral ${word}`);
+  await page.getByRole('button', { name: numeral[0], exact: true }).tap();
+  await expect(page.getByTestId('parent-screen')).toBeVisible();
+}
+
+/** The whole way into the parent panel: the hold, then the number. */
+export async function openParentPanel(page: Page): Promise<void> {
+  await holdParentLock(page);
+  await passGate(page);
 }
