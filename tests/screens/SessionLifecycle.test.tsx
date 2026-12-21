@@ -105,6 +105,13 @@ async function setup({ playedToday = false, audio = true, map = false } = {}) {
   };
 }
 
+/** Holds the padlock and passes the gate. */
+const openPanel = async () => {
+  fireEvent.pointerDown(screen.getByTestId('parent-lock'), { pointerId: 1, button: 0 });
+  await run(3100);
+  passGate();
+  await run(50);
+};
 const play = () => fireEvent.click(screen.getByRole('button', PLAY));
 const sessions = async (repository: ReturnType<typeof createMemoryRepository>) =>
   (await repository.loadSnapshot('2026-01-01')).sessions.map((s) => s.id);
@@ -335,12 +342,34 @@ describe('the session while the app is hidden, left or open overnight', () => {
     await run(200);
     expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'failed');
     expect(keys()).toEqual(['phr:popros_rodzica']);
+    // the panel opens where the database is described; the other tabs say so instead of nothing
+    await openPanel();
+    expect(screen.getByRole('button', { name: 'O aplikacji', pressed: true })).toBeInTheDocument();
+    for (const tab of ['Postęp', 'Ustawienia']) {
+      fireEvent.click(screen.getByRole('button', { name: tab }));
+      await run(8100);
+      expect(screen.getByRole('alert')).toHaveTextContent('Baza danych');
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
     // it answers again: the next ▶ works
     load.mockRestore();
     play();
     await run(1500);
     expect(screen.getByTestId('session-screen')).toBeInTheDocument();
     expect(screen.queryByTestId('start-notice')).toBeNull();
+  });
+
+  it('a gate left without an answer keeps the problem that ▶ met', async () => {
+    await setup({ audio: false });
+    play();
+    await run(1600);
+    fireEvent.pointerDown(screen.getByTestId('parent-lock'), { pointerId: 1, button: 0 });
+    await run(3100);
+    fireEvent.click(screen.getByTestId('gate-close'));
+    await run(50);
+    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'needsParent');
+    await openPanel();
+    expect(screen.getByTestId('recordings-counter')).toBeInTheDocument();
   });
 
   it('the notice about missing recordings goes away once the parent opened the panel', async () => {

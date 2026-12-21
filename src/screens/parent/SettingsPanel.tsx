@@ -5,6 +5,7 @@ import type { LetterId } from '../../content/types';
 import type { ProgressMap } from '../../engine/types';
 import { RunnerDepsContext } from '../../session/runnerDeps';
 import { updateSettings } from '../../session/settings';
+import { withLimit } from '../../session/withLimit';
 import { errorName, progressMapOf, type Settings } from '../../storage/types';
 import parentStyles from './ParentScreen.module.css';
 import styles from './SettingsPanel.module.css';
@@ -21,6 +22,7 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
   const player = useContext(AudioServicesContext)?.player;
   const [settings, setSettings] = useState<Settings | null>(null);
   const [progress, setProgress] = useState<ProgressMap>({});
+  const [unreadable, setUnreadable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Read again after a reset. */
   const [version, setVersion] = useState(0);
@@ -28,14 +30,14 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
   useEffect(() => {
     if (deps === null) return;
     let alive = true;
-    deps.repository.loadSnapshot(deps.today()).then(
+    withLimit(deps.repository.loadSnapshot(deps.today())).then(
       (snapshot) => {
         if (!alive) return;
         setSettings(snapshot.settings);
         setProgress(progressMapOf(snapshot.progress));
       },
-      (reason: unknown) => {
-        if (alive) setError(errorName(reason));
+      () => {
+        if (alive) setUnreadable(true);
       },
     );
     return () => {
@@ -48,8 +50,8 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
       {s.failed(error)}
     </p>
   );
-  if (deps === null) return <p role="alert">{s.failed('RunnerDeps')}</p>;
-  if (settings === null) return failed || null;
+  if (deps === null || unreadable) return <p role="alert">{s.unavailable}</p>;
+  if (settings === null) return null;
 
   const change = (patch: Partial<Settings>) => {
     setSettings({ ...settings, ...patch });
@@ -172,9 +174,10 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
       <ResetProgress
         onOpenBackup={onOpenBackup}
         onReset={async () => {
-          await deps.repository.resetProgress();
-          // yesterday's child has nothing to add to: the new one starts with a regular session
+          // The new start has nothing to add to: it begins with a regular session. Written first, so
+          // that "not saved" is true when either step fails.
           await updateSettings(deps.repository, { extraSessionDate: null });
+          await deps.repository.resetProgress();
           setVersion((v) => v + 1);
         }}
       />

@@ -93,6 +93,13 @@ describe('backup file', () => {
       ok: false,
       error: 'invalid',
     });
+    // the planner and the progress table compute with these
+    for (const damage of [{ date: '2026-13-45' }, { chosen: undefined }, { target: 7 }]) {
+      const copy = variant((c) => {
+        Object.assign((c.data.attempts as object[])[0]!, damage);
+      });
+      expect(copy, JSON.stringify(damage)).toEqual({ ok: false, error: 'invalid' });
+    }
     expect(
       variant((c) => {
         (c.data.recordings as { base64: string }[])[0]!.base64 = '!!!';

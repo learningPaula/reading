@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
-import { progressReport, sessionCalendar } from '../../src/engine/progressReport';
+import {
+  progressReport,
+  sessionCalendar,
+  typicalSessionMinutes,
+} from '../../src/engine/progressReport';
 import type { AttemptLog, SessionRecord } from '../../src/engine/types';
 import { INDEX, item, masteredItem, progressOf } from './fixtures';
 
@@ -117,5 +121,23 @@ describe('sessionCalendar', () => {
       [0, true],
       [0, false],
     ]);
+  });
+
+  it('typical time: the median of the last five finished regular sessions', () => {
+    const lasting = (id: string, minutes: number, over: Partial<SessionRecord> = {}) =>
+      session(id, { startedAt: 0, endedAt: minutes * 60_000, ...over });
+    expect(typicalSessionMinutes([])).toBeNull();
+    expect(typicalSessionMinutes([lasting('2027-01-01#1', 9, { endedAt: null })])).toBeNull();
+    expect(
+      typicalSessionMinutes([
+        lasting('2027-01-01#1', 60), // older than the last five
+        lasting('2027-01-02#1', 7),
+        lasting('2027-01-03#1', 90), // left open on the table
+        lasting('2027-01-04#1', 6),
+        lasting('2027-01-04#2', 2, { kind: 'extra' }),
+        lasting('2027-01-05#1', 8),
+        lasting('2027-01-06#1', 5),
+      ]),
+    ).toBe(7);
   });
 });

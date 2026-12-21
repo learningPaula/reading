@@ -83,6 +83,7 @@ export const strings = {
     calendarTitle: 'Dni z sesją',
     calendarSummary: (sessions: number, weeks: number) =>
       `Ukończone sesje z ostatnich ${String(weeks)} tygodni: ${String(sessions)}.`,
+    typicalTime: (minutes: number) => `Sesja trwa zwykle ok. ${String(minutes)} min.`,
     calendarLegend: 'Zielony – sesja ukończona, pomarańczowy – przerwana.',
     weekdays: ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'],
     day: (sessions: number, left: boolean) =>
@@ -123,6 +124,8 @@ export const strings = {
     resetCancel: 'Anuluj',
     resetDone: 'Postęp usunięty. Następna sesja zacznie program od początku.',
     failed: (error: string) => `Nie udało się (${error}). Zmiana nie została zapisana.`,
+    unavailable:
+      'Nie udało się odczytać ustawień – sprawdź „Baza danych” w zakładce „O aplikacji”.',
   },
   parentLock: {
     label: 'Panel rodzica – przytrzymaj 3 sekundy',
@@ -268,7 +271,7 @@ export const strings = {
         'Ta kopia pochodzi z nowszej wersji aplikacji – najpierw zainstaluj aktualizację.',
       invalid: 'Plik kopii jest uszkodzony.',
       failed: (error: string) => `Nie udało się (${error}).`,
-      noDatabase: 'Baza danych nie działa – sprawdź wiersz „Baza danych” w zakładce Urządzenie.',
+      noDatabase: 'Baza danych nie działa – sprawdź wiersz „Baza danych” w zakładce „O aplikacji”.',
     },
   },
   recordings: {

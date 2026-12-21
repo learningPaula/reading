@@ -1,4 +1,5 @@
 import { appConfig } from '../config/app.config';
+import { isValidLocalDate } from '../engine/dates';
 import type { AttemptLog, ItemProgress, SessionRecord, SessionState } from '../engine/types';
 import { base64ToBytes, bytesToBase64 } from './base64';
 import {
@@ -76,7 +77,8 @@ function arrayOf<T>(value: unknown, check: (item: Record<string, unknown>) => bo
 
 /**
  * Reads a backup file. Checks the format, the versions and every field the database uses as a
- * key or an index, so an import never fails half-way on a bad record.
+ * key or an index, so an import never fails half-way on a bad record; of an answer also what the
+ * planner and the progress table compute with, so a bad file never replaces good data.
  */
 export function parseBackupJson(text: string, currentSchemaVersion: number): ParsedBackup {
   let json: unknown;
@@ -102,6 +104,9 @@ export function parseBackupJson(text: string, currentSchemaVersion: number): Par
     (a) =>
       isString(a.sessionId) &&
       isString(a.date) &&
+      isValidLocalDate(a.date) &&
+      isString(a.target) &&
+      isString(a.chosen) &&
       Number.isInteger(a.taskIndex) &&
       (a.attemptNo === 1 || a.attemptNo === 2),
   );

@@ -3,12 +3,14 @@ import { strings } from '../../content/strings.pl';
 import {
   progressReport,
   sessionCalendar,
+  typicalSessionMinutes,
   type CalendarDay,
   type ItemReport,
   type ProgressReport,
 } from '../../engine/progressReport';
 import { withKnownLetters } from '../../session/runner';
 import { RunnerDepsContext } from '../../session/runnerDeps';
+import { withLimit } from '../../session/withLimit';
 import { progressMapOf } from '../../storage/types';
 import styles from './ProgressPanel.module.css';
 
@@ -22,6 +24,7 @@ interface Data {
   report: ProgressReport;
   calendar: CalendarDay[][];
   sessions: number;
+  minutes: number | null;
   childName: string;
 }
 
@@ -35,8 +38,8 @@ export function ProgressPanel() {
     if (deps === null) return;
     let alive = true;
     const today = deps.today();
-    deps.repository.loadSnapshot(ALL_ATTEMPTS).then(
-      ({ progress, attempts, sessions, settings }) => {
+    withLimit(deps.repository.loadSnapshot(ALL_ATTEMPTS))
+      .then(({ progress, attempts, sessions, settings }) => {
         if (!alive) return;
         const known = withKnownLetters(deps.ctx, progressMapOf(progress), settings, today);
         const calendar = sessionCalendar(sessions, today, WEEKS);
@@ -44,13 +47,14 @@ export function ProgressPanel() {
           report: progressReport(deps.ctx.index, known, attempts, today, deps.ctx.params),
           calendar,
           sessions: calendar.flat().reduce((n, day) => n + day.sessions, 0),
+          minutes: typicalSessionMinutes(sessions),
           childName: settings.childName,
         });
-      },
-      () => {
+      })
+      // also when the report cannot be computed from a damaged record
+      .catch(() => {
         if (alive) setData('error');
-      },
-    );
+      });
     return () => {
       alive = false;
     };
@@ -105,7 +109,7 @@ export function ProgressPanel() {
         )}
         <p className={styles.small}>{s.legend(deps.ctx.params.session.confusionWindowDays)}</p>
       </div>
-      <Calendar weeks={data.calendar} sessions={data.sessions} />
+      <Calendar weeks={data.calendar} sessions={data.sessions} minutes={data.minutes} />
     </section>
   );
 }
@@ -129,11 +133,20 @@ function Row({ item }: { item: ItemReport }) {
   );
 }
 
-function Calendar({ weeks, sessions }: { weeks: CalendarDay[][]; sessions: number }) {
+interface CalendarProps {
+  weeks: CalendarDay[][];
+  sessions: number;
+  minutes: number | null;
+}
+
+function Calendar({ weeks, sessions, minutes }: CalendarProps) {
   return (
     <div className={styles.calendar}>
       <h2>{s.calendarTitle}</h2>
-      <p>{s.calendarSummary(sessions, weeks.length)}</p>
+      <p>
+        {s.calendarSummary(sessions, weeks.length)}
+        {minutes !== null && ` ${s.typicalTime(minutes)}`}
+      </p>
       <table data-testid="session-calendar">
         <thead>
           <tr>

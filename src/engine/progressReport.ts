@@ -87,6 +87,31 @@ export function progressReport(
   };
 }
 
+/** Sessions behind the typical time (criterion 13.3: at least 5 real sessions). */
+const TIMED_SESSIONS = 5;
+
+/**
+ * Median minutes of the last finished regular sessions, null when there are none. From start to
+ * reward, breaks included: the median hides a single session left for an hour.
+ */
+export function typicalSessionMinutes(sessions: readonly SessionRecord[]): number | null {
+  const finished = finishedSlots(sessions);
+  const byDay = new Map<string, SessionRecord>();
+  for (const s of sessions) {
+    if (s.kind !== 'regular' || !finished.has(slotOf(s))) continue;
+    const other = byDay.get(s.date);
+    // of a session that was replaced and the one that replaced it, the later one was played to the end
+    if (other === undefined || s.startedAt > other.startedAt) byDay.set(s.date, s);
+  }
+  const minutes = [...byDay.values()]
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+    .slice(-TIMED_SESSIONS)
+    .map((s) => ((s.endedAt ?? s.startedAt) - s.startedAt) / 60_000)
+    .sort((a, b) => a - b);
+  const middle = minutes[Math.floor((minutes.length - 1) / 2)];
+  return middle === undefined ? null : Math.max(1, Math.round(middle));
+}
+
 export interface CalendarDay {
   date: LocalDate;
   /** Finished sessions that day (2 = with the extra one). */

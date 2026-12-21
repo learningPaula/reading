@@ -32,9 +32,12 @@ export const DEFAULT_SETTINGS: Settings = {
  */
 export function normalizeSettings(stored: Partial<Settings> | undefined): Settings {
   const all = { ...DEFAULT_SETTINGS, ...stored };
-  // A damaged backup must not break the sound or the plan.
+  // A damaged backup must not break the sound, the plan or the parent panel.
   return {
     ...all,
+    childName: typeof all.childName === 'string' ? all.childName : '',
+    showMap: all.showMap !== false,
+    extraSessionDate: typeof all.extraSessionDate === 'string' ? all.extraSessionDate : null,
     volume: Number.isFinite(all.volume) ? Math.max(0, Math.min(1, all.volume)) : 1,
     sessionLength: all.sessionLength === 'short' ? 'short' : 'normal',
     knownLetters: Array.isArray(all.knownLetters) ? all.knownLetters : [],

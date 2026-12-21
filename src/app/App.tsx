@@ -120,9 +120,15 @@ export function App() {
     setScreen({ name: 'start' });
   };
 
+  // The problem ▶ met stays on Start until the panel opens: a child may leave the gate first.
   const openGate = () => {
+    const tab =
+      notice === 'needsParent' ? 'recordings' : notice === 'failed' ? 'about' : 'progress';
+    setScreen({ name: 'gate', tab });
+  };
+  const openPanel = (tab: ParentTab) => {
     forgetProblem();
-    setScreen({ name: 'gate', tab: notice === 'needsParent' ? 'recordings' : 'progress' });
+    setScreen({ name: 'parent', tab });
   };
   const toStart = useCallback(() => setScreen({ name: 'start' }), []);
 
@@ -152,7 +158,7 @@ export function App() {
         <ParentGate
           lockedUntil={gateLockedUntil}
           onWrong={() => setGateLockedUntil(Date.now() + GATE_LOCK_MS)}
-          onPass={() => setScreen({ name: 'parent', tab: screen.tab })}
+          onPass={() => openPanel(screen.tab)}
           onClose={toStart}
         />
       )}

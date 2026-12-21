@@ -130,6 +130,21 @@ describe('SettingsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Krótka/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('QuotaExceededError');
   });
+
+  it('a reset that could not be stored leaves the progress', async () => {
+    const { repository } = await setup('settings', async ({ repository: db, ctx }) => {
+      await db.commit({
+        progress: [newProgress('letter:a', 'letter', TODAY, 'engine', ctx.params)],
+      });
+    });
+    vi.spyOn(repository, 'commit').mockRejectedValue(
+      new DOMException('full', 'QuotaExceededError'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Usuń postęp…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Usuń postęp na zawsze' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Zmiana nie została zapisana');
+    expect((await repository.loadSnapshot(TODAY)).progress).toHaveLength(1);
+  });
 });
 
 describe('ProgressPanel', () => {
@@ -177,6 +192,20 @@ describe('ProgressPanel', () => {
     expect(screen.getByText(/Sylab jeszcze nie było/)).toBeInTheDocument();
   });
 
+  it('a record that cannot be counted gives a message, not an empty tab', async () => {
+    const broken = setup('progress', async (deps) => {
+      await play(deps);
+      const { attempts } = await deps.repository.loadSnapshot('2026-01-01');
+      const [first] = attempts;
+      if (!first) throw new Error('no attempts');
+      await deps.repository.commit({
+        attempts: [{ ...first, correct: false, attemptNo: 1, date: '2026-13-45' }],
+      });
+    });
+    broken.catch(() => undefined); // there is no table to wait for
+    expect(await screen.findByRole('alert')).toHaveTextContent('Baza danych');
+  });
+
   it('tells the parent when the adventure is complete (M6)', async () => {
     await setup('progress', async ({ repository }) => {
       const all = [
@@ -213,11 +242,21 @@ describe('settings store', () => {
   });
 
   it('a damaged record from a backup falls back to safe values', () => {
-    const damaged = { volume: 'loud', sessionLength: 'long', knownLetters: null } as unknown;
+    const damaged = {
+      volume: 'loud',
+      sessionLength: 'long',
+      knownLetters: null,
+      childName: null,
+      showMap: null,
+      extraSessionDate: 5,
+    } as unknown;
     expect(normalizeSettings(damaged as Parameters<typeof normalizeSettings>[0])).toMatchObject({
       volume: 1,
       sessionLength: 'normal',
       knownLetters: [],
+      childName: '',
+      showMap: true,
+      extraSessionDate: null,
     });
     expect(normalizeSettings({ volume: 7 }).volume).toBe(1);
   });
