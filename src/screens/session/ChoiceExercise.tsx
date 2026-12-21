@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { PlayableKey } from '../../audio/player';
 import type { AudioKey } from '../../content/types';
-import type { Task, TaskOption, TaskResult } from '../../engine/types';
+import type { Task, TaskOption } from '../../engine/types';
 import {
   applyHint,
   choiceTap,
@@ -15,7 +15,9 @@ import { Picture } from '../../ui/Picture';
 import { BulbIcon, SpeakerIcon } from '../../ui/icons';
 import { strings } from '../../content/strings.pl';
 import styles from './exercises.module.css';
+import { fitTiles } from './fit';
 import { useSessionUi } from './sessionUi';
+import { useAnswerClock } from './useAnswerClock';
 import { useTaskRuntime } from './useTaskRuntime';
 
 export type ChoiceVariant = 'text' | 'picture' | 'sound';
@@ -32,19 +34,22 @@ interface ChoiceExerciseProps {
   hint?: readonly AudioKey[];
   /** Spoken after the right answer (the target's sound; E7: the word as a reward). */
   rightKeys: readonly PlayableKey[];
-  onDone: (result: TaskResult) => void;
+  onDone: () => void;
 }
 
 /** Pause between the sounds of E0's buttons, played one by one after the prompt (G29). */
 const OPTION_GAP_MS = 350;
 const SHAKE_MS = 500;
+/** Between the soft sound of a wrong tap and the repeated prompt. */
+const AFTER_WRONG_MS = 250;
 
 /** E2, E3, E5, E7, E0 and the E4 question: tap the right option (SPEC §4). */
 export function ChoiceExercise(props: ChoiceExerciseProps) {
   const { task, prompt, options, correctIndex, variant, header, hint, rightKeys, onDone } = props;
   const ui = useSessionUi();
   const runtime = useTaskRuntime(onDone);
-  const { say, wait, armIdle, stopIdle, finish, skip, sfx } = runtime;
+  const { say, gap, hush, armIdle, stopIdle, finish, skip, tooSoon, sfx } = runtime;
+  const promptEnded = useAnswerClock();
   const [state, setState] = useState<ChoiceState>(() =>
     createChoice(
       {
@@ -58,6 +63,7 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
       options.map((o) => o.item),
       correctIndex,
       ui.now(),
+      ui.priorAttempts,
     ),
   );
   const stateRef = useRef(state);
@@ -88,13 +94,11 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
         setPlaying(i);
         const ok = await say([option.audio]);
         setPlaying(null);
-        if (!ok) return;
-        await wait(OPTION_GAP_MS);
+        if (!ok || !(await gap(OPTION_GAP_MS))) return;
       }
       setReady(true);
     }
-    const s = stateRef.current;
-    if (s.attempts.length === 0) update({ ...s, shownAt: ui.now() });
+    promptEnded((at) => update({ ...stateRef.current, shownAt: at }));
     armIdle(onIdle);
   };
 
@@ -109,32 +113,34 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
 
   const tap = (index: number) => {
     if (skip()) return;
-    if (!ready) return;
+    if (!ready || tooSoon()) return;
     const r = choiceTap(stateRef.current, index, ui.now());
     if (r.outcome === 'ignored') return;
     update(r.state);
     switch (r.outcome) {
       case 'right': {
         ui.setMood('happy');
-        const praise = ui.nextPraise();
-        finish(
-          taskResult(task.id, r.state, ui.now()),
-          praise === null ? rightKeys : [...rightKeys, praise],
-          'success',
-        );
+        finish(taskResult(task.id, r.state, ui.now()), {
+          effect: 'success',
+          keys: rightKeys,
+          praise: ui.nextPraise(),
+        });
         return;
       }
       case 'forcedRight':
-        finish(taskResult(task.id, r.state, ui.now()), rightKeys, null);
+        finish(taskResult(task.id, r.state, ui.now()), { effect: null, keys: rightKeys });
         return;
-      default:
+      default: {
+        const error = r.state.attempts.at(-1);
+        if (error) ui.saveAttempt(error);
         setShaking(index);
         window.setTimeout(() => setShaking(null), SHAKE_MS);
+        hush();
         sfx('soft');
         void (async () => {
-          await wait(250);
-          if (!runtime.isFinished()) void introRef.current();
+          if (await gap(AFTER_WRONG_MS)) void introRef.current();
         })();
+      }
     }
   };
 
@@ -155,7 +161,9 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
       data-exercise={task.exercise}
       data-target={task.target}
       data-ready={ready}
-      onPointerDown={() => {
+      style={fitTiles(variant === 'text' ? options.map((o) => o.text) : [], options.length)}
+      // click, not pointerdown: the whole touch is used up before the next task appears under it
+      onClick={() => {
         skip();
       }}
     >
@@ -178,9 +186,6 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
             onClick={(event) => {
               event.stopPropagation();
               tap(i);
-            }}
-            onPointerDown={(event) => {
-              event.stopPropagation();
             }}
           >
             {variant === 'text' && <span className={styles.optionText}>{option.text}</span>}

@@ -59,4 +59,18 @@ describe('createActiveClock', () => {
     now = 9000;
     expect(clock.activeMs()).toBe(400);
   });
+
+  it('created on a hidden page it is paused and says so', () => {
+    const doc = fakeDoc(false);
+    const onHidden = vi.fn();
+    let now = 0;
+    const clock = createActiveClock({ startMs: 5, now: () => now, doc, onHidden });
+    expect(onHidden).toHaveBeenCalledTimes(1);
+    now = 1000;
+    expect(clock.activeMs()).toBe(5);
+    doc.set('visible');
+    clock.resume();
+    now = 1500;
+    expect(clock.activeMs()).toBe(505);
+  });
 });

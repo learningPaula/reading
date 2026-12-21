@@ -9,28 +9,33 @@ const s = strings.parent.today;
 
 /**
  * Today's session for the parent: done, waiting or interrupted; and the extra session (SPEC §3.5,
- * G16: settings.extraSessionDate = today). Etap 7 moves the button to the settings.
+ * G16: settings.extraSessionDate = today), one a day. Etap 7 moves the button to the settings.
  */
 export function TodayPanel() {
   const deps = useContext(RunnerDepsContext);
-  const [which, setWhich] = useState<TodaySession | null>(null);
+  const [status, setStatus] = useState<{ which: TodaySession; extraUsed: boolean } | null>(null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     if (deps === null) return;
     let cancelled = false;
-    todaySession(deps).then(
-      (w) => {
-        if (!cancelled) setWhich(w);
-      },
-      () => undefined,
-    );
+    void (async () => {
+      const today = deps.today();
+      const which = await todaySession(deps);
+      const { settings } = await deps.repository.loadSnapshot(today);
+      if (cancelled) return;
+      setStatus({
+        which,
+        extraUsed: which === 'doneForToday' && settings.extraSessionDate === today,
+      });
+    })().catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, [deps, version]);
 
-  if (deps === null || which === null) return null;
+  if (deps === null || status === null) return null;
+  const { which, extraUsed } = status;
 
   const allowExtra = async () => {
     const today = deps.today();
@@ -43,9 +48,9 @@ export function TodayPanel() {
     <section data-testid="today-panel">
       <h2>{s.title}</h2>
       <p data-testid="today-status" data-today={which}>
-        {s.states[which]}
+        {extraUsed ? s.extraUsed : s.states[which]}
       </p>
-      {which === 'doneForToday' && (
+      {which === 'doneForToday' && !extraUsed && (
         <div className={styles.actions}>
           <button
             type="button"

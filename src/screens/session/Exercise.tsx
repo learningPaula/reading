@@ -1,5 +1,5 @@
 import { itemAudioKey } from '../../engine/prompts';
-import type { Task, TaskResult } from '../../engine/types';
+import type { Task } from '../../engine/types';
 import { Picture } from '../../ui/Picture';
 import { Blend } from './Blend';
 import { BuildWord } from './BuildWord';
@@ -10,7 +10,7 @@ import { useSessionUi } from './sessionUi';
 
 interface ExerciseProps {
   task: Task;
-  onDone: (result: TaskResult) => void;
+  onDone: () => void;
 }
 
 /** The screen of one task (SPEC §4). Remounted for every task (key = task id). */

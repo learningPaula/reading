@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import { AudioServicesContext } from '../audio/audioServices';
+import type { LocalDate } from '../content/types';
 import type { TodaySession } from '../engine/session';
 import { RewardScreen } from '../screens/reward/RewardScreen';
 import { ParentScreen } from '../screens/parent/ParentScreen';
@@ -14,7 +15,8 @@ import { RotateOverlay } from './RotateOverlay';
 
 type Screen =
   | { name: 'start' }
-  | { name: 'session' }
+  /** `run` differs for every session opened, so a new one never reuses the old screen. */
+  | { name: 'session'; run: number }
   | { name: 'reward'; handle: SessionHandle }
   | { name: 'parent' };
 
@@ -27,24 +29,34 @@ export function App() {
   const deps = useContext(RunnerDepsContext);
   const audio = useContext(AudioServicesContext);
   const [screen, setScreen] = useState<Screen>({ name: 'start' });
-  const [today, setToday] = useState<TodaySession | null>(null);
+  /** What ▶ does, and the day it was read for: the app may stay open overnight. */
+  const [today, setToday] = useState<{ which: TodaySession; date: LocalDate } | null>(null);
   const [notice, setNotice] = useState<StartNotice>(null);
 
-  // What ▶ does today; read again whenever Start shows (the day may have changed meanwhile).
+  // What ▶ does today; read again whenever Start shows or the app comes back from the background.
   useEffect(() => {
     if (screen.name !== 'start' || deps === null) return;
     let cancelled = false;
-    todaySession(deps).then(
-      (which) => {
-        if (cancelled) return;
-        setToday(which);
-        if (which === 'doneForToday') setNotice('doneForToday');
-        else setNotice((n) => (n === 'doneForToday' ? null : n));
-      },
-      () => undefined,
-    );
+    const read = () => {
+      const date = deps.today();
+      todaySession(deps).then(
+        (which) => {
+          if (cancelled) return;
+          setToday({ which, date });
+          if (which === 'doneForToday') setNotice('doneForToday');
+          else setNotice((n) => (n === 'doneForToday' ? null : n));
+        },
+        () => undefined,
+      );
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') read();
+    };
+    read();
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [deps, screen]);
 
@@ -53,16 +65,20 @@ export function App() {
     if (screen.name === 'start' || screen.name === 'parent') screenWakeLock().release();
   }, [screen]);
 
+  const openSessionScreen = () =>
+    setScreen((s) => ({ name: 'session', run: s.name === 'session' ? s.run + 1 : 0 }));
+
   const play =
     deps === null
       ? undefined
       : () => {
-          if (today === 'doneForToday') {
+          // Yesterday's "done" does not count: the session screen then decides from the database.
+          if (today?.which === 'doneForToday' && today.date === deps.today()) {
             screenWakeLock().release();
             void audio?.player.play('phr:dzis_juz_cwiczylismy');
             return;
           }
-          setScreen({ name: 'session' });
+          openSessionScreen();
         };
 
   const sessionEnded = (outcome: SessionOutcome) => {
@@ -73,7 +89,12 @@ export function App() {
         return;
       case 'doneForToday':
         setNotice('doneForToday');
+        void audio?.player.play('phr:dzis_juz_cwiczylismy');
         break;
+      case 'newDay':
+        setNotice(null);
+        openSessionScreen();
+        return;
       case 'needsParent':
         setNotice('needsParent');
         void audio?.player.play('phr:popros_rodzica');
@@ -93,7 +114,7 @@ export function App() {
         <StartScreen onOpenParent={openParent} onPlay={play} notice={notice} />
       )}
       {screen.name === 'session' && (
-        <SessionScreen onEnd={sessionEnded} onOpenParent={openParent} />
+        <SessionScreen key={screen.run} onEnd={sessionEnded} onOpenParent={openParent} />
       )}
       {screen.name === 'reward' && (
         <RewardScreen handle={screen.handle} onClose={() => setScreen({ name: 'start' })} />

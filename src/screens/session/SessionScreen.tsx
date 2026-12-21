@@ -7,7 +7,7 @@ import { ParentLockButton } from '../../app/ParentLockButton';
 import { PRAISE } from '../../content/phrases';
 import { strings } from '../../content/strings.pl';
 import type { PhraseKey } from '../../content/types';
-import type { SessionEndReason, Task, TaskResult } from '../../engine/types';
+import type { AttemptLog, SessionEndReason, Task, TaskResult } from '../../engine/types';
 import { createActiveClock, type ActiveClock } from '../../session/activeClock';
 import { openSession, type SessionHandle } from '../../session/runner';
 import { useRunnerDeps } from '../../session/runnerDeps';
@@ -22,6 +22,8 @@ export type SessionOutcome =
   | { kind: 'ended'; reason: SessionEndReason; handle: SessionHandle }
   | { kind: 'doneForToday' }
   | { kind: 'needsParent' }
+  /** The child came back on another day: yesterday's session is over, today's begins. */
+  | { kind: 'newDay' }
   | { kind: 'failed' };
 
 interface SessionScreenProps {
@@ -45,12 +47,14 @@ interface Current {
   task: Task;
   index: number;
   total: number;
+  attempts: readonly AttemptLog[];
 }
 
 /**
  * The running session (SPEC §3.3, §5.1): greeting, then one task screen after another; every
- * answer is stored before the next task is planned. Only visible time counts (G25): back from the
- * background a pause screen waits for a tap, which resumes audio and repeats the prompt.
+ * answer is stored before the next task is planned. Only visible time counts (G25): hiding the app
+ * pauses the session; back from the background a pause screen waits for a tap, which resumes audio
+ * and repeats the prompt. Nothing speaks, waits or advances behind the pause screen.
  */
 export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
   const deps = useRunnerDeps();
@@ -63,6 +67,11 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
   const handleRef = useRef<SessionHandle | null>(null);
   const clockRef = useRef<ActiveClock | null>(null);
   const ended = useRef(false);
+  const pausedRef = useRef(false);
+  /** Called when the pause ends (or the session does). */
+  const resumeWaiters = useRef<(() => void)[]>([]);
+  /** The answer being stored; false = it could not be stored. */
+  const saving = useRef<Promise<boolean>>(Promise.resolve(true));
   const onEndRef = useRef(onEnd);
   useLayoutEffect(() => {
     onEndRef.current = onEnd;
@@ -81,10 +90,26 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
     [player],
   );
 
+  const pause = useCallback(() => {
+    pausedRef.current = true;
+    player.stopAll();
+    setPaused(true);
+  }, [player]);
+
+  const untilResumed = useCallback(
+    () =>
+      pausedRef.current
+        ? new Promise<void>((resolve) => {
+            resumeWaiters.current.push(resolve);
+          })
+        : Promise.resolve(),
+    [],
+  );
+
   const advance = useCallback(async () => {
     const handle = handleRef.current;
     const clock = clockRef.current;
-    if (handle === null || clock === null) return;
+    if (handle === null || clock === null || ended.current) return;
     const step = await handle.next(clock.activeMs());
     if (ended.current) return;
     if (step.kind === 'end') {
@@ -95,12 +120,18 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
       );
       return;
     }
-    setCurrent({ task: step.task, index: step.index, total: step.total });
+    setCurrent({
+      task: step.task,
+      index: step.index,
+      total: step.total,
+      attempts: step.attempts,
+    });
   }, [end]);
 
   // Open the session, greet, plan the first task.
   useEffect(() => {
     let cancelled = false;
+    ended.current = false;
     void (async () => {
       try {
         const handle = await openSession(deps);
@@ -115,16 +146,14 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
           startMs: handle.activeMs,
           now: () => Date.now(),
           doc: document,
-          onHidden: () => {
-            player.stopAll();
-            setPaused(true);
-          },
+          onHidden: pause,
         });
         setMood('happy');
         const greeting: PlayableKey[] = ['phr:czesc'];
         if (recorded.has(CHILD_NAME_KEY)) greeting.push(CHILD_NAME_KEY);
         greeting.push('phr:poczytamy');
-        await player.playSequence(greeting);
+        if (!pausedRef.current) await player.playSequence(greeting);
+        await untilResumed();
         if (cancelled) return;
         setMood('idle');
         await advance();
@@ -135,7 +164,9 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
     return () => {
       cancelled = true;
       clockRef.current?.dispose();
-      player.stopAll();
+      // After end() the player may already speak for the next screen ("Poproś rodzica o pomoc.").
+      if (!ended.current) player.stopAll();
+      ended.current = true;
     };
     // once per session screen; recorded keys are read at the greeting only
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -158,21 +189,37 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
     return () => window.clearTimeout(timer);
   }, [mood]);
 
-  const onDone = useCallback(
-    (result: TaskResult) => {
+  // The tasks' way to store (through refs, so it never changes during a session).
+  const [store] = useState(() => ({
+    saveAttempt: (attempt: AttemptLog) => {
+      // Best effort: the same attempt is written again with the answer.
+      handleRef.current?.logAttempt(attempt).catch(() => undefined);
+    },
+    saveAnswer: (result: TaskResult) => {
       const handle = handleRef.current;
       if (handle === null) return;
-      void (async () => {
-        try {
-          await handle.answer(result);
-          await advance();
-        } catch {
-          end({ kind: 'failed' });
-        }
-      })();
+      saving.current = handle.answer(result).then(
+        () => true,
+        () => false,
+      );
     },
-    [advance, end],
-  );
+  }));
+
+  const onDone = useCallback(() => {
+    void (async () => {
+      try {
+        const saved = await saving.current;
+        if (!saved) {
+          end({ kind: 'failed' });
+          return;
+        }
+        await untilResumed();
+        await advance();
+      } catch {
+        end({ kind: 'failed' });
+      }
+    })();
+  }, [advance, end, untilResumed]);
 
   const [nextPraise] = useState(createPraiser);
 
@@ -187,8 +234,11 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
       setMood,
       nextPraise,
       replay,
+      paused,
+      priorAttempts: current.attempts,
+      ...store,
     };
-  }, [current, deps, nextPraise, player, replay, session]);
+  }, [current, deps, nextPraise, paused, player, replay, session, store]);
 
   const repeatPrompt = () => {
     setReplay((r) => r + 1);
@@ -199,9 +249,15 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
     void unlockAudio();
     // The system dropped the screen lock in the background; this tap may take it again.
     screenWakeLock().request();
+    if (session !== null && deps.today() !== session.date) {
+      end({ kind: 'newDay' });
+      return;
+    }
     clockRef.current?.resume();
+    pausedRef.current = false;
     setPaused(false);
     setReplay((r) => r + 1);
+    for (const go of resumeWaiters.current.splice(0)) go();
   };
 
   return (
@@ -221,7 +277,7 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
           ))}
         </ol>
       )}
-      <div className={styles.stage}>
+      <div className={styles.stage} data-task={current !== null || undefined}>
         {current !== null && ui !== null ? (
           <SessionUiContext.Provider value={ui}>
             <Exercise key={current.task.id} task={current.task} onDone={onDone} />
@@ -232,7 +288,7 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
       </div>
       {current !== null && (
         <>
-          <Mascot mood={mood} className={styles.cornerMascot} />
+          <Mascot mood={mood} className={styles.cornerMascot} testId="session-mascot" />
           <button
             type="button"
             className={styles.repeat}

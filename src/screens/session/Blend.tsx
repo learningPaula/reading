@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { itemAudioKey } from '../../engine/prompts';
-import type { E4Task, TaskResult } from '../../engine/types';
+import type { E4Task } from '../../engine/types';
 import { ungradedResult } from '../../session/taskMachine';
 import { strings } from '../../content/strings.pl';
 import { ArrowIcon } from '../../ui/icons';
@@ -11,7 +11,7 @@ import { useTaskRuntime } from './useTaskRuntime';
 
 interface BlendProps {
   task: E4Task;
-  onDone: (result: TaskResult) => void;
+  onDone: () => void;
 }
 
 /**
@@ -25,11 +25,13 @@ export function Blend({ task, onDone }: BlendProps) {
 
   const intro = async () => {
     stopIdle();
+    // 🔊 or a pause during the slide: the demo starts over (it was cut)
+    setPhase('parts');
     if (await say(task.prompt)) armIdle(() => void intro());
   };
 
   useEffect(() => {
-    if (phase === 'parts') void intro();
+    if (phase !== 'question') void intro();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ui.replay]);
 
@@ -39,9 +41,9 @@ export function Blend({ task, onDone }: BlendProps) {
     ui.setMood('happy');
     stopIdle();
     void (async () => {
-      const ended = await say(task.demo);
-      if (!ended) return;
-      if (task.question === null) finish(ungradedResult(task.id, ui.now()), [], null);
+      if (!(await say(task.demo))) return;
+      if (task.question === null)
+        finish(ungradedResult(task.id, ui.now()), { effect: null, keys: [] });
       else setPhase('question');
     })();
   };

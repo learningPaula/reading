@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('../../src/audio/sfx', () => ({ playSfx: vi.fn(), sfxDurationMs: () => 300 }));
 
-import type { AudioPlayer } from '../../src/audio/player';
 import { playSfx } from '../../src/audio/sfx';
 import { curriculum } from '../../src/content/curriculum';
 import { indexContent } from '../../src/content/index';
-import type { E2Task, TaskResult } from '../../src/engine/types';
+import type { AttemptLog, E0Task, E2Task, TaskResult } from '../../src/engine/types';
 import { ChoiceExercise } from '../../src/screens/session/ChoiceExercise';
 import { SessionUiContext, type SessionUi } from '../../src/screens/session/sessionUi';
-import { IDLE_MS } from '../../src/screens/session/useTaskRuntime';
+import { IDLE_MS, SETTLE_MS } from '../../src/screens/session/useTaskRuntime';
+import { createTimedPlayer } from '../session/timedPlayer';
 
 const task: E2Task = {
   id: '2026-12-21#1#4',
@@ -34,19 +34,35 @@ const task: E2Task = {
   correctIndex: 1,
 };
 
-function setup() {
-  const player: AudioPlayer = {
-    play: vi.fn(() => Promise.resolve('ended' as const)),
-    playSequence: vi.fn(() => Promise.resolve('ended' as const)),
-    stopAll: vi.fn(),
-    preload: vi.fn(() => Promise.resolve()),
-    forget: vi.fn(),
-    setVolume: vi.fn(),
-    missingKeys: () => new Set(),
-    subscribeMissing: () => () => undefined,
-  };
-  const ui: SessionUi = {
-    player,
+/** E0: the options are buttons with sounds, read one by one after the prompt. */
+const soundTask = {
+  ...task,
+  exercise: 'E0_FIRST_SOUND_PIC',
+  target: 'phon:k',
+  cueWord: 'word:kot',
+  image: '1F431',
+  prompt: ['phr:posluchaj'],
+  display: [],
+  options: [
+    { item: 'phon:m', text: null, image: null, audio: 'ph:m' },
+    { item: 'phon:k', text: null, image: null, audio: 'ph:k' },
+  ],
+} as unknown as E0Task;
+
+interface Setup {
+  task?: E2Task | E0Task;
+  msPerKey?: number;
+  prior?: readonly AttemptLog[];
+  hint?: boolean;
+}
+
+function setup({ task: shown = task, msPerKey = 200, prior = [], hint = false }: Setup = {}) {
+  const timed = createTimedPlayer(msPerKey);
+  const answers: TaskResult[] = [];
+  const attempts: AttemptLog[] = [];
+  const onDone = vi.fn();
+  const base: SessionUi = {
+    player: timed.player,
     index: indexContent(curriculum),
     sessionId: '2026-12-21#1',
     date: '2026-12-21',
@@ -54,22 +70,38 @@ function setup() {
     setMood: vi.fn(),
     nextPraise: () => 'phr:brawo',
     replay: 0,
+    paused: false,
+    priorAttempts: prior,
+    saveAttempt: (a) => attempts.push(a),
+    saveAnswer: (r) => answers.push(r),
   };
-  const results: TaskResult[] = [];
-  render(
+  const screenOf = (ui: SessionUi) => (
     <SessionUiContext.Provider value={ui}>
       <ChoiceExercise
-        task={task}
-        prompt={task.prompt}
-        options={task.options}
+        task={shown}
+        prompt={shown.prompt}
+        options={shown.options}
         correctIndex={1}
-        variant="text"
-        rightKeys={['ph:m']}
-        onDone={(r) => results.push(r)}
+        variant={shown.exercise === 'E0_FIRST_SOUND_PIC' ? 'sound' : 'text'}
+        hint={hint ? ['syl:ma'] : undefined}
+        rightKeys={shown.exercise === 'E0_FIRST_SOUND_PIC' ? ['ph:k'] : ['ph:m']}
+        onDone={onDone}
       />
-    </SessionUiContext.Provider>,
+    </SessionUiContext.Provider>
   );
-  return { player, results };
+  const view = render(screenOf(base));
+  let ui = base;
+  return {
+    ...timed,
+    answers,
+    attempts,
+    onDone,
+    /** Changes what SessionScreen provides, e.g. a pause or a replay request. */
+    provide(change: Partial<SessionUi>) {
+      ui = { ...ui, ...change };
+      act(() => view.rerender(screenOf(ui)));
+    },
+  };
 }
 
 /** Lets promises and timers of the screen run. */
@@ -80,77 +112,196 @@ async function run(ms: number) {
 }
 
 const option = (i: number) => screen.getByTestId(`option-${String(i)}`);
+const PROMPT = 'phr:gdzie_jest ph:m';
 
 describe('ChoiceExercise', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
   afterEach(() => {
+    cleanup();
     vi.useRealTimers();
     vi.mocked(playSfx).mockClear();
   });
 
   it('speaks the prompt, then a right tap gives success, the sound, praise and the next task', async () => {
-    const { player, results } = setup();
-    await run(0);
-    expect(player.playSequence).toHaveBeenCalledWith(['phr:gdzie_jest', 'ph:m']);
+    const { keys, answers, onDone } = setup();
+    await run(500);
+    expect(keys()).toEqual([PROMPT]);
     fireEvent.click(option(1));
     expect(playSfx).toHaveBeenCalledWith('success');
-    await run(2000);
-    expect(player.playSequence).toHaveBeenLastCalledWith(['ph:m', 'phr:brawo']);
-    expect(results).toHaveLength(1);
-    expect(results[0]?.answer).toBe('correct');
+    // stored at the tap, not after the feedback: leaving the screen now loses nothing
+    expect(answers.map((r) => r.answer)).toEqual(['correct']);
+    expect(onDone).not.toHaveBeenCalled();
+    await run(2500);
+    expect(keys()).toEqual([PROMPT, 'ph:m', 'phr:brawo']);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(answers).toHaveLength(1);
+  });
+
+  it('a long recording is followed by the next task, not by cut praise', async () => {
+    const { keys, cut, onDone } = setup({ msPerKey: 1600 });
+    await run(3300);
+    fireEvent.click(option(1));
+    await run(2200);
+    expect(keys()).toEqual([PROMPT, 'ph:m']);
+    expect(cut).toEqual([]);
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it('a wrong tap greys the option out and repeats the prompt; two errors make the answer pulse', async () => {
-    const { player, results } = setup();
-    await run(0);
+    const { keys, answers, attempts, onDone } = setup();
+    await run(500);
     fireEvent.click(option(0));
     expect(option(0)).toHaveAttribute('data-off', 'true');
     expect(option(0)).toHaveAttribute('data-shake', 'true');
     expect(playSfx).toHaveBeenCalledWith('soft');
+    expect(attempts).toMatchObject([{ attemptNo: 1, chosen: 'letter:a', correct: false }]);
     await run(300);
-    expect(vi.mocked(player.playSequence).mock.calls.at(-1)?.[0]).toEqual([
-      'phr:gdzie_jest',
-      'ph:m',
-    ]);
+    expect(keys()).toEqual([PROMPT, PROMPT]);
     fireEvent.click(option(2));
     expect(option(1)).toHaveAttribute('data-pulse', 'true');
     fireEvent.click(option(0));
     fireEvent.click(option(2));
     await run(2500);
-    expect(results).toHaveLength(0);
+    expect(answers).toHaveLength(0);
     fireEvent.click(option(1));
     await run(2500);
-    expect(results.map((r) => r.answer)).toEqual(['wrong']);
-    expect(results[0]?.attempts).toHaveLength(2);
+    expect(answers.map((r) => r.answer)).toEqual(['wrong']);
+    expect(answers[0]?.attempts).toHaveLength(2);
+    expect(attempts).toHaveLength(2);
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it('idle: the prompt is repeated every 8 s; the third time the answer is highlighted (hinted)', async () => {
-    const { player, results } = setup();
-    await run(0);
-    const prompts = () =>
-      vi.mocked(player.playSequence).mock.calls.filter((c) => c[0][0] === 'phr:gdzie_jest').length;
-    expect(prompts()).toBe(1);
-    await run(IDLE_MS);
-    await run(IDLE_MS);
-    expect(prompts()).toBe(3);
+    const { keys, answers } = setup();
+    await run(450);
+    expect(keys()).toHaveLength(1);
+    await run(IDLE_MS + 450);
+    await run(IDLE_MS + 450);
+    expect(keys()).toEqual([PROMPT, PROMPT, PROMPT]);
     expect(option(1)).not.toHaveAttribute('data-pulse');
-    await run(IDLE_MS);
+    await run(IDLE_MS + 450);
     expect(option(1)).toHaveAttribute('data-pulse', 'true');
     fireEvent.click(option(1));
-    await run(2500);
-    expect(results[0]?.answer).toBe('hinted');
+    expect(answers[0]?.answer).toBe('hinted');
+    // from the end of the first prompt (400 ms), not of its last repeat
+    expect(answers[0]?.attempts[0]?.responseMs).toBeGreaterThan(3 * IDLE_MS);
   });
 
-  it('a tap during the feedback skips it', async () => {
-    const { player, results } = setup();
-    await run(0);
-    vi.mocked(player.playSequence).mockImplementation(() => new Promise(() => undefined));
+  it('the hint button reads the parts but does not show the answer', async () => {
+    const { keys, answers } = setup({ hint: true });
+    await run(500);
+    fireEvent.click(screen.getByTestId('hint-button'));
+    await run(300);
+    expect(keys().at(-1)).toBe('syl:ma');
+    expect(option(1)).not.toHaveAttribute('data-pulse');
+    fireEvent.click(option(1));
+    expect(answers[0]?.answer).toBe('hinted');
+  });
+
+  it('a tap during the feedback skips it with its click, never with the press', async () => {
+    const { onDone } = setup();
+    await run(500);
     fireEvent.click(option(1));
     await run(350);
-    expect(results).toHaveLength(0);
+    // the press must not end the task: its click would land on the next task's option
     fireEvent.pointerDown(screen.getByTestId('exercise'));
-    expect(results).toHaveLength(1);
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('exercise'));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tap right after the task appeared belongs to the previous one', async () => {
+    const { answers, attempts } = setup();
+    await run(SETTLE_MS - 1);
+    fireEvent.click(option(0));
+    expect(option(0)).not.toHaveAttribute('data-off');
+    await run(1);
+    fireEvent.click(option(1));
+    expect(answers.map((r) => r.answer)).toEqual(['correct']);
+    expect(attempts).toEqual([]);
+  });
+
+  it('🔊 during the feedback changes nothing', async () => {
+    const { keys, provide, cut } = setup();
+    await run(500);
+    fireEvent.click(option(1));
+    await run(300);
+    provide({ replay: 1 });
+    await run(300);
+    expect(keys()).toEqual([PROMPT, 'ph:m', 'phr:brawo']);
+    expect(cut).toEqual([]);
+  });
+
+  it('paused (app hidden): no sound, no idle repeats, no hint; the prompt once after the pause', async () => {
+    const { player, keys, provide, answers } = setup();
+    await run(100);
+    player.stopAll();
+    provide({ paused: true });
+    await run(60_000);
+    expect(keys()).toEqual([PROMPT]);
+    expect(option(1)).not.toHaveAttribute('data-pulse');
+    provide({ paused: false, replay: 1 });
+    await run(500);
+    expect(keys()).toEqual([PROMPT, PROMPT]);
+    fireEvent.click(option(1));
+    expect(answers[0]?.answer).toBe('correct');
+    // the minute in the background is not thinking time
+    expect(answers[0]?.attempts[0]?.responseMs).toBeLessThan(1000);
+  });
+
+  it('paused while idle: the timer stops too', async () => {
+    const { keys, provide } = setup();
+    await run(5000);
+    provide({ paused: true });
+    await run(60_000);
+    expect(keys()).toEqual([PROMPT]);
+  });
+
+  it('errors made before an interruption stay made', async () => {
+    const wrong = (attemptNo: 1 | 2, chosen: AttemptLog['chosen']) =>
+      ({ attemptNo, chosen, correct: false, hintUsed: false }) as AttemptLog;
+    const { answers } = setup({ prior: [wrong(1, 'letter:a'), wrong(2, 'letter:u')] });
+    await run(500);
+    expect(option(0)).toHaveAttribute('data-off', 'true');
+    expect(option(2)).toHaveAttribute('data-off', 'true');
+    expect(option(1)).toHaveAttribute('data-pulse', 'true');
+    fireEvent.click(option(1));
+    expect(answers[0]).toMatchObject({ answer: 'wrong' });
+    expect(answers[0]?.attempts).toHaveLength(2);
+  });
+
+  describe('E0: the options are read one by one', () => {
+    it('counts taps only after every option was heard', async () => {
+      const { keys, answers } = setup({ task: soundTask });
+      await run(500);
+      fireEvent.click(option(1));
+      expect(answers).toHaveLength(0);
+      await run(1000);
+      expect(keys()).toEqual(['phr:posluchaj', 'ph:m', 'ph:k']);
+      fireEvent.click(option(1));
+      expect(answers).toHaveLength(1);
+    });
+
+    it('a right answer in a gap of a repeated round stops the reading', async () => {
+      const { keys, provide, cut } = setup({ task: soundTask });
+      await run(2000);
+      provide({ replay: 1 });
+      await run(500); // prompt, first option, now in the gap
+      fireEvent.click(option(1));
+      await run(2500);
+      expect(keys().slice(3)).toEqual(['phr:posluchaj', 'ph:m', 'ph:k', 'phr:brawo']);
+      expect(cut).toEqual([]);
+    });
+
+    it('🔊 in a gap starts one new round; the old one does not cut it', async () => {
+      const { keys, provide, cut } = setup({ task: soundTask });
+      await run(500);
+      provide({ replay: 1 });
+      await run(1500);
+      expect(keys()).toEqual(['phr:posluchaj', 'ph:m', 'phr:posluchaj', 'ph:m', 'ph:k']);
+      expect(cut).toEqual([]);
+    });
   });
 });

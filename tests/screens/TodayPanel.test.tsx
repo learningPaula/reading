@@ -9,7 +9,7 @@ import { RunnerDepsContext } from '../../src/session/runnerDeps';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { answerLikeScreen } from '../session/answerTask.helper';
 
-async function setup(playToday: boolean) {
+async function setup(playToday: boolean, extraPlayed = false) {
   const repository = createMemoryRepository();
   await repository.open();
   let now = Date.UTC(2026, 11, 21, 9);
@@ -24,7 +24,11 @@ async function setup(playToday: boolean) {
     today: () => '2026-12-21',
     seed: () => 1,
   };
-  if (playToday) {
+  for (let played = 0; played < (extraPlayed ? 2 : playToday ? 1 : 0); played++) {
+    if (played === 1) {
+      const { settings } = await repository.loadSnapshot('2026-12-21');
+      await repository.commit({ settings: { ...settings, extraSessionDate: '2026-12-21' } });
+    }
     const handle = await openSession(deps);
     if (!handle) throw new Error('no session');
     for (let step = await handle.next(0); step.kind === 'task'; step = await handle.next(0)) {
@@ -53,5 +57,11 @@ describe('TodayPanel', () => {
     await waitFor(() =>
       expect(screen.getByTestId('today-status')).toHaveAttribute('data-today', 'extra'),
     );
+  });
+
+  it('after the extra session there is no button that would do nothing', async () => {
+    await setup(true, true);
+    expect(await screen.findByTestId('today-status')).toHaveTextContent('dodatkowa też już była');
+    expect(screen.queryByTestId('allow-extra')).toBeNull();
   });
 });

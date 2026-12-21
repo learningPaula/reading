@@ -6,16 +6,17 @@ export type MascotMood = 'idle' | 'happy';
 interface MascotProps {
   mood?: MascotMood;
   className?: string;
+  testId?: string;
 }
 
 /** The owl mascot. Etap 6 adds more moods (thinking, waving). */
-export function Mascot({ mood = 'idle', className }: MascotProps) {
+export function Mascot({ mood = 'idle', className, testId = 'mascot' }: MascotProps) {
   return (
     <svg
       viewBox="0 0 240 260"
       className={[styles.mascot, className].filter(Boolean).join(' ')}
       data-mood={mood}
-      data-testid="mascot"
+      data-testid={testId}
       role="img"
       aria-label={appConfig.mascot.name}
     >

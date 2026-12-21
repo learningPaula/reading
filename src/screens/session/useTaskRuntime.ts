@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { playSfx, sfxDurationMs, type SfxKind } from '../../audio/sfx';
 import type { PlayableKey } from '../../audio/player';
 import type { TaskResult } from '../../engine/types';
@@ -8,20 +8,40 @@ import { useSessionUi } from './sessionUi';
 export const IDLE_MS = 8000;
 /** After the feedback sequence (G28). */
 export const AFTER_FEEDBACK_MS = 300;
-/** Feedback never holds the next task longer than this after the tap (G28). */
+/** Feedback never holds the next task longer than this after the tap (G28), praise excepted. */
 export const MAX_FEEDBACK_MS = 2000;
+/** Praise starts only this early in the feedback; once started it is not cut (all are < 0.8 s). */
+export const PRAISE_BEFORE_MS = 1600;
+const PRAISE_GAP_MS = 120;
+const PRAISE_MAX_MS = 1000;
+/**
+ * A tap this soon after a task appeared was meant for the previous one (a child taps fast):
+ * nobody has heard the prompt yet, so it is no answer.
+ */
+export const SETTLE_MS = 400;
+
+export interface Feedback {
+  /** Before the effect: the last tile's own sound (E6). Not counted in MAX_FEEDBACK_MS. */
+  lead?: readonly PlayableKey[];
+  effect: SfxKind | null;
+  keys: readonly PlayableKey[];
+  praise?: PlayableKey | null;
+}
 
 /**
- * Sound and timing of one task screen. Every call made after the task screen is gone (or after
- * a newer say()) is a no-op: the next task's sounds are never cut by an old continuation.
+ * Sound and timing of one task screen. Every call made after the task is finished or gone, while
+ * the session is paused, or after a newer say() is a no-op: the next task's sounds are never cut
+ * by an old continuation and nothing speaks behind the pause screen (G25).
  */
-export function useTaskRuntime(onDone: (result: TaskResult) => void) {
-  const { player } = useSessionUi();
+export function useTaskRuntime(onDone: () => void) {
+  const { player, paused, saveAnswer, now } = useSessionUi();
   const generation = useRef(0);
   const mounted = useRef(true);
   const finished = useRef(false);
+  const pausedRef = useRef(paused);
   const idleTimer = useRef<number | undefined>(undefined);
   const skipFeedback = useRef<(() => void) | null>(null);
+  const [appearedAt] = useState(now);
 
   useEffect(() => {
     mounted.current = true;
@@ -32,6 +52,16 @@ export function useTaskRuntime(onDone: (result: TaskResult) => void) {
     };
   }, []);
 
+  // Before the task's own effects: a replay requested together with the end of the pause runs.
+  useLayoutEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) return;
+    generation.current += 1;
+    window.clearTimeout(idleTimer.current);
+  }, [paused]);
+
+  const live = useCallback(() => mounted.current && !finished.current && !pausedRef.current, []);
+
   const wait = useCallback(
     (ms: number) =>
       new Promise<void>((resolve) => {
@@ -40,15 +70,36 @@ export function useTaskRuntime(onDone: (result: TaskResult) => void) {
     [],
   );
 
-  /** Plays keys; resolves true when they ended and nothing newer was started meanwhile. */
+  /**
+   * Plays keys; resolves true when they ended (or cannot be played at all) and nothing newer
+   * started meanwhile; false when they were interrupted, so the caller must not go on.
+   */
   const say = useCallback(
     async (keys: readonly PlayableKey[]): Promise<boolean> => {
+      if (!live()) return false;
       const mine = ++generation.current;
-      if (keys.length > 0) await player.playSequence(keys);
-      return mounted.current && mine === generation.current;
+      if (keys.length > 0 && (await player.playSequence(keys)) === 'stopped') return false;
+      return live() && mine === generation.current;
     },
-    [player],
+    [live, player],
   );
+
+  /** A silent gap in a chain of say() calls; false when something newer started meanwhile. */
+  const gap = useCallback(
+    async (ms: number): Promise<boolean> => {
+      const mine = generation.current;
+      await wait(ms);
+      return live() && mine === generation.current;
+    },
+    [live, wait],
+  );
+
+  /** Stops the voice and every running chain, e.g. before the effect of a wrong answer. */
+  const hush = useCallback(() => {
+    generation.current += 1;
+    window.clearTimeout(idleTimer.current);
+    player.stopAll();
+  }, [player]);
 
   const sfx = useCallback((kind: SfxKind) => {
     playSfx(kind);
@@ -59,43 +110,69 @@ export function useTaskRuntime(onDone: (result: TaskResult) => void) {
   }, []);
 
   /** (Re)starts the idle timer; `onIdle` runs once when it fires. */
-  const armIdle = useCallback((onIdle: () => void) => {
-    window.clearTimeout(idleTimer.current);
-    idleTimer.current = window.setTimeout(() => {
-      if (mounted.current && !finished.current) onIdle();
-    }, IDLE_MS);
-  }, []);
+  const armIdle = useCallback(
+    (onIdle: () => void) => {
+      window.clearTimeout(idleTimer.current);
+      if (!live()) return;
+      idleTimer.current = window.setTimeout(() => {
+        if (live()) onIdle();
+      }, IDLE_MS);
+    },
+    [live],
+  );
 
   /**
-   * Ends the task: optional effect, then the keys, then AFTER_FEEDBACK_MS; at most
-   * MAX_FEEDBACK_MS after now. skip() (a tap meanwhile) ends it at once. onDone runs once.
+   * Ends the task: the answer is stored at once, then the feedback plays, then AFTER_FEEDBACK_MS;
+   * at most MAX_FEEDBACK_MS in all. skip() (a tap meanwhile) ends it at once, hiding the app too.
+   * onDone runs once.
    */
   const finish = useCallback(
-    (result: TaskResult, keys: readonly PlayableKey[], effect: SfxKind | null) => {
+    (result: TaskResult, { lead = [], effect, keys, praise = null }: Feedback) => {
       if (finished.current) return;
+      hush();
       finished.current = true;
-      window.clearTimeout(idleTimer.current);
+      saveAnswer(result);
       let done = false;
+      let cap: number | undefined;
       const complete = () => {
         if (done || !mounted.current) return;
         done = true;
         window.clearTimeout(cap);
         skipFeedback.current = null;
         player.stopAll();
-        onDone(result);
+        onDone();
       };
-      const cap = window.setTimeout(complete, MAX_FEEDBACK_MS);
       skipFeedback.current = complete;
-      if (effect !== null) playSfx(effect);
+      const over = () => done || !mounted.current;
+      /** Plays keys; false when the feedback is over or was interrupted (then it completes). */
+      const play = async (part: readonly PlayableKey[]): Promise<boolean> => {
+        if (over()) return false;
+        if (pausedRef.current || (await player.playSequence(part)) === 'stopped') {
+          complete();
+          return false;
+        }
+        return !over();
+      };
       void (async () => {
-        if (effect !== null) await wait(sfxDurationMs(effect) - 100);
-        if (!mounted.current || done) return;
-        await player.playSequence(keys);
+        if (lead.length > 0 && !(await play(lead))) return;
+        const startedAt = performance.now();
+        cap = window.setTimeout(complete, MAX_FEEDBACK_MS);
+        if (effect !== null) {
+          playSfx(effect);
+          await wait(sfxDurationMs(effect) - 100);
+        }
+        if (!(await play(keys))) return;
+        if (praise !== null && performance.now() - startedAt < PRAISE_BEFORE_MS) {
+          window.clearTimeout(cap);
+          cap = window.setTimeout(complete, PRAISE_GAP_MS + PRAISE_MAX_MS);
+          await wait(PRAISE_GAP_MS);
+          if (!(await play([praise]))) return;
+        }
         await wait(AFTER_FEEDBACK_MS);
         complete();
       })();
     },
-    [onDone, player, wait],
+    [hush, onDone, player, saveAnswer, wait],
   );
 
   /** A tap during the feedback skips the rest of it (G28). Returns true when it did. */
@@ -106,7 +183,8 @@ export function useTaskRuntime(onDone: (result: TaskResult) => void) {
     return true;
   }, []);
 
-  const isFinished = useCallback(() => finished.current, []);
+  /** True while a tap may still belong to the previous task (SETTLE_MS). */
+  const tooSoon = useCallback(() => now() - appearedAt < SETTLE_MS, [appearedAt, now]);
 
-  return { player, say, sfx, wait, armIdle, stopIdle, finish, skip, isFinished };
+  return { say, gap, hush, sfx, armIdle, stopIdle, finish, skip, tooSoon };
 }

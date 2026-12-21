@@ -14,6 +14,7 @@ import {
   type TodaySession,
 } from '../engine/session';
 import type {
+  AttemptLog,
   EngineContext,
   EngineEvent,
   ItemId,
@@ -37,7 +38,14 @@ export interface RunnerDeps {
 }
 
 export type NextStep =
-  | { kind: 'task'; task: Task; index: number; total: number }
+  | {
+      kind: 'task';
+      task: Task;
+      index: number;
+      total: number;
+      /** Errors already made in this task before the session was interrupted. */
+      attempts: readonly AttemptLog[];
+    }
   | { kind: 'end'; reason: SessionEndReason };
 
 export interface SessionHandle {
@@ -48,6 +56,8 @@ export interface SessionHandle {
   readonly activeMs: number;
   /** Plans (or returns again) the next task; stores the session once it has a task. */
   next(activeMs: number): Promise<NextStep>;
+  /** Stores an error at once, so that interrupting the task does not erase it. */
+  logAttempt(attempt: AttemptLog): Promise<void>;
   /** Applies and stores the answer of the pending task; returns the engine's events. */
   answer(result: TaskResult): Promise<readonly EngineEvent[]>;
   /** Items mastered in this session (letter stickers on the reward screen). */
@@ -82,10 +92,11 @@ function closed(record: SessionRecord, at: number): SessionRecord {
 /**
  * Opens today's session: resumes the stored one, or starts a new one. Returns null when today is
  * done. An unfinished session that cannot be resumed (another day's state, changed content) is
- * closed and a new one of the same kind starts.
+ * replaced by a new one of the same kind; it is closed in the transaction that first stores the new
+ * one, so an app closed in between does not lose the day.
  */
 export async function openSession(deps: RunnerDeps): Promise<SessionHandle | null> {
-  const { ctx, repository } = deps;
+  const { ctx } = deps;
   const today = deps.today();
   const snapshot = await snapshotFor(deps, today);
   const which = sessionForToday(today, snapshot.sessions, snapshot.settings);
@@ -93,6 +104,7 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
 
   let state: SessionState;
   let stored: boolean;
+  let closing: SessionRecord[] = [];
   if (which === 'resume' && resumable(ctx, snapshot.sessionState, today)) {
     state = snapshot.sessionState as SessionState;
     stored = true;
@@ -103,10 +115,8 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
       const open = sessions.filter((s) => s.date === today && s.endedAt === null);
       kind = open[0]?.kind ?? 'regular';
       const at = deps.now();
-      const closedRecords = open.map((r) => closed(r, at));
-      for (const r of closedRecords) sessions[sessions.findIndex((s) => s.id === r.id)] = r;
-      // one transaction per record: commit() takes one session record
-      for (const r of closedRecords) await repository.commit({ session: r, sessionState: null });
+      closing = open.map((r) => closed(r, at));
+      for (const r of closing) sessions[sessions.findIndex((s) => s.id === r.id)] = r;
     }
     const n = sessions.filter((s) => s.date === today).length + 1;
     state = startSession(ctx, {
@@ -122,14 +132,31 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
     });
     stored = false;
   }
-  return createHandle(deps, state, stored);
+  const prior = snapshot.attempts.filter((a) => a.sessionId === state.id);
+  return createHandle(deps, state, stored, closing, prior);
 }
 
-function createHandle(deps: RunnerDeps, initial: SessionState, initiallyStored: boolean) {
+function createHandle(
+  deps: RunnerDeps,
+  initial: SessionState,
+  initiallyStored: boolean,
+  closing: readonly SessionRecord[],
+  prior: readonly AttemptLog[],
+) {
   const { ctx, repository } = deps;
   let state = initial;
   let stored = initiallyStored;
   const total = ctx.params.session.length[state.length];
+
+  /** Stores the session as it is now; the first time together with the sessions it replaces. */
+  const store = async () => {
+    await repository.commit({
+      ...(stored ? {} : { closedSessions: closing }),
+      session: sessionRecordOf(state, null),
+      sessionState: state,
+    });
+    stored = true;
+  };
 
   const handle: SessionHandle = {
     id: state.id,
@@ -144,18 +171,15 @@ function createHandle(deps: RunnerDeps, initial: SessionState, initiallyStored: 
         // nothing could be planned at all: no session is stored, the day stays open (G9)
         if (!stored && result.reason === 'needsParent')
           return { kind: 'end', reason: 'needsParent' };
-        if (changed || !stored) {
-          await repository.commit({ session: sessionRecordOf(state, null), sessionState: state });
-          stored = true;
-        }
+        if (changed || !stored) await store();
         return { kind: 'end', reason: result.reason };
       }
-      if (changed || !stored) {
-        await repository.commit({ session: sessionRecordOf(state, null), sessionState: state });
-        stored = true;
-      }
-      return { kind: 'task', task: result.task, index: result.task.index, total };
+      if (changed || !stored) await store();
+      const { task } = result;
+      const attempts = prior.filter((a) => a.taskIndex === task.index);
+      return { kind: 'task', task, index: task.index, total, attempts };
     },
+    logAttempt: (attempt) => repository.commit({ attempts: [attempt] }),
     async answer(result) {
       const answered = answerTask(ctx, state, result);
       state = answered.state;

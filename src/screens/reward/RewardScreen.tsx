@@ -21,7 +21,8 @@ const CLOSE_AFTER_MS = 2500;
 /**
  * The reward (SPEC §3.4; the sticker album comes in Etap 6): a star, the letters mastered in this
  * session („Znasz już literkę M!” with the letter's sound), then „Do jutra!”. Showing it closes
- * the session: from now on it counts for today (G25).
+ * the session: from now on it counts for today (G25). Hiding the app stops the show; it starts
+ * again when the child is back, so the reward never passes unseen.
  */
 export function RewardScreen({ handle, onClose }: RewardScreenProps) {
   const { player } = useAudioServices();
@@ -45,22 +46,40 @@ export function RewardScreen({ handle, onClose }: RewardScreenProps) {
     .filter((letter) => letter !== undefined);
 
   useEffect(() => {
-    let cancelled = false;
+    let run = 0;
     let timer: number | undefined;
-    void (async () => {
-      await handle.finish().catch(() => undefined);
+    const stored = handle.finish().catch(() => undefined);
+    const show = async () => {
+      const mine = ++run;
+      window.clearTimeout(timer);
+      await stored;
+      if (mine !== run) return;
       playSfx('success');
       const keys: PlayableKey[] = [];
       for (const letter of letters) keys.push('phr:znasz_juz_literke', `ph:${letter.phoneme}`);
       keys.push('phr:do_jutra');
       await player.playSequence(keys, 400);
-      if (cancelled) return;
+      if (mine !== run) return;
       setCanClose(true);
       timer = window.setTimeout(() => closeRef.current(), CLOSE_AFTER_MS);
-    })();
-    return () => {
-      cancelled = true;
+    };
+    const hide = () => {
+      run += 1;
       window.clearTimeout(timer);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void show();
+      } else {
+        hide();
+        player.stopAll();
+      }
+    };
+    if (document.visibilityState === 'visible') void show();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      hide();
+      document.removeEventListener('visibilitychange', onVisibility);
     };
     // once: the session's reward
     // eslint-disable-next-line react-hooks/exhaustive-deps

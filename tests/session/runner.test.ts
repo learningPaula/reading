@@ -124,6 +124,52 @@ describe('session runner', () => {
     ]);
   });
 
+  it('an error is stored at once and comes back with the interrupted task', async () => {
+    const { deps, tick, repository } = setup();
+    await repository.open();
+    await playWhole(deps, tick);
+    deps.today = () => '2026-12-22';
+    const first = await openSession(deps);
+    if (first === null) throw new Error('no session');
+    let step = await first.next(0);
+    while (step.kind === 'task' && !step.task.graded) {
+      await first.answer(answerLikeScreen(step.task, first.id, '2026-12-22', tick(1000)));
+      step = await first.next(0);
+    }
+    if (step.kind !== 'task') throw new Error('no graded task');
+    expect(step.attempts).toEqual([]);
+    const error = answerLikeScreen(step.task, first.id, '2026-12-22', tick(1000), true).attempts[0];
+    if (!error) throw new Error('no attempt');
+    await first.logAttempt(error);
+
+    const again = await openSession(deps);
+    const resumed = await again?.next(0);
+    expect(resumed?.kind === 'task' && resumed.attempts).toEqual([error]);
+    // the engine's answer writes the same key again: no duplicate
+    const { task } = step;
+    await again?.answer(answerLikeScreen(task, first.id, '2026-12-22', tick(1000), true));
+    const { attempts } = await repository.loadSnapshot('2026-12-22');
+    const logged = attempts.filter((a) => a.taskIndex === task.index && a.sessionId === first.id);
+    expect(logged.map((a) => a.attemptNo)).toEqual([1, 2]);
+  });
+
+  it('a session that cannot be resumed keeps the day until its replacement is stored', async () => {
+    const { deps, repository } = setup();
+    await repository.open();
+    const first = await openSession(deps);
+    await first?.next(0);
+    await repository.commit({ sessionState: null }); // e.g. changed content after an update
+    // the app is closed right after opening the replacement
+    const second = await openSession(deps);
+    expect(await todaySession(deps)).toBe('resume');
+    await second?.next(0);
+    const { sessions } = await repository.loadSnapshot('2026-12-21');
+    expect(sessions.map((s) => [s.id, s.endedAt === null])).toEqual([
+      ['2026-12-21#1', false],
+      ['2026-12-21#2', true],
+    ]);
+  });
+
   it('without the audio for any task nothing is stored and the day stays open (G9)', async () => {
     const { deps, repository } = setup(noAudio);
     await repository.open();

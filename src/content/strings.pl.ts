@@ -101,6 +101,7 @@ export const strings = {
         doneForToday: 'Zakończona. Następna jutro.',
       },
       allowExtra: 'Pozwól na dodatkową sesję dziś',
+      extraUsed: 'Zakończona, dodatkowa też już była. Następna jutro.',
     },
     tabs: {
       device: 'Urządzenie',

@@ -1,4 +1,16 @@
+/*
+ * --n (tiles in the row), --em (width of the longest text) and --letters come from fit.ts.
+ * --tile-w: the row fits the screen; --tile-font: the longest text fits its tile.
+ */
 .exercise {
+  --tile-cap: 200px;
+  --font-cap: 170px; /* one letter: capitals about 120 px high (SPEC §9) */
+  --tile-gap: 24px;
+  --tile-w: min(
+    var(--tile-cap),
+    calc((100vw - 2 * var(--gap) - (var(--n, 1) - 1) * var(--tile-gap)) / var(--n, 1))
+  );
+  --tile-font: min(var(--font-cap), calc((var(--tile-w) - 20px) / var(--em, 1.04)));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -15,8 +27,7 @@
   min-height: 0;
 }
 
-.cuePicture,
-.buildPicture {
+.cuePicture {
   width: clamp(140px, 28vh, 260px);
   height: clamp(140px, 28vh, 260px);
 }
@@ -32,11 +43,14 @@
   box-shadow: 0 6px 0 rgb(0 0 0 / 0.08);
 }
 
+.exercise[style*='--letters: 3'] {
+  --tile-cap: 268px;
+}
+
 .options {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: clamp(20px, 3vw, 40px);
+  gap: var(--tile-gap);
 }
 
 .option {
@@ -44,9 +58,10 @@
   place-items: center;
   min-width: var(--tap-min);
   min-height: var(--tap-min);
-  width: clamp(130px, 17vw, 200px);
-  height: clamp(130px, 17vw, 200px);
-  padding: 8px;
+  flex: none;
+  width: var(--tile-w);
+  height: min(200px, var(--tile-w));
+  padding: 0;
   border: none;
   border-radius: 32px;
   background: var(--color-surface);
@@ -65,6 +80,9 @@
   transform: translateY(4px);
 }
 
+.options[data-variant='picture'] {
+  --tile-cap: 230px;
+}
 .options[data-variant='picture'] .option {
   width: clamp(150px, 20vw, 230px);
   height: clamp(150px, 20vw, 230px);
@@ -72,7 +90,7 @@
 }
 
 .optionText {
-  font-size: clamp(64px, 9vw, 112px);
+  font-size: var(--tile-font);
   font-weight: 700;
   line-height: 1;
 }
@@ -183,9 +201,11 @@
 
 /* E4 */
 .blend {
+  --arrow-w: clamp(110px, 13vw, 150px);
+  --blend-gap: clamp(24px, 3vw, 48px);
   display: flex;
   align-items: center;
-  gap: clamp(16px, 3vw, 48px);
+  gap: var(--blend-gap);
 }
 
 .part {
@@ -202,10 +222,10 @@
 }
 
 .blend[data-phase='sliding'] .part[data-role='first'] {
-  transform: translateX(calc(clamp(150px, 20vw, 220px) * 0.5 + clamp(16px, 3vw, 48px)));
+  transform: translateX(calc(var(--arrow-w) * 0.5 + var(--blend-gap)));
 }
 .blend[data-phase='sliding'] .part[data-role='second'] {
-  transform: translateX(calc(clamp(150px, 20vw, 220px) * -0.5 - clamp(16px, 3vw, 48px)));
+  transform: translateX(calc(var(--arrow-w) * -0.5 - var(--blend-gap)));
 }
 .blend[data-phase='sliding'] .arrow {
   opacity: 0;
@@ -214,8 +234,8 @@
 .arrow {
   display: grid;
   place-items: center;
-  width: clamp(110px, 13vw, 150px);
-  height: clamp(110px, 13vw, 150px);
+  width: var(--arrow-w);
+  height: var(--arrow-w);
   border: none;
   border-radius: 50%;
   background: var(--color-primary);
@@ -229,21 +249,30 @@
   height: 60%;
 }
 
-/* E6 */
+/* E6: picture, slots and tiles share the height, so every row is a little lower. */
+.exercise[data-exercise='E6_BUILD_WORD'] .option {
+  height: min(calc(var(--tile-w) * 0.85), 21vh);
+  min-height: var(--tap-min);
+}
+.buildPicture {
+  width: 20vh;
+  height: 20vh;
+}
 .slots {
   display: flex;
-  gap: 16px;
+  gap: var(--tile-gap);
 }
 .slot {
   display: grid;
   place-items: center;
-  width: clamp(130px, 16vw, 190px);
-  height: clamp(110px, 14vw, 160px);
+  width: var(--tile-w);
+  height: min(calc(var(--tile-w) * 0.8), 19vh);
   border: 6px dashed rgb(0 0 0 / 0.2);
   border-radius: 28px;
   background: rgb(255 255 255 / 0.6);
-  font-size: clamp(64px, 9vw, 110px);
+  font-size: calc(var(--tile-font) * 0.94);
   font-weight: 700;
+  line-height: 1;
 }
 
 @keyframes pulse {

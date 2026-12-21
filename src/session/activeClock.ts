@@ -1,7 +1,8 @@
 /**
  * Active session time (G25): runs only while the page is visible and the session is not paused.
  * Hiding the page pauses it and calls `onHidden`; it starts again only on resume() (the child taps
- * the pause screen), so time on that screen does not count either.
+ * the pause screen), so time on that screen does not count either. A clock created on a hidden
+ * page starts paused and calls `onHidden` at once.
  */
 export interface ActiveClock {
   activeMs(): number;
@@ -35,6 +36,8 @@ export function createActiveClock(deps: ActiveClockDeps): ActiveClock {
     if (wasRunning) deps.onHidden?.();
   };
   deps.doc.addEventListener('visibilitychange', onVisibility);
+  // Created while the page is hidden (the session was still opening): paused from the start.
+  if (since === null) deps.onHidden?.();
 
   return {
     activeMs: () => banked + (since === null ? 0 : Math.max(0, deps.now() - since)),

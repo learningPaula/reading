@@ -44,6 +44,11 @@
   justify-content: center;
 }
 
+/* A task never reaches the bottom strip with 🔊 and the owl (SPEC §9: gaps >= 24 px). */
+.stage[data-task] {
+  padding-bottom: calc(var(--tap-min) + var(--gap));
+}
+
 .greeter {
   height: min(60vh, 420px);
   width: auto;
@@ -53,7 +58,7 @@
   position: absolute;
   right: calc(var(--gap) + env(safe-area-inset-right));
   bottom: calc(var(--gap) + env(safe-area-inset-bottom));
-  height: clamp(110px, 20vh, 170px);
+  height: calc(var(--tap-min) + var(--gap));
   width: auto;
   pointer-events: none;
 }

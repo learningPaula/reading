@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { itemAudioKey } from '../../engine/prompts';
-import type { E6Task, TaskResult } from '../../engine/types';
+import type { E6Task } from '../../engine/types';
 import {
   buildTap,
   createBuild,
@@ -11,20 +11,25 @@ import {
 } from '../../session/taskMachine';
 import { Picture } from '../../ui/Picture';
 import styles from './exercises.module.css';
+import { fitTiles } from './fit';
 import { useSessionUi } from './sessionUi';
+import { useAnswerClock } from './useAnswerClock';
 import { useTaskRuntime } from './useTaskRuntime';
 
 interface BuildWordProps {
   task: E6Task;
-  onDone: (result: TaskResult) => void;
+  onDone: () => void;
 }
 
 const SHAKE_MS = 500;
+/** Between the soft sound of a wrong tile and the tile's own sound. */
+const AFTER_WRONG_MS = 250;
 
 /** E6 „Ułóż słowo” (Etap 4: a tapped tile goes into the next slot; dragging comes in Etap 5). */
 export function BuildWord({ task, onDone }: BuildWordProps) {
   const ui = useSessionUi();
-  const { say, armIdle, stopIdle, finish, skip, sfx } = useTaskRuntime(onDone);
+  const { say, gap, hush, armIdle, stopIdle, finish, skip, tooSoon, sfx } = useTaskRuntime(onDone);
+  const promptEnded = useAnswerClock();
   const [state, setState] = useState<BuildState>(() =>
     createBuild(
       {
@@ -38,6 +43,7 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
       task.tiles.map((t) => t.item),
       task.solution,
       ui.now(),
+      ui.priorAttempts,
     ),
   );
   const stateRef = useRef(state);
@@ -51,10 +57,7 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
   const intro = async () => {
     stopIdle();
     if (!(await say(task.prompt))) return;
-    const s = stateRef.current;
-    if (s.attempts.length === 0 && s.placed.every((p) => p === null)) {
-      update({ ...s, shownAt: ui.now() });
-    }
+    promptEnded((at) => update({ ...stateRef.current, shownAt: at }));
     armIdle(onIdle);
   };
 
@@ -69,40 +72,49 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
   }, [ui.replay]);
 
   const tap = (index: number) => {
-    if (skip()) return;
+    if (skip() || tooSoon()) return;
     const r = buildTap(stateRef.current, index, ui.now());
     if (r.outcome === 'ignored') return;
     update(r.state);
-    const tileSound = task.tiles[index]?.audio ?? null;
+    const tileAudio = task.tiles[index]?.audio ?? null;
+    const tileSound = tileAudio === null ? [] : [tileAudio];
     switch (r.outcome) {
       case 'right': {
         ui.setMood('happy');
-        const praise = ui.nextPraise();
-        finish(
-          taskResult(task.id, r.state, ui.now()),
-          praise === null ? [word] : [word, praise],
-          'success',
-        );
+        // SPEC §4: the last syllable is read like the others, then the whole word
+        finish(taskResult(task.id, r.state, ui.now()), {
+          lead: tileSound,
+          effect: 'success',
+          keys: [word],
+          praise: ui.nextPraise(),
+        });
         return;
       }
       case 'forcedRight':
-        finish(taskResult(task.id, r.state, ui.now()), [word], null);
+        finish(taskResult(task.id, r.state, ui.now()), {
+          lead: tileSound,
+          effect: null,
+          keys: [word],
+        });
         return;
       case 'placed':
         stopIdle();
         void (async () => {
-          if (tileSound === null || (await say([tileSound]))) armIdle(onIdle);
+          if (await say(tileSound)) armIdle(onIdle);
         })();
         return;
-      default:
-        // G29: the tile goes back and is read
+      default: {
+        const error = r.state.attempts.at(-1);
+        if (error) ui.saveAttempt(error);
+        // G29: the tile goes back and is read; then the word again (SPEC §4)
         setShaking(index);
         window.setTimeout(() => setShaking(null), SHAKE_MS);
+        hush();
         sfx('soft');
-        stopIdle();
         void (async () => {
-          if (tileSound === null || (await say([tileSound]))) armIdle(onIdle);
+          if ((await gap(AFTER_WRONG_MS)) && (await say([...tileSound, word]))) armIdle(onIdle);
         })();
+      }
     }
   };
 
@@ -114,7 +126,8 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
       data-exercise={task.exercise}
       data-target={task.target}
       data-parts={state.slots.join(' ')}
-      onPointerDown={() => {
+      style={fitTiles(task.tiles.map((t) => t.text))}
+      onClick={() => {
         skip();
       }}
     >
@@ -147,9 +160,6 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
             onClick={(event) => {
               event.stopPropagation();
               tap(i);
-            }}
-            onPointerDown={(event) => {
-              event.stopPropagation();
             }}
           >
             <span className={styles.optionText}>{tile.text}</span>

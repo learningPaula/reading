@@ -5,7 +5,7 @@
  * Choice tasks (E0, E2, E3, E5, E7 and the E4 question): a right first tap ends the task. The
  * first wrong tap greys that option out; the second wrong tap makes the right option pulse and
  * only it reacts then (grade "wrong"). An idle hint (third prompt repeat) or the E7 hint button
- * makes a later right answer "hinted".
+ * makes a later right answer "hinted"; only the idle hint also highlights the right option.
  * E6 (tap to place, Etap 4): a tile goes into the first empty slot when it is the slot's part;
  * otherwise it stays (G29: counts as the first error); after the second error the right tile pulses.
  */
@@ -38,6 +38,8 @@ interface Tracking {
   attempts: readonly AttemptLog[];
   /** A hint was given (E7 button or idle highlight) before the answer. */
   hinted: boolean;
+  /** The idle hint: the right option is highlighted (the E7 button only reads the parts). */
+  reveal: boolean;
   /** Second error made: only the right option reacts. */
   forced: boolean;
   /** Idle prompt repeats so far. */
@@ -75,8 +77,22 @@ export type TapOutcome =
   /** The forced right tap after two errors: finished, graded wrong. */
   | 'forcedRight';
 
-function track(meta: AttemptMeta, shownAt: number): Tracking {
-  return { meta, shownAt, attempts: [], hinted: false, forced: false, idleRepeats: 0, grade: null };
+/**
+ * `prior`: attempts of this same task stored before the session was interrupted. The errors stay
+ * made, so an interruption never turns a wrong answer into a right one.
+ */
+function track(meta: AttemptMeta, shownAt: number, prior: readonly AttemptLog[]): Tracking {
+  const attempts = prior.filter((a) => !a.correct).slice(0, 2);
+  return {
+    meta,
+    shownAt,
+    attempts,
+    hinted: attempts.some((a) => a.hintUsed),
+    reveal: false,
+    forced: attempts.length === 2,
+    idleRepeats: 0,
+    grade: null,
+  };
 }
 
 export function createChoice(
@@ -84,8 +100,11 @@ export function createChoice(
   options: readonly ItemId[],
   correctIndex: number,
   shownAt: number,
+  prior: readonly AttemptLog[] = [],
 ): ChoiceState {
-  return { ...track(meta, shownAt), kind: 'choice', options, correctIndex, disabled: [] };
+  const tracking = track(meta, shownAt, prior);
+  const disabled = tracking.attempts.map((a) => options.indexOf(a.chosen)).filter((i) => i !== -1);
+  return { ...tracking, kind: 'choice', options, correctIndex, disabled };
 }
 
 export function createBuild(
@@ -93,13 +112,20 @@ export function createBuild(
   tiles: readonly ItemId[],
   solution: readonly number[],
   shownAt: number,
+  prior: readonly AttemptLog[] = [],
 ): BuildState {
   const slots = solution.map((tile) => {
     const item = tiles[tile];
     if (item === undefined) throw new Error(`createBuild: no tile ${String(tile)}`);
     return item;
   });
-  return { ...track(meta, shownAt), kind: 'build', tiles, slots, placed: slots.map(() => null) };
+  return {
+    ...track(meta, shownAt, prior),
+    kind: 'build',
+    tiles,
+    slots,
+    placed: slots.map(() => null),
+  };
 }
 
 function attempt(
@@ -218,7 +244,7 @@ export type TaskInteraction = ChoiceState | BuildState;
 
 /** Index of the option or tile to highlight now, or null. */
 export function highlighted(s: TaskInteraction): number | null {
-  if (s.grade !== null || !(s.forced || s.hinted)) return null;
+  if (s.grade !== null || !(s.forced || s.reveal)) return null;
   return s.kind === 'choice' ? s.correctIndex : rightTile(s);
 }
 
@@ -229,8 +255,11 @@ export function highlighted(s: TaskInteraction): number | null {
 export function idle<S extends TaskInteraction>(s: S): { state: S; hint: boolean } {
   if (s.grade !== null) return { state: s, hint: false };
   const idleRepeats = s.idleRepeats + 1;
-  const hint = idleRepeats >= IDLE_REPEATS_BEFORE_HINT && !s.hinted && !s.forced;
-  return { state: { ...s, idleRepeats, hinted: s.hinted || hint }, hint };
+  const hint = idleRepeats >= IDLE_REPEATS_BEFORE_HINT && !s.reveal && !s.forced;
+  return {
+    state: { ...s, idleRepeats, hinted: s.hinted || hint, reveal: s.reveal || hint },
+    hint,
+  };
 }
 
 /** E7 hint button (the word's parts read one by one): a right answer then counts as hinted. */

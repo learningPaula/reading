@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { itemAudioKey } from '../../engine/prompts';
-import type { E1Task, TaskResult } from '../../engine/types';
+import type { E1Task } from '../../engine/types';
 import { ungradedResult } from '../../session/taskMachine';
 import { Picture } from '../../ui/Picture';
 import styles from './exercises.module.css';
@@ -9,7 +9,7 @@ import { useTaskRuntime } from './useTaskRuntime';
 
 interface IntroLetterProps {
   task: E1Task;
-  onDone: (result: TaskResult) => void;
+  onDone: () => void;
 }
 
 /** E1: the new letter, big; each touch plays its sound; not graded (SPEC §4). */
@@ -38,7 +38,7 @@ export function IntroLetter({ task, onDone }: IntroLetterProps) {
     setTouches(count);
     ui.setMood('happy');
     if (count === task.touches) {
-      finish(ungradedResult(task.id, ui.now()), [sound], null);
+      finish(ungradedResult(task.id, ui.now()), { effect: null, keys: [sound] });
       return;
     }
     stopIdle();

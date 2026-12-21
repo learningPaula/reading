@@ -1,0 +1,257 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+
+vi.mock('../../src/audio/audioContext', () => ({
+  isAudioPrepared: vi.fn(() => true),
+  prepareAudio: vi.fn(),
+  unlockAudio: vi.fn(() => Promise.resolve('running')),
+  useAudioState: vi.fn(() => 'running'),
+  getAudioContext: vi.fn(() => null),
+}));
+vi.mock('../../src/platform/display', () => ({
+  enterFullscreen: vi.fn(() => Promise.resolve(false)),
+}));
+vi.mock('../../src/platform/storage', () => ({
+  requestPersistentStorage: vi.fn(() => Promise.resolve('granted')),
+}));
+
+import { App } from '../../src/app/App';
+import { AudioServicesContext, type AudioServices } from '../../src/audio/audioServices';
+import { createRecordingStore } from '../../src/audio/recordingStore';
+import { curriculum } from '../../src/content/curriculum';
+import { indexContent } from '../../src/content/index';
+import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
+import { openSession, type RunnerDeps } from '../../src/session/runner';
+import { RunnerDepsContext } from '../../src/session/runnerDeps';
+import { createMemoryRepository } from '../../src/storage/memoryRepository';
+import { RepositoryContext } from '../../src/storage/repositoryContext';
+import { answerLikeScreen } from '../session/answerTask.helper';
+import { createTimedPlayer } from '../session/timedPlayer';
+
+const PLAY = { name: 'Zaczynamy!' };
+const DONE_PHRASE = 'phr:dzis_juz_cwiczylismy';
+const index = indexContent(curriculum);
+
+let visibility: DocumentVisibilityState = 'visible';
+
+function setVisible(state: DocumentVisibilityState) {
+  visibility = state;
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+}
+
+async function run(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+async function setup({ playedToday = false, audio = true } = {}) {
+  const repository = createMemoryRepository();
+  await repository.open();
+  let today = '2026-12-21';
+  const deps: RunnerDeps = {
+    repository,
+    ctx: {
+      index,
+      params: DEFAULT_ENGINE_PARAMS,
+      audio: { has: () => audio, isRecorded: () => audio },
+    },
+    now: () => Date.now(),
+    today: () => today,
+    seed: () => 7,
+  };
+  if (playedToday) {
+    const handle = await openSession(deps);
+    if (!handle) throw new Error('no session');
+    for (let step = await handle.next(0); step.kind === 'task'; step = await handle.next(0)) {
+      await handle.answer(answerLikeScreen(step.task, handle.id, today, Date.now()));
+    }
+    await handle.finish();
+  }
+  const timed = createTimedPlayer(500);
+  const services: AudioServices = {
+    player: timed.player,
+    recordings: createRecordingStore(repository, () => undefined),
+    record: vi.fn(),
+  };
+  const app = (
+    <RepositoryContext.Provider value={repository}>
+      <AudioServicesContext.Provider value={services}>
+        <RunnerDepsContext.Provider value={deps}>
+          <App />
+        </RunnerDepsContext.Provider>
+      </AudioServicesContext.Provider>
+    </RepositoryContext.Provider>
+  );
+  const renderApp = async () => {
+    render(app);
+    await run(50);
+  };
+  await renderApp();
+  return {
+    ...timed,
+    repository,
+    renderAgain: renderApp,
+    nextDay: () => {
+      today = '2026-12-22';
+    },
+  };
+}
+
+const play = () => fireEvent.click(screen.getByRole('button', PLAY));
+const sessions = async (repository: ReturnType<typeof createMemoryRepository>) =>
+  (await repository.loadSnapshot('2026-01-01')).sessions.map((s) => s.id);
+
+describe('the session while the app is hidden, left or open overnight', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.UTC(2026, 11, 21, 9));
+    visibility = 'visible';
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('an app left open overnight on Start plays the new day’s session', async () => {
+    const { nextDay, keys, repository } = await setup({ playedToday: true });
+    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
+    play();
+    expect(keys()).toEqual([DONE_PHRASE]);
+    await run(1000);
+    nextDay(); // the screen stayed on: no visibilitychange
+    play();
+    await run(50);
+    expect(screen.getByTestId('session-screen')).toBeInTheDocument();
+    await run(1500);
+    expect(await sessions(repository)).toEqual(['2026-12-21#1', '2026-12-22#1']);
+  });
+
+  it('coming back on a new day removes the "done for today" notice', async () => {
+    const { nextDay } = await setup({ playedToday: true });
+    setVisible('hidden');
+    nextDay();
+    setVisible('visible');
+    await run(50);
+    expect(screen.queryByTestId('start-notice')).toBeNull();
+  });
+
+  it('▶ tapped before today’s state is known still says that the day is done', async () => {
+    const { keys, repository, renderAgain } = await setup({ playedToday: true });
+    // Start read the day while the database was slow: the first tap comes before the answer
+    const load = vi.spyOn(repository, 'loadSnapshot');
+    load.mockRejectedValueOnce(new Error('busy'));
+    cleanup();
+    await renderAgain();
+    play();
+    await run(50);
+    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
+    expect(keys()).toEqual([DONE_PHRASE]);
+  });
+
+  it('hidden during a prompt: silent and without hints until the tap on the pause screen', async () => {
+    const { keys } = await setup();
+    play();
+    await run(1200); // greeting (2 keys), then the first prompt starts
+    const before = keys().length;
+    setVisible('hidden');
+    await run(60_000);
+    expect(keys()).toHaveLength(before);
+    expect(screen.getByTestId('session-paused')).toBeInTheDocument();
+    setVisible('visible');
+    await run(60_000);
+    expect(keys().slice(before)).toEqual(['phr:czekam_na_ciebie']);
+    fireEvent.click(screen.getByTestId('resume-session'));
+    await run(1000);
+    expect(screen.queryByTestId('session-paused')).toBeNull();
+    expect(keys().at(-1)).toMatch(/^phr:to_jest_literka/);
+    expect(keys()).toHaveLength(before + 2);
+  });
+
+  it('hidden during the greeting: the first task waits for the tap', async () => {
+    const { keys } = await setup();
+    play();
+    await run(300);
+    setVisible('hidden');
+    await run(20_000);
+    expect(screen.queryByTestId('exercise')).toBeNull();
+    setVisible('visible');
+    fireEvent.click(screen.getByTestId('resume-session'));
+    await run(100);
+    expect(screen.getByTestId('exercise')).toBeInTheDocument();
+    expect(keys().at(-1)).toMatch(/^phr:to_jest_literka/);
+  });
+
+  it('hidden during the feedback: the answer is stored, the next task waits', async () => {
+    const { repository } = await setup();
+    play();
+    await run(1200);
+    const letter = screen.getByTestId('intro-letter');
+    const target = screen.getByTestId('exercise').dataset.target;
+    for (let i = 0; i < 3; i++) fireEvent.click(letter);
+    setVisible('hidden');
+    await run(10_000);
+    const { progress } = await repository.loadSnapshot('2026-01-01');
+    expect(progress.map((p) => p.id)).toContain(target);
+    expect(screen.getByTestId('exercise').dataset.target).toBe(target);
+    setVisible('visible');
+    fireEvent.click(screen.getByTestId('resume-session'));
+    await run(100);
+    expect(screen.getByTestId('exercise').dataset.target).not.toBe(target);
+  });
+
+  it('resumed on another day: today’s session starts, yesterday’s does not go on', async () => {
+    const { nextDay, repository } = await setup();
+    play();
+    await run(1200);
+    setVisible('hidden');
+    nextDay();
+    await run(1000);
+    setVisible('visible');
+    fireEvent.click(screen.getByTestId('resume-session'));
+    await run(1500);
+    expect(screen.queryByTestId('session-paused')).toBeNull();
+    expect(screen.getByTestId('exercise')).toBeInTheDocument();
+    expect(await sessions(repository)).toEqual(['2026-12-21#1', '2026-12-22#1']);
+  });
+
+  it('without recordings the phrase for the parent is heard to its end', async () => {
+    const { keys, cut } = await setup({ audio: false });
+    play();
+    await run(3000);
+    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'needsParent');
+    expect(keys().at(-1)).toBe('phr:popros_rodzica');
+    expect(cut).toEqual([]);
+  });
+
+  it('the reward waits for the child when the app is hidden', async () => {
+    const { keys } = await setup();
+    play();
+    await run(1200);
+    // the first day is short: answer everything right
+    for (let i = 0; i < 30 && screen.queryByTestId('reward-screen') === null; i++) {
+      const exercise = screen.queryByTestId('exercise');
+      if (exercise?.dataset.exercise === 'E1_INTRO_LETTER') {
+        for (let t = 0; t < 3; t++) fireEvent.click(screen.getByTestId('intro-letter'));
+      } else if (exercise?.dataset.ready === 'true') {
+        const right = exercise.querySelector(`[data-item="${exercise.dataset.target ?? ''}"]`);
+        if (right) fireEvent.click(right);
+      }
+      await run(1500);
+    }
+    expect(screen.getByTestId('reward-screen')).toBeInTheDocument();
+    setVisible('hidden');
+    const before = keys().length;
+    await run(60_000);
+    expect(screen.getByTestId('reward-screen')).toBeInTheDocument();
+    expect(keys()).toHaveLength(before);
+    setVisible('visible');
+    await run(100);
+    expect(keys().at(-1)).toContain('phr:do_jutra');
+    await run(5000);
+    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
+  });
+});

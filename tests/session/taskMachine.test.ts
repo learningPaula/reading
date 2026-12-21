@@ -41,6 +41,28 @@ function taps(s: ChoiceState, ...indexes: number[]) {
   return { state, outcomes };
 }
 
+describe('hints and interruptions', () => {
+  it('the hint button makes the answer hinted without showing it; the idle hint shows it', () => {
+    const helped = applyHint(choice());
+    expect(highlighted(helped)).toBeNull();
+    expect(taps(helped, 1).state.grade).toBe('hinted');
+    const waited = idle(idle(idle(helped).state).state);
+    expect(waited.hint).toBe(true);
+    expect(highlighted(waited.state)).toBe(1);
+  });
+
+  it('continues from the errors made before an interruption', () => {
+    const first = taps(choice(), 0).state;
+    const again = createChoice(meta, options, 1, 9000, first.attempts);
+    expect(again.disabled).toEqual([0]);
+    expect(taps(again, 1).state.grade).toBe('secondTry');
+    const second = taps(again, 2).state;
+    const third = createChoice(meta, options, 1, 9000, second.attempts);
+    expect([third.forced, highlighted(third)]).toEqual([true, 1]);
+    expect(taps(third, 1).state.grade).toBe('wrong');
+  });
+});
+
 describe('choice tasks', () => {
   it('a right first tap is correct and logs one attempt', () => {
     const { state, outcomes } = taps(choice(), 1);
