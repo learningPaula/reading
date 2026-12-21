@@ -56,6 +56,7 @@ function keysOf(changes: Changeset): unknown[] {
   return [
     ...(changes.progress ?? []).map((item) => item.id),
     ...(changes.attempts ?? []).flatMap((a) => [a.sessionId, a.taskIndex, a.attemptNo]),
+    ...(changes.closedSessions ?? []).map((session) => session.id),
     ...(changes.session ? [changes.session.id] : []),
   ];
 }
@@ -68,6 +69,7 @@ function keysOf(changes: Changeset): unknown[] {
 function writeChangeset(state: StoredState, changes: Changeset): void {
   for (const item of changes.progress ?? []) state.progress.set(item.id, item);
   for (const attempt of changes.attempts ?? []) state.attempts.set(attemptKey(attempt), attempt);
+  for (const closed of changes.closedSessions ?? []) state.sessions.set(closed.id, closed);
   if (changes.session) state.sessions.set(changes.session.id, changes.session);
   if (changes.settings) state.settings = changes.settings;
   if (changes.sessionState !== undefined) state.sessionState = changes.sessionState;

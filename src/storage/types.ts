@@ -59,6 +59,8 @@ export interface Changeset {
   progress?: readonly ItemProgress[];
   attempts?: readonly AttemptLog[];
   session?: SessionRecord;
+  /** Other sessions closed by the same step (an unfinished one that a new session replaces). */
+  closedSessions?: readonly SessionRecord[];
   settings?: Settings;
   /** The running session, for resume after a reload (R3 SessionState); null deletes it. */
   sessionState?: SessionState | null;

@@ -122,6 +122,19 @@ describe('progress, attempts, sessions, settings', () => {
     repo.close();
   });
 
+  it('closes other sessions in the same transaction as the session that replaces them', async () => {
+    const repo = repository();
+    const old = sessionRecord('2026-12-10#1', '2026-12-10');
+    const next = sessionRecord('2026-12-10#2', '2026-12-10');
+    await repo.commit({ closedSessions: [old], session: next });
+    expect((await repo.loadSnapshot('2026-12-01')).sessions).toEqual([old, next]);
+    const noId = { ...old, id: undefined as unknown as string };
+    await expect(repo.commit({ closedSessions: [noId], session: next })).rejects.toMatchObject({
+      name: 'DataError',
+    });
+    repo.close();
+  });
+
   it('commit is idempotent: the same changeset twice gives the same records', async () => {
     const repo = repository();
     const changes = {

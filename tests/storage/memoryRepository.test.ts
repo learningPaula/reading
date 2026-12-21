@@ -54,6 +54,7 @@ const changeset: fc.Arbitrary<Changeset> = fc.record(
     progress: fc.array(progress, { maxLength: 3 }),
     attempts: fc.array(attempt, { maxLength: 4 }),
     session,
+    closedSessions: fc.array(session, { maxLength: 2 }),
     settings: fc.constant(settingsRecord),
     sessionState,
   },

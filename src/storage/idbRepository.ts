@@ -228,6 +228,9 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
           for (const attempt of changes.attempts ?? []) {
             writes.push(tx.objectStore('attempts').put(attempt));
           }
+          for (const closed of changes.closedSessions ?? []) {
+            writes.push(tx.objectStore('sessions').put(closed));
+          }
           if (changes.session) writes.push(tx.objectStore('sessions').put(changes.session));
           if (changes.settings) {
             writes.push(tx.objectStore('settings').put(changes.settings, 'settings'));
