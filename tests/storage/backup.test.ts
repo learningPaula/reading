@@ -109,6 +109,6 @@ describe('backup file', () => {
       items: 1,
       recordings: 1,
     });
-    expect(backupFileName('2026-12-18')).toBe('czytam-z-sowka-kopia-2026-12-18.json');
+    expect(backupFileName('2026-12-18')).toBe('czytam-z-kotkiem-kopia-2026-12-18.json');
   });
 });

@@ -1,3 +1,4 @@
+import { appConfig } from '../config/app.config';
 import type { AttemptLog, ItemProgress, SessionRecord, SessionState } from '../engine/types';
 import { base64ToBytes, bytesToBase64 } from './base64';
 import {
@@ -7,6 +8,7 @@ import {
   type StoredDump,
 } from './types';
 
+/** Written into every backup: never changes, whatever the app is called. */
 export const BACKUP_FORMAT = 'czytam-z-sowka-backup';
 export const BACKUP_FORMAT_VERSION = 1;
 
@@ -57,9 +59,9 @@ export function createBackupJson(dump: StoredDump, meta: BackupMeta): string {
   return JSON.stringify(file);
 }
 
-/** `czytam-z-sowka-kopia-2026-12-18.json` (local date of the export). */
+/** `czytam-z-kotkiem-kopia-2026-12-18.json` (local date of the export). */
 export function backupFileName(date: string): string {
-  return `${BACKUP_FORMAT.replace('-backup', '')}-kopia-${date}.json`;
+  return `${appConfig.fileName}-kopia-${date}.json`;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>

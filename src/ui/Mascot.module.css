@@ -1,88 +1,113 @@
+/* The mood picks the eyes and the mouth and turns the paws; the drawing itself never changes. */
 .mascot {
   display: block;
   overflow: visible;
 }
 
+/* The body goes on below the edge of the screen. */
+.mascot[data-pose='peek'] {
+  overflow: hidden;
+}
+
 .body {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: bob 3s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 120px 600px;
+  animation: breathe 3s ease-in-out infinite;
 }
 
-.eyesHappy {
+.head {
+  transform-box: view-box;
+  transform-origin: 120px 160px;
+  transition: transform 200ms ease;
+}
+
+.armLeft,
+.armRight {
+  transform-box: view-box;
+  transition: transform 200ms ease;
+}
+
+.armLeft {
+  transform-origin: 64px 196px;
+  transform: rotate(-138deg);
+}
+
+.armRight {
+  transform-origin: 176px 196px;
+  transform: rotate(138deg);
+}
+
+.eyesHappy,
+.eyesThinking,
+.cheeks,
+.mouthHappy,
+.thought {
   display: none;
 }
 
-.mascot[data-mood='happy'] .eyesOpen {
+.mascot:is([data-mood='happy'], [data-mood='thinking']) .eyesOpen,
+.mascot[data-mood='happy'] .mouth {
   display: none;
 }
 
-.mascot[data-mood='happy'] .eyesHappy {
+.mascot[data-mood='happy'] :is(.eyesHappy, .cheeks, .mouthHappy),
+.mascot[data-mood='waving'] .cheeks,
+.mascot[data-mood='thinking'] :is(.eyesThinking, .thought) {
   display: inline;
 }
 
+/* Happy: both paws up; the long cat stretches. */
+.mascot[data-mood='happy'] .armLeft {
+  transform: rotate(-38deg);
+}
+.mascot[data-mood='happy'] .armRight {
+  transform: rotate(38deg);
+}
 .mascot[data-mood='happy'] .body {
-  animation: hop 600ms ease-out 2;
+  animation: stretch 600ms ease-out 2;
 }
 
-.wingLeft,
-.wingRight {
-  transform-box: fill-box;
+/* Thinking: a tilted head, a paw at the mouth. */
+.mascot[data-mood='thinking'] .head {
+  transform: rotate(5deg);
+}
+.mascot[data-mood='thinking'] .armRight {
+  transform: rotate(-32deg);
 }
 
-.wingLeft {
-  transform-origin: 100% 0%;
+.mascot[data-mood='waving'] .armRight {
+  transform: rotate(40deg);
+  animation: wave 350ms ease-in-out 6 alternate;
 }
 
-.wingRight {
-  transform-origin: 0% 0%;
-}
-
-.mascot[data-mood='happy'] .wingLeft {
-  animation: flap-left 300ms ease-in-out 4 alternate;
-}
-
-.mascot[data-mood='happy'] .wingRight {
-  animation: flap-right 300ms ease-in-out 4 alternate;
-}
-
-@keyframes bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
+@keyframes breathe {
   50% {
-    transform: translateY(-6px);
+    transform: scaleY(1.008);
   }
 }
 
-@keyframes hop {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
+@keyframes stretch {
   40% {
-    transform: translateY(-24px) scale(1.03, 0.97);
+    transform: scale(0.98, 1.04);
   }
 }
 
-@keyframes flap-left {
-  to {
+@keyframes wave {
+  from {
     transform: rotate(18deg);
   }
-}
-
-@keyframes flap-right {
   to {
-    transform: rotate(-18deg);
+    transform: rotate(58deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .body,
-  .mascot[data-mood='happy'] .body,
-  .mascot[data-mood='happy'] .wingLeft,
-  .mascot[data-mood='happy'] .wingRight {
+  .head,
+  .armLeft,
+  .armRight,
+  .mascot:is([data-mood='happy'], [data-mood='waving']) :is(.body, .armRight) {
     animation: none;
+    transition: none;
   }
 }

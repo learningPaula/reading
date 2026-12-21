@@ -1,16 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" fill="#FFD166"/>
-  <g transform="translate(256 280)">
-    <path d="M-118 -92 L-146 -178 L-56 -128 Z" fill="#7A4E2D"/>
-    <path d="M118 -92 L146 -178 L56 -128 Z" fill="#7A4E2D"/>
-    <ellipse cx="0" cy="0" rx="150" ry="138" fill="#8B5E3C"/>
-    <ellipse cx="0" cy="62" rx="92" ry="68" fill="#F3D9B1"/>
-    <circle cx="-58" cy="-28" r="54" fill="#FFFFFF"/>
-    <circle cx="58" cy="-28" r="54" fill="#FFFFFF"/>
-    <circle cx="-50" cy="-22" r="25" fill="#1B1B3A"/>
-    <circle cx="50" cy="-22" r="25" fill="#1B1B3A"/>
-    <circle cx="-42" cy="-32" r="8" fill="#FFFFFF"/>
-    <circle cx="58" cy="-32" r="8" fill="#FFFFFF"/>
-    <path d="M-18 14 L18 14 L0 46 Z" fill="#F4A340"/>
+  <g transform="translate(16 82) scale(2)">
+<g>
+    <path d="M58 66 L52 14 Q52 4 62 9 L104 34 Z" fill="#A9A4A6"/>
+    <path d="M182 66 L188 14 Q188 4 178 9 L136 34 Z" fill="#A9A4A6"/>
+    <path d="M65 52 L62 21 L88 37 Z" fill="#F59BB4"/>
+    <path d="M175 52 L178 21 L152 37 Z" fill="#F59BB4"/>
+    <path d="M120 22 C172 22 200 56 200 98 C200 140 168 162 120 162 C72 162 40 140 40 98 C40 56 72 22 120 22 Z" fill="#A9A4A6"/>
+    <path d="M120 58 C130 70 134 88 152 98 C176 108 190 112 192 122 C184 148 156 162 120 162 C84 162 56 148 48 122 C50 112 64 108 88 98 C106 88 110 70 120 58 Z" fill="#FFFFFF"/>
+    <path d="M120 28 L120 48 M100 31 L102 47 M140 31 L138 47 M44 84 L58 88 M43 100 L57 102 M196 84 L182 88 M197 100 L183 102" stroke="#4B4D63" stroke-width="8" stroke-linecap="round" fill="none"/>
+    <g><circle cx="84" cy="92" r="10.5" fill="#1B1B3A"/><circle cx="156" cy="92" r="10.5" fill="#1B1B3A"/><circle cx="87.5" cy="88" r="3.6" fill="#FFFFFF"/><circle cx="159.5" cy="88" r="3.6" fill="#FFFFFF"/></g>
+    <g fill="#F9B9C8"><ellipse cx="66" cy="118" rx="12" ry="8"/><ellipse cx="174" cy="118" rx="12" ry="8"/></g>
+    <path d="M111 107 Q120 102 129 107 Q128 117 120 119 Q112 117 111 107 Z" fill="#F0709A"/>
+    <path d="M106 126 Q113 134 120 126 Q127 134 134 126" fill="none" stroke="#4B4D63" stroke-width="4" stroke-linecap="round"/>
+  </g>
   </g>
 </svg>

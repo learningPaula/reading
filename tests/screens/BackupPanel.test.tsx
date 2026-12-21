@@ -47,7 +47,7 @@ describe('BackupPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Udostępnij lub zapisz plik' }));
     expect(await screen.findByText('Gotowe.')).toBeInTheDocument();
     const file = vi.mocked(shareOrDownload).mock.calls[0]?.[0];
-    expect(file?.name).toMatch(/^czytam-z-sowka-kopia-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(file?.name).toMatch(/^czytam-z-kotkiem-kopia-\d{4}-\d{2}-\d{2}\.json$/);
     expect(JSON.parse(await file!.text())).toMatchObject({ format: 'czytam-z-sowka-backup' });
   });
 

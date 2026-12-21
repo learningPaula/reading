@@ -58,7 +58,7 @@ async function layoutProblems(page: Page): Promise<string[]> {
     if (mascot) {
       const m = mascot.getBoundingClientRect();
       for (const el of boxes) {
-        if (gap(el.getBoundingClientRect(), m) < 0) problems.push(`${name(el)} under the owl`);
+        if (gap(el.getBoundingClientRect(), m) < 0) problems.push(`${name(el)} under the mascot`);
       }
     }
     if (document.documentElement.scrollHeight > innerHeight) problems.push('the page scrolls');

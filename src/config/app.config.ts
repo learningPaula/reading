@@ -4,10 +4,12 @@
  * The UI palette is the --color-* variables in src/app/global.css.
  */
 export const appConfig = {
-  name: 'Czytam z Sówką',
-  shortName: 'Sówka',
+  name: 'Czytam z Kotkiem',
+  shortName: 'Kotek',
+  /** Start of the backup's file name. (Technical names, such as the database, never change.) */
+  fileName: 'czytam-z-kotkiem',
   description: 'Codzienna, krótka nauka czytania po polsku dla przedszkolaka.',
-  mascot: { name: 'Sówka' },
+  mascot: { name: 'Kotek' },
   colors: {
     /** Browser UI / status bar colour. */
     theme: '#2E5E8C',
