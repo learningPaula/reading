@@ -27,6 +27,11 @@ function setup(audio: AudioAvailability = allAudio) {
     deps,
     repository,
     tick: (ms: number) => (now += ms),
+    /** `days` after the first one. */
+    setDay: (days: number) => {
+      now = Date.UTC(2026, 11, 21 + days, 9);
+      today = new Date(now).toISOString().slice(0, 10);
+    },
     nextDay: () => {
       today = '2026-12-22';
       now += 24 * 3600_000;
@@ -204,6 +209,39 @@ describe('session runner', () => {
     );
     expect(m).toMatchObject({ introducedAt: '2026-12-21' });
     expect(m?.gradedCount).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['resumed the next day', 0, false],
+    ['replaced on the same day', 0, true],
+    ['left while the clock was two months ahead', 60, false],
+  ])('every mastered letter is named once: a session %s', async (_, aheadDays, replaced) => {
+    const { deps, repository, tick, setDay } = setup();
+    await repository.open();
+    const named: string[] = [];
+    for (let day = 0; day < 14; day++) {
+      const leave = day === 5; // letters are mastered from the fourth day on
+      setDay(day + (leave ? aheadDays : 0));
+      const handle = await openSession(deps);
+      if (handle === null) throw new Error('no session');
+      for (let step = await handle.next(0); step.kind === 'task'; step = await handle.next(0)) {
+        await handle.answer(answerLikeScreen(step.task, handle.id, deps.today(), tick(1000)));
+      }
+      if (leave) {
+        expect(handle.newLetters().length).toBeGreaterThan(0);
+        if (!replaced) continue;
+        // an update of the app made the stored session unusable
+        await repository.commit({ sessionState: null });
+        const next = await playWhole(deps, tick);
+        named.push(...next.handle.newLetters().map((l) => l.id));
+        continue;
+      }
+      named.push(...handle.newLetters().map((l) => l.id));
+      await handle.finish();
+    }
+    const album = (await loadAlbum(deps)).letters.map((l) => l.id);
+    expect(album.length).toBeGreaterThan(3);
+    expect([...named].sort()).toEqual([...album].sort());
   });
 
   it('the map belongs to a new session and can be switched off', async () => {

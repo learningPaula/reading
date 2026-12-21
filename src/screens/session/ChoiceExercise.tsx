@@ -83,7 +83,10 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
   const onIdle = () => {
     const r = idle(stateRef.current);
     update(r.state);
-    if (r.hint) ui.saveHint();
+    if (r.hint) {
+      ui.saveHint();
+      ui.setMood('thinking');
+    }
     void introRef.current();
   };
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seedHistory } from './seed';
+import { openTask, seedHistory } from './seed';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -102,6 +102,16 @@ test('the map fits every tablet', async ({ page }) => {
   }
 });
 
+test('the island where the child is can be hit by a finger on a small tablet', async ({ page }) => {
+  await seedHistory(page, { sessions: 14, steps: 7, won: 6 });
+  await page.setViewportSize({ width: 960, height: 600 });
+  await page.getByTestId('play-button').click();
+  const here = page.locator('[data-here="true"]');
+  await expect(here).toBeVisible();
+  const box = await here.boundingBox();
+  expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(96);
+});
+
 test('the album fits every tablet and opens at the newest page', async ({ page }) => {
   await seedHistory(page, { sessions: 24, steps: 25, won: 23, doneToday: true });
   await expect(page.getByTestId('start-notice')).toBeVisible();
@@ -123,4 +133,23 @@ test('the album fits every tablet and opens at the newest page', async ({ page }
       (images as HTMLImageElement[]).filter((i) => i.naturalWidth === 0).map((i) => i.src),
     );
   await expect.poll(missing).toEqual([]);
+});
+
+test('a second error makes the cat think anew, not only for the rest of the first time', async ({
+  page,
+}) => {
+  await openTask(page, {
+    exercise: 'E2_FIND_LETTER',
+    target: 'letter:m',
+    options: ['letter:t', 'letter:m', 'letter:p'],
+  });
+  const mascot = page.getByTestId('session-mascot');
+  await page.waitForTimeout(600); // the first 400 ms of a task do not count
+  await page.getByRole('button', { name: 'T', exact: true }).click({ force: true });
+  await expect(mascot).toHaveAttribute('data-mood', 'thinking');
+  await page.waitForTimeout(1900);
+  await page.getByRole('button', { name: 'P', exact: true }).click({ force: true });
+  await page.waitForTimeout(1300); // 2.6 s after the first error have passed
+  await expect(mascot).toHaveAttribute('data-mood', 'thinking');
+  await expect(mascot).toHaveAttribute('data-mood', 'idle');
 });

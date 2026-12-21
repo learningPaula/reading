@@ -326,6 +326,23 @@ describe('the session while the app is hidden, left or open overnight', () => {
     expect(await sessions(repository)).toEqual(['2026-12-21#1', '2026-12-22#1']);
   });
 
+  it('a database that never answers sends the child to the parent, not to an empty screen', async () => {
+    const { repository, keys } = await setup();
+    const load = vi.spyOn(repository, 'loadSnapshot').mockReturnValue(new Promise(() => undefined));
+    play();
+    await run(7900);
+    expect(screen.getByTestId('session-screen')).toBeInTheDocument();
+    await run(200);
+    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'failed');
+    expect(keys()).toEqual(['phr:popros_rodzica']);
+    // it answers again: the next ▶ works
+    load.mockRestore();
+    play();
+    await run(1500);
+    expect(screen.getByTestId('session-screen')).toBeInTheDocument();
+    expect(screen.queryByTestId('start-notice')).toBeNull();
+  });
+
   it('the notice about missing recordings goes away once the parent opened the panel', async () => {
     await setup({ audio: false });
     play();

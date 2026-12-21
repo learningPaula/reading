@@ -317,7 +317,10 @@ export interface SessionRecord {
   introduced: readonly ItemId[];
   e0: { total: number; correct: number };
   checkpoint: CheckpointResult | null;
-  /** Items whose masteredAt was set in this session (letter stickers, Etap 6). */
+  /**
+   * Items whose masteredAt was set in this session. Once it is finished, also the letters of
+   * earlier sessions that its reward named; empty when it was replaced and had no reward.
+   */
   mastered: readonly ItemId[];
 }
 

@@ -10,6 +10,7 @@ import type { PhraseKey } from '../../content/types';
 import type { AttemptLog, SessionEndReason, Task, TaskResult } from '../../engine/types';
 import { createActiveClock, type ActiveClock } from '../../session/activeClock';
 import { openSession, type SessionHandle } from '../../session/runner';
+import { withLimit } from '../../session/withLimit';
 import { useRunnerDeps } from '../../session/runnerDeps';
 import { screenWakeLock } from '../../platform/wakeLock';
 import { Mascot, type MascotMood } from '../../ui/Mascot';
@@ -65,8 +66,8 @@ interface Current {
 }
 
 /**
- * The running session (SPEC §3.3, §5.1): greeting with the adventure map, then one task screen after another; every
- * answer is stored before the next task is planned. Only visible time counts (G25): hiding the app
+ * The running session (SPEC §3.3, §5.1): greeting with the adventure map, then one task screen after
+ * another; every answer is stored before the next task is planned. Only visible time counts (G25): hiding the app
  * pauses the session; back from the background a pause screen waits for a tap, which resumes audio
  * and repeats the prompt. Nothing speaks, waits or advances behind the pause screen.
  */
@@ -75,7 +76,10 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
   const { player } = useAudioServices();
   const recorded = useRecordedKeys();
   const [current, setCurrent] = useState<Current | null>(null);
-  const [mood, setMood] = useState<MascotMood>('idle');
+  // an object, so that the same mood again (a second error) starts its time anew
+  const [feeling, setFeeling] = useState<{ mood: MascotMood }>({ mood: 'idle' });
+  const { mood } = feeling;
+  const setMood = useCallback((next: MascotMood) => setFeeling({ mood: next }), []);
   /** The greeting before the first task, with the map of the day (or without one). */
   const [opening, setOpening] = useState<{ map: AdventureMapData | null } | null>(null);
   const skipOpening = useRef<(() => void) | null>(null);
@@ -129,7 +133,7 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
     const handle = handleRef.current;
     const clock = clockRef.current;
     if (handle === null || clock === null || ended.current) return null;
-    const step = await handle.next(clock.activeMs());
+    const step = await withLimit(handle.next(clock.activeMs()));
     if (ended.current) return null;
     if (step.kind === 'end') {
       end(
@@ -148,11 +152,14 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
     };
   }, [end]);
 
-  const show = useCallback((next: Current | null) => {
-    if (next === null) return;
-    setMood('idle');
-    setCurrent(next);
-  }, []);
+  const show = useCallback(
+    (next: Current | null) => {
+      if (next === null) return;
+      setMood('idle');
+      setCurrent(next);
+    },
+    [setMood],
+  );
 
   // Open the session, plan the first task (no map and no greeting when there is none), greet.
   useEffect(() => {
@@ -160,7 +167,7 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
     ended.current = false;
     void (async () => {
       try {
-        const handle = await openSession(deps);
+        const handle = await withLimit(openSession(deps));
         if (cancelled) return;
         if (handle === null) {
           end({ kind: 'doneForToday' });
@@ -223,10 +230,10 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
   }, [paused, player]);
 
   useEffect(() => {
-    if (mood === 'idle') return;
-    const timer = window.setTimeout(() => setMood('idle'), MOOD_MS[mood]);
+    if (feeling.mood === 'idle') return;
+    const timer = window.setTimeout(() => setMood('idle'), MOOD_MS[feeling.mood]);
     return () => window.clearTimeout(timer);
-  }, [mood]);
+  }, [feeling, setMood]);
 
   // The tasks' way to store and to rest (through refs, so it never changes during a session).
   const [store] = useState(() => ({
@@ -287,7 +294,7 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
       priorHint: current.hinted,
       ...store,
     };
-  }, [current, deps, nextPraise, paused, player, replay, session, store]);
+  }, [current, deps, nextPraise, paused, player, replay, session, store, setMood]);
 
   const repeatPrompt = () => {
     setReplay((r) => r + 1);

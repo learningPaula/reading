@@ -79,7 +79,10 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
     }
     const r = idle(stateRef.current);
     update(r.state);
-    if (r.hint) ui.saveHint();
+    if (r.hint) {
+      ui.saveHint();
+      ui.setMood('thinking');
+    }
     void intro();
   };
 
