@@ -104,17 +104,20 @@ export function StartScreen({
       <div className={styles.stage}>
         <div className={styles.mascotColumn}>
           <Mascot mood={mood} className={styles.mascot} />
-          {notice !== null && (
-            <p className={styles.notice} data-testid="start-notice" data-notice={notice}>
-              {notice === 'doneForToday' && <MoonIcon />}
-              <span>{strings.start[notice]}</span>
-            </p>
-          )}
-          {recordingsNeeded && (notice === null || notice === 'doneForToday') && (
-            <p className={styles.notice} data-testid="start-recordings">
-              {strings.start.recordings}
-            </p>
-          )}
+          {/* Their place is kept too: they wait for the database, and ▶ must not move meanwhile. */}
+          <div className={styles.notices}>
+            {notice !== null && (
+              <p className={styles.notice} data-testid="start-notice" data-notice={notice}>
+                {notice === 'doneForToday' && <MoonIcon />}
+                <span>{strings.start[notice]}</span>
+              </p>
+            )}
+            {recordingsNeeded && (notice === null || notice === 'doneForToday') && (
+              <p className={styles.notice} data-testid="start-recordings">
+                {strings.start.recordings}
+              </p>
+            )}
+          </div>
         </div>
         {/* The slot keeps ▶'s place before it appears: nothing on the screen moves then. */}
         <div className={styles.playSlot}>

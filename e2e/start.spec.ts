@@ -30,30 +30,32 @@ test('Start screen: mascot and a big play button, nothing scrolls', async ({ pag
   expect(overflow.y).toBeLessThanOrEqual(0);
 });
 
-test('▶ appears in a place kept for it: the mascot does not move', async ({ page }) => {
-  // ▶ is rendered only once the audio context exists, after the first paint. The page records
-  // the mascot's box when it is first on screen without ▶, and when ▶ has been added.
+test('▶ and the notice for the parent come later, and nothing on Start moves', async ({ page }) => {
+  // ▶ is rendered once the audio context exists, the notice once the database has answered, in
+  // either order. The page records every place where the mascot and ▶ have been.
   await page.addInitScript(() => {
-    const boxes: Record<string, { x: number; y: number; width: number; height: number }> = {};
-    Object.assign(window, { mascotBoxes: boxes });
-    new MutationObserver(() => {
-      const mascot = document.querySelector('[data-testid="mascot"]');
-      if (!mascot) return;
-      const key = document.querySelector('[data-testid="play-button"]')
-        ? 'withPlay'
-        : 'withoutPlay';
-      if (boxes[key]) return;
-      const { x, y, width, height } = mascot.getBoundingClientRect();
-      boxes[key] = { x, y, width, height };
-    }).observe(document, { childList: true, subtree: true });
+    const places: Record<string, string[]> = { mascot: [], 'play-button': [] };
+    const look = () => {
+      for (const [id, seen] of Object.entries(places)) {
+        const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+        if (!box) continue;
+        const place = [box.x, box.y, box.width, box.height].map(Math.round).join(' ');
+        if (seen.at(-1) !== place) seen.push(place);
+      }
+      return places;
+    };
+    Object.assign(window, { look });
+    new MutationObserver(look).observe(document, { childList: true, subtree: true });
   });
   await page.goto('./');
   await expect(page.getByTestId('play-button')).toBeVisible();
-  const boxes = await page.evaluate(
-    () => (window as unknown as { mascotBoxes: Record<string, unknown> }).mascotBoxes,
-  );
-  expect(boxes.withoutPlay).toBeDefined();
-  expect(boxes.withPlay).toEqual(boxes.withoutPlay);
+  await expect(page.getByTestId('start-recordings')).toBeVisible(); // a fresh app has no recordings
+  const places = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return (window as unknown as { look: () => Record<string, string[]> }).look();
+  });
+  expect(places.mascot).toHaveLength(1);
+  expect(places['play-button']).toHaveLength(1);
 });
 
 test('the Start screen fits the SPEC §9 tablet sizes, padlock top-right', async ({ page }) => {

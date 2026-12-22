@@ -26,7 +26,6 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
 }
 
 .mascot {
@@ -34,12 +33,25 @@
   width: auto;
 }
 
+/* The place of one notice in two lines. Wider or taller notices stick out of it and move nothing. */
+.notices {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 0;
+  height: 88px;
+  padding-top: 12px;
+}
+
 /* For the parent: the child does not read it (the mascot says it). */
 .notice {
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: 34ch;
+  flex: none;
+  width: max-content;
+  max-width: 52ch;
   margin: 0;
   padding: 8px 16px;
   border-radius: 16px;
