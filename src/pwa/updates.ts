@@ -190,10 +190,12 @@ export function createUpdates(
       refresh();
       if (!online) return await looked;
       let dead = false;
-      // One new version at a time. When the one that is stored takes over, its worker deletes every
-      // file that is not its own, also those of a still newer version that is just being stored. That
-      // one would be installed without its files, and the app would not open offline.
-      if (stored !== 'other') {
+      // One new version at a time. When the one that waits takes over, its worker deletes every file
+      // that is not its own, also those of a still newer version that is just being stored. That one
+      // would be installed without its files, and the app would not open offline.
+      // (A waiting worker alone can have the version of this page, and newer files alone can be what
+      // a download left that broke off at its very last file.)
+      if (!found.waiting || stored !== 'other') {
         const running = found.installing;
         // The answer comes when the running download is over, and before the one that it starts can
         // break off: it is always the newest news.

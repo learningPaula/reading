@@ -192,6 +192,21 @@ describe('an update', () => {
     expect(app.reload).toHaveBeenCalledTimes(1);
   });
 
+  /** version.txt is stored, so it looks complete, but there is no worker that could serve it. */
+  it('whose very last file did not come is downloaded to its end by the next check', async () => {
+    const container = FakeContainer.installed('v1');
+    container.files.add('v2');
+    container.registration.server = 'v2';
+    const app = await launch(container);
+    await app.updates.check();
+    expect(app.state()).toBe('downloading');
+    await download(container);
+    expect(app.state()).toBe('ready');
+    app.updates.apply();
+    expect(container.controller?.version).toBe('v2');
+    expect(app.reload).toHaveBeenCalledTimes(1);
+  });
+
   it('that waits since the last launch is offered at once', async () => {
     const container = FakeContainer.installed('v1');
     container.registration.server = 'v2';
@@ -560,6 +575,10 @@ describe('files that another page of the address deleted', () => {
     await app.updates.check();
     expect(app.snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
     expect(app.seen).not.toContain('ready');
+    // The version that waits is the one of this page, so it does not keep a newer one away.
+    container.registration.server = 'v3';
+    await app.updates.check();
+    expect(app.state()).toBe('downloading');
   });
 
   /** The download takes a minute, and it goes on without a page. */
