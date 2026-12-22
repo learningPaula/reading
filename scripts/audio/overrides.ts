@@ -13,4 +13,8 @@ export const TTS_OVERRIDES: Readonly<Partial<Record<AudioKey, string>>> = {
   'syl:mu': '[[mˈu]]',
   'syl:to': '[[tˈɔ]]',
   'syl:we': '[[vˈɛ]]',
+  // Without a full stop these two were hard to tell from other words ("wąż" from "foka", "ryba"
+  // from "lupa"), and a listening test with a speech recogniser put them last of all words.
+  'word:waz': 'wąż.',
+  'word:ryba': '[[rˈɨba.]]',
 };
