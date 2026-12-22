@@ -119,6 +119,48 @@ test('a new version: a broken download, a second try, one tap and one reload', a
   await expect(page.getByTestId('play-button')).toBeVisible();
 });
 
+/** The address is shared with other pages, and their service workers may delete "all other caches". */
+test('files deleted by another page of the address are stored again', async ({ page }) => {
+  await page.goto(server.url);
+  await untilStored(page);
+  await page.evaluate(async () => {
+    for (const name of await caches.keys()) await caches.delete(name);
+  });
+  await page.reload();
+  const loads = countLoads(page);
+  await openAbout(page);
+  await expect(page.getByTestId('offline-status')).toHaveText('gotowe', { timeout: 20_000 });
+  // the same version once more: no news for the parent
+  await expect(status(page)).toHaveText('brak nowej wersji');
+  await expect(installButton(page)).toHaveCount(0);
+  expect(loads()).toBe(0);
+
+  server.online = false;
+  await page.reload();
+  await expect(page.getByTestId('play-button')).toBeVisible();
+  // the last file of the list, and one that no screen has asked for yet
+  const answers = await page.evaluate(() =>
+    Promise.all(
+      ['manifest.webmanifest', 'audio/words/sowa.mp3'].map((path) =>
+        fetch(path).then(
+          ({ ok }) => ok,
+          () => false,
+        ),
+      ),
+    ),
+  );
+  expect(answers).toEqual([true, true]);
+});
+
+/** src/main.tsx asks for these two files to learn whether everything is stored. */
+test('the page is on the list of stored files, and the manifest ends it', async ({ request }) => {
+  const list = await (await request.get(`${server.url}sw.js`)).text();
+  const files = [...list.matchAll(/\burl:"([^"]+)",revision:/g)].map(([, url]) => url);
+  expect(files.length).toBeGreaterThan(300);
+  expect(files).toContain('index.html');
+  expect(files.at(-1)).toBe('manifest.webmanifest');
+});
+
 test('an update installed in one window does not reload another one', async ({ page, context }) => {
   await page.goto(server.url);
   await untilStored(page);

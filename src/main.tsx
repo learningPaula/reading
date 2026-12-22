@@ -29,6 +29,14 @@ const updates = createUpdates(
   {
     url: `${import.meta.env.BASE_URL}sw.js`,
     scope: import.meta.env.BASE_URL,
+    // The page itself, and the manifest: Workbox stores one file after another, and the manifest
+    // is the last one of the list. A stored address ends with a revision.
+    isStored: async () => {
+      const files = ['index.html', 'manifest.webmanifest'].map((file) =>
+        caches.match(import.meta.env.BASE_URL + file, { ignoreSearch: true }),
+      );
+      return !(await Promise.all(files)).includes(undefined);
+    },
     reload: () => window.location.reload(),
     isOnline: () => navigator.onLine,
   },
