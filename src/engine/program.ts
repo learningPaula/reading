@@ -1,3 +1,4 @@
+import type { StepDef } from '../content/types';
 import { daysBetween } from './dates';
 import { itemLevel } from './ids';
 import { progressRecords } from './leitner';
@@ -145,12 +146,59 @@ export function availableWords(
   return out;
 }
 
+type SoundCheck = Pick<CheckpointInput, 'index' | 'progress' | 'audio' | 'params'>;
+
+/**
+ * What a step can introduce now: its letter, unless known, and the next syllables of the family
+ * (at most `maxSyllables`). Null when a sound is missing for that: a consonant or closed step never
+ * starts or continues on its letter alone.
+ */
+function playableItems(
+  { index, progress, audio, params }: SoundCheck,
+  step: StepDef,
+  maxSyllables: number,
+): ItemId[] | null {
+  const items: ItemId[] = [];
+  if (step.letter !== null && !introduced(progress, step.letter)) {
+    const letter = index.letters.get(step.letter);
+    if (letter === undefined || !canPlay(letterIntroNeeds(letter), audio)) return null;
+    items.push(step.letter);
+  }
+  let syllables = 0;
+  for (const id of step.syllables) {
+    if (syllables >= maxSyllables) break;
+    if (introduced(progress, id)) continue;
+    const syllable = index.syllables.get(id);
+    // keep the family order: stop at the first syllable whose E4 cannot be played
+    if (syllable === undefined || !canPlay(syllableIntroNeeds(syllable, index, params), audio)) {
+      break;
+    }
+    items.push(id);
+    syllables += 1;
+  }
+  return items.length === 0 || (step.kind !== 'vowel' && syllables === 0) ? null : items;
+}
+
+/**
+ * G9: the next step of the program waits for the parent's recordings, so sessions bring only
+ * reviews. Start tells the parent before the checkpoint has to refuse.
+ */
+export function waitsForRecordings(
+  index: ContentIndex,
+  progress: ProgressMap,
+  audio: AudioAvailability,
+  params: EngineParams,
+): boolean {
+  const next = programStatus(index, progress).nextStep;
+  return next !== null && playableItems({ index, progress, audio, params }, next.step, 1) === null;
+}
+
 /**
  * G6 / D5 checkpoint decision (§6.5). The first refusal wins: extra session, new material already
  * today, end of the adventure, brake, weak day, gate (new steps only), missing audio, no room.
  */
 export function decideNewMaterial(input: CheckpointInput): CheckpointResult {
-  const { index, params, progress, audio } = input;
+  const { index, params, progress } = input;
   const status = programStatus(index, progress);
   const gate = evaluateGate(index, progress, status.currentLevel, params);
   const box0Items = countBrakeItems(progress, params);
@@ -188,30 +236,8 @@ export function decideNewMaterial(input: CheckpointInput): CheckpointResult {
       : status.continuation
         ? pacing.familyLaterSession[input.length]
         : pacing.familyFirstSession[input.length];
-  const items: ItemId[] = [];
-  if (step.letter !== null && !introduced(progress, step.letter)) {
-    const letter = index.letters.get(step.letter);
-    if (letter === undefined || !canPlay(letterIntroNeeds(letter), audio)) {
-      return none('missingAudio');
-    }
-    items.push(step.letter);
-  }
-  let syllables = 0;
-  for (const id of step.syllables) {
-    if (syllables >= maxSyllables) break;
-    if (introduced(progress, id)) continue;
-    const syllable = index.syllables.get(id);
-    // keep the family order: stop at the first syllable whose E4 cannot be played
-    if (syllable === undefined || !canPlay(syllableIntroNeeds(syllable, index, params), audio)) {
-      break;
-    }
-    items.push(id);
-    syllables += 1;
-  }
-  // a consonant or closed step never starts or continues on its letter alone
-  if (items.length === 0 || (step.kind !== 'vowel' && syllables === 0)) {
-    return none('missingAudio');
-  }
+  const items = playableItems(input, step, maxSyllables);
+  if (items === null) return none('missingAudio');
   if (input.slotsLeft < pacing.minSlotsForNewStep) return none('noRoom');
   return {
     ...base,

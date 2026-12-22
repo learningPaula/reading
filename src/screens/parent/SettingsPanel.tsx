@@ -5,7 +5,7 @@ import type { LetterId } from '../../content/types';
 import type { ProgressMap } from '../../engine/types';
 import { RunnerDepsContext } from '../../session/runnerDeps';
 import { updateSettings } from '../../session/settings';
-import { withLimit } from '../../session/withLimit';
+import { withLimit } from '../../storage/withLimit';
 import { errorName, progressMapOf, type Settings } from '../../storage/types';
 import parentStyles from './ParentScreen.module.css';
 import styles from './SettingsPanel.module.css';
@@ -105,6 +105,7 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
                 </button>
               ))}
             </div>
+            <p className={styles.hint}>{s.lengthHint}</p>
           </section>
           <TodayPanel key={version} />
         </div>

@@ -51,7 +51,15 @@ async function run(ms: number) {
   });
 }
 
-async function setup({ playedToday = false, audio = true, map = false } = {}) {
+interface SetupOptions {
+  playedToday?: boolean;
+  /** Which sounds exist: all, none, or decided per key at each question. */
+  audio?: boolean | ((key: string) => boolean);
+  map?: boolean;
+}
+
+async function setup({ playedToday = false, audio = true, map = false }: SetupOptions = {}) {
+  const exists = typeof audio === 'function' ? audio : () => audio;
   const repository = createMemoryRepository();
   await repository.open();
   await repository.commit({ settings: { ...DEFAULT_SETTINGS, showMap: map } });
@@ -61,7 +69,7 @@ async function setup({ playedToday = false, audio = true, map = false } = {}) {
     ctx: {
       index,
       params: DEFAULT_ENGINE_PARAMS,
-      audio: { has: () => audio, isRecorded: () => audio },
+      audio: { has: exists, isRecorded: exists },
     },
     now: () => Date.now(),
     today: () => today,
@@ -359,6 +367,20 @@ describe('the session while the app is hidden, left or open overnight', () => {
     expect(screen.queryByTestId('start-notice')).toBeNull();
   });
 
+  it('a database that stops answering during a task ends on Start, not on a dead screen', async () => {
+    const { repository, keys } = await setup();
+    play();
+    await run(1200);
+    await run(450);
+    vi.spyOn(repository, 'commit').mockReturnValue(new Promise(() => undefined));
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByTestId('intro-letter'));
+    await run(7900);
+    expect(screen.getByTestId('session-screen')).toBeInTheDocument();
+    await run(200);
+    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'failed');
+    expect(keys().at(-1)).toBe('phr:popros_rodzica');
+  });
+
   it('a gate left without an answer keeps the problem that ▶ met', async () => {
     await setup({ audio: false });
     play();
@@ -386,6 +408,55 @@ describe('the session while the app is hidden, left or open overnight', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
     await run(50);
     expect(screen.queryByTestId('start-notice')).toBeNull();
+    // but nothing was recorded, and Start still says so
+    expect(screen.getByTestId('start-recordings')).toBeInTheDocument();
+  });
+
+  it('Start tells the parent that the next step waits for recordings, until they exist', async () => {
+    let recorded = false;
+    const { nextDay } = await setup({
+      playedToday: true,
+      audio: (key) => key !== 'ph:u' || recorded,
+    });
+    // today's session ran with A; the next step, U, has no sound yet
+    expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
+    expect(screen.getByTestId('start-recordings')).toHaveTextContent('Nagrania');
+    await openPanel();
+    expect(screen.getByTestId('recordings-counter')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Postęp' }));
+    await run(50);
+    expect(screen.getByTestId('progress-waiting')).toBeInTheDocument();
+    recorded = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
+    await run(50);
+    expect(screen.queryByTestId('start-recordings')).toBeNull();
+    nextDay();
+    setVisible('hidden');
+    setVisible('visible');
+    await run(50);
+    expect(screen.queryByTestId('start-notice')).toBeNull();
+    // with the sound there the panel opens on the progress again, without the note
+    await openPanel();
+    expect(screen.getByTestId('progress-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('progress-waiting')).toBeNull();
+  });
+
+  it('does not ask for recordings before the recorded keys are loaded', async () => {
+    const { repository, renderAgain } = await setup();
+    let answer: ((keys: []) => void) | undefined;
+    vi.spyOn(repository, 'listRecordingKeys').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const load = vi.spyOn(repository, 'loadSnapshot');
+    cleanup();
+    await renderAgain();
+    expect(load).not.toHaveBeenCalled();
+    answer?.([]);
+    await run(50);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('start-recordings')).toBeNull();
   });
 
   it('resumed on another day: today’s session starts, yesterday’s does not go on', async () => {

@@ -46,7 +46,8 @@ export function useTaskRuntime(onDone: () => void) {
   const finished = useRef(false);
   const pausedRef = useRef(paused);
   const idleTimer = useRef<number | undefined>(undefined);
-  const skipFeedback = useRef<(() => void) | null>(null);
+  /** The feedback on the screen: `heard` once its element (letter, syllable, word) was played. */
+  const feedback = useRef<{ complete: () => void; heard: boolean } | null>(null);
   /** When the task appeared, or came back from the pause screen. */
   const settleFrom = useRef(0);
   const idleRepeats = useRef(0);
@@ -70,7 +71,7 @@ export function useTaskRuntime(onDone: () => void) {
     }
     generation.current += 1;
     window.clearTimeout(idleTimer.current);
-    skipFeedback.current?.(); // hiding the app ends the feedback, also between its sounds
+    feedback.current?.complete(); // hiding the app ends the feedback, also between its sounds
   }, [now, paused]);
 
   const live = useCallback(() => mounted.current && !finished.current && !pausedRef.current, []);
@@ -139,8 +140,8 @@ export function useTaskRuntime(onDone: () => void) {
 
   /**
    * Ends the task: the answer is stored at once, then the feedback plays, then AFTER_FEEDBACK_MS;
-   * at most MAX_FEEDBACK_MS in all. skip() (a tap meanwhile) ends it at once, hiding the app too.
-   * onDone runs once.
+   * at most MAX_FEEDBACK_MS in all. skip() (a tap meanwhile) ends it earlier, hiding the app at
+   * once. onDone runs once.
    */
   const finish = useCallback(
     (result: TaskResult, { lead = [], effect, keys, praise = null }: Feedback) => {
@@ -154,11 +155,12 @@ export function useTaskRuntime(onDone: () => void) {
         if (done || !mounted.current) return;
         done = true;
         window.clearTimeout(cap);
-        skipFeedback.current = null;
+        feedback.current = null;
         player.stopAll();
         onDone();
       };
-      skipFeedback.current = complete;
+      const shown = { complete, heard: false };
+      feedback.current = shown;
       const over = () => done || !mounted.current;
       /** Plays keys; false when the feedback is over or was interrupted (then it completes). */
       const play = async (part: readonly PlayableKey[]): Promise<boolean> => {
@@ -178,6 +180,7 @@ export function useTaskRuntime(onDone: () => void) {
           await wait(sfxDurationMs(effect) - 100);
         }
         if (!(await play(keys))) return;
+        shown.heard = true;
         if (praise !== null && performance.now() - startedAt < PRAISE_BEFORE_MS) {
           window.clearTimeout(cap);
           cap = window.setTimeout(complete, PRAISE_GAP_MS + PRAISE_MAX_MS);
@@ -191,11 +194,15 @@ export function useTaskRuntime(onDone: () => void) {
     [hush, onDone, player, saveAnswer, wait],
   );
 
-  /** A tap during the feedback skips the rest of it (G28). Returns true when it did. */
+  /**
+   * A tap during the feedback skips the rest of it (G28), but never the element itself: the second
+   * half of a double tap would cut the word that the child has just read. Returns true when the
+   * tap was used up by the feedback, also when there was nothing to skip yet.
+   */
   const skip = useCallback(() => {
-    const s = skipFeedback.current;
-    if (s === null) return false;
-    s();
+    const shown = feedback.current;
+    if (shown === null) return false;
+    if (shown.heard) shown.complete();
     return true;
   }, []);
 

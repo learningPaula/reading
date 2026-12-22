@@ -105,6 +105,7 @@ describe('memory repository', () => {
       sessions: [],
       settings: settingsRecord,
       sessionState: null,
+      generation: 1,
     });
     expect(await memory.listRecordingKeys()).toEqual(['ph:m']);
   });

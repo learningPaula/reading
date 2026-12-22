@@ -19,6 +19,7 @@ import {
 } from '../engine/session';
 import { isLetterId } from '../engine/ids';
 import { applyKnownLetters, progressRecords } from '../engine/leitner';
+import { waitsForRecordings } from '../engine/program';
 import type {
   AttemptLog,
   EngineContext,
@@ -101,6 +102,25 @@ export async function todaySession(deps: RunnerDeps): Promise<TodaySession> {
   return sessionForToday(today, snapshot.sessions, snapshot.settings);
 }
 
+export interface StartInfo {
+  /** What ▶ does today. */
+  which: TodaySession;
+  /** The next step of the program cannot start without new recordings (G9): the parent should know. */
+  waitsForRecordings: boolean;
+}
+
+/** What the Start screen shows today. The recorded keys must be loaded (RecordingStore.refresh). */
+export async function startInfo(deps: RunnerDeps): Promise<StartInfo> {
+  const { index, params, audio } = deps.ctx;
+  const today = deps.today();
+  const { sessions, settings, progress } = await snapshotFor(deps, today);
+  const known = withKnownLetters(deps.ctx, progressMapOf(progress), settings, today);
+  return {
+    which: sessionForToday(today, sessions, settings),
+    waitsForRecordings: waitsForRecordings(index, known, audio, params),
+  };
+}
+
 /** A stored running session that can go on: not ended (canResume) or ended but not closed yet. */
 function resumable(ctx: EngineContext, state: SessionState | null, today: LocalDate) {
   if (state === null) return false;
@@ -163,13 +183,18 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
       length: snapshot.settings.sessionLength,
       progress,
       attempts: snapshot.attempts,
-      sessions,
+      // what earlier checkpoints decided stays in their records: this state is written with every
+      // answer and must not grow with the months
+      sessions: sessions.map((s) => ({ ...s, checkpoint: null })),
     });
     stored = false;
   }
   const prior = snapshot.attempts.filter((a) => a.sessionId === state.id);
   const map = stored || !snapshot.settings.showMap ? null : adventureMap(ctx.index, state.progress);
-  return createHandle(deps, state, stored, first, prior, map);
+  // another window can reset the progress or load a backup meanwhile: then nothing more is stored
+  const commit = (changes: Changeset) =>
+    deps.repository.commit({ ...changes, basedOn: snapshot.generation });
+  return createHandle(deps, commit, state, stored, first, prior, map);
 }
 
 /** The progress with the letters the parent marked as known; unknown ids (old backups) are left out. */
@@ -209,20 +234,21 @@ function lettersOf(deps: RunnerDeps, ids: readonly ItemId[]): LetterDef[] {
 
 function createHandle(
   deps: RunnerDeps,
+  commit: Repository['commit'],
   initial: SessionState,
   initiallyStored: boolean,
   first: Changeset,
   prior: readonly AttemptLog[],
   map: AdventureMap | null,
 ) {
-  const { ctx, repository } = deps;
+  const { ctx } = deps;
   let state = initial;
   let stored = initiallyStored;
   const total = ctx.params.session.length[state.length];
 
   /** Stores the session as it is now; the first time with what its opening changed (`first`). */
   const store = async () => {
-    await repository.commit({
+    await commit({
       ...(stored ? {} : first),
       session: sessionRecordOf(state, null),
       sessionState: state,
@@ -255,17 +281,17 @@ function createHandle(
       const hinted = state.tasks.at(-1)?.hinted === true;
       return { kind: 'task', task, index: task.index, total, attempts, hinted };
     },
-    logAttempt: (attempt) => repository.commit({ attempts: [attempt] }),
+    logAttempt: (attempt) => commit({ attempts: [attempt] }),
     async logHint() {
       const changed = hintGiven(state);
       if (changed === state) return;
       state = changed;
-      await repository.commit({ sessionState: state });
+      await commit({ sessionState: state });
     },
     async answer(result) {
       const answered = answerTask(ctx, state, result);
       state = answered.state;
-      await repository.commit({
+      await commit({
         progress: answered.changed,
         attempts: answered.logged,
         session: sessionRecordOf(state, null),
@@ -279,7 +305,7 @@ function createHandle(
       if (!stored) return;
       const record = sessionRecordOf(state, deps.now());
       const mastered = [...new Set([...record.mastered, ...newLetterIds()])];
-      await repository.commit({ session: { ...record, mastered }, sessionState: null });
+      await commit({ session: { ...record, mastered }, sessionState: null });
     },
   };
   return handle;

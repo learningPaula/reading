@@ -8,6 +8,9 @@ export const strings = {
     doneForToday: 'Dziś już ćwiczyliśmy – do jutra!',
     /** No task could be built: recordings are missing (G9). For the parent. */
     needsParent: 'Brakuje nagrań – nagraj je w panelu rodzica (zakładka „Nagrania”).',
+    /** The next step of the program waits for recordings; until then sessions only review. */
+    recordings:
+      'Do dalszej nauki brakuje nagrań – nagraj je w panelu rodzica (zakładka „Nagrania”).',
     /** The database does not answer or cannot store the session. For the parent. */
     failed:
       'Nie udało się odczytać albo zapisać postępu – uruchom aplikację ponownie. Szczegóły: „Baza danych” w panelu rodzica.',
@@ -67,6 +70,8 @@ export const strings = {
     title: (name: string) => (name.trim() === '' ? 'Literki i sylaby' : `Postęp: ${name.trim()}`),
     summary: (mastered: number, learning: number, total: number) =>
       `Literki: opanowane ${String(mastered)} z ${String(total)}, w nauce ${String(learning)}.`,
+    waiting:
+      'Nowe litery i sylaby czekają na Twoje nagrania (zakładka „Nagrania”). Do tego czasu sesje to same powtórki.',
     complete:
       'Koniec przygody: wszystkie kroki programu są już wprowadzone. Kolejne sesje to powtórki.',
     letters: 'Literki',
@@ -103,9 +108,11 @@ export const strings = {
       'Tylko do nagłówka w tym panelu; zostaje na tablecie i w kopii zapasowej. Żeby kotek witał dziecko po imieniu, nagraj je w zakładce „Nagrania”.',
     lengthTitle: 'Długość sesji',
     lengths: {
-      short: (tasks: number) => `Krótka – ok. 5 minut (${String(tasks)} zadań)`,
-      normal: (tasks: number) => `Normalna – ok. 8 minut (${String(tasks)} zadań)`,
+      short: (tasks: number) => `Krótka – ${String(tasks)} zadań, zwykle 2–3 minuty`,
+      normal: (tasks: number) => `Normalna – ${String(tasks)} zadań, zwykle 3–5 minut`,
     },
+    lengthHint:
+      'Pierwsze dni są krótsze, bo materiału jest jeszcze mało. Ile naprawdę trwają sesje Twojego dziecka, pokazuje zakładka „Postęp”.',
     soundTitle: 'Głośność głosu',
     volume: (percent: number) => `${String(percent)}%`,
     volumeHint: 'Głośność całego tabletu ustaw przyciskami na obudowie.',
@@ -160,13 +167,20 @@ export const strings = {
       'Uwaga: na iPadzie dane karty Safari i aplikacji z ekranu początkowego są oddzielne. Zainstaluj aplikację (Udostępnij → „Dodaj do ekranu początkowego”) i używaj jej tylko z ikony.',
     offline: 'Działanie offline',
     offlineOn: 'gotowe',
-    offlineOff: 'jeszcze nie – otwórz aplikację ponownie',
+    offlineOff: 'jeszcze nie – poczekaj chwilę z włączonym internetem',
     /** No Service Worker / Cache Storage: non-https origin (http://192.168…) or iPadOS Lockdown Mode. */
     offlineUnsupported:
       'niedostępne – otwórz aplikację przez https:// i wyłącz dla niej Tryb blokady (Lockdown Mode)',
     update: 'Aktualizacja',
-    updateAvailable: 'dostępna nowa wersja',
-    upToDate: 'brak nowej wersji',
+    updateStates: {
+      unknown: 'jeszcze nie sprawdzono',
+      checking: 'sprawdzanie…',
+      upToDate: 'brak nowej wersji',
+      offline: 'nie sprawdzono – tablet jest bez internetu',
+      failed: 'nie udało się – sprawdź internet i spróbuj ponownie',
+      downloading: 'pobieranie nowej wersji…',
+      ready: 'dostępna nowa wersja',
+    },
     installUpdate: 'Zainstaluj aktualizację',
     checkUpdate: 'Sprawdź aktualizacje',
     storage: 'Trwała pamięć',
@@ -216,8 +230,9 @@ export const strings = {
       about: 'O aplikacji',
     },
     credits:
-      'Głos poleceń i słów: Piper, głos pl_PL-gosia-medium (model bazowy z Hi-Fi TTS, CC BY 4.0). Czcionka Andika (SIL OFL). Obrazki i naklejki: OpenMoji 17.0.0 (CC BY-SA 4.0). Kotek i dźwięki reakcji: własne. Szczegóły w pliku CREDITS.md w repozytorium aplikacji.',
+      'Obrazki i naklejki: OpenMoji 17.0.0 (openmoji.org), licencja CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0). Głos poleceń i słów: Piper, głos pl_PL-gosia-medium, model bazowy z Hi-Fi TTS (openslr.org/109), licencja CC BY 4.0 (creativecommons.org/licenses/by/4.0). Czcionka: Andika, SIL International, licencja SIL OFL 1.1. Kotek i dźwięki reakcji: własne. Pełne teksty licencji są w pliku licencje.txt pod adresem aplikacji.',
     installSteps: [
+      'iPad: najpierw zaktualizuj system, co najmniej do iPadOS 26.7.3 albo 27.2.1. W starszych wersjach bywa, że po ponownym otwarciu aplikacji nie ma dźwięku albo nagrania się nie odtwarzają.',
       `iPad (Safari): Udostępnij → „Dodaj do ekranu początkowego”, zostaw włączone „Otwórz jako aplikację” → uruchom ikonę „${appConfig.shortName}”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania należą do tej ikony.`,
       'Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”).',
       'Cały ekran: na iPadzie z iPadOS 26 lub nowszym wybierz w ustawieniach wielozadaniowości tryb, w którym aplikacje zajmują cały ekran (nie aplikacje w oknach ani Stage Manager) – wtedy kontrolki okna nie zasłaniają lewego górnego rogu. Na Androidzie nie otwieraj aplikacji na podzielonym ekranie ani w wyskakującym okienku.',
@@ -241,7 +256,8 @@ export const strings = {
     preparing: 'Przygotowuję…',
     share: 'Udostępnij lub zapisz plik',
     shared: 'Gotowe.',
-    downloaded: 'Plik został pobrany.',
+    downloaded:
+      'Plik jest w pobranych plikach tabletu. Przenieś go też poza tablet, np. na komputer albo do chmury.',
     cancelled: 'Anulowano – możesz spróbować ponownie.',
     importTitle: 'Wczytaj kopię',
     chooseFile: 'Wybierz plik kopii',
@@ -285,9 +301,10 @@ export const strings = {
       'Sylaby wymawiaj wyraźnie, normalnym tempem.',
       'Po dotknięciu „Nagraj” odlicz w myślach 3-2-1 razem z ekranem i mów, gdy pojawi się „Mów teraz”. Nagranie kończy się samo i od razu je usłyszysz.',
     ],
-    neededTitle: 'Nagraj najpierw (bieżąca i następna literka)',
+    neededTitle: 'Nagraj najpierw (najbliższe kroki programu, po kolei)',
     neededNone: 'Wszystko, czego program potrzebuje teraz, jest nagrane.',
-    neededUnknown: 'Nie udało się odczytać postępu – nagraj głoski i sylaby od początku listy.',
+    unavailable:
+      'Nie udało się odczytać nagrań. To nie znaczy, że zniknęły: uruchom aplikację ponownie i sprawdź „Baza danych” w zakładce „O aplikacji”.',
     missingTitle: 'Tych dźwięków zabrakło w trakcie działania aplikacji:',
     nameTitle: 'Imię dziecka',
     nameLabel: 'imię',
@@ -321,6 +338,8 @@ export const strings = {
       denied:
         'Brak dostępu do mikrofonu. Zezwól na mikrofon dla tej aplikacji w ustawieniach przeglądarki lub systemu i spróbuj ponownie.',
       unsupported: 'To urządzenie lub ta przeglądarka nie pozwala nagrywać.',
+      undecodable:
+        'Tablet nie potrafi odtworzyć tego nagrania, więc nie zostało zapisane. Zaktualizuj system tabletu (na iPadzie co najmniej iPadOS 26.7.3 albo 27.2.1) i spróbuj ponownie.',
       failed: (error: string) => `Nie udało się nagrać (${error}).`,
     },
     iosBrowserBlocked:

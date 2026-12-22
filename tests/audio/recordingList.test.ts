@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHILD_NAME_KEY, recordingList } from '../../src/audio/recordingList';
+import { CHILD_NAME_KEY, isRecordable, recordingList } from '../../src/audio/recordingList';
 import { curriculum } from '../../src/content/curriculum';
 
 describe('recordingList (SPEC §7.2)', () => {
@@ -11,6 +11,12 @@ describe('recordingList (SPEC §7.2)', () => {
     expect(list.syllables.flatMap((g) => g.entries)).toHaveLength(103);
     expect(list.allKeys).toHaveLength(127);
     expect(new Set(list.allKeys).size).toBe(127);
+  });
+
+  it('has only keys whose recording the player looks for, and never a phrase or a word', () => {
+    expect(list.allKeys.filter((key) => !isRecordable(key))).toEqual([]);
+    expect(isRecordable('phr:gdzie_jest')).toBe(false);
+    for (const word of curriculum.words) expect(isRecordable(word.id)).toBe(false);
   });
 
   it('covers every syllable and every phoneme the program uses', () => {

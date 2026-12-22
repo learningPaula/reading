@@ -60,7 +60,7 @@ export function IntroLetter({ task, onDone }: IntroLetterProps) {
           type="button"
           className={styles.bigLetter}
           data-testid="intro-letter"
-          data-pulse={touches === 0 || undefined}
+          data-pulse={touches < task.touches || undefined}
           aria-label={task.glyph}
           onClick={touch}
         >

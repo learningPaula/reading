@@ -207,11 +207,25 @@ describe('ChoiceExercise', () => {
     const { onDone } = setup();
     await run(500);
     fireEvent.click(option(1));
-    await run(350);
+    await run(450); // the letter was heard; the praise comes
     // the press must not end the task: its click would land on the next task's option
     fireEvent.pointerDown(screen.getByTestId('exercise'));
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('exercise'));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('a double tap does not cut the sound of the right answer', async () => {
+    const { onDone, keys, cut } = setup();
+    await run(500);
+    fireEvent.click(option(1));
+    await run(150);
+    fireEvent.click(option(1)); // before the sound
+    await run(150);
+    fireEvent.click(screen.getByTestId('exercise')); // during it
+    await run(5000);
+    expect(keys()).toEqual([PROMPT, 'ph:m', 'phr:brawo']);
+    expect(cut).toEqual([]);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 

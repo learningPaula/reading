@@ -1,4 +1,4 @@
-import type { IDBPDatabase } from 'idb';
+import type { IDBPDatabase, IDBPObjectStore, StoreNames } from 'idb';
 import type { EpochMs, LocalDate } from '../content/types';
 import {
   isConnectionError,
@@ -12,6 +12,7 @@ import {
   errorName,
   isArrayBuffer,
   normalizeSettings,
+  StorageReplacedError,
   type Changeset,
   type DbStatus,
   type RecordingKey,
@@ -28,11 +29,33 @@ export type IdbRepositoryOptions = Omit<
   'onBlocked' | 'onVersionChange' | 'onClose'
 >;
 
-/** Stores that loadSnapshot reads and commit writes. */
-const SNAPSHOT_STORES = ['progress', 'attempts', 'sessions', 'settings', 'sessionState'] as const;
+/** Stores that loadSnapshot reads and commit writes (meta: only reset and import write it). */
+const SNAPSHOT_STORES = [
+  'progress',
+  'attempts',
+  'sessions',
+  'settings',
+  'sessionState',
+  'meta',
+] as const;
 
-/** A record the database cannot store: the caller's error, not the database's. */
-const RECORD_ERRORS: ReadonlySet<string> = new Set(['DataError', 'DataCloneError']);
+/** Refused changes (a record that cannot be stored, an old progress): the database is fine. */
+const REFUSALS: ReadonlySet<string> = new Set([
+  'DataError',
+  'DataCloneError',
+  'StorageReplacedError',
+]);
+
+/**
+ * Marks the progress in this readwrite transaction as another one: a session that runs on the old
+ * one in another window can store nothing more (Changeset.basedOn).
+ */
+async function nextGeneration(
+  meta: Pick<IDBPObjectStore<AppDb, StoreNames<AppDb>[], 'meta', 'readwrite'>, 'get' | 'put'>,
+): Promise<void> {
+  const record = await meta.get('meta');
+  if (record) await meta.put({ ...record, generation: (record.generation ?? 0) + 1 }, 'meta');
+}
 
 /**
  * A copy made now, for a write that runs later in the queue: it stores what the caller passed,
@@ -59,7 +82,7 @@ function copyNow<T>(value: T): () => T {
  * - a database deleted while the page is open (site data cleared) is not used again when it comes
  *   back empty: every call fails with StorageLostError until the app restarts;
  * - a call that fails because of the database (QuotaExceededError, a lost connection after the
- *   retry; not a record it cannot store) sets the status "unavailable" with the error's name, and
+ *   retry; not a change it refuses) sets the status "unavailable" with the error's name, and
  *   a call that works sets "open" again, except a read while the last write failed (progress is
  *   still not saved).
  */
@@ -159,7 +182,7 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
       return result;
     } catch (error) {
       const name = errorName(error);
-      if (!outdated && !RECORD_ERRORS.has(name)) {
+      if (!outdated && !REFUSALS.has(name)) {
         if (write) lastWriteFailed = true;
         setStatus({ kind: 'unavailable', error: name });
       }
@@ -197,12 +220,13 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
       return enqueue(async (db): Promise<StoredSnapshot> => {
         const tx = db.transaction(SNAPSHOT_STORES, 'readonly');
         // Every request is issued before the first await (CLAUDE.md: transactions).
-        const [progress, attempts, sessions, settings, sessionState] = await Promise.all([
+        const [progress, attempts, sessions, settings, sessionState, meta] = await Promise.all([
           tx.objectStore('progress').getAll(),
           tx.objectStore('attempts').index('byDate').getAll(IDBKeyRange.lowerBound(from)),
           tx.objectStore('sessions').getAll(),
           tx.objectStore('settings').get('settings'),
           tx.objectStore('sessionState').get('current'),
+          tx.objectStore('meta').get('meta'),
           tx.done,
         ]);
         return {
@@ -211,6 +235,7 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
           sessions,
           settings: normalizeSettings(settings),
           sessionState: sessionState ?? null,
+          generation: meta?.generation ?? 0,
         };
       });
     },
@@ -219,8 +244,20 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
       const copy = copyNow(changesNow);
       return enqueue(async (db) => {
         const changes = copy();
+        const { basedOn } = changes;
         const tx = db.transaction(SNAPSHOT_STORES, 'readwrite');
         const writes: Promise<unknown>[] = [];
+        if (basedOn !== undefined) {
+          // Read in this transaction, so no other window can replace the progress in between. The
+          // answer comes before any of the writes issued below is done: abort() undoes them all.
+          const check = async () => {
+            const meta = await tx.objectStore('meta').get('meta');
+            if ((meta?.generation ?? 0) === basedOn) return;
+            tx.abort();
+            throw new StorageReplacedError();
+          };
+          writes.push(check());
+        }
         try {
           for (const item of changes.progress ?? []) {
             writes.push(tx.objectStore('progress').put(item));
@@ -283,10 +320,11 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
     resetProgress() {
       return enqueue(async (db) => {
         const tx = db.transaction(
-          ['progress', 'attempts', 'sessions', 'sessionState'],
+          ['progress', 'attempts', 'sessions', 'sessionState', 'meta'],
           'readwrite',
         );
         await Promise.all([
+          nextGeneration(tx.objectStore('meta')),
           tx.objectStore('progress').clear(),
           tx.objectStore('attempts').clear(),
           tx.objectStore('sessions').clear(),
@@ -332,6 +370,7 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
         try {
           // Every request before the first await (CLAUDE.md: transactions); requests on one
           // store run in order, so each clear() lands before the puts that follow it.
+          writes.push(nextGeneration(tx.objectStore('meta')));
           for (const store of ['progress', 'attempts', 'sessions', 'sessionState'] as const) {
             writes.push(tx.objectStore(store).clear());
           }

@@ -4,17 +4,16 @@ import { seedApp } from './seed';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-/** The page is under the service worker, the tablet in airplane mode, the app opened again. */
-async function openOffline(page: Page, context: BrowserContext): Promise<void> {
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-  });
-  // First install does not claim the open page (prompt mode); a reload puts it under the SW.
-  await page.reload();
+/** The app is stored (the first worker claims the open page), then the tablet is offline. */
+async function goOffline(page: Page, context: BrowserContext): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
     .toBe(true);
   await context.setOffline(true);
+}
+
+async function reopenOffline(page: Page, context: BrowserContext): Promise<void> {
+  await goOffline(page, context);
   await page.reload();
   await expect(page.getByTestId('play-button')).toBeVisible();
 }
@@ -22,7 +21,7 @@ async function openOffline(page: Page, context: BrowserContext): Promise<void> {
 test('the app opens offline after the first visit', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Offline service-worker emulation is verified in Chromium');
   await page.goto('./');
-  await openOffline(page, context);
+  await reopenOffline(page, context);
   await expect(page.getByTestId('start-screen')).toBeVisible();
   // document.fonts.check() returns true when no @font-face matches at all, so load explicitly:
   // load() rejects if the font file cannot be fetched (i.e. it was not precached).
@@ -57,7 +56,7 @@ test('a whole session runs in airplane mode', async ({ page, context, browserNam
   test.setTimeout(120_000);
   const failed: string[] = [];
   await seedApp(page);
-  await openOffline(page, context);
+  await reopenOffline(page, context);
   page.on('requestfailed', (request) => failed.push(request.url()));
   await page.getByTestId('play-button').click({ force: true });
   expect(await playToReward(page)).toContain('E1_INTRO_LETTER');

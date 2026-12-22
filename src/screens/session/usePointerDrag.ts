@@ -6,17 +6,10 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
+import { REST_MS, TAP_MAX_PX } from '../../platform/taps';
 
 /** Finger travel after which the tile follows the finger. */
 export const DRAG_START_PX = 10;
-/** A press that never got farther than this from its start is a tap: a child's finger wobbles. */
-export const TAP_MAX_PX = 24;
-/**
- * A press that was there before another one and is still down after it is a resting palm or thumb:
- * lifting it is not a tap once it lasted this long. A lone long press stays a tap: small children
- * press long.
- */
-export const REST_MS = 300;
 /** The browser's own click follows pointerup within this time; the press was already handled. */
 const CLICK_AFTER_MS = 700;
 
@@ -29,8 +22,11 @@ interface Press {
   dragging: boolean;
   /** Put back by cancel() or never followed; kept until the finger lifts, to know its click. */
   cancelled: boolean;
-  /** Another press began later and ended earlier. */
-  outlived: boolean;
+  /**
+   * A palm or thumb, once it lasted REST_MS: another press began later and ended earlier, or
+   * another tile was dragged meanwhile. Lifting it is no tap.
+   */
+  resting: boolean;
   /** Farthest distance from the start so far. */
   far: number;
 }
@@ -78,7 +74,8 @@ function pointOf(p: Press, event: PointerEvent<HTMLElement>): DragPoint {
  * dnd-kit (docs/UWAGI-DO-SPECYFIKACJI.md, Etap 5): dnd-kit loses taps that wobble by 5 px and all
  * input while a palm rests on the screen, and adds 33 KB. Rules:
  * - tapping stays a full alternative, so a short press is a tap even when the tile moved a little;
- * - every pointer has its own press: a palm or thumb resting on one tile blocks no other tile;
+ * - every pointer has its own press: a palm or thumb resting on one tile blocks no other tile and
+ *   is no answer when it lifts, before or after the finger;
  * - the tile needs `touch-action: none`, or Chromium takes the pointer away for scrolling;
  * - it moves with `translate`, because the pulse and shake animations own `transform`.
  */
@@ -148,7 +145,7 @@ export function usePointerDrag({ enabled, onTap, onMove, onDrop, onEnd }: Pointe
         at: event.timeStamp,
         dragging: false,
         cancelled: others.some((p) => p.index === index), // a second finger on the same tile
-        outlived: false,
+        resting: others.some((p) => p.far >= TAP_MAX_PX),
         far: 0,
       });
       try {
@@ -163,6 +160,9 @@ export function usePointerDrag({ enabled, onTap, onMove, onDrop, onEnd }: Pointe
       const dx = event.clientX - p.x;
       const dy = event.clientY - p.y;
       p.far = Math.max(p.far, Math.hypot(dx, dy));
+      if (p.far >= TAP_MAX_PX) {
+        for (const other of presses.values()) if (other !== p) other.resting = true;
+      }
       if (!p.dragging) {
         if (p.far < DRAG_START_PX) return;
         p.dragging = true;
@@ -175,14 +175,15 @@ export function usePointerDrag({ enabled, onTap, onMove, onDrop, onEnd }: Pointe
       const p = presses.get(event.pointerId);
       if (p === undefined) return;
       presses.delete(event.pointerId);
-      for (const other of presses.values()) if (other.at <= p.at) other.outlived = true;
+      event.preventDefault(); // ours: no click has to be added (platform/taps.ts)
+      for (const other of presses.values()) if (other.at <= p.at) other.resting = true;
       // also after a cancelled press: the click that follows it is no tap
       clicksToCome.set(p.index, event.timeStamp);
       if (p.cancelled) return;
       if (p.far < TAP_MAX_PX) {
         release(p, true);
         if (p.dragging) onEnd?.();
-        const rested = p.outlived && event.timeStamp - p.at > REST_MS;
+        const rested = p.resting && event.timeStamp - p.at > REST_MS;
         if (!rested) onTap(p.index);
         return;
       }

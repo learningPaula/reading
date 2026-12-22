@@ -1,16 +1,18 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { AudioKey } from '../content/types';
 import type { RecordingKey, Repository } from '../storage/types';
+import { withLimit } from '../storage/withLimit';
 import { getAudioContext, setAudioSessionType } from './audioContext';
 import { BUNDLED_AUDIO } from './bundled';
 import { createAudioPlayer, type AudioPlayer } from './player';
 import { recordTake, type TakeResult } from './recorder';
 import { createRecordingStore, type RecordingStore } from './recordingStore';
 
-/** Hooks of one take for the recordings panel: the countdown and the level meter. */
+/** Hooks of one take for the recordings panel: the countdown, the level meter, "cancel". */
 export interface TakeHooks {
   beforeStart: () => Promise<void>;
   onLevel: (levelDb: number) => void;
+  signal: AbortSignal;
 }
 
 export interface AudioServices {
@@ -34,7 +36,7 @@ export function createAudioServices(repository: Repository): AudioServices {
     getContext: () => getAudioContext(),
     isBundled: (key) => BUNDLED_AUDIO.has(key as AudioKey),
     fetchFile: fetchAppFile,
-    getRecording: (key: RecordingKey) => repository.getRecording(key),
+    getRecording: (key: RecordingKey) => withLimit(repository.getRecording(key)),
   });
   const recordings = createRecordingStore(repository, (key) => {
     player.forget(key);

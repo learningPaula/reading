@@ -5,6 +5,7 @@ import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
 import type { AudioAvailability, EngineContext } from '../../src/engine/types';
 import { loadAlbum, openSession, todaySession, type RunnerDeps } from '../../src/session/runner';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
+import { attemptRecord } from '../storage/fixtures';
 import { answerLikeScreen } from './answerTask.helper';
 
 const index = indexContent(curriculum);
@@ -292,6 +293,45 @@ describe('session runner', () => {
     await handle.finish();
     expect((await repository.loadSnapshot('2026-01-01')).sessions).toEqual([]);
     expect(await todaySession(deps)).toBe('regular');
+  });
+
+  it('stores nothing more after the progress was reset under a running session', async () => {
+    const { deps, tick, repository } = setup();
+    const handle = await openSession(deps);
+    const step = await handle?.next(0);
+    if (!handle || step?.kind !== 'task') throw new Error('no task');
+    await repository.resetProgress(); // in another window
+    const result = answerLikeScreen(step.task, handle.id, deps.today(), tick(4000));
+    const refused = { name: 'StorageReplacedError' };
+    await expect(handle.logHint()).rejects.toMatchObject(refused);
+    await expect(
+      handle.logAttempt(attemptRecord('2026-12-21', handle.id, 0)),
+    ).rejects.toMatchObject(refused);
+    await expect(handle.answer(result)).rejects.toMatchObject(refused);
+    await expect(handle.finish()).rejects.toMatchObject(refused);
+    expect(await repository.exportAll()).toMatchObject({
+      progress: [],
+      attempts: [],
+      sessions: [],
+      sessionState: null,
+    });
+    expect(await openSession(deps)).not.toBeNull();
+  });
+
+  it('a running session does not carry what the days before it decided', async () => {
+    const { deps, tick, repository, setDay } = setup();
+    for (let day = 0; day < 4; day++) {
+      setDay(day);
+      await playWhole(deps, tick);
+    }
+    setDay(4);
+    const handle = await openSession(deps);
+    await handle?.next(0);
+    const { sessions, sessionState } = await repository.loadSnapshot('2026-01-01');
+    // the records keep it (the panel shows it), the state written with every answer does not
+    expect(sessions.some((s) => s.checkpoint !== null)).toBe(true);
+    expect(sessionState?.sessions).toHaveLength(4);
+    expect(sessionState?.sessions.every((s) => s.checkpoint === null)).toBe(true);
   });
 
   it('an extra session runs when the parent allowed it today', async () => {

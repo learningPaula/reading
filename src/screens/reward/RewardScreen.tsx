@@ -5,6 +5,7 @@ import { playSfx } from '../../audio/sfx';
 import { strings } from '../../content/strings.pl';
 import type { LetterDef } from '../../content/types';
 import type { SessionHandle } from '../../session/runner';
+import { withLimit } from '../../storage/withLimit';
 import { Mascot } from '../../ui/Mascot';
 import { MoonIcon } from '../../ui/icons';
 import { LetterSticker, Sticker } from '../../ui/Sticker';
@@ -68,7 +69,8 @@ export function RewardScreen({ handle, onClose }: RewardScreenProps) {
   useEffect(() => {
     let run = 0;
     let timer: number | undefined;
-    const stored = handle.finish().catch(() => undefined);
+    // Not stored: the reward is shown anyway, and once more after the next ▶.
+    const stored = withLimit(handle.finish()).catch(() => undefined);
 
     const flightPath = (): CSSProperties => {
       const from = prizeRef.current?.getBoundingClientRect();

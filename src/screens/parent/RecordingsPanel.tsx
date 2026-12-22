@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAudioServices, useRecordedKeys } from '../../audio/audioServices';
 import { createAudioAvailability } from '../../audio/availability';
 import { BUNDLED_AUDIO } from '../../audio/bundled';
@@ -18,7 +18,8 @@ import { getDisplayMode } from '../../platform/display';
 import { detectPlatform } from '../../platform/platform';
 import { withKnownLetters } from '../../session/runner';
 import { RepositoryContext } from '../../storage/repositoryContext';
-import { progressMapOf, type RecordingKey } from '../../storage/types';
+import { errorName, progressMapOf, type RecordingKey } from '../../storage/types';
+import { withLimit } from '../../storage/withLimit';
 import styles from './RecordingsPanel.module.css';
 
 const s = strings.recordings;
@@ -26,6 +27,11 @@ const LIST = recordingList(curriculum);
 const INDEX = indexContent(curriculum);
 const ENGINE = { index: INDEX, params: DEFAULT_ENGINE_PARAMS };
 const LIST_KEYS: ReadonlySet<RecordingKey> = new Set(LIST.allKeys);
+/**
+ * Steps of the program on the "record first" list: about a week of practice. With a weekly look at
+ * the panel the program then waits for a recording in about 1 session of 45 days (8 with two steps).
+ */
+const STEPS_AHEAD = 4;
 const LABELS = new Map<RecordingKey, string>([
   [CHILD_NAME_KEY, s.nameLabel],
   ...LIST.phonemes.map((p): [RecordingKey, string] => [p.key, p.label]),
@@ -50,8 +56,12 @@ const wait = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-function resultMessage(result: TakeResult): string {
+function resultMessage(result: TakeResult): string | null {
   switch (result.kind) {
+    case 'cancelled':
+      return null;
+    case 'undecodable':
+      return s.results.undecodable;
     case 'saved':
       return s.results.saved;
     case 'nothing':
@@ -90,6 +100,7 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
   const repository = useContext(RepositoryContext);
   const [progress, setProgress] = useState<ProgressInfo>(null);
   const [active, setActive] = useState<ActiveTake | null>(null);
+  const takeRef = useRef<AbortController | null>(null);
   const [level, setLevel] = useState(-Infinity);
   const [messages, setMessages] = useState<ReadonlyMap<RecordingKey, string>>(new Map());
   const [confirmKey, setConfirmKey] = useState<RecordingKey | null>(null);
@@ -104,11 +115,16 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
     });
   }, [player]);
 
+  // Leaving the tab or the panel ends a running take: it must not replace a good recording with the
+  // sounds of the room.
+  useEffect(() => () => takeRef.current?.abort(), []);
+
   useEffect(() => {
     let alive = true;
     if (!repository) return;
-    repository.loadSnapshot(localToday()).then(
-      (snapshot) => {
+    const read = Promise.all([repository.loadSnapshot(localToday()), recordings.refresh()]);
+    withLimit(read).then(
+      ([snapshot]) => {
         if (!alive) return;
         const stored = progressMapOf(snapshot.progress);
         setProgress({
@@ -123,7 +139,7 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
     return () => {
       alive = false;
     };
-  }, [repository]);
+  }, [repository, recordings]);
 
   const needed = useMemo(() => {
     if (progress === null || progress === 'error') return [];
@@ -140,7 +156,7 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
       availability,
       DEFAULT_ENGINE_PARAMS,
       progress.e0Done,
-      2,
+      STEPS_AHEAD,
     )
       .map((need): RecordingKey => need.key)
       .filter((key) => LIST_KEYS.has(key));
@@ -164,27 +180,32 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
     setMessage(key, null);
     setConfirmKey(null);
     setLevel(-Infinity);
+    const controller = new AbortController();
+    const { signal } = controller;
+    takeRef.current = controller;
     const take = record({
       beforeStart: async () => {
         for (const count of [3, 2, 1]) {
           setActive({ key, phase: { kind: 'countdown', count } });
           await wait(countdownMs);
+          if (signal.aborted) return;
         }
         setActive({ key, phase: { kind: 'speak' } });
       },
       onLevel: setLevel,
+      signal,
     });
     void (async () => {
       try {
         const result = await take;
-        if (result.kind === 'saved') {
+        if (result.kind === 'saved' && !signal.aborted) {
           setActive({ key, phase: { kind: 'processing' } });
           await recordings.save(key, result.audio, Date.now());
-          void player.play(key);
+          if (!signal.aborted) void player.play(key);
         }
-        setMessage(key, resultMessage(result));
+        setMessage(key, signal.aborted ? null : resultMessage(result));
       } catch (error) {
-        setMessage(key, s.results.failed(error instanceof Error ? error.name : 'Error'));
+        setMessage(key, s.results.failed(errorName(error)));
       } finally {
         setActive(null);
       }
@@ -202,7 +223,7 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
         setMessage(key, null);
       },
       (error: unknown) => {
-        setMessage(key, s.results.failed(error instanceof Error ? error.name : 'Error'));
+        setMessage(key, s.results.failed(errorName(error)));
       },
     );
   }
@@ -242,20 +263,31 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
           )}
         </span>
         <span className={styles.buttons}>
-          <button
-            type="button"
-            className={styles.record}
-            disabled={blocked || active !== null}
-            onClick={() => {
-              onRecord(key);
-            }}
-          >
-            ● {isRecorded ? s.rerecord : s.record}
-          </button>
+          {isActive && active.phase.kind !== 'processing' ? (
+            <button
+              type="button"
+              className={styles.record}
+              onClick={() => takeRef.current?.abort()}
+            >
+              {s.cancel}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={styles.record}
+              disabled={blocked || active !== null}
+              onClick={() => {
+                onRecord(key);
+              }}
+            >
+              ● {isRecorded ? s.rerecord : s.record}
+            </button>
+          )}
+          {/* not during a take: the microphone would record the loudspeaker */}
           <button
             type="button"
             className={styles.button}
-            disabled={!isRecorded && !isGenerated}
+            disabled={(!isRecorded && !isGenerated) || active !== null}
             onClick={() => {
               onPlay(key);
             }}
@@ -302,6 +334,9 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
 
   const phonemeRow = (p: PhonemeEntry) => row(p.key, p.label, s.hints[p.hint]);
 
+  // „Nagrano 0 z 127” would look as if every recording were lost
+  if (progress === 'error') return <p role="alert">{s.unavailable}</p>;
+
   return (
     <section className={styles.panel} aria-labelledby="recordings-title">
       <h2 id="recordings-title">{s.title}</h2>
@@ -315,8 +350,7 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
       )}
       <div className={styles.needed} data-testid="recordings-needed">
         <h3>{s.neededTitle}</h3>
-        {progress === 'error' && <p>{s.neededUnknown}</p>}
-        {progress !== null && progress !== 'error' && needed.length === 0 && <p>{s.neededNone}</p>}
+        {progress !== null && needed.length === 0 && <p>{s.neededNone}</p>}
         {needed.length > 0 && (
           <p className={styles.chips}>
             {needed.map((key) => (

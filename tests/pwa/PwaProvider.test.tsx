@@ -1,38 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { PwaProvider } from '../../src/pwa/PwaProvider';
-import { usePwaStatus } from '../../src/pwa/pwaStatus';
-import { stub } from './registerSWStub';
+import { createUpdates, type Updates } from '../../src/pwa/updates';
+import { ParentScreen } from '../../src/screens/parent/ParentScreen';
+import { FakeContainer } from './fakeServiceWorker';
 
 const HOUR_MS = 60 * 60 * 1000;
-
-/** Stands in for the parent panel's "install update" button. */
-function Probe() {
-  const { applyUpdate } = usePwaStatus();
-  return (
-    <button type="button" onClick={() => void applyUpdate()}>
-      install
-    </button>
-  );
-}
-
-/** Renders the provider and lets the (stubbed) registration finish. */
-function renderRegistered() {
-  const registration = { update: vi.fn(() => Promise.resolve()) };
-  const view = render(
-    <PwaProvider>
-      <Probe />
-    </PwaProvider>,
-  );
-  stub.options?.onRegisteredSW?.('sw.js', registration as unknown as ServiceWorkerRegistration);
-  return { registration, view };
-}
 
 function setVisibility(state: DocumentVisibilityState) {
   Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
 }
 
-describe('PwaProvider', () => {
+describe('PwaProvider: when it checks', () => {
+  const check = vi.fn(() => Promise.resolve());
+  const start = vi.fn(() => Promise.resolve());
+  const snapshot = { offlineReady: false, update: 'unknown' } as const;
+  const updates: Updates = {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => undefined,
+    start,
+    check,
+    apply: () => undefined,
+  };
+
   beforeEach(() => {
     vi.useFakeTimers();
     setVisibility('visible');
@@ -41,44 +31,84 @@ describe('PwaProvider', () => {
   afterEach(() => {
     vi.useRealTimers();
     Reflect.deleteProperty(document, 'visibilityState');
-    stub.options = undefined;
   });
 
-  it('checks for an update when the app becomes visible (iOS resumes without navigating) and every hour', () => {
-    const { registration } = renderRegistered();
+  it('registers at the start, then checks when the app becomes visible and every hour', () => {
+    render(<PwaProvider updates={updates}>{null}</PwaProvider>);
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(check).not.toHaveBeenCalled();
     document.dispatchEvent(new Event('visibilitychange'));
-    expect(registration.update).toHaveBeenCalledTimes(1);
+    expect(check).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(HOUR_MS);
-    expect(registration.update).toHaveBeenCalledTimes(2);
+    expect(check).toHaveBeenCalledTimes(2);
   });
 
   it('does not check when the app is hidden', () => {
-    const { registration } = renderRegistered();
+    render(<PwaProvider updates={updates}>{null}</PwaProvider>);
     setVisibility('hidden');
     document.dispatchEvent(new Event('visibilitychange'));
-    expect(registration.update).not.toHaveBeenCalled();
-  });
-
-  it('does not check while offline', () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    const { registration } = renderRegistered();
-    document.dispatchEvent(new Event('visibilitychange'));
-    vi.advanceTimersByTime(HOUR_MS);
-    expect(registration.update).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
   });
 
   it('stops checking after unmount', () => {
-    const { registration, view } = renderRegistered();
+    const view = render(<PwaProvider updates={updates}>{null}</PwaProvider>);
     view.unmount();
     document.dispatchEvent(new Event('visibilitychange'));
     vi.advanceTimersByTime(HOUR_MS);
-    expect(registration.update).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
+  });
+});
+
+describe('the parent panel with a real update', () => {
+  async function openPanel() {
+    const container = FakeContainer.installed('v1');
+    const reload = vi.fn();
+    const updates = createUpdates(container as unknown as ServiceWorkerContainer, {
+      url: '/reading/sw.js',
+      scope: '/reading/',
+      reload,
+      isOnline: () => navigator.onLine,
+    });
+    render(
+      <PwaProvider updates={updates}>
+        <ParentScreen onClose={() => undefined} initialTab="about" />
+      </PwaProvider>,
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    const row = () => screen.getByTestId('update-status');
+    const tapCheck = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Sprawdź aktualizacje' }));
+        await Promise.resolve();
+      });
+    return { container, reload, row, tapCheck };
+  }
+
+  it('checks once when it opens, not again with every change of the state', async () => {
+    const { container, row } = await openPanel();
+    expect(row()).toHaveTextContent('brak nowej wersji');
+    expect(container.registration.updates).toBe(1);
   });
 
-  it('installs the waiting version with a reload when the parent asks for it', () => {
-    renderRegistered();
-    fireEvent.click(screen.getByRole('button', { name: 'install' }));
-    expect(stub.updateServiceWorker).toHaveBeenCalledTimes(1);
-    expect(stub.updateServiceWorker).toHaveBeenCalledWith(true);
+  it('a broken download is said, and the next tap brings the update', async () => {
+    const { container, reload, row, tapCheck } = await openPanel();
+    container.registration.server = 'v2';
+    await tapCheck();
+    expect(row()).toHaveTextContent('pobieranie nowej wersji…');
+    act(() => container.registration.finishDownload(false));
+    expect(row()).toHaveTextContent('nie udało się – sprawdź internet i spróbuj ponownie');
+    await tapCheck();
+    act(() => container.registration.finishDownload());
+    expect(row()).toHaveTextContent('dostępna nowa wersja');
+    fireEvent.click(screen.getByRole('button', { name: 'Zainstaluj aktualizację' }));
+    expect(container.controller?.version).toBe('v2');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('without a network a tap has an answer too', async () => {
+    const { row, tapCheck } = await openPanel();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await tapCheck();
+    expect(row()).toHaveTextContent('nie sprawdzono – tablet jest bez internetu');
   });
 });

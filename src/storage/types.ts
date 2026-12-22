@@ -62,10 +62,17 @@ export interface MetaRecord {
   schemaVersion: number;
   createdAt: EpochMs;
   migratedAt: EpochMs;
+  /** Raised when the progress is reset or replaced by a backup; missing = 0. */
+  generation?: number;
 }
 
 /** What the engine produced for one step of the app; written in ONE transaction. */
 export interface Changeset {
+  /**
+   * `generation` of the snapshot these changes were made from. When the progress was reset or
+   * replaced since (another window of the app), nothing is written: StorageReplacedError.
+   */
+  basedOn?: number;
   progress?: readonly ItemProgress[];
   attempts?: readonly AttemptLog[];
   session?: SessionRecord;
@@ -86,6 +93,8 @@ export interface StoredSnapshot {
   sessions: SessionRecord[];
   settings: Settings;
   sessionState: SessionState | null;
+  /** Which progress this is (Changeset.basedOn). */
+  generation: number;
 }
 
 /** Everything stored, for the backup file (export) and to restore it (import). */
@@ -125,7 +134,10 @@ export interface Repository extends DbStatusSource {
   /** Opens the database and runs pending migrations. Never rejects: the result is the status. */
   open(): Promise<DbStatus>;
   loadSnapshot(from: LocalDate): Promise<StoredSnapshot>;
-  /** Writes the whole changeset or nothing. Same keys again = same records (idempotent). */
+  /**
+   * Writes the whole changeset or nothing. Same keys again = same records (idempotent). Rejects
+   * with a StorageReplacedError when the progress is no longer the one of `basedOn`.
+   */
   commit(changes: Changeset): Promise<void>;
   getRecording(key: RecordingKey): Promise<RecordingRecord | undefined>;
   /** Rejects with a TypeError when `bytes` is not an ArrayBuffer (for example a Blob). */
@@ -144,6 +156,17 @@ export interface Repository extends DbStatusSource {
    */
   importAll(dump: StoredDump): Promise<void>;
   close(): void;
+}
+
+/**
+ * The progress was reset or replaced by a backup in another window while a session ran on the old
+ * one: written now, its answers would mix the two. The session ends; the next one starts anew.
+ */
+export class StorageReplacedError extends Error {
+  override readonly name = 'StorageReplacedError';
+  constructor() {
+    super('The progress was reset or replaced since it was read.');
+  }
 }
 
 /** The engine's ProgressMap from the stored list. */

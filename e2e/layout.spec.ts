@@ -44,6 +44,18 @@ async function layoutProblems(page: Page): Promise<string[]> {
       const free = gap(r, repeat.getBoundingClientRect());
       if (free < 24) problems.push(`${name(el)}: ${round(free)} px from 🔊`);
     }
+    // SPEC §9: single letters of at least 120 px (Andika's capitals are 0.713 em high). Next to a
+    // syllable a letter is smaller: all tiles of a task are equal.
+    const texts = [...document.querySelectorAll('[data-testid="exercise"] *')].filter(
+      (el) => el.children.length === 0 && (el.textContent ?? '') !== '',
+    );
+    if (texts.every((el) => el.textContent?.length === 1)) {
+      for (const el of texts) {
+        const height = parseFloat(getComputedStyle(el).fontSize) * 0.713;
+        if (height < 120)
+          problems.push(`${el.textContent ?? ''}: ${String(round(height))} px high`);
+      }
+    }
     for (const [i, a] of touch.entries()) {
       const r = a.getBoundingClientRect();
       if (r.width < 96 || r.height < 96) {

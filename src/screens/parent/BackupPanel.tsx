@@ -14,9 +14,14 @@ import { applyStoredVolume } from '../../session/settings';
 import { SCHEMA_VERSION } from '../../storage/migrations';
 import { RepositoryContext } from '../../storage/repositoryContext';
 import { errorName, type StoredDump } from '../../storage/types';
+import { withLimit } from '../../storage/withLimit';
 import styles from './ParentScreen.module.css';
 
 const s = strings.backup;
+
+/** All recordings are read or written at once, so these limits are longer than for one session. */
+export const EXPORT_LIMIT_MS = 30_000;
+export const IMPORT_LIMIT_MS = 60_000;
 
 const megabytes = new Intl.NumberFormat('pl-PL', {
   style: 'unit',
@@ -29,12 +34,18 @@ function summaryText(dump: StoredDump): string {
   return s.summary(sum.sessions, sum.firstDate, sum.lastDate, sum.items, sum.recordings);
 }
 
+/** The day of the copy as in its file name: the local one. A damaged date is shown as it is. */
+function dayOf(exportedAt: string): string {
+  const date = new Date(exportedAt);
+  return Number.isNaN(date.getTime()) ? exportedAt.slice(0, 10) : localToday(date);
+}
+
 type ExportState =
   | { kind: 'idle' }
   | { kind: 'preparing' }
-  | { kind: 'ready'; file: File; summary: string }
-  | { kind: 'done'; message: string; file: File; summary: string }
-  | { kind: 'error'; message: string };
+  /** The file stays at hand after every try to hand it over, also a failed one. */
+  | { kind: 'ready'; file: File; summary: string; done?: string; error?: string }
+  | { kind: 'error'; error: string };
 
 type ImportState =
   | { kind: 'idle' }
@@ -53,11 +64,11 @@ export function BackupPanel() {
 
   function prepare() {
     if (!repository) {
-      setExportState({ kind: 'error', message: s.errors.noDatabase });
+      setExportState({ kind: 'error', error: s.errors.noDatabase });
       return;
     }
     setExportState({ kind: 'preparing' });
-    repository.exportAll().then(
+    withLimit(repository.exportAll(), EXPORT_LIMIT_MS).then(
       (dump) => {
         const json = createBackupJson(dump, {
           appVersion: __APP_VERSION__,
@@ -68,7 +79,7 @@ export function BackupPanel() {
         setExportState({ kind: 'ready', file, summary: summaryText(dump) });
       },
       (error: unknown) => {
-        setExportState({ kind: 'error', message: s.errors.failed(errorName(error)) });
+        setExportState({ kind: 'error', error: s.errors.failed(errorName(error)) });
       },
     );
   }
@@ -77,10 +88,11 @@ export function BackupPanel() {
     // A fresh tap: share() needs user activation, which the async export would have used up.
     shareOrDownload(file).then(
       (outcome) => {
-        setExportState({ kind: 'done', message: s[outcome], file, summary });
+        setExportState({ kind: 'ready', file, summary, done: s[outcome] });
       },
       (error: unknown) => {
-        setExportState({ kind: 'error', message: s.errors.failed(errorName(error)) });
+        const message = s.errors.failed(errorName(error));
+        setExportState({ kind: 'ready', file, summary, error: message });
       },
     );
   }
@@ -116,9 +128,12 @@ export function BackupPanel() {
       return;
     }
     setImportState({ kind: 'importing' });
-    repository
-      .importAll(dump)
-      .then(() => Promise.all([recordings.refresh(), applyStoredVolume(repository, player)]))
+    withLimit(repository.importAll(dump), IMPORT_LIMIT_MS)
+      .then(() => {
+        // the takes of the copy replace what was already decoded, also a generated syllable
+        for (const { key } of dump.recordings) player.forget(key);
+        return Promise.all([recordings.refresh(), applyStoredVolume(repository, player)]);
+      })
       .then(
         () => {
           setImportState({ kind: 'done' });
@@ -148,7 +163,7 @@ export function BackupPanel() {
             >
               {exportState.kind === 'preparing' ? s.preparing : s.prepare}
             </button>
-            {(exportState.kind === 'ready' || exportState.kind === 'done') && (
+            {exportState.kind === 'ready' && (
               <button
                 type="button"
                 className={styles.primary}
@@ -160,16 +175,18 @@ export function BackupPanel() {
               </button>
             )}
           </div>
-          {(exportState.kind === 'ready' || exportState.kind === 'done') && (
+          {exportState.kind === 'ready' && (
             <p data-testid="export-summary">
               {exportState.summary}{' '}
               {s.fileInfo(exportState.file.name, megabytes.format(exportState.file.size / 1048576))}
             </p>
           )}
-          {exportState.kind === 'done' && <p role="status">{exportState.message}</p>}
-          {exportState.kind === 'error' && (
+          {exportState.kind === 'ready' && exportState.done !== undefined && (
+            <p role="status">{exportState.done}</p>
+          )}
+          {'error' in exportState && exportState.error !== undefined && (
             <p className={styles.warning} role="alert">
-              {exportState.message}
+              {exportState.error}
             </p>
           )}
         </section>
@@ -188,12 +205,7 @@ export function BackupPanel() {
           {importState.kind === 'reading' && <p>{s.reading}</p>}
           {importState.kind === 'review' && (
             <div data-testid="import-review">
-              <p>
-                {s.exportedAt(
-                  importState.meta.exportedAt.slice(0, 10),
-                  importState.meta.appVersion,
-                )}
-              </p>
+              <p>{s.exportedAt(dayOf(importState.meta.exportedAt), importState.meta.appVersion)}</p>
               <p>{importState.summary}</p>
               <p className={styles.warning}>{s.importWarning}</p>
               <div className={styles.actions}>

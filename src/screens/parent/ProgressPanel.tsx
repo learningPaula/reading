@@ -8,9 +8,10 @@ import {
   type ItemReport,
   type ProgressReport,
 } from '../../engine/progressReport';
+import { waitsForRecordings } from '../../engine/program';
 import { withKnownLetters } from '../../session/runner';
 import { RunnerDepsContext } from '../../session/runnerDeps';
-import { withLimit } from '../../session/withLimit';
+import { withLimit } from '../../storage/withLimit';
 import { progressMapOf } from '../../storage/types';
 import styles from './ProgressPanel.module.css';
 
@@ -22,6 +23,8 @@ const WEEKS = 6;
 
 interface Data {
   report: ProgressReport;
+  /** The next step of the program waits for recordings (G9). */
+  waiting: boolean;
   calendar: CalendarDay[][];
   sessions: number;
   minutes: number | null;
@@ -43,8 +46,10 @@ export function ProgressPanel() {
         if (!alive) return;
         const known = withKnownLetters(deps.ctx, progressMapOf(progress), settings, today);
         const calendar = sessionCalendar(sessions, today, WEEKS);
+        const { index, params, audio } = deps.ctx;
         setData({
-          report: progressReport(deps.ctx.index, known, attempts, today, deps.ctx.params),
+          report: progressReport(index, known, attempts, today, params),
+          waiting: waitsForRecordings(index, known, audio, params),
           calendar,
           sessions: calendar.flat().reduce((n, day) => n + day.sessions, 0),
           minutes: typicalSessionMinutes(sessions),
@@ -78,6 +83,11 @@ export function ProgressPanel() {
         {report.complete && (
           <p className={styles.note} role="note" data-testid="adventure-complete">
             {s.complete}
+          </p>
+        )}
+        {data.waiting && (
+          <p className={styles.note} role="note" data-testid="progress-waiting">
+            {s.waiting}
           </p>
         )}
         <div className={styles.switch}>

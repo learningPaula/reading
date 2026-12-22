@@ -65,6 +65,19 @@ describe('createAudioPlayer: sources', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it('plays a phrase or a word without asking the database, which may not answer', async () => {
+    const t = setup({ files: { 'phr:popros_rodzica': 'help', 'word:kot': 'kot' } });
+    t.deps.getRecording = vi.fn(() => new Promise<undefined>(() => undefined));
+    const player = createAudioPlayer(t.deps);
+    void player.play('phr:popros_rodzica');
+    await flush();
+    expect(t.label()).toBe('help');
+    void player.play('word:kot');
+    await flush();
+    expect(t.label()).toBe('kot');
+    expect(t.deps.getRecording).not.toHaveBeenCalled();
+  });
+
   it('is unavailable without a context', async () => {
     const t = setup();
     const player = createAudioPlayer({ ...t.deps, getContext: () => null });

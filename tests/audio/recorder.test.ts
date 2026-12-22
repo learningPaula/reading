@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { levelDb } from '../../src/audio/dsp';
 import {
   MICROPHONE_CONSTRAINTS,
   pickMimeType,
@@ -122,26 +123,42 @@ describe('pickMimeType', () => {
 describe('processTake', () => {
   it('trims, mixes to mono and encodes WAV at the source rate without an offline context', async () => {
     const context = contextDecoding('ok') as unknown as AudioContext;
-    const audio = await processTake(new ArrayBuffer(4), 'audio/webm', 1000, context);
-    expect(audio?.mimeType).toBe('audio/wav');
+    const result = await processTake(new ArrayBuffer(4), context);
     // 200 ms tone + 2 × 60 ms padding
-    expect(audio?.durationMs).toBe(320);
-    expect(audio?.bytes.byteLength).toBe(44 + 2 * Math.round(0.32 * RATE));
-  });
-
-  it('keeps the raw bytes when they do not decode', async () => {
-    const raw = new ArrayBuffer(4);
-    const context = contextDecoding('fail') as unknown as AudioContext;
-    await expect(processTake(raw, 'audio/mp4', 900, context)).resolves.toEqual({
-      bytes: raw,
-      mimeType: 'audio/mp4',
-      durationMs: 900,
+    expect(result).toMatchObject({
+      kind: 'saved',
+      audio: { mimeType: 'audio/wav', durationMs: 320 },
     });
+    if (result.kind !== 'saved') return;
+    expect(result.audio.bytes.byteLength).toBe(44 + 2 * Math.round(0.32 * RATE));
   });
 
-  it('returns null when only silence is left', async () => {
+  it('stores a quiet voice as loud as the phrases it is heard with', async () => {
+    const quiet = new Float32Array(RATE);
+    for (let i = 0; i < 4000; i++) quiet[2000 + i] = 0.02 * Math.sin(i / 3); // -37 dBFS
+    const context = {
+      decodeAudioData: () =>
+        Promise.resolve({ numberOfChannels: 1, sampleRate: RATE, getChannelData: () => quiet }),
+    } as unknown as AudioContext;
+    const result = await processTake(new ArrayBuffer(4), context);
+    if (result.kind !== 'saved') throw new Error(result.kind);
+    const samples = Float32Array.from(
+      new Int16Array(result.audio.bytes.slice(44)),
+      (s) => s / 0x8000,
+    );
+    expect(levelDb(samples.subarray(1000, 4000))).toBeCloseTo(-17, 0);
+  });
+
+  it('does not accept a take that the tablet cannot decode, so cannot play', async () => {
+    const context = contextDecoding('fail') as unknown as AudioContext;
+    const undecodable = { kind: 'undecodable' };
+    await expect(processTake(new ArrayBuffer(4), context)).resolves.toEqual(undecodable);
+    await expect(processTake(new ArrayBuffer(4), null)).resolves.toEqual(undecodable);
+  });
+
+  it('hears nothing when only silence is left', async () => {
     const context = contextDecoding('silent') as unknown as AudioContext;
-    await expect(processTake(new ArrayBuffer(4), 'audio/webm', 900, context)).resolves.toBeNull();
+    await expect(processTake(new ArrayBuffer(4), context)).resolves.toEqual({ kind: 'nothing' });
   });
 });
 
@@ -194,6 +211,48 @@ describe('recordTake', () => {
     const t = setup();
     t.deps.beforeStart = () => Promise.reject(new Error('boom'));
     await expect(recordTake(t.deps)).resolves.toEqual({ kind: 'failed', error: 'Error' });
+    expect(t.track.stop).toHaveBeenCalled();
+    expect(t.sessions.at(-1)).toBe('playback');
+  });
+
+  it('cancelled in the countdown, it never records', async () => {
+    const t = setup();
+    const controller = new AbortController();
+    t.deps.beforeStart = () => new Promise(() => undefined); // still counting
+    const take = recordTake({ ...t.deps, signal: controller.signal });
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort();
+    await expect(take).resolves.toEqual({ kind: 'cancelled' });
+    expect(FakeRecorder.instances).toHaveLength(0);
+    expect(t.track.stop).toHaveBeenCalled();
+    expect(t.sessions.at(-1)).toBe('playback');
+  });
+
+  it('cancelled while the microphone opens, it does not even count down', async () => {
+    const t = setup();
+    const controller = new AbortController();
+    const take = recordTake({ ...t.deps, signal: controller.signal });
+    controller.abort();
+    await expect(take).resolves.toEqual({ kind: 'cancelled' });
+    expect(t.deps.beforeStart).not.toHaveBeenCalled();
+    expect(t.track.stop).toHaveBeenCalled();
+  });
+
+  it('cancelled while speaking, it stops the recorder and gives nothing to save', async () => {
+    const t = setup();
+    const controller = new AbortController();
+    const take = recordTake({ ...t.deps, signal: controller.signal });
+    const stop = vi.spyOn(FakeRecorder.prototype, 'stop');
+    for (let i = 0; i < 8; i++) {
+      await vi.advanceTimersByTimeAsync(50);
+      elapsed += 50; // 400 ms: in the middle of the speech
+    }
+    expect(FakeRecorder.instances[0]?.started).toBe(true);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(50);
+    await expect(take).resolves.toEqual({ kind: 'cancelled' });
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(t.context.decodeAudioData).not.toHaveBeenCalled();
     expect(t.track.stop).toHaveBeenCalled();
     expect(t.sessions.at(-1)).toBe('playback');
   });

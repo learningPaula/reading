@@ -1,6 +1,7 @@
 import type { AudioKey } from '../content/types';
 import type { RecordingKey, RecordingRecord } from '../storage/types';
 import { audioFilePath } from './audioFiles';
+import { isRecordable } from './recordingList';
 
 /** A content audio key, or a parent-only slot such as `rec:child_name`. */
 export type PlayableKey = RecordingKey;
@@ -106,7 +107,10 @@ export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
   async function loadUncached(key: PlayableKey): Promise<AudioBuffer | null> {
     const context = deps.getContext();
     if (!context) return null;
-    const recording = await deps.getRecording(key).catch(() => undefined);
+    // Phrases do not wait for the database: „Poproś rodzica o pomoc” must be heard when it hangs.
+    const recording = isRecordable(key)
+      ? await deps.getRecording(key).catch(() => undefined)
+      : undefined;
     if (recording) {
       const buffer = await decode(context, recording.bytes);
       if (buffer) return buffer;

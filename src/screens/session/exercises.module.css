@@ -204,7 +204,8 @@
   --arrow-w: clamp(110px, 13vw, 150px);
   --blend-gap: clamp(24px, 3vw, 48px);
   --part-w: clamp(150px, 20vw, 220px);
-  --part-font: min(clamp(90px, 12vw, 150px), calc((var(--part-w) - 24px) / var(--em, 1.04)));
+  /* 170 px: capitals of 120 px (SPEC §9), as on the other tiles */
+  --part-font: min(170px, calc((var(--part-w) - 24px) / var(--em, 1.04)));
   --part-way: calc(var(--arrow-w) * 0.5 + var(--blend-gap));
   display: flex;
   align-items: center;

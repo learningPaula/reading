@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../src/app/App';
 import { passGate } from '../gate.helper';
 import { __resetAudioForTests } from '../../src/audio/audioContext';
+import { CLICK_WAIT_MS } from '../../src/platform/taps';
 
 describe('App', () => {
   beforeEach(() => {
@@ -44,6 +45,33 @@ describe('App', () => {
     expect(screen.getByTestId('start-screen')).toBeInTheDocument();
     // The first visit prepared the audio, so ▶ is there at once, without waiting for a frame.
     expect(screen.getByRole('button', { name: 'Zaczynamy!' })).toBeInTheDocument();
+  });
+
+  it('a long press counts as a tap for the child, not in the parent area', () => {
+    const longPress = (el: HTMLElement) => {
+      fireEvent.pointerDown(el, { pointerType: 'touch', pointerId: 1 });
+      act(() => {
+        vi.advanceTimersByTime(900);
+      });
+      fireEvent.contextMenu(el);
+      fireEvent.pointerUp(el, { pointerType: 'touch', pointerId: 1 }); // and no click after it
+      act(() => {
+        vi.advanceTimersByTime(CLICK_WAIT_MS);
+      });
+    };
+    render(<App />);
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    longPress(screen.getByTestId('play-button'));
+    expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'happy');
+    fireEvent.pointerDown(screen.getByTestId('parent-lock'));
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    passGate();
+    longPress(screen.getByRole('button', { name: 'Wróć' }));
+    expect(screen.getByTestId('parent-screen')).toBeInTheDocument();
   });
 
   it('always renders the portrait overlay (CSS decides visibility)', () => {

@@ -6,6 +6,7 @@ import { normalizeBase } from './src/config/base';
 import { createManifest } from './src/config/manifest';
 import { CONTENT_SECURITY_POLICY } from './src/config/csp';
 import { fillHtmlPlaceholders } from './src/config/html';
+import { LICENCES_FILE, licencesText } from './scripts/licences';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version: string;
@@ -40,6 +41,17 @@ function cspMetaPlugin(): Plugin {
   };
 }
 
+/** Puts the licence texts of everything we ship next to the app. */
+function licencesPlugin(): Plugin {
+  return {
+    name: 'czytanie:licences',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: LICENCES_FILE, source: licencesText() });
+    },
+  };
+}
+
 export default defineConfig({
   base,
   define: {
@@ -51,9 +63,10 @@ export default defineConfig({
     react(),
     appConfigHtmlPlugin(),
     cspMetaPlugin(),
+    licencesPlugin(),
     VitePWA({
       registerType: 'prompt',
-      injectRegister: false,
+      injectRegister: false, // src/pwa/updates.ts registers it
       manifest: createManifest(base),
       // globPatterns below is the single source of the precache list. includeAssets /
       // includeManifestIcons would add the same icons a second time (the plugin does not
@@ -64,8 +77,12 @@ export default defineConfig({
         // so "webmanifest" is deliberately not listed here.
         // mp3: the generated phrases, syllables and words (each a few KB; a file above 2 MiB would
         // need maximumFileSizeToCacheInBytes).
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,mp3}'],
+        // txt: the licences, so that their address shows them and not the app (NavigationRoute).
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,mp3,txt}'],
         cleanupOutdatedCaches: true,
+        // The first installed version takes over the page it was installed from: the app works
+        // offline at once, without being reopened. An update still waits (registerType 'prompt').
+        clientsClaim: true,
       },
       devOptions: { enabled: false },
     }),

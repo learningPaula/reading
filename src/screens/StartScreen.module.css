@@ -1,5 +1,6 @@
 .screen {
   position: relative;
+  touch-action: none; /* nothing scrolls: a sliding finger stays a touch (platform/taps.ts) */
   width: 100%;
   height: 100%;
   padding: calc(var(--gap) + env(safe-area-inset-top)) calc(var(--gap) + env(safe-area-inset-right))
@@ -92,7 +93,6 @@
 .play svg {
   width: 46%;
   height: 46%;
-  margin-left: 8%;
   fill: #ffffff;
 }
 

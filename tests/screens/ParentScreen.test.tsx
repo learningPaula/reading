@@ -22,9 +22,9 @@ async function renderWith(
 ) {
   const value: PwaStatus = {
     offlineReady: false,
-    needRefresh: false,
-    applyUpdate: vi.fn(() => Promise.resolve()),
-    checkForUpdate: vi.fn(() => Promise.resolve()),
+    update: 'upToDate',
+    applyUpdate: vi.fn(),
+    checkForUpdate: vi.fn(),
     ...status,
   };
   render(
@@ -78,9 +78,9 @@ describe('ParentScreen', () => {
           <PwaStatusContext.Provider
             value={{
               offlineReady: false,
-              needRefresh: false,
-              applyUpdate: vi.fn(() => Promise.resolve()),
-              checkForUpdate: vi.fn(() => Promise.resolve()),
+              update: 'upToDate',
+              applyUpdate: vi.fn(),
+              checkForUpdate: vi.fn(),
             }}
           >
             <ParentScreen onClose={vi.fn()} initialTab="about" />
@@ -107,13 +107,27 @@ describe('ParentScreen', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('names the works of others with their licences, as text: the app has no links (CC BY)', async () => {
+    await renderWith({});
+    for (const address of [
+      'openmoji.org',
+      'creativecommons.org/licenses/by-sa/4.0',
+      'openslr.org/109',
+      'creativecommons.org/licenses/by/4.0',
+      'licencje.txt',
+    ]) {
+      expect(screen.getByTestId('credits')).toHaveTextContent(address);
+    }
+    expect(document.querySelectorAll('a')).toHaveLength(0);
+  });
+
   it('offers to install a waiting update only when there is one', async () => {
     await renderWith({});
     expect(screen.queryByRole('button', { name: 'Zainstaluj aktualizację' })).toBeNull();
   });
 
   it('installs the waiting update on request', async () => {
-    const { value } = await renderWith({ needRefresh: true });
+    const { value } = await renderWith({ update: 'ready' });
     fireEvent.click(screen.getByRole('button', { name: 'Zainstaluj aktualizację' }));
     expect(value.applyUpdate).toHaveBeenCalledTimes(1);
   });
@@ -202,15 +216,17 @@ describe('ParentScreen', () => {
       ).toBeInTheDocument();
     });
 
-    it('asks to reopen the app until the app shell is cached', async () => {
+    it('asks to wait until the app is stored', async () => {
       supportOffline();
       await renderWith({ offlineReady: false });
       expect(
-        within(rowOf('Działanie offline')).getByText('jeszcze nie – otwórz aplikację ponownie'),
+        within(rowOf('Działanie offline')).getByText(
+          'jeszcze nie – poczekaj chwilę z włączonym internetem',
+        ),
       ).toBeInTheDocument();
     });
 
-    it('says "gotowe" once the app shell is cached', async () => {
+    it('says "gotowe" once the app is stored', async () => {
       supportOffline();
       await renderWith({ offlineReady: true });
       expect(within(rowOf('Działanie offline')).getByText('gotowe')).toBeInTheDocument();

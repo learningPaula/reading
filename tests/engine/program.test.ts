@@ -8,6 +8,7 @@ import {
   introducedGlyphs,
   missingAudioForNextSteps,
   programStatus,
+  waitsForRecordings,
 } from '../../src/engine/program';
 import type { CheckpointInput, ItemProgress, ProgressMap } from '../../src/engine/types';
 import {
@@ -491,5 +492,46 @@ describe('missingAudioForNextSteps (G9 parent panel)', () => {
       1,
     );
     expect(missing.map((n) => n.key)).toEqual(M_FAMILY.slice(1));
+  });
+});
+
+describe('waitsForRecordings (G9: the parent hears of it before the next session)', () => {
+  const waits = (progress: ProgressMap, audio = allAudio) =>
+    waitsForRecordings(INDEX, progress, audio, PARAMS);
+
+  it('is true while the next letter or the first syllable of its family cannot be played', () => {
+    expect(waits({}, audioWithout('ph:a'))).toBe(true);
+    expect(waits(progressOf(...vowelsPassing), audioWithout('ph:m'))).toBe(true);
+    expect(waits(progressOf(...vowelsPassing), audioWithout('syl:ma'))).toBe(true);
+    expect(waits(progressOf(...vowelsPassing), recordedOnlyPhonemes)).toBe(true);
+  });
+
+  it('is false while the next step can start, whatever is missing after it', () => {
+    expect(waits({}, audioWithout('ph:u', 'syl:ma'))).toBe(false);
+    expect(waits(progressOf(...vowelsPassing), audioWithout('syl:mo', 'ph:l'))).toBe(false);
+    expect(waits(progressOf(...vowelsPassing))).toBe(false);
+  });
+
+  it('is true in the middle of a family whose next syllable is not recorded', () => {
+    const begun = withM(passingItem('syl:ma'));
+    expect(waits(begun, audioWithout('syl:mo'))).toBe(true);
+    expect(waits(begun, audioWithout('ph:m'))).toBe(true);
+    expect(waits(begun)).toBe(false);
+  });
+
+  it('is false at the end of the program', () => {
+    expect(waits(everything, recordedOnlyPhonemes)).toBe(false);
+  });
+
+  it('agrees with the checkpoint: it refuses for missing audio exactly then', () => {
+    const states = [{}, progressOf(...vowelsPassing), withM(passingItem('syl:ma')), everything];
+    const sounds = [allAudio, recordedOnlyPhonemes, audioWithout('syl:mo'), audioWithout('ph:a')];
+    for (const progress of states) {
+      for (const audio of sounds) {
+        const { decision } = decideNewMaterial(input({ progress, audio }));
+        const refused = decision.kind === 'none' && decision.reason === 'missingAudio';
+        expect(waits(progress, audio)).toBe(refused);
+      }
+    }
   });
 });

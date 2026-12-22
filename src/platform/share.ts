@@ -1,11 +1,17 @@
+import { detectPlatform } from './platform';
+
 export type ShareOutcome = 'shared' | 'downloaded' | 'cancelled';
 
-type ShareNavigator = Pick<Navigator, 'share'> & { canShare?: (data: ShareData) => boolean };
+type ShareNavigator = Pick<Navigator, 'share' | 'userAgent' | 'maxTouchPoints'> & {
+  canShare?: (data: ShareData) => boolean;
+};
 
 /**
- * Hands a file to the parent: the system share sheet where it can take files (iPad: "Zapisz w
- * Plikach", AirDrop, mail; Web Share API from iOS 15), else a download. Call it from a tap: share()
- * needs user activation. Throws when sharing fails for another reason than the parent cancelling.
+ * Hands a file to the parent: the share sheet on an iPad ("Zachowaj w Plikach", AirDrop, mail; Web
+ * Share API from iOS 15), a download elsewhere. Not the share sheet of Chrome: canShare() accepts
+ * any file there, but share() then refuses every type outside its list, .json among them. When the
+ * sheet refuses, the file is downloaded too: a backup must never end with an error message only.
+ * Call it from a tap: share() needs user activation.
  */
 export async function shareOrDownload(
   file: File,
@@ -13,13 +19,16 @@ export async function shareOrDownload(
   doc: Document = document,
 ): Promise<ShareOutcome> {
   const data: ShareData = { files: [file] };
-  if (typeof nav.share === 'function' && nav.canShare?.(data) === true) {
+  if (
+    detectPlatform(nav) === 'ios' &&
+    typeof nav.share === 'function' &&
+    nav.canShare?.(data) === true
+  ) {
     try {
       await nav.share(data);
       return 'shared';
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
-      throw error;
     }
   }
   const url = URL.createObjectURL(file);

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { isAudioPrepared, prepareAudio, unlockAudio, useAudioState } from '../audio/audioContext';
-import { playChime } from '../audio/chime';
 import { ParentLockButton } from '../app/ParentLockButton';
 import { screenWakeLock } from '../platform/wakeLock';
 import { strings } from '../content/strings.pl';
@@ -23,15 +22,22 @@ interface StartScreenProps {
   onOpenParent: () => void;
   /**
    * Called on ▶ right after everything that needs the tap (audio unlock, fullscreen) was started:
-   * the app opens the session or says that today's session is done. Without it ▶ plays a chime.
+   * the app opens the session, or the album when today's session is done.
    */
-  onPlay?: () => void;
+  onPlay: () => void;
   notice?: StartNotice;
+  /** The next step waits for the parent's recordings; not shown next to a problem that ▶ met. */
+  recordingsNeeded?: boolean;
 }
 
-export function StartScreen({ onOpenParent, onPlay, notice = null }: StartScreenProps) {
+export function StartScreen({
+  onOpenParent,
+  onPlay,
+  notice = null,
+  recordingsNeeded = false,
+}: StartScreenProps) {
   const audioState = useAudioState();
-  const { needRefresh } = usePwaStatus();
+  const { update } = usePwaStatus();
   const [mood, setMood] = useState<MascotMood>('idle');
 
   // ▶ is rendered only once the AudioContext exists (see below). Back from the parent panel it
@@ -83,24 +89,18 @@ export function StartScreen({ onOpenParent, onPlay, notice = null }: StartScreen
     setMood('happy');
     // Everything that needs user activation starts here, synchronously, before any await.
     // Order matters: audio first, fullscreen last (requesting it may consume the activation).
-    const audio = unlockAudio();
+    void unlockAudio();
     void requestPersistentStorage();
     screenWakeLock().request();
     const fullscreen = enterFullscreen();
     // Android allows lock() only when fullscreen or installed; elsewhere it is a no-op.
     void fullscreen.then((ok) => (ok ? tryLockLandscape() : false));
-    if (onPlay) {
-      onPlay();
-      return;
-    }
-    void audio.then((state) => {
-      if (state === 'running') playChime();
-    });
+    onPlay();
   };
 
   return (
     <main className={styles.screen} data-testid="start-screen" data-audio-state={audioState}>
-      <ParentLockButton onUnlock={onOpenParent} badge={needRefresh} />
+      <ParentLockButton onUnlock={onOpenParent} badge={update === 'ready'} />
       <div className={styles.stage}>
         <div className={styles.mascotColumn}>
           <Mascot mood={mood} className={styles.mascot} />
@@ -108,6 +108,11 @@ export function StartScreen({ onOpenParent, onPlay, notice = null }: StartScreen
             <p className={styles.notice} data-testid="start-notice" data-notice={notice}>
               {notice === 'doneForToday' && <MoonIcon />}
               <span>{strings.start[notice]}</span>
+            </p>
+          )}
+          {recordingsNeeded && (notice === null || notice === 'doneForToday') && (
+            <p className={styles.notice} data-testid="start-recordings">
+              {strings.start.recordings}
             </p>
           )}
         </div>

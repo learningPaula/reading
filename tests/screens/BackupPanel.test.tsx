@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('../../src/platform/share', () => ({
   shareOrDownload: vi.fn(() => Promise.resolve('shared')),
@@ -7,7 +7,7 @@ vi.mock('../../src/platform/share', () => ({
 
 import { AudioServicesContext, createAudioServices } from '../../src/audio/audioServices';
 import { shareOrDownload } from '../../src/platform/share';
-import { BackupPanel } from '../../src/screens/parent/BackupPanel';
+import { BackupPanel, EXPORT_LIMIT_MS } from '../../src/screens/parent/BackupPanel';
 import { createBackupJson } from '../../src/storage/backup';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { RepositoryContext } from '../../src/storage/repositoryContext';
@@ -31,7 +31,30 @@ function setup() {
   return { repository, services };
 }
 
+/** Chooses a copy with these recordings, made at `exportedAt`. */
+function chooseCopy(recordings = [recordingRecord([7])], exportedAt = '2026-12-02T10:00:00.000Z') {
+  const json = createBackupJson(
+    {
+      progress: [progressRecord('syl:ma')],
+      attempts: [],
+      sessions: [sessionRecord('s1', '2026-12-01')],
+      settings: settingsRecord,
+      sessionState: null,
+      recordings,
+    },
+    { appVersion: '0.1.0', exportedAt, schemaVersion: 1 },
+  );
+  fireEvent.change(screen.getByTestId('import-file'), {
+    target: { files: [new File([json], 'kopia.json', { type: 'application/json' })] },
+  });
+}
+
 describe('BackupPanel', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
   it('prepares a backup file, then shares it on a second tap', async () => {
     const t = setup();
     await t.repository.commit({
@@ -53,20 +76,7 @@ describe('BackupPanel', () => {
 
   it('reads a backup, shows what is in it and imports it after confirmation', async () => {
     const t = setup();
-    const json = createBackupJson(
-      {
-        progress: [progressRecord('syl:ma')],
-        attempts: [],
-        sessions: [sessionRecord('s1', '2026-12-01')],
-        settings: settingsRecord,
-        sessionState: null,
-        recordings: [recordingRecord([7])],
-      },
-      { appVersion: '0.1.0', exportedAt: '2026-12-02T10:00:00.000Z', schemaVersion: 1 },
-    );
-    fireEvent.change(screen.getByTestId('import-file'), {
-      target: { files: [new File([json], 'kopia.json', { type: 'application/json' })] },
-    });
+    chooseCopy();
     const review = await screen.findByTestId('import-review');
     expect(review).toHaveTextContent('Kopia z 2026-12-02, wersja aplikacji 0.1.0.');
     expect(await t.repository.listRecordingKeys()).toEqual([]);
@@ -74,6 +84,46 @@ describe('BackupPanel', () => {
     expect(await screen.findByText('Kopia wczytana.')).toBeInTheDocument();
     expect((await t.repository.exportAll()).progress.map((p) => p.id)).toEqual(['syl:ma']);
     expect([...t.services.recordings.getKeys()]).toEqual(['ph:m']);
+  });
+
+  it('keeps the file at hand when it could not be handed over', async () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Przygotuj kopię' }));
+    const share = await screen.findByRole('button', { name: 'Udostępnij lub zapisz plik' });
+    vi.mocked(shareOrDownload).mockRejectedValueOnce(new DOMException('x', 'DataError'));
+    fireEvent.click(share);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nie udało się (DataError).');
+    vi.mocked(shareOrDownload).mockResolvedValueOnce('downloaded');
+    fireEvent.click(screen.getByRole('button', { name: 'Udostępnij lub zapisz plik' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/pobranych plikach/);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('ends with a message when the database never answers', async () => {
+    vi.useFakeTimers();
+    const t = setup();
+    vi.spyOn(t.repository, 'exportAll').mockReturnValue(new Promise(() => undefined));
+    fireEvent.click(screen.getByRole('button', { name: 'Przygotuj kopię' }));
+    expect(screen.getByRole('button', { name: 'Przygotowuję…' })).toBeDisabled();
+    await act(() => vi.advanceTimersByTimeAsync(EXPORT_LIMIT_MS));
+    expect(screen.getByRole('alert')).toHaveTextContent('Nie udało się (TimeoutError).');
+    expect(screen.getByRole('button', { name: 'Przygotuj kopię' })).toBeEnabled();
+  });
+
+  it('plays the imported takes from now on, not the sounds decoded before', async () => {
+    const t = setup();
+    const forget = vi.spyOn(t.services.player, 'forget');
+    chooseCopy([recordingRecord([7]), { ...recordingRecord([8]), key: 'syl:ma' }]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Zastąp postęp i dołącz nagrania' }));
+    expect(await screen.findByText('Kopia wczytana.')).toBeInTheDocument();
+    expect(forget.mock.calls.flat().sort()).toEqual(['ph:m', 'syl:ma']);
+  });
+
+  it('names the local day of the copy, as its file does', async () => {
+    vi.stubEnv('TZ', 'Europe/Warsaw');
+    setup();
+    chooseCopy([], '2026-12-22T23:30:00.000Z');
+    expect(await screen.findByTestId('import-review')).toHaveTextContent('Kopia z 2026-12-23');
   });
 
   it('explains a file that is not a backup', async () => {

@@ -7,6 +7,7 @@ import { installAudioAutoResume } from './audio/audioContext';
 import { AudioServicesContext, createAudioServices } from './audio/audioServices';
 import { installGestureGuards } from './platform/gestures';
 import { PwaProvider } from './pwa/PwaProvider';
+import { createUpdates } from './pwa/updates';
 import { createIdbRepository } from './storage/idbRepository';
 import { RepositoryContext } from './storage/repositoryContext';
 import { createAppRunnerDeps, RunnerDepsContext } from './session/runnerDeps';
@@ -22,6 +23,16 @@ const audio = createAudioServices(repository);
 void audio.recordings.refresh().catch(() => undefined);
 void applyStoredVolume(repository, audio.player).catch(() => undefined);
 const runnerDeps = createAppRunnerDeps(repository, audio.recordings);
+// `npm run dev` has no sw.js; plain http:// and Lockdown Mode have no service workers.
+const updates = createUpdates(
+  import.meta.env.PROD && 'serviceWorker' in navigator ? navigator.serviceWorker : undefined,
+  {
+    url: `${import.meta.env.BASE_URL}sw.js`,
+    scope: import.meta.env.BASE_URL,
+    reload: () => window.location.reload(),
+    isOnline: () => navigator.onLine,
+  },
+);
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Missing #root element');
@@ -31,7 +42,7 @@ createRoot(rootElement).render(
     <RepositoryContext.Provider value={repository}>
       <AudioServicesContext.Provider value={audio}>
         <RunnerDepsContext.Provider value={runnerDeps}>
-          <PwaProvider>
+          <PwaProvider updates={updates}>
             <App />
           </PwaProvider>
         </RunnerDepsContext.Provider>

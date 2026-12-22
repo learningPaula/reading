@@ -58,13 +58,13 @@ interface ParentScreenProps {
 
 /** The parent panel (SPEC §3.5), behind the gate: progress, recordings, settings, backup, about. */
 export function ParentScreen({ onClose, initialTab = 'progress' }: ParentScreenProps) {
-  const { checkForUpdate, needRefresh } = usePwaStatus();
+  const { checkForUpdate, update } = usePwaStatus();
   const [tab, setTab] = useState<ParentTab>(initialTab);
 
   // An installed iOS app resumes from the background without a navigation, so the browser
   // never checks for a new service worker on its own: do it whenever the parent opens this panel.
   useEffect(() => {
-    void checkForUpdate();
+    checkForUpdate();
   }, [checkForUpdate]);
 
   return (
@@ -83,8 +83,8 @@ export function ParentScreen({ onClose, initialTab = 'progress' }: ParentScreenP
               }}
             >
               {s.tabs[id]}
-              {id === 'about' && needRefresh && (
-                <span className={styles.dot} aria-label={s.updateAvailable} role="img" />
+              {id === 'about' && update === 'ready' && (
+                <span className={styles.dot} aria-label={s.updateStates.ready} role="img" />
               )}
             </button>
           ))}
@@ -108,14 +108,12 @@ function AboutTab() {
   const audioState = useAudioState();
   const dbStatus = useDbStatus();
   const [storage, setStorage] = useState<StorageInfo | null>(null);
-  const controlled =
-    typeof navigator !== 'undefined' && navigator.serviceWorker?.controller != null;
   // Both are missing on non-secure origins (http://192.168…) and in iPadOS Lockdown Mode:
   // the app can never open offline there, so reopening it would not help.
   const offlineSupported = 'serviceWorker' in navigator && typeof caches !== 'undefined';
   let offlineStatus: string = s.offlineOff;
   if (!offlineSupported) offlineStatus = s.offlineUnsupported;
-  else if (controlled || pwa.offlineReady) offlineStatus = s.offlineOn;
+  else if (pwa.offlineReady) offlineStatus = s.offlineOn;
   const platform = detectPlatform();
   const displayMode = getDisplayMode();
 
@@ -135,7 +133,7 @@ function AboutTab() {
     [s.platform, s.platformNames[platform]],
     [s.displayMode, s.displayModes[displayMode]],
     [s.offline, offlineStatus],
-    [s.update, pwa.needRefresh ? s.updateAvailable : s.upToDate],
+    [s.update, s.updateStates[pwa.update], 'update-status'],
     [s.storage, yesNoUnknown(storage?.persisted ?? null)],
     [
       s.storageUsage,
@@ -175,20 +173,12 @@ function AboutTab() {
             >
               {s.testSound}
             </button>
-            {pwa.needRefresh ? (
-              <button
-                type="button"
-                className={styles.primary}
-                onClick={() => void pwa.applyUpdate()}
-              >
+            {pwa.update === 'ready' ? (
+              <button type="button" className={styles.primary} onClick={pwa.applyUpdate}>
                 {s.installUpdate}
               </button>
             ) : (
-              <button
-                type="button"
-                className={styles.button}
-                onClick={() => void pwa.checkForUpdate()}
-              >
+              <button type="button" className={styles.button} onClick={pwa.checkForUpdate}>
                 {s.checkUpdate}
               </button>
             )}
@@ -208,7 +198,9 @@ function AboutTab() {
             ))}
           </ul>
           <h2>{s.aboutTitle}</h2>
-          <p className={styles.credits}>{s.credits}</p>
+          <p className={styles.credits} data-testid="credits">
+            {s.credits}
+          </p>
         </section>
       </div>
     </>

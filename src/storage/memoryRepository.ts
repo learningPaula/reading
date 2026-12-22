@@ -6,6 +6,7 @@ import {
   compareStrings,
   isArrayBuffer,
   normalizeSettings,
+  StorageReplacedError,
   type Changeset,
   type DbStatus,
   type MetaRecord,
@@ -25,6 +26,7 @@ interface StoredState {
   readonly sessions: Map<SessionId, SessionRecord>;
   settings: Settings | undefined;
   sessionState: SessionState | null;
+  generation: number;
 }
 
 function emptyStoredState(): StoredState {
@@ -34,6 +36,7 @@ function emptyStoredState(): StoredState {
     sessions: new Map(),
     settings: undefined,
     sessionState: null,
+    generation: 0,
   };
 }
 
@@ -83,6 +86,7 @@ function snapshotOf(state: StoredState, from: LocalDate): StoredSnapshot {
     sessions: [...state.sessions.values()].sort((a, b) => compareStrings(a.id, b.id)),
     settings: normalizeSettings(state.settings),
     sessionState: state.sessionState,
+    generation: state.generation,
   };
 }
 
@@ -108,6 +112,9 @@ export function createMemoryRepository(): Repository {
       return new Promise<void>((resolve) => {
         const copy = structuredClone(changes);
         refuseInvalidKeys(keysOf(copy));
+        if (copy.basedOn !== undefined && copy.basedOn !== state.generation) {
+          throw new StorageReplacedError();
+        }
         writeChangeset(state, copy);
         resolve();
       });
@@ -135,13 +142,18 @@ export function createMemoryRepository(): Repository {
       state.attempts.clear();
       state.sessions.clear();
       state.sessionState = null;
+      state.generation += 1;
       return Promise.resolve();
     },
     exportAll() {
-      const snapshot = snapshotOf(state, '');
+      const { progress, attempts, sessions, settings, sessionState } = snapshotOf(state, '');
       return Promise.resolve(
         structuredClone({
-          ...snapshot,
+          progress,
+          attempts,
+          sessions,
+          settings,
+          sessionState,
           recordings: [...recordings.values()].sort((a, b) => compareStrings(a.key, b.key)),
         }),
       );
@@ -168,6 +180,7 @@ export function createMemoryRepository(): Repository {
         });
         for (const session of copy.sessions) state.sessions.set(session.id, session);
         for (const r of copy.recordings) recordings.set(r.key, r);
+        state.generation += 1;
         resolve();
       });
     },

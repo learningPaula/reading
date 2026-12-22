@@ -9,7 +9,8 @@ import { strings } from '../../src/content/strings.pl';
 
 describe('strings.pl', () => {
   it('names the home-screen icon in the install steps after appConfig.shortName', () => {
-    expect(strings.parent.installSteps[0]).toContain('uruchom ikonę „Puchacz”');
-    expect(strings.parent.installSteps.join('\n')).not.toContain('Kotek');
+    const steps = strings.parent.installSteps.join('\n');
+    expect(steps).toContain('uruchom ikonę „Puchacz”');
+    expect(steps).not.toContain('Kotek');
   });
 });

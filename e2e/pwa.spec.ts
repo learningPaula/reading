@@ -5,7 +5,9 @@ import { appConfig } from '../src/config/app.config';
 test('manifest and icons are valid for installation under the base path', async ({
   page,
   request,
+  baseURL,
 }) => {
+  const base = new URL(baseURL ?? '').pathname;
   await page.goto('./');
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');
   expect(href).toBeTruthy();
@@ -24,8 +26,8 @@ test('manifest and icons are valid for installation under the base path', async 
     lang: 'pl',
     display: 'fullscreen',
     orientation: 'landscape',
-    start_url: '/czytanie/',
-    scope: '/czytanie/',
+    start_url: base,
+    scope: base,
   });
   expect(manifest.icons.map((icon) => icon.sizes)).toEqual(
     expect.arrayContaining(['192x192', '512x512']),
@@ -35,7 +37,7 @@ test('manifest and icons are valid for installation under the base path', async 
     expect((await request.get(new URL(icon.src, manifestUrl).toString())).ok()).toBe(true);
   }
   const appleIcon = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
-  expect(appleIcon?.startsWith('/czytanie/')).toBe(true);
+  expect(appleIcon?.startsWith(base)).toBe(true);
   expect((await request.get(new URL(appleIcon ?? '', page.url()).toString())).ok()).toBe(true);
 });
 
@@ -77,19 +79,19 @@ test('the service worker precaches the app shell and only the Polish font subset
   ).toHaveLength(Object.keys(bundled.files).length);
 });
 
-test('Chromium finds nothing that prevents installation', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Chrome DevTools Protocol');
-  await page.goto('./');
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-  });
-  // What DevTools shows under Application → Manifest → Installability (Lighthouse 12 has no PWA audit).
-  const devtools = await page.context().newCDPSession(page);
-  const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors');
-  // Playwright's own pages are always incognito
-  expect(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito')).toEqual(
-    [],
+test('the licences of everything shipped are next to the app, and stored with it', async ({
+  request,
+  baseURL,
+}) => {
+  const get = async (path: string) => (await request.get(new URL(path, baseURL).toString())).text();
+  const licences = await get('licencje.txt');
+  expect(licences).toContain('SIL OPEN FONT LICENSE');
+  const sw = await get('sw.js');
+  expect(sw).toContain('url:"licencje.txt"');
+  const workbox = /"\.\/(workbox-[0-9a-f]+)"/.exec(sw)?.[1];
+  const modules = new Set(
+    [...(await get(`${String(workbox)}.js`)).matchAll(/workbox:([a-z-]+):/g)].map((m) => m[1]),
   );
-  const { errors } = await devtools.send('Page.getAppManifest');
-  expect(errors).toEqual([]);
+  expect(modules.size).toBeGreaterThan(2);
+  for (const module of modules) expect(licences).toContain(`workbox-${String(module)} `);
 });

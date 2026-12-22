@@ -56,6 +56,47 @@ export function toMono(channels: readonly Float32Array[]): Float32Array {
   return out;
 }
 
+/** RMS of the loudest 300 ms: as loud as the generated phrases (-16 LUFS, generate-audio.ts). */
+const VOICE_DB = -17;
+const LOUDEST_MS = 300;
+const PEAK_DB = -1;
+/** Above this a very quiet take would be mostly the noise of the room. */
+const MAX_GAIN_DB = 24;
+const FADE_MS = 10;
+
+const fromDb = (db: number) => 10 ** (db / 20);
+
+/** RMS of the loudest `windowMs` (of the whole when it is shorter), as a factor of full scale. */
+function loudestRms(samples: Float32Array, sampleRate: number, windowMs: number): number {
+  const window = Math.min(samples.length, Math.round((sampleRate * windowMs) / 1000));
+  let sum = 0;
+  let loudest = 0;
+  for (let i = 0; i < samples.length; i++) {
+    sum += (samples[i] ?? 0) ** 2;
+    if (i >= window) sum -= (samples[i - window] ?? 0) ** 2;
+    if (i >= window - 1) loudest = Math.max(loudest, sum);
+  }
+  return window === 0 ? 0 : Math.sqrt(loudest / window);
+}
+
+/**
+ * The take with one gain for the whole of it: as loud as the phrases, never clipped. Without it the
+ * sound to learn would be 10-20 dB below „Gdzie jest…”, because automatic gain is off (M3). Short
+ * fades at both ends: an amplified background noise must not start and stop with a click.
+ */
+export function levelVoice(samples: Float32Array, sampleRate: number): Float32Array {
+  let peak = 0;
+  for (const s of samples) peak = Math.max(peak, Math.abs(s));
+  if (peak === 0) return samples.slice();
+  const gain = Math.min(
+    fromDb(VOICE_DB) / loudestRms(samples, sampleRate, LOUDEST_MS),
+    fromDb(PEAK_DB) / peak,
+    fromDb(MAX_GAIN_DB),
+  );
+  const fade = Math.max(1, Math.round((sampleRate * FADE_MS) / 1000));
+  return samples.map((s, i) => s * gain * Math.min(1, i / fade, (samples.length - 1 - i) / fade));
+}
+
 /** Mono 16-bit PCM WAV (RIFF, little-endian); samples are clipped to [-1, 1]. */
 export function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffer {
   const dataBytes = samples.length * 2;

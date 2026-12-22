@@ -234,3 +234,23 @@ export async function openTask(page: Page, seeded: SeededTask): Promise<Task> {
   await expect(exercise).toHaveAttribute('data-target', seeded.target);
   return task;
 }
+
+/** The attempts stored so far: every wrong tap at once, the right one with the answer. */
+export async function storedAttempts(page: Page): Promise<unknown[]> {
+  return page.evaluate(
+    () =>
+      new Promise<unknown[]>((resolve, reject) => {
+        const open = indexedDB.open('czytam-z-sowka');
+        open.onerror = () => reject(open.error ?? new Error('open'));
+        open.onsuccess = () => {
+          const db = open.result;
+          const all = db.transaction('attempts').objectStore('attempts').getAll();
+          all.onerror = () => reject(all.error ?? new Error('read'));
+          all.onsuccess = () => {
+            db.close();
+            resolve(all.result);
+          };
+        };
+      }),
+  );
+}

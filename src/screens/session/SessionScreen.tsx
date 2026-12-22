@@ -10,7 +10,7 @@ import type { PhraseKey } from '../../content/types';
 import type { AttemptLog, SessionEndReason, Task, TaskResult } from '../../engine/types';
 import { createActiveClock, type ActiveClock } from '../../session/activeClock';
 import { openSession, type SessionHandle } from '../../session/runner';
-import { withLimit } from '../../session/withLimit';
+import { withLimit } from '../../storage/withLimit';
 import { useRunnerDeps } from '../../session/runnerDeps';
 import { screenWakeLock } from '../../platform/wakeLock';
 import { Mascot, type MascotMood } from '../../ui/Mascot';
@@ -247,7 +247,7 @@ export function SessionScreen({ onEnd, onOpenParent }: SessionScreenProps) {
     saveAnswer: (result: TaskResult) => {
       const handle = handleRef.current;
       if (handle === null) return;
-      saving.current = handle.answer(result).then(
+      saving.current = withLimit(handle.answer(result)).then(
         () => true,
         () => false,
       );

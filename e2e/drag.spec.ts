@@ -1,63 +1,6 @@
-import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
-import { openTask } from './seed';
-
-interface Point {
-  x: number;
-  y: number;
-}
-
-/**
- * One finger. Chromium gets real touch events (CDP), so the browser's own gestures (scrolling,
- * pointercancel) take part; Playwright cannot drag by touch in WebKit, so there it is a mouse and
- * the finger has to be checked on an iPad (README, Etap 5).
- */
-class Finger {
-  private readonly points = new Map<number, Point>();
-  private readonly page: Page;
-  private readonly cdp: CDPSession | null;
-  private constructor(page: Page, cdp: CDPSession | null) {
-    this.page = page;
-    this.cdp = cdp;
-  }
-  static async on(page: Page, browserName: string): Promise<Finger> {
-    const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
-    return new Finger(page, cdp);
-  }
-  private async send(cdp: CDPSession, type: 'touchStart' | 'touchMove' | 'touchEnd') {
-    const touchPoints = [...this.points].map(([id, p]) => ({ id, ...p, radiusX: 12, radiusY: 12 }));
-    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-  }
-  async down(p: Point, id = 1) {
-    this.points.set(id, p);
-    if (this.cdp) return this.send(this.cdp, 'touchStart');
-    await this.page.mouse.move(p.x, p.y);
-    await this.page.mouse.down();
-  }
-  async move(p: Point, id = 1) {
-    this.points.set(id, p);
-    if (this.cdp) return this.send(this.cdp, 'touchMove');
-    await this.page.mouse.move(p.x, p.y);
-  }
-  async up(id = 1) {
-    this.points.delete(id);
-    if (this.cdp) return this.send(this.cdp, 'touchEnd');
-    await this.page.mouse.up();
-  }
-  async drag(from: Locator, to: Point) {
-    const a = await centre(from);
-    await this.down(a);
-    for (let i = 1; i <= 8; i++) {
-      await this.move({ x: a.x + ((to.x - a.x) * i) / 8, y: a.y + ((to.y - a.y) * i) / 8 });
-    }
-    await this.up();
-  }
-}
-
-async function centre(target: Locator): Promise<Point> {
-  const box = await target.boundingBox();
-  if (box === null) throw new Error('not visible');
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
+import { expect, test, type Page } from '@playwright/test';
+import { centre, Finger } from './finger';
+import { openTask, storedAttempts } from './seed';
 
 const tile = (page: Page, syllable: string) =>
   page.locator(`[data-testid^="tile-"][data-item="syl:${syllable}"]`);
@@ -103,31 +46,37 @@ test.describe('E6: dragging syllables', () => {
     await expect(slot(page, 1)).toHaveText('');
   });
 
-  test('a palm resting on another tile neither stops the drag nor answers', async ({
-    page,
-    browserName,
-  }) => {
-    test.skip(browserName !== 'chromium', 'two fingers need CDP touch events');
-    const finger = await Finger.on(page, browserName);
-    const palm = await centre(tile(page, 'dy'));
-    await finger.down(palm, 7);
-    const from = await centre(tile(page, 'lo'));
-    const to = await centre(slot(page, 0));
-    await finger.down(from);
-    for (let i = 1; i <= 8; i++) {
-      await finger.move({ x: palm.x, y: palm.y + i * 2 }, 7);
-      await finger.move({
-        x: from.x + ((to.x - from.x) * i) / 8,
-        y: from.y + ((to.y - from.y) * i) / 8,
-      });
-    }
-    await finger.up();
-    await page.waitForTimeout(300);
-    await finger.up(7);
-    await page.waitForTimeout(300);
-    await expect(slot(page, 0)).toHaveText('LO');
-    await expect(slot(page, 1)).toHaveText('');
-  });
+  for (const palmLifts of ['during', 'after'] as const) {
+    test(`a palm on another tile, lifted ${palmLifts} the drag, is no answer`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'two fingers need CDP touch events');
+      const finger = await Finger.on(page, browserName);
+      const palm = await centre(tile(page, 'dy'));
+      await finger.down(palm, 7);
+      await page.waitForTimeout(400);
+      const from = await centre(tile(page, 'lo'));
+      const to = await centre(slot(page, 0));
+      await finger.down(from);
+      for (let i = 1; i <= 8; i++) {
+        await finger.move({ x: palm.x, y: palm.y + i * 2 }, 7);
+        await finger.move({
+          x: from.x + ((to.x - from.x) * i) / 8,
+          y: from.y + ((to.y - from.y) * i) / 8,
+        });
+      }
+      if (palmLifts === 'during') await finger.up(7);
+      await expect(slot(page, 0)).toHaveText('');
+      await finger.up();
+      await expect(slot(page, 0)).toHaveText('LO');
+      await page.waitForTimeout(300);
+      if (palmLifts === 'after') await finger.up(7);
+      await page.waitForTimeout(300);
+      await expect(slot(page, 1)).toHaveText('');
+      expect(await storedAttempts(page)).toEqual([]);
+    });
+  }
 });
 
 test('E4: the letters meet and become the syllable, then the question comes', async ({ page }) => {

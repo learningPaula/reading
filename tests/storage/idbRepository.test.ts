@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createIdbRepository } from '../../src/storage/idbRepository';
-import { DEFAULT_SETTINGS, type DbStatus } from '../../src/storage/types';
+import { DEFAULT_SETTINGS, type DbStatus, type Repository } from '../../src/storage/types';
 import {
   attemptRecord,
   bytesOf,
@@ -135,6 +135,67 @@ describe('progress, attempts, sessions, settings', () => {
     repo.close();
   });
 
+  describe('another window resets the progress or loads a backup', () => {
+    const DAY = '2026-12-10';
+    const answer = (basedOn: number) => ({
+      basedOn,
+      progress: [progressRecord('letter:m', 2)],
+      attempts: [attemptRecord(DAY, `${DAY}#1`, 4)],
+      session: sessionRecord(`${DAY}#1`, DAY),
+      sessionState: sessionStateRecord(`${DAY}#1`, DAY),
+    });
+    const backup = {
+      progress: [progressRecord('letter:a', 4)],
+      attempts: [],
+      sessions: [sessionRecord('2026-12-01#1', '2026-12-01')],
+      settings: settingsRecord,
+      sessionState: null,
+      recordings: [],
+    };
+
+    for (const [what, change, left] of [
+      ['reset', (repo: Repository) => repo.resetProgress(), { progress: [], sessions: [] }],
+      [
+        'import',
+        (repo: Repository) => repo.importAll(backup),
+        { progress: backup.progress, sessions: backup.sessions },
+      ],
+    ] as const) {
+      it(`${what}: a session based on the old progress stores nothing more`, async () => {
+        const [child, parent] = [repository(), repository()];
+        const { generation } = await child.loadSnapshot(DAY);
+        await child.commit(answer(generation));
+
+        await change(parent);
+        await expect(child.commit(answer(generation))).rejects.toMatchObject({
+          name: 'StorageReplacedError',
+        });
+
+        const after = await parent.loadSnapshot('2026-01-01');
+        expect(after).toMatchObject({ ...left, attempts: [], sessionState: null });
+        // the database is fine; a session opened from the new progress goes on
+        expect(child.getStatus()).toEqual({ kind: 'open', version: 1 });
+        const next = await child.loadSnapshot(DAY);
+        await child.commit(answer(next.generation));
+        expect((await parent.loadSnapshot(DAY)).sessionState).not.toBeNull();
+        // the database is still the one this page opened (StorageLostError)
+        expect(await child.getMeta()).toMatchObject({ schemaVersion: 1, createdAt: NOW });
+        child.close();
+        parent.close();
+      });
+    }
+
+    it('settings are not based on progress: they can always be stored', async () => {
+      const [child, parent] = [repository(), repository()];
+      await child.loadSnapshot(DAY);
+      await parent.resetProgress();
+      await child.commit({ settings: settingsRecord });
+      expect((await parent.loadSnapshot(DAY)).settings).toEqual(settingsRecord);
+      child.close();
+      parent.close();
+    });
+  });
+
   it('commit is idempotent: the same changeset twice gives the same records', async () => {
     const repo = repository();
     const changes = {
@@ -168,6 +229,7 @@ describe('progress, attempts, sessions, settings', () => {
       sessions: [],
       settings: settingsRecord,
       sessionState: null,
+      generation: 1,
     });
     expect(await repo.listRecordingKeys()).toEqual(['ph:m']);
     repo.close();

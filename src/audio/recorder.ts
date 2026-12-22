@@ -1,6 +1,6 @@
 import type { RecordingRecord } from '../storage/types';
 import type { AudioSessionType } from './audioContext';
-import { encodeWav, levelDb, toMono, trimBounds } from './dsp';
+import { encodeWav, levelDb, levelVoice, toMono, trimBounds } from './dsp';
 import { createSilenceDetector, DEFAULT_SILENCE_PARAMS } from './silenceDetector';
 
 /** Stored rate of parent recordings: enough for speech, half the size of 48 kHz. */
@@ -25,6 +25,10 @@ export type TakeResult =
   | { kind: 'saved'; audio: TakeAudio }
   /** Nothing loud enough was heard: nothing to save. */
   | { kind: 'nothing' }
+  /** Stopped through `signal`: the parent cancelled it or left the panel. Nothing to save. */
+  | { kind: 'cancelled' }
+  /** The tablet cannot decode its own recording (AAC on iPadOS 27.0): it could never play it. */
+  | { kind: 'undecodable' }
   /** The parent (or the system) refused the microphone. */
   | { kind: 'denied' }
   /** No microphone, no MediaRecorder or no getUserMedia (http://, old browser). */
@@ -48,6 +52,8 @@ export interface RecorderDeps {
   /** Runs after the microphone opened, before recording starts (the 3-2-1 countdown). */
   beforeStart?: () => Promise<void>;
   onLevel?: (levelDb: number) => void;
+  /** Ends the take at once, in the countdown or while recording; the result is `cancelled`. */
+  signal?: AbortSignal;
   now?: () => number;
   pollMs?: number;
 }
@@ -90,48 +96,46 @@ async function resample(
 
 /**
  * Turns MediaRecorder bytes into the stored recording: decoded, mixed to mono, trimmed of silence
- * at both ends, resampled to 24 kHz and encoded as WAV (G16: Web Audio, no ffmpeg.wasm). Null when
- * nothing loud enough is left. When the bytes do not decode (e.g. AAC on iPadOS 27.0), the raw
- * bytes are kept with the recorder's own type.
+ * at both ends, resampled to 24 kHz, made as loud as the phrases and encoded as WAV (G16: Web Audio,
+ * no ffmpeg.wasm). `nothing` when nothing loud enough is left. Bytes that do not decode are not
+ * kept: the player could not play them either, and the program would count on a silent sound.
  */
 export async function processTake(
   raw: ArrayBuffer,
-  rawMimeType: string,
-  rawDurationMs: number,
   context: AudioContext | null,
   deps: Pick<RecorderDeps, 'createOfflineContext'> = {},
-): Promise<TakeAudio | null> {
-  const fallback: TakeAudio = { bytes: raw, mimeType: rawMimeType, durationMs: rawDurationMs };
-  if (!context) return fallback;
+): Promise<TakeResult> {
+  if (!context) return { kind: 'undecodable' };
   let decoded: AudioBuffer;
   try {
-    decoded = await context.decodeAudioData(raw.slice(0));
+    decoded = await context.decodeAudioData(raw);
   } catch {
-    return fallback;
+    return { kind: 'undecodable' };
   }
   const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) =>
     decoded.getChannelData(i),
   );
   const mono = toMono(channels);
   const bounds = trimBounds(mono, decoded.sampleRate);
-  if (bounds === null) return null;
+  if (bounds === null) return { kind: 'nothing' };
   const { samples, rate } = await resample(
     mono.slice(bounds.start, bounds.end),
     decoded.sampleRate,
     deps,
   );
-  return {
-    bytes: encodeWav(samples, rate),
+  const audio: TakeAudio = {
+    bytes: encodeWav(levelVoice(samples, rate), rate),
     mimeType: 'audio/wav',
     durationMs: Math.round((samples.length / rate) * 1000),
   };
+  return { kind: 'saved', audio };
 }
 
 /**
  * Records one take: opens the microphone (call it from a tap; getUserMedia is requested before the
  * first await), waits for `beforeStart`, records until the silence detector ends the take, then
- * processes it. The microphone tracks are always stopped and the audio session is set back to
- * "playback", whatever happens.
+ * processes it; `signal` ends it earlier. The microphone tracks are always stopped and the audio
+ * session is set back to "playback", whatever happens.
  */
 export async function recordTake(deps: RecorderDeps): Promise<TakeResult> {
   const now = deps.now ?? (() => performance.now());
@@ -149,9 +153,14 @@ export async function recordTake(deps: RecorderDeps): Promise<TakeResult> {
     return { kind: 'failed', error: name };
   }
 
+  const isCancelled = () => deps.signal?.aborted === true;
+  const cancelled = new Promise<void>((resolve) => {
+    deps.signal?.addEventListener('abort', () => resolve(), { once: true });
+  });
   let sourceNode: MediaStreamAudioSourceNode | null = null;
   try {
-    await deps.beforeStart?.();
+    if (!isCancelled()) await Promise.race([deps.beforeStart?.(), cancelled]);
+    if (isCancelled()) return { kind: 'cancelled' };
     const context = deps.getContext();
     let analyser: AnalyserNode | null = null;
     if (context) {
@@ -178,8 +187,13 @@ export async function recordTake(deps: RecorderDeps): Promise<TakeResult> {
     const samples = new Float32Array(analyser?.fftSize ?? 0);
     recorder.start();
     const startedAt = now();
-    const verdict = await new Promise<'stop' | 'nothing'>((resolve) => {
+    const verdict = await new Promise<'stop' | 'nothing' | 'cancelled'>((resolve) => {
       const timer = setInterval(() => {
+        if (isCancelled()) {
+          clearInterval(timer);
+          resolve('cancelled');
+          return;
+        }
         let level = 0; // without an analyser: treat as speech, the take ends at maxMs
         if (analyser) {
           analyser.getFloatTimeDomainData(samples);
@@ -192,15 +206,12 @@ export async function recordTake(deps: RecorderDeps): Promise<TakeResult> {
         resolve(result);
       }, deps.pollMs ?? 50);
     });
-    const durationMs = Math.round(now() - startedAt);
     recorder.stop();
     await stopped;
-    if (verdict === 'nothing') return { kind: 'nothing' };
+    if (verdict !== 'stop') return { kind: verdict };
 
-    const type = recorder.mimeType || mimeType || 'application/octet-stream';
-    const raw = await new Blob(chunks, { type }).arrayBuffer();
-    const audio = await processTake(raw, type, durationMs, context, deps);
-    return audio === null ? { kind: 'nothing' } : { kind: 'saved', audio };
+    const result = await processTake(await new Blob(chunks).arrayBuffer(), context, deps);
+    return isCancelled() ? { kind: 'cancelled' } : result;
   } catch (error) {
     return { kind: 'failed', error: errorNameOf(error) };
   } finally {

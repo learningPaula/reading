@@ -1,59 +1,35 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { useRegisterSW } from 'virtual:pwa-register/react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { PwaStatusContext, type PwaStatus } from './pwaStatus';
+import type { Updates } from './updates';
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
 /**
- * Registers the service worker in "prompt" mode: a new version is downloaded in the background
- * and waits. It is activated when the parent presses "install update", or on its own at the next
- * launch once every window of the app has been closed (normal service-worker lifecycle; tablets
- * often kill background apps) – never while the app is running. Data migrations and session
- * restore must therefore expect a version change at startup.
- * The tablet app may stay open for days, so we also check hourly and when it becomes visible.
+ * Registers the service worker and tells the app about its updates. The tablet app may stay open
+ * for days, and an installed iOS app resumes without a navigation, so the browser never looks for
+ * a new version by itself: we do it hourly and when the app becomes visible.
  */
-export function PwaProvider({ children }: { children: ReactNode }) {
-  const registrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined);
-  const {
-    offlineReady: [offlineReady],
-    needRefresh: [needRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
-    onRegisteredSW(_swUrl, registration) {
-      registrationRef.current = registration;
-    },
-  });
-
-  const checkForUpdate = useCallback(async () => {
-    const registration = registrationRef.current;
-    if (!registration || !navigator.onLine) return;
-    try {
-      await registration.update();
-    } catch {
-      // Offline or server hiccup: the next check will retry.
-    }
-  }, []);
+export function PwaProvider({ updates, children }: { updates: Updates; children: ReactNode }) {
+  const { offlineReady, update } = useSyncExternalStore(updates.subscribe, updates.getSnapshot);
 
   useEffect(() => {
-    const interval = window.setInterval(() => void checkForUpdate(), UPDATE_CHECK_INTERVAL_MS);
+    void updates.start();
+    const interval = window.setInterval(() => void updates.check(), UPDATE_CHECK_INTERVAL_MS);
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') void checkForUpdate();
+      if (document.visibilityState === 'visible') void updates.check();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [checkForUpdate]);
+  }, [updates]);
 
+  // Always the same function: the parent panel checks in an effect that depends on it.
+  const checkForUpdate = useCallback(() => void updates.check(), [updates]);
   const value = useMemo<PwaStatus>(
-    () => ({
-      offlineReady,
-      needRefresh,
-      applyUpdate: () => updateServiceWorker(true),
-      checkForUpdate,
-    }),
-    [offlineReady, needRefresh, updateServiceWorker, checkForUpdate],
+    () => ({ offlineReady, update, applyUpdate: updates.apply, checkForUpdate }),
+    [offlineReady, update, updates, checkForUpdate],
   );
 
   return <PwaStatusContext.Provider value={value}>{children}</PwaStatusContext.Provider>;

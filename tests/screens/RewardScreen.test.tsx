@@ -7,6 +7,7 @@ import { AudioServicesContext, type AudioServices } from '../../src/audio/audioS
 import { RewardScreen } from '../../src/screens/reward/RewardScreen';
 import type { SessionHandle } from '../../src/session/runner';
 import { CONTENT_INDEX } from '../../src/session/runnerDeps';
+import { DB_LIMIT_MS } from '../../src/storage/withLimit';
 import { createTimedPlayer } from '../session/timedPlayer';
 
 const run = (ms: number) =>
@@ -53,5 +54,22 @@ describe('RewardScreen', () => {
     await run(3000);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(finish).toHaveBeenCalledTimes(1);
+  });
+
+  it('is shown and closes also when the database never answers', async () => {
+    const { player, keys } = createTimedPlayer(500);
+    const onClose = vi.fn();
+    const finish = () => new Promise<void>(() => undefined);
+    const handle = { sticker: () => 4, newLetters: () => [], finish };
+    render(
+      <AudioServicesContext.Provider value={{ player } as unknown as AudioServices}>
+        <RewardScreen handle={handle as unknown as SessionHandle} onClose={onClose} />
+      </AudioServicesContext.Provider>,
+    );
+    await run(DB_LIMIT_MS + 100);
+    expect(screen.getByTestId('sticker-4')).toBeInTheDocument();
+    await run(6000);
+    expect(keys()).toEqual(['phr:dostajesz_naklejke', 'phr:do_jutra']);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
