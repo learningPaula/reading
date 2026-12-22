@@ -6,7 +6,10 @@ import { readFileSync } from 'node:fs';
  */
 export const LICENCES_FILE = 'licencje.txt';
 
-/** npm packages whose files are part of the build. tests/scripts/licences.test.ts guards the list. */
+/**
+ * npm packages whose code or files are part of the build. tests/scripts/licences.test.ts guards the
+ * app's own dependencies, e2e/pwa.spec.ts what the build adds.
+ */
 const PACKAGES: ReadonlyArray<{ name: string; use: string }> = [
   { name: '@fontsource/andika', use: 'czcionka Andika (SIL International)' },
   { name: 'react', use: 'interfejs' },
@@ -17,6 +20,8 @@ const PACKAGES: ReadonlyArray<{ name: string; use: string }> = [
   { name: 'workbox-precaching', use: 'działanie bez internetu' },
   { name: 'workbox-routing', use: 'działanie bez internetu' },
   { name: 'workbox-strategies', use: 'działanie bez internetu' },
+  { name: '@trickfilm400/rollup-plugin-off-main-thread', use: 'początek pliku sw.js' },
+  { name: 'vite', use: 'początek głównego skryptu' },
 ];
 
 const WORKS = `Obrazki słów i naklejki: OpenMoji 17.0.0, https://openmoji.org
@@ -35,6 +40,13 @@ function readPackageFile(name: string, file: string): string {
   return readFileSync(new URL(`../node_modules/${name}/${file}`, import.meta.url), 'utf8');
 }
 
+/** The package's own licence: Vite's file goes on with those of the tools it is made of. */
+function licenceOf(name: string): string {
+  const text = readPackageFile(name, name === 'vite' ? 'LICENSE.md' : 'LICENSE');
+  const others = text.indexOf('# Licenses of bundled dependencies');
+  return (others < 0 ? text : text.slice(0, others)).trim();
+}
+
 /** The whole file, from the installed packages: always the versions that are shipped. */
 export function licencesText(): string {
   const packages = PACKAGES.map(({ name, use }) => {
@@ -42,8 +54,7 @@ export function licencesText(): string {
       version: string;
       license: string;
     };
-    const text = readPackageFile(name, 'LICENSE').trim();
-    return `${name} ${version} – ${use} (${license})\n\n${text}\n`;
+    return `${name} ${version} – ${use} (${license})\n\n${licenceOf(name)}\n`;
   });
   return ['Utwory i programy innych autorów w tej aplikacji\n', WORKS, ...packages].join(
     `\n${RULE}\n\n`,

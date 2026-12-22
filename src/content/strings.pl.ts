@@ -70,8 +70,7 @@ export const strings = {
     title: (name: string) => (name.trim() === '' ? 'Literki i sylaby' : `Postęp: ${name.trim()}`),
     summary: (mastered: number, learning: number, total: number) =>
       `Literki: opanowane ${String(mastered)} z ${String(total)}, w nauce ${String(learning)}.`,
-    waiting:
-      'Nowe litery i sylaby czekają na Twoje nagrania (zakładka „Nagrania”). Do tego czasu sesje to same powtórki.',
+    waiting: 'Nowe litery i sylaby czekają na Twoje nagrania (zakładka „Nagrania”).',
     complete:
       'Koniec przygody: wszystkie kroki programu są już wprowadzone. Kolejne sesje to powtórki.',
     letters: 'Literki',
@@ -341,6 +340,7 @@ export const strings = {
       undecodable:
         'Tablet nie potrafi odtworzyć tego nagrania, więc nie zostało zapisane. Zaktualizuj system tabletu (na iPadzie co najmniej iPadOS 26.7.3 albo 27.2.1) i spróbuj ponownie.',
       failed: (error: string) => `Nie udało się nagrać (${error}).`,
+      removeFailed: (error: string) => `Nie udało się usunąć (${error}).`,
     },
     iosBrowserBlocked:
       'Na iPadzie nagrywaj tylko w aplikacji uruchomionej z ikony na ekranie początkowym. Nagrania z karty Safari nie trafią do aplikacji.',

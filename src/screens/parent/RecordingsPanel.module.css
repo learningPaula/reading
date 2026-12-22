@@ -122,6 +122,7 @@
 
 .button,
 .record,
+.cancel,
 .danger {
   min-height: 48px;
   padding: 0 16px;
@@ -135,6 +136,11 @@
 .record {
   border-color: #c0392b;
   color: #c0392b;
+}
+
+.cancel {
+  align-self: flex-start;
+  margin-top: 4px;
 }
 
 .danger {

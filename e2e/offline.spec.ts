@@ -1,19 +1,14 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { untilStored } from './helpers';
 import { playToReward } from './play';
 import { seedApp } from './seed';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-/** The app is stored (the first worker claims the open page), then the tablet is offline. */
-async function goOffline(page: Page, context: BrowserContext): Promise<void> {
-  await expect
-    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
-    .toBe(true);
-  await context.setOffline(true);
-}
-
+/** The app is stored, then the tablet is offline and the app is opened again. */
 async function reopenOffline(page: Page, context: BrowserContext): Promise<void> {
-  await goOffline(page, context);
+  await untilStored(page);
+  await context.setOffline(true);
   await page.reload();
   await expect(page.getByTestId('play-button')).toBeVisible();
 }

@@ -1,8 +1,14 @@
 import type { StepDef } from '../content/types';
 import { daysBetween } from './dates';
-import { itemLevel } from './ids';
+import { isLetterId, itemLevel } from './ids';
 import { progressRecords } from './leitner';
-import { canPlay, dedupeNeeds, letterIntroNeeds, syllableIntroNeeds } from './prompts';
+import {
+  canPlay,
+  dedupeNeeds,
+  itemAudioKey,
+  letterIntroNeeds,
+  syllableIntroNeeds,
+} from './prompts';
 import { firstAttemptStats } from './stats';
 import type {
   AudioAvailability,
@@ -181,7 +187,8 @@ function playableItems(
 
 /**
  * G9: the next step of the program waits for the parent's recordings, so sessions bring only
- * reviews. Start tells the parent before the checkpoint has to refuse.
+ * reviews. Start tells the parent before the checkpoint has to refuse. The step waits also when the
+ * gate needs a letter whose recording was deleted: it is not practised, so it never passes.
  */
 export function waitsForRecordings(
   index: ContentIndex,
@@ -189,8 +196,13 @@ export function waitsForRecordings(
   audio: AudioAvailability,
   params: EngineParams,
 ): boolean {
-  const next = programStatus(index, progress).nextStep;
-  return next !== null && playableItems({ index, progress, audio, params }, next.step, 1) === null;
+  const { nextStep, continuation, currentLevel } = programStatus(index, progress);
+  if (nextStep === null) return false;
+  if (playableItems({ index, progress, audio, params }, nextStep.step, 1) === null) return true;
+  if (continuation) return false; // the gate holds only new steps
+  return evaluateGate(index, progress, currentLevel, params).items.some(
+    ({ id, pass }) => !pass && isLetterId(id) && !audio.isRecorded(itemAudioKey(id, index)),
+  );
 }
 
 /**

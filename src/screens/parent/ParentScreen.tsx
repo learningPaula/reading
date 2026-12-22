@@ -132,7 +132,7 @@ function AboutTab() {
     [s.version, `${__APP_VERSION__} (${__BUILD_SHA__}, ${__BUILD_DATE__.slice(0, 10)})`],
     [s.platform, s.platformNames[platform]],
     [s.displayMode, s.displayModes[displayMode]],
-    [s.offline, offlineStatus],
+    [s.offline, offlineStatus, 'offline-status'],
     [s.update, s.updateStates[pwa.update], 'update-status'],
     [s.storage, yesNoUnknown(storage?.persisted ?? null)],
     [

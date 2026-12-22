@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { appConfig } from '../src/config/app.config';
-import { openParentPanel } from './helpers';
+import { openParentPanel, untilStored } from './helpers';
 import { BuildServer } from './server';
 
 /**
@@ -29,15 +29,6 @@ test.afterEach(() => {
   server.close();
 });
 
-/** Waits until the open page is under the service worker, without a reload. */
-async function untilStored(page: Page) {
-  await expect
-    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null), {
-      timeout: 20_000,
-    })
-    .toBe(true);
-}
-
 /** How many times the page was loaded, counted from now. */
 function countLoads(page: Page) {
   let loads = 0;
@@ -46,6 +37,7 @@ function countLoads(page: Page) {
 }
 
 const status = (page: Page) => page.getByTestId('update-status');
+const checkButton = (page: Page) => page.getByRole('button', { name: 'Sprawdź aktualizacje' });
 const installButton = (page: Page) => page.getByRole('button', { name: 'Zainstaluj aktualizację' });
 
 async function openAbout(page: Page) {
@@ -77,6 +69,27 @@ test('after the first visit the app needs no network, without being reopened', a
   await expect(page).toHaveTitle(appConfig.name);
 });
 
+test('a first download that broke off is started again by the next check', async ({
+  page,
+  browserName,
+}) => {
+  server.broken = 'icon.svg';
+  await page.goto(server.url);
+  await openAbout(page);
+  await expect(status(page)).toHaveText(/nie udało się/, { timeout: 20_000 });
+  await expect(page.getByTestId('offline-status')).toHaveText(/jeszcze nie/);
+
+  server.broken = null;
+  await checkButton(page).tap();
+  await expect(page.getByTestId('offline-status')).toHaveText('gotowe', { timeout: 20_000 });
+  await expect(status(page)).toHaveText('brak nowej wersji');
+  // Playwright's WebKit keeps its cache in memory and loses files of it after a failed download
+  if (browserName === 'webkit') return;
+  server.online = false;
+  await page.reload();
+  await expect(page.getByTestId('play-button')).toBeVisible();
+});
+
 test('a new version: a broken download, a second try, one tap and one reload', async ({ page }) => {
   await page.goto(server.url);
   await untilStored(page);
@@ -85,13 +98,12 @@ test('a new version: a broken download, a second try, one tap and one reload', a
 
   server.change = nextVersion;
   server.broken = 'icon.svg';
-  const check = page.getByRole('button', { name: 'Sprawdź aktualizacje' });
-  await check.tap();
+  await checkButton(page).tap();
   await expect(status(page)).toHaveText(/nie udało się/);
   await expect(installButton(page)).toHaveCount(0);
 
   server.broken = null;
-  await check.tap();
+  await checkButton(page).tap();
   await expect(status(page)).toHaveText('dostępna nowa wersja');
   await expect(page).toHaveTitle(appConfig.name);
 

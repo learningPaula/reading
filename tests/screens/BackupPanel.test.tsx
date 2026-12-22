@@ -99,6 +99,21 @@ describe('BackupPanel', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('a second tap while the share sheet is open does nothing', async () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Przygotuj kopię' }));
+    const share = await screen.findByRole('button', { name: 'Udostępnij lub zapisz plik' });
+    vi.mocked(shareOrDownload).mockClear();
+    let close: (outcome: 'cancelled') => void = () => undefined;
+    vi.mocked(shareOrDownload).mockReturnValueOnce(new Promise((resolve) => (close = resolve)));
+    fireEvent.click(share);
+    fireEvent.click(share);
+    expect(shareOrDownload).toHaveBeenCalledTimes(1);
+    close('cancelled');
+    expect(await screen.findByRole('status')).toHaveTextContent(/Anulowano/);
+    expect(share).toBeEnabled();
+  });
+
   it('ends with a message when the database never answers', async () => {
     vi.useFakeTimers();
     const t = setup();

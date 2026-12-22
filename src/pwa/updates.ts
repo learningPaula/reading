@@ -33,6 +33,9 @@ export interface UpdateOptions {
   isOnline: () => boolean;
 }
 
+/** The new version takes over in a fraction of a second; after this time the page asks no more. */
+export const TAKEOVER_LIMIT_MS = 3000;
+
 /**
  * The app's service worker in "prompt" mode: a new version is downloaded in the background and
  * waits. It takes over when the parent installs it, or on its own at the next launch once every
@@ -86,13 +89,17 @@ export function createUpdates(
   }
 
   async function register(sw: ServiceWorkerContainer): Promise<ServiceWorkerRegistration> {
-    if (registration) return registration;
+    // The browser forgets a registration whose first download broke off, and the object the page
+    // still has is dead. Registering again starts the download, or joins the one that is running.
+    if (registration?.active) return registration;
     const found = await sw.register(url, { scope });
-    registration = found;
-    found.addEventListener('updatefound', () => {
-      watch(found.installing);
-      refresh();
-    });
+    if (found !== registration) {
+      registration = found;
+      found.addEventListener('updatefound', () => {
+        watch(found.installing);
+        refresh();
+      });
+    }
     watch(found.installing);
     return found;
   }
@@ -149,7 +156,7 @@ export function createUpdates(
     apply() {
       const waiting = registration?.waiting;
       if (!waiting) {
-        // installed in another window, or gone: a reload brings the newest stored version
+        // installed in another window: a reload brings the newest stored version
         reloadOnce();
         return;
       }
@@ -159,6 +166,9 @@ export function createUpdates(
         if (waiting.state === 'activated') reloadOnce();
       });
       waiting.postMessage({ type: 'SKIP_WAITING' });
+      // The page may still see a worker that is gone (iPadOS ended WebKit's network process while
+      // the app was in the background): no event comes, but the reload opens the new version.
+      setTimeout(reloadOnce, TAKEOVER_LIMIT_MS);
     },
   };
 }

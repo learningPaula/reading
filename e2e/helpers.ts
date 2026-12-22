@@ -25,6 +25,15 @@ export async function holdParentLock(page: Page, ms = 3300): Promise<void> {
   await page.mouse.up();
 }
 
+/** Waits until the whole app is stored and its worker has the open page, without a reload. */
+export async function untilStored(page: Page): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null), {
+      timeout: 20_000, // over 300 files, one after another
+    })
+    .toBe(true);
+}
+
 /** Touches the right number in the open gate (G31). */
 export async function passGate(page: Page): Promise<void> {
   const word = await page.getByTestId('gate-question').locator('strong').innerText();

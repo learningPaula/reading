@@ -115,8 +115,8 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
     });
   }, [player]);
 
-  // Leaving the tab or the panel ends a running take: it must not replace a good recording with the
-  // sounds of the room.
+  // Leaving the tab or the panel ends a running take, like leaving the app (onRecord): it must not
+  // replace a good recording with the sounds of the room.
   useEffect(() => () => takeRef.current?.abort(), []);
 
   useEffect(() => {
@@ -183,14 +183,20 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
     const controller = new AbortController();
     const { signal } = controller;
     takeRef.current = controller;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') controller.abort();
+    };
     const take = record({
       beforeStart: async () => {
+        // only from here on: the system's question about the microphone may hide the page
+        document.addEventListener('visibilitychange', onVisibility);
+        onVisibility();
         for (const count of [3, 2, 1]) {
+          if (signal.aborted) return;
           setActive({ key, phase: { kind: 'countdown', count } });
           await wait(countdownMs);
-          if (signal.aborted) return;
         }
-        setActive({ key, phase: { kind: 'speak' } });
+        if (!signal.aborted) setActive({ key, phase: { kind: 'speak' } });
       },
       onLevel: setLevel,
       signal,
@@ -200,13 +206,14 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
         const result = await take;
         if (result.kind === 'saved' && !signal.aborted) {
           setActive({ key, phase: { kind: 'processing' } });
-          await recordings.save(key, result.audio, Date.now());
+          await withLimit(recordings.save(key, result.audio, Date.now()));
           if (!signal.aborted) void player.play(key);
         }
         setMessage(key, signal.aborted ? null : resultMessage(result));
       } catch (error) {
         setMessage(key, s.results.failed(errorName(error)));
       } finally {
+        document.removeEventListener('visibilitychange', onVisibility);
         setActive(null);
       }
     })();
@@ -218,12 +225,12 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
 
   function onRemove(key: RecordingKey) {
     setConfirmKey(null);
-    recordings.remove(key).then(
+    withLimit(recordings.remove(key)).then(
       () => {
         setMessage(key, null);
       },
       (error: unknown) => {
-        setMessage(key, s.results.failed(errorName(error)));
+        setMessage(key, s.results.removeFailed(errorName(error)));
       },
     );
   }
@@ -256,6 +263,16 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
               )}
             </span>
           )}
+          {isActive && active.phase.kind !== 'processing' && (
+            // not in the place of „Nagraj”: a double tap there would cancel the take or start one
+            <button
+              type="button"
+              className={styles.cancel}
+              onClick={() => takeRef.current?.abort()}
+            >
+              {s.cancel}
+            </button>
+          )}
           {message !== undefined && !isActive && (
             <span className={styles.message} role="status">
               {message}
@@ -263,26 +280,16 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
           )}
         </span>
         <span className={styles.buttons}>
-          {isActive && active.phase.kind !== 'processing' ? (
-            <button
-              type="button"
-              className={styles.record}
-              onClick={() => takeRef.current?.abort()}
-            >
-              {s.cancel}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={styles.record}
-              disabled={blocked || active !== null}
-              onClick={() => {
-                onRecord(key);
-              }}
-            >
-              ● {isRecorded ? s.rerecord : s.record}
-            </button>
-          )}
+          <button
+            type="button"
+            className={styles.record}
+            disabled={blocked || active !== null}
+            onClick={() => {
+              onRecord(key);
+            }}
+          >
+            ● {isRecorded ? s.rerecord : s.record}
+          </button>
           {/* not during a take: the microphone would record the loudspeaker */}
           <button
             type="button"

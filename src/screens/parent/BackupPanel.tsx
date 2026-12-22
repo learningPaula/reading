@@ -43,8 +43,18 @@ function dayOf(exportedAt: string): string {
 type ExportState =
   | { kind: 'idle' }
   | { kind: 'preparing' }
-  /** The file stays at hand after every try to hand it over, also a failed one. */
-  | { kind: 'ready'; file: File; summary: string; done?: string; error?: string }
+  /**
+   * The file stays at hand after every try to hand it over, also a failed one. `sharing`: the sheet
+   * is open; a second try would be refused and download the file as well.
+   */
+  | {
+      kind: 'ready';
+      file: File;
+      summary: string;
+      sharing?: boolean;
+      done?: string;
+      error?: string;
+    }
   | { kind: 'error'; error: string };
 
 type ImportState =
@@ -85,6 +95,7 @@ export function BackupPanel() {
   }
 
   function share(file: File, summary: string) {
+    setExportState({ kind: 'ready', file, summary, sharing: true });
     // A fresh tap: share() needs user activation, which the async export would have used up.
     shareOrDownload(file).then(
       (outcome) => {
@@ -132,7 +143,9 @@ export function BackupPanel() {
       .then(() => {
         // the takes of the copy replace what was already decoded, also a generated syllable
         for (const { key } of dump.recordings) player.forget(key);
-        return Promise.all([recordings.refresh(), applyStoredVolume(repository, player)]);
+        return withLimit(
+          Promise.all([recordings.refresh(), applyStoredVolume(repository, player)]),
+        );
       })
       .then(
         () => {
@@ -167,6 +180,7 @@ export function BackupPanel() {
               <button
                 type="button"
                 className={styles.primary}
+                disabled={exportState.sharing === true}
                 onClick={() => {
                   share(exportState.file, exportState.summary);
                 }}

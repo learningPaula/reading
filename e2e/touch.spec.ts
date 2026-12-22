@@ -1,24 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
-import { centre, Finger, longPress } from './finger';
+import { TAP_MAX_PX } from '../src/platform/taps';
+import { centre, COUNT_CLICKS, Finger, longPress } from './finger';
 import { SETTLE_MS } from './play';
 import { openTask, storedAttempts } from './seed';
 
 /**
  * Touches that Chromium gives no click for (src/platform/taps.ts): small children press long, wobble
- * and lean on the glass. In WebKit such touches cannot be made here; README, "Odbiór" has them.
+ * and lean on the glass (▶: unlock.spec.ts). In WebKit such touches cannot be made here; README,
+ * "Odbiór" has them.
  */
 test.describe('touches without a click', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'touches need CDP');
 
   /** Clicks the browser itself sent, and those the app added. */
   async function countClicks(page: Page) {
-    await page.evaluate(() => {
-      const seen = { browser: 0, added: 0 };
-      Object.assign(window, { seenClicks: seen });
-      window.addEventListener('click', (e) => (seen[e.isTrusted ? 'browser' : 'added'] += 1), true);
-    });
-    return () =>
-      page.evaluate(() => (window as unknown as { seenClicks: Record<string, number> }).seenClicks);
+    await page.evaluate(COUNT_CLICKS);
+    return () => page.evaluate('seenClicks');
   }
 
   const openE2 = async (page: Page) => {
@@ -31,18 +28,6 @@ test.describe('touches without a click', () => {
     };
   };
 
-  test('▶ pressed long starts the app with its sound', async ({ page }) => {
-    await page.goto('./');
-    const play = page.getByTestId('play-button');
-    await expect(play).toBeVisible();
-    const clicks = await countClicks(page);
-    await longPress(page, await centre(play), 900);
-    // a fresh app has no recordings: the mascot sends the child to the parent
-    await expect(page.getByTestId('start-notice')).toHaveAttribute('data-notice', 'needsParent');
-    await expect(page.getByTestId('start-screen')).toHaveAttribute('data-audio-state', 'running');
-    expect(await clicks()).toEqual({ browser: 0, added: 1 });
-  });
-
   test('a tile pressed long is an answer', async ({ page }) => {
     const { task, right, clicks } = await openE2(page);
     await longPress(page, right, 900);
@@ -51,7 +36,7 @@ test.describe('touches without a click', () => {
     expect(await storedAttempts(page)).toMatchObject([{ correct: true, hintUsed: false }]);
   });
 
-  test('a finger that slides 20 px answers; one that slides away does not', async ({
+  test('a finger that slides a little answers; one that slides away does not', async ({
     page,
     browserName,
   }) => {
@@ -62,10 +47,12 @@ test.describe('touches without a click', () => {
       for (let i = 1; i <= 5; i++) await finger.move({ x: right.x + (px * i) / 5, y: right.y });
       await finger.up();
     };
-    await slide(60);
-    await page.waitForTimeout(300);
-    await expect(task).toHaveCount(1);
-    await slide(20);
+    for (const px of [60, TAP_MAX_PX + 2]) {
+      await slide(px);
+      await page.waitForTimeout(300);
+      await expect(task).toHaveCount(1);
+    }
+    await slide(TAP_MAX_PX - 4); // more than the 15 px after which Chromium gives no click
     await expect(task).toHaveCount(0);
     expect(await clicks()).toEqual({ browser: 0, added: 1 });
   });
@@ -83,6 +70,22 @@ test.describe('touches without a click', () => {
     await finger.up(7);
     await page.waitForTimeout(300);
     expect(await clicks()).toEqual({ browser: 0, added: 1 }); // the palm itself taps nothing
+  });
+
+  test('the heel of the hand that comes after the finger takes no tap away', async ({
+    page,
+    browserName,
+  }) => {
+    const { task, right, clicks } = await openE2(page);
+    const finger = await Finger.on(page, browserName);
+    await finger.down(right);
+    await page.waitForTimeout(350);
+    await finger.down({ x: 400, y: 700 }, 7);
+    await page.waitForTimeout(250);
+    await finger.up();
+    await expect(task).toHaveCount(0);
+    await finger.up(7);
+    expect(await clicks()).toEqual({ browser: 0, added: 1 });
   });
 
   test('an ordinary tap is one click, from the browser', async ({ page, browserName }) => {

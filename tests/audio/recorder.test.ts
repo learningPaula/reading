@@ -82,7 +82,7 @@ function setup(decode: 'ok' | 'fail' | 'silent' = 'ok', speak = true) {
     now: () => elapsed,
     pollMs: 50,
   };
-  return { deps, track, context, sessions };
+  return { deps, stream, track, context, sessions };
 }
 
 /** Runs the take, advancing the fake clock together with the timers. */
@@ -228,14 +228,38 @@ describe('recordTake', () => {
     expect(t.sessions.at(-1)).toBe('playback');
   });
 
-  it('cancelled while the microphone opens, it does not even count down', async () => {
+  it('cancelled while the microphone opens, it ends at once and lets go of it later', async () => {
     const t = setup();
     const controller = new AbortController();
+    const { stream } = t;
+    let open: (stream: MediaStream) => void = () => undefined;
+    t.deps.mediaDevices = {
+      getUserMedia: () => new Promise((resolve) => (open = resolve)),
+    };
     const take = recordTake({ ...t.deps, signal: controller.signal });
     controller.abort();
     await expect(take).resolves.toEqual({ kind: 'cancelled' });
-    expect(t.deps.beforeStart).not.toHaveBeenCalled();
+    expect(t.sessions).toEqual(['play-and-record', 'playback']);
+    open(stream);
+    await vi.advanceTimersByTimeAsync(0);
     expect(t.track.stop).toHaveBeenCalled();
+    expect(t.deps.beforeStart).not.toHaveBeenCalled();
+    expect(t.sessions).toHaveLength(2); // the next take may be running by now
+  });
+
+  it('cancelled while the take is being decoded, it gives nothing to save', async () => {
+    const t = setup();
+    const controller = new AbortController();
+    let decode: () => void = () => undefined;
+    t.context.decodeAudioData.mockReturnValue(
+      new Promise((resolve) => (decode = () => resolve(fakeDecoded()))),
+    );
+    const take = recordTake({ ...t.deps, signal: controller.signal });
+    await drive(Promise.resolve());
+    expect(t.context.decodeAudioData).toHaveBeenCalled();
+    controller.abort();
+    decode();
+    await expect(take).resolves.toEqual({ kind: 'cancelled' });
   });
 
   it('cancelled while speaking, it stops the recorder and gives nothing to save', async () => {

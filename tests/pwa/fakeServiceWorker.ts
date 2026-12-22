@@ -41,6 +41,9 @@ export class FakeRegistration extends EventTarget {
   /** Resolves when a found version starts to install, like the browsers. */
   update = (): Promise<void> => {
     this.updates++;
+    if (this.container.registration !== this) {
+      return Promise.reject(new DOMException('newestWorker is null', 'InvalidStateError'));
+    }
     if (this.server === null) return Promise.reject(new TypeError('Failed to fetch'));
     const newest = this.installing ?? this.waiting ?? this.active;
     if (newest?.version === this.server) return Promise.resolve();
@@ -55,6 +58,8 @@ export class FakeRegistration extends EventTarget {
     if (!worker) throw new Error('nothing is being downloaded');
     this.installing = null;
     if (!ok) {
+      // without a version to fall back on the browser drops the whole registration
+      if (this.active === null) this.container.forget(this);
       worker.become('redundant');
       return;
     }
@@ -78,7 +83,7 @@ export class FakeRegistration extends EventTarget {
 
 export class FakeContainer extends EventTarget {
   controller: FakeWorker | null = null;
-  readonly registration = new FakeRegistration(this);
+  registration = new FakeRegistration(this);
   registrations: Array<{ url: string; scope: string | undefined }> = [];
 
   /** A tablet where `version` is installed; `controlled`: this page came from it. */
@@ -98,6 +103,12 @@ export class FakeContainer extends EventTarget {
     if (this.registration.active === null) await this.registration.update();
     return this.registration;
   };
+
+  /** The page's old object stays, but it is dead: only register() makes a new one. */
+  forget({ server }: FakeRegistration): void {
+    this.registration = new FakeRegistration(this);
+    this.registration.server = server;
+  }
 
   controlBy(worker: FakeWorker): void {
     this.controller = worker;

@@ -46,7 +46,7 @@ test.describe('E6: dragging syllables', () => {
     await expect(slot(page, 1)).toHaveText('');
   });
 
-  for (const palmLifts of ['during', 'after'] as const) {
+  for (const palmLifts of ['before', 'during', 'after'] as const) {
     test(`a palm on another tile, lifted ${palmLifts} the drag, is no answer`, async ({
       page,
       browserName,
@@ -59,8 +59,9 @@ test.describe('E6: dragging syllables', () => {
       const from = await centre(tile(page, 'lo'));
       const to = await centre(slot(page, 0));
       await finger.down(from);
+      if (palmLifts === 'before') await finger.up(7);
       for (let i = 1; i <= 8; i++) {
-        await finger.move({ x: palm.x, y: palm.y + i * 2 }, 7);
+        if (palmLifts !== 'before') await finger.move({ x: palm.x, y: palm.y + i * 2 }, 7);
         await finger.move({
           x: from.x + ((to.x - from.x) * i) / 8,
           y: from.y + ((to.y - from.y) * i) / 8,

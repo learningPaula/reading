@@ -214,6 +214,75 @@ describe('E6: building a word', () => {
     expect(attempts).toEqual([]);
   });
 
+  /** The palm on MA, at first `dx` px beside the place where it came down. */
+  const slide = (i: number, pointerId: number, timeStamp: number, dx: number) => {
+    const { clientX, clientY } = at(i, 'tile');
+    fire(i, 'pointermove', pointerId, timeStamp, { clientX: clientX + dx, clientY });
+  };
+
+  it('a palm that slid a little is no drag: a slow tap still counts', async () => {
+    const { attempts } = showTask(LODY);
+    await run(700);
+    press(MA, 1, 1000);
+    slide(MA, 1, 1500, 30);
+    press(LO, 2, 2000);
+    slide(MA, 1, 2200, 33); // it trembles meanwhile
+    lift1(LO, 2, 2450);
+    expect(slots()).toEqual(['LO', '']);
+    lift1(MA, 1, 9000);
+    expect(attempts).toEqual([]);
+  });
+
+  it('a palm that lifts while the finger holds another tile is no answer', async () => {
+    for (const dx of [0, 12]) {
+      const { attempts } = showTask(LODY);
+      await run(700);
+      press(MA, 1, 1000);
+      press(LO, 2, 3000);
+      slide(LO, 2, 3050, dx);
+      lift1(MA, 1, 3150);
+      expect(slots()).toEqual(['', '']);
+      lift1(LO, 2, 3300);
+      expect(slots()).toEqual(['LO', '']);
+      expect(attempts).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it('a palm that comes down just after the finger and stays is no answer', async () => {
+    const { attempts } = showTask(LODY);
+    await run(700);
+    press(LO, 2, 1000);
+    press(MA, 1, 1150);
+    lift1(LO, 2, 1500);
+    lift1(MA, 1, 2150);
+    expect(slots()).toEqual(['LO', '']);
+    expect(attempts).toEqual([]);
+  });
+
+  it('a palm that comes just before a slow finger: no answer rather than a wrong one', async () => {
+    const { attempts } = showTask(LODY);
+    await run(700);
+    press(MA, 1, 1000);
+    press(LO, 2, 1150);
+    lift1(LO, 2, 1550);
+    lift1(MA, 1, 5000);
+    expect(slots()).toEqual(['', '']);
+    expect(attempts).toEqual([]);
+  });
+
+  it('a palm that touches a tile while another one hovers over its slot is no answer', async () => {
+    const { attempts } = showTask(LODY);
+    await run(700);
+    press(LO, 2, 1000);
+    fire(LO, 'pointermove', 2, 1400, at(0, 'slot'));
+    press(MA, 1, 1800);
+    lift1(MA, 1, 2300);
+    fire(LO, 'pointerup', 2, 2600, at(0, 'slot'));
+    expect(slots()).toEqual(['LO', '']);
+    expect(attempts).toEqual([]);
+  });
+
   it('says that it took the press, so nobody adds a click to it (platform/taps.ts)', async () => {
     showTask(LODY);
     await run(700);

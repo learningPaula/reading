@@ -55,7 +55,7 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
 
   const change = (patch: Partial<Settings>) => {
     setSettings({ ...settings, ...patch });
-    updateSettings(deps.repository, patch).then(
+    withLimit(updateSettings(deps.repository, patch)).then(
       () => setError(null),
       (reason: unknown) => setError(errorName(reason)),
     );
@@ -177,8 +177,8 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
         onReset={async () => {
           // The new start has nothing to add to: it begins with a regular session. Written first, so
           // that "not saved" is true when either step fails.
-          await updateSettings(deps.repository, { extraSessionDate: null });
-          await deps.repository.resetProgress();
+          await withLimit(updateSettings(deps.repository, { extraSessionDate: null }));
+          await withLimit(deps.repository.resetProgress());
           setVersion((v) => v + 1);
         }}
       />

@@ -132,6 +132,68 @@ describe('installTapRescue', () => {
     expect(clicks).toEqual(['a', 'b']);
   });
 
+  /** Two contacts, both lifted: the finger on `a`, the other one where `on` says. */
+  function together(a: [number, number], on: string, other: [number, number]): string[] {
+    const events: Array<[number, () => void]> = [
+      [a[0], () => finger('pointerdown', 'a', a[0])],
+      [a[1], () => finger('pointerup', 'a', a[1])],
+      [other[0], () => finger('pointerdown', on, other[0], { pointerId: 7 })],
+      [other[1], () => finger('pointerup', on, other[1], { pointerId: 7 })],
+    ];
+    for (const [, fire] of events.sort(([s], [t]) => s - t)) fire();
+    vi.advanceTimersByTime(CLICK_WAIT_MS);
+    return clicks;
+  }
+
+  it('a contact beside all buttons never takes the tap away, whenever it comes and goes', () => {
+    expect(together([0, 500], 'screen', [150, 1500])).toEqual(['a']);
+    clicks = [];
+    expect(together([2000, 2600], 'screen', [2350, 2900])).toEqual(['a']);
+    clicks = [];
+    expect(together([4500, 4900], 'screen', [4000, 5200])).toEqual(['a']);
+    clicks = [];
+    // a short one is a tap of its own there, as with one finger
+    expect(together([6000, 6500], 'screen', [6150, 6350])).toEqual(['screen', 'a']);
+  });
+
+  it('long presses on two buttons at once: no guess, because a wrong answer would be stored', () => {
+    expect(together([0, 700], 'b', [150, 550])).toEqual([]);
+    expect(together([2150, 2650], 'b', [2000, 3500])).toEqual([]);
+  });
+
+  it('the first of two contacts on two buttons counts when it also ends first', () => {
+    expect(together([0, 500], 'b', [150, 1500])).toEqual(['a']);
+  });
+
+  it('two contacts on the same button are one tap', () => {
+    expect(together([0, 700], 'icon', [150, 550])).toEqual(['a']);
+  });
+
+  it("another finger's click does not swallow the tap before it, and comes second", () => {
+    press('a', 0, 900);
+    vi.advanceTimersByTime(CLICK_WAIT_MS - 50);
+    press('b', 930, 945, { pointerId: 2 });
+    browserClick('b');
+    expect(clicks).toEqual(['a', 'b']);
+    vi.advanceTimersByTime(5000);
+    expect(clicks).toEqual(['a', 'b']);
+  });
+
+  it('two taps on one button, of which the browser clicks only the second, are two', () => {
+    press('a', 0, 900);
+    press('a', 920, 960);
+    browserClick('a');
+    vi.advanceTimersByTime(5000);
+    expect(clicks).toEqual(['a', 'a']);
+  });
+
+  it('a click that the browser aims at a neighbour is still the click of that touch', () => {
+    press('screen', 0, 60); // beside the small button
+    browserClick('a');
+    vi.advanceTimersByTime(5000);
+    expect(clicks).toEqual(['a']);
+  });
+
   it('leaves the mouse, a cancelled touch and a press the control took itself alone', () => {
     press('a', 0, 900, { pointerType: 'mouse' });
     finger('pointerdown', 'a', 1000);

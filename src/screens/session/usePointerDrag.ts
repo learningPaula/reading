@@ -6,29 +6,34 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import { REST_MS, TAP_MAX_PX } from '../../platform/taps';
+import { contactDown, contactUp, endsAsTap, TAP_MAX_PX, type Contact } from '../../platform/taps';
 
 /** Finger travel after which the tile follows the finger. */
 export const DRAG_START_PX = 10;
+/** Farther than a palm slides: such a tile is being dragged, also while it hovers over a slot. */
+const DRAG_SURE_PX = 100;
 /** The browser's own click follows pointerup within this time; the press was already handled. */
 const CLICK_AFTER_MS = 700;
 
-interface Press {
-  index: number;
-  el: HTMLElement;
+interface Point {
   x: number;
   y: number;
-  at: number;
+}
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
+interface Press extends Contact {
+  /** The index of its tile. */
+  control: number;
+  el: HTMLElement;
+  start: Point;
+  here: Point;
+  /** Where it was when the latest press on any tile began. */
+  mark: Point;
+  /** Farthest distance from the start so far. */
+  far: number;
   dragging: boolean;
   /** Put back by cancel() or never followed; kept until the finger lifts, to know its click. */
   cancelled: boolean;
-  /**
-   * A palm or thumb, once it lasted REST_MS: another press began later and ended earlier, or
-   * another tile was dragged meanwhile. Lifting it is no tap.
-   */
-  resting: boolean;
-  /** Farthest distance from the start so far. */
-  far: number;
 }
 
 /** Where a dragged tile is now. */
@@ -62,7 +67,7 @@ function release(p: Press, glide: boolean): void {
 
 function pointOf(p: Press, event: PointerEvent<HTMLElement>): DragPoint {
   return {
-    index: p.index,
+    index: p.control,
     tile: p.el.getBoundingClientRect(),
     x: event.clientX,
     y: event.clientY,
@@ -75,7 +80,8 @@ function pointOf(p: Press, event: PointerEvent<HTMLElement>): DragPoint {
  * input while a palm rests on the screen, and adds 33 KB. Rules:
  * - tapping stays a full alternative, so a short press is a tap even when the tile moved a little;
  * - every pointer has its own press: a palm or thumb resting on one tile blocks no other tile and
- *   is no answer when it lifts, before or after the finger;
+ *   is no answer when it lifts, before or after the finger. Time tells them apart (platform/taps.ts)
+ *   and so does a drag: a tile that travels is under the finger, so everything else is a palm;
  * - the tile needs `touch-action: none`, or Chromium takes the pointer away for scrolling;
  * - it moves with `translate`, because the pulse and shake animations own `transform`.
  */
@@ -111,6 +117,10 @@ export function usePointerDrag({ enabled, onTap, onMove, onDrop, onEnd }: Pointe
     [presses],
   );
 
+  const doubtOthers = (p: Press) => {
+    for (const other of presses.values()) if (other !== p) other.doubtful = true;
+  };
+
   const lost = (event: PointerEvent<HTMLElement>) => {
     const p = presses.get(event.pointerId);
     if (p === undefined) return;
@@ -136,18 +146,23 @@ export function usePointerDrag({ enabled, onTap, onMove, onDrop, onEnd }: Pointe
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
       const el = event.currentTarget;
       if (event.button !== 0 || el.disabled || !enabled()) return;
-      const others = [...presses.values()].filter((p) => !p.cancelled);
-      presses.set(event.pointerId, {
-        index,
+      const others = [...presses.values()].filter((other) => !other.cancelled);
+      const here = { x: event.clientX, y: event.clientY };
+      const p: Press = {
+        control: index,
         el,
-        x: event.clientX,
-        y: event.clientY,
+        start: here,
+        here,
+        mark: here,
+        far: 0,
         at: event.timeStamp,
         dragging: false,
-        cancelled: others.some((p) => p.index === index), // a second finger on the same tile
-        resting: others.some((p) => p.far >= TAP_MAX_PX),
-        far: 0,
-      });
+        cancelled: others.some((other) => other.control === index), // a second finger on the tile
+        doubtful: others.some((other) => other.far >= DRAG_SURE_PX),
+      };
+      contactDown(p, others);
+      for (const other of others) other.mark = other.here;
+      presses.set(event.pointerId, p);
       try {
         el.setPointerCapture(event.pointerId);
       } catch {
@@ -157,18 +172,16 @@ export function usePointerDrag({ enabled, onTap, onMove, onDrop, onEnd }: Pointe
     onPointerMove: (event: PointerEvent<HTMLButtonElement>) => {
       const p = presses.get(event.pointerId);
       if (p === undefined || p.cancelled) return;
-      const dx = event.clientX - p.x;
-      const dy = event.clientY - p.y;
-      p.far = Math.max(p.far, Math.hypot(dx, dy));
-      if (p.far >= TAP_MAX_PX) {
-        for (const other of presses.values()) if (other !== p) other.resting = true;
-      }
+      p.here = { x: event.clientX, y: event.clientY };
+      p.far = Math.max(p.far, distance(p.start, p.here));
+      // not one that slid earlier and rests now: every slow tap would be lost while it stays
+      if (distance(p.mark, p.here) >= TAP_MAX_PX) doubtOthers(p);
       if (!p.dragging) {
         if (p.far < DRAG_START_PX) return;
         p.dragging = true;
         p.el.dataset.dragging = 'true';
       }
-      p.el.style.translate = `${String(dx)}px ${String(dy)}px`;
+      p.el.style.translate = `${String(p.here.x - p.start.x)}px ${String(p.here.y - p.start.y)}px`;
       onMove?.(pointOf(p, event));
     },
     onPointerUp: (event: PointerEvent<HTMLButtonElement>) => {
@@ -176,17 +189,17 @@ export function usePointerDrag({ enabled, onTap, onMove, onDrop, onEnd }: Pointe
       if (p === undefined) return;
       presses.delete(event.pointerId);
       event.preventDefault(); // ours: no click has to be added (platform/taps.ts)
-      for (const other of presses.values()) if (other.at <= p.at) other.resting = true;
+      contactUp(p, presses.values());
       // also after a cancelled press: the click that follows it is no tap
-      clicksToCome.set(p.index, event.timeStamp);
+      clicksToCome.set(p.control, event.timeStamp);
       if (p.cancelled) return;
       if (p.far < TAP_MAX_PX) {
         release(p, true);
         if (p.dragging) onEnd?.();
-        const rested = p.resting && event.timeStamp - p.at > REST_MS;
-        if (!rested) onTap(p.index);
+        if (endsAsTap(p, event.timeStamp)) onTap(p.control);
         return;
       }
+      doubtOthers(p);
       const accepted = onDrop(pointOf(p, event));
       release(p, !accepted);
       onEnd?.();

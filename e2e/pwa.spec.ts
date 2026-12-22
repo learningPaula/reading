@@ -94,4 +94,10 @@ test('the licences of everything shipped are next to the app, and stored with it
   );
   expect(modules.size).toBeGreaterThan(2);
   for (const module of modules) expect(licences).toContain(`workbox-${String(module)} `);
+  // what the build itself adds: the loader of sw.js and the start of the main script
+  if (sw.includes('self.define')) expect(licences).toContain('rollup-plugin-off-main-thread ');
+  const script = /src="[^"]*(assets\/[^"]+\.js)"/.exec(await get('index.html'))?.[1];
+  if ((await get(String(script))).includes('modulepreload')) {
+    expect(licences).toContain('VoidZero Inc. and Vite contributors');
+  }
 });

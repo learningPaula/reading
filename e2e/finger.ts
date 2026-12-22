@@ -88,3 +88,9 @@ export async function longPress(page: Page, at: Point, ms: number): Promise<void
   await cdp.send('Emulation.setEmitTouchEventsForMouse', { enabled: false });
   await cdp.detach();
 }
+
+/** For the page: `seenClicks` counts what the browser itself sends and what the app adds. */
+export const COUNT_CLICKS = `
+  window.seenClicks = { browser: 0, added: 0 };
+  window.addEventListener('click', (e) => (seenClicks[e.isTrusted ? 'browser' : 'added'] += 1), true);
+`;

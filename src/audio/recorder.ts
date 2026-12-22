@@ -52,7 +52,7 @@ export interface RecorderDeps {
   /** Runs after the microphone opened, before recording starts (the 3-2-1 countdown). */
   beforeStart?: () => Promise<void>;
   onLevel?: (levelDb: number) => void;
-  /** Ends the take at once, in the countdown or while recording; the result is `cancelled`. */
+  /** Ends the take at once, whatever it is doing; the result is `cancelled`. */
   signal?: AbortSignal;
   now?: () => number;
   pollMs?: number;
@@ -131,6 +131,10 @@ export async function processTake(
   return { kind: 'saved', audio };
 }
 
+function stopTracks(stream: MediaStream): void {
+  for (const track of stream.getTracks()) track.stop();
+}
+
 /**
  * Records one take: opens the microphone (call it from a tap; getUserMedia is requested before the
  * first await), waits for `beforeStart`, records until the silence detector ends the take, then
@@ -142,9 +146,21 @@ export async function recordTake(deps: RecorderDeps): Promise<TakeResult> {
   if (!deps.mediaDevices?.getUserMedia || !deps.MediaRecorder) return { kind: 'unsupported' };
   deps.stopPlayback();
   deps.setSessionType('play-and-record');
+  const isCancelled = () => deps.signal?.aborted === true;
+  const cancelled = new Promise<'cancelled'>((resolve) => {
+    deps.signal?.addEventListener('abort', () => resolve('cancelled'), { once: true });
+  });
   let stream: MediaStream;
   try {
-    stream = await deps.mediaDevices.getUserMedia(MICROPHONE_CONSTRAINTS);
+    const opening = deps.mediaDevices.getUserMedia(MICROPHONE_CONSTRAINTS);
+    const opened = await Promise.race([opening, cancelled]);
+    if (opened === 'cancelled') {
+      // it may still open, during the next take perhaps: then only its own tracks are stopped
+      opening.then(stopTracks, () => undefined);
+      deps.setSessionType('playback');
+      return { kind: 'cancelled' };
+    }
+    stream = opened;
   } catch (error) {
     deps.setSessionType('playback');
     const name = errorNameOf(error);
@@ -153,10 +169,6 @@ export async function recordTake(deps: RecorderDeps): Promise<TakeResult> {
     return { kind: 'failed', error: name };
   }
 
-  const isCancelled = () => deps.signal?.aborted === true;
-  const cancelled = new Promise<void>((resolve) => {
-    deps.signal?.addEventListener('abort', () => resolve(), { once: true });
-  });
   let sourceNode: MediaStreamAudioSourceNode | null = null;
   try {
     if (!isCancelled()) await Promise.race([deps.beforeStart?.(), cancelled]);
@@ -215,7 +227,7 @@ export async function recordTake(deps: RecorderDeps): Promise<TakeResult> {
   } catch (error) {
     return { kind: 'failed', error: errorNameOf(error) };
   } finally {
-    for (const track of stream.getTracks()) track.stop();
+    stopTracks(stream);
     sourceNode?.disconnect();
     deps.setSessionType('playback');
   }

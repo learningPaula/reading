@@ -519,6 +519,18 @@ describe('waitsForRecordings (G9: the parent hears of it before the next session
     expect(waits(begun)).toBe(false);
   });
 
+  it('is true while the gate waits for a letter whose recording was deleted', () => {
+    const learningY = progressOf(
+      ...vowelsPassing.filter(({ id }) => id !== 'letter:y'),
+      item('letter:y'),
+    );
+    expect(waits(learningY, audioWithout('ph:y'))).toBe(true);
+    expect(waits(learningY)).toBe(false);
+    // the letter has passed already, or its family goes on without the gate
+    expect(waits(progressOf(...vowelsPassing), audioWithout('ph:y'))).toBe(false);
+    expect(waits(withM(item('syl:ma')), audioWithout('ph:y'))).toBe(false);
+  });
+
   it('is false at the end of the program', () => {
     expect(waits(everything, recordedOnlyPhonemes)).toBe(false);
   });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AudioServicesContext, type AudioServices } from '../../src/audio/audioServices';
 import { createRecordingStore } from '../../src/audio/recordingStore';
 import { curriculum } from '../../src/content/curriculum';
@@ -13,6 +13,7 @@ import { RunnerDepsContext } from '../../src/session/runnerDeps';
 import { applyStoredVolume, readSettings, updateSettings } from '../../src/session/settings';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { normalizeSettings } from '../../src/storage/types';
+import { DB_LIMIT_MS } from '../../src/storage/withLimit';
 import { answerLikeScreen } from '../session/answerTask.helper';
 import { createTimedPlayer } from '../session/timedPlayer';
 
@@ -129,6 +130,27 @@ describe('SettingsPanel', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Krótka/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('QuotaExceededError');
+  });
+
+  it('ends with a message when the database does not answer a change or the reset', async () => {
+    const { repository } = await setup('settings');
+    vi.useFakeTimers();
+    let answer: () => void = () => undefined;
+    try {
+      vi.spyOn(repository, 'commit').mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      fireEvent.click(screen.getByRole('button', { name: /Krótka/ }));
+      await act(() => vi.advanceTimersByTimeAsync(DB_LIMIT_MS));
+      expect(screen.getByRole('alert')).toHaveTextContent('TimeoutError');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Usuń postęp…' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Usuń postęp na zawsze' }));
+      await act(() => vi.advanceTimersByTimeAsync(DB_LIMIT_MS));
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
+      expect(screen.getByRole('button', { name: /Usuń postęp/ })).toBeEnabled();
+    } finally {
+      answer(); // changes are stored one after another, also those of the next tests
+      vi.useRealTimers();
+    }
   });
 
   it('a reset that could not be stored leaves the progress', async () => {

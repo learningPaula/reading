@@ -69,10 +69,10 @@ describe('levelVoice', () => {
     expect(levelDb(loud)).toBeCloseTo(-17, 0);
   });
 
-  it('never clips a short, sharp sound (p, t, k)', () => {
+  it.each([0.05, 0.2, 0.9])('never clips a short, sharp sound (p, t, k) of %f', (level) => {
     const click = pause(200);
-    click[800] = 0.05;
-    click[801] = -0.05;
+    click[800] = level;
+    click[801] = -level;
     const out = levelVoice(click, RATE);
     expect(peak(out)).toBeGreaterThan(0.5);
     expect(peak(out)).toBeLessThanOrEqual(10 ** (-1 / 20) + 1e-6);

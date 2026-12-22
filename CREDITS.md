@@ -21,9 +21,10 @@ z pakietu `@fontsource/andika`.
 
 ## Biblioteki
 
-React, React DOM i scheduler (MIT), Workbox (MIT) oraz idb (ISC). Pełne teksty licencji bibliotek
-i czcionki są w pliku `licencje.txt` obok aplikacji: build składa go z zainstalowanych pakietów
-(`scripts/licences.ts`), a service worker zapisuje na tablecie.
+React, React DOM i scheduler (MIT), Workbox (MIT) oraz idb (ISC). Po kawałku kodu dodają też
+narzędzia budujące: Vite (MIT) i `@trickfilm400/rollup-plugin-off-main-thread` (Apache 2.0). Pełne
+teksty licencji bibliotek i czcionki są w pliku `licencje.txt` obok aplikacji: build składa go
+z zainstalowanych pakietów (`scripts/licences.ts`), a service worker zapisuje na tablecie.
 
 ## Obrazki
 

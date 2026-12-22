@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createUpdates } from '../../src/pwa/updates';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createUpdates, TAKEOVER_LIMIT_MS } from '../../src/pwa/updates';
 import { FakeContainer } from './fakeServiceWorker';
 
 async function launch(container: FakeContainer | undefined) {
@@ -65,9 +65,33 @@ describe('the first visit', () => {
     expect(app.offlineReady()).toBe(true);
     expect(app.state()).toBe('upToDate');
   });
+
+  it('a download that broke off is started again by the next check, however often', async () => {
+    const container = new FakeContainer();
+    const app = await launch(container);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      container.registration.finishDownload(false);
+      expect(app.state()).toBe('failed');
+      expect(app.offlineReady()).toBe(false);
+      await app.updates.check();
+    }
+    container.registration.finishDownload();
+    expect(app.offlineReady()).toBe(true);
+    expect(app.state()).toBe('upToDate');
+    // and from then on it is an app like any other
+    container.registration.server = 'v2';
+    await app.updates.check();
+    container.registration.finishDownload();
+    expect(app.state()).toBe('ready');
+    expect(app.reload).not.toHaveBeenCalled();
+  });
 });
 
 describe('an update', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('is found, downloaded and installed when the parent asks, with one reload', async () => {
     const container = FakeContainer.installed('v1');
     const app = await launch(container);
@@ -122,6 +146,26 @@ describe('an update', () => {
     app.updates.apply();
     expect(container.controller?.version).toBe('v3');
     expect(app.reload).toHaveBeenCalledTimes(1);
+  });
+
+  /** iPadOS ended WebKit's network process: the page still sees a waiting worker, but it is gone. */
+  it('that no longer answers is installed by the reload, once', async () => {
+    vi.useFakeTimers();
+    for (const answers of [false, true]) {
+      const container = FakeContainer.installed('v1');
+      const app = await launch(container);
+      container.registration.server = 'v2';
+      await app.updates.check();
+      container.registration.finishDownload();
+      const { waiting } = container.registration;
+      if (waiting && !answers) waiting.postMessage = () => undefined;
+      app.updates.apply();
+      expect(app.reload).toHaveBeenCalledTimes(answers ? 1 : 0);
+      vi.advanceTimersByTime(TAKEOVER_LIMIT_MS);
+      app.updates.apply();
+      vi.advanceTimersByTime(10 * TAKEOVER_LIMIT_MS);
+      expect(app.reload).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('installed in another window never reloads this one: the child may be playing', async () => {
