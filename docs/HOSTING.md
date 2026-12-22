@@ -1,6 +1,6 @@
 # Hosting: GitHub Pages czy Cloudflare?
 
-Stan na 2026-12-09; fakty sprawdzone w dokumentacji i pomiarami (`curl`).
+Stan na 2026-12-09; fakty sprawdzone w dokumentacji i pomiarami (`curl`). Odpowiedzi naszej strony zmierzono 2026-12-22.
 
 ## 1. Werdykt
 
@@ -59,14 +59,14 @@ Vite `base` = `/<repo>/`. Wybierz ten wariant tylko wtedy, gdy na tym koncie nie
 
 ## 3. Ograniczenia GitHub Pages i czy nam przeszkadzają
 
-Pomiary `curl` z 2026-12-09 dotyczą publicznych stron GitHub Pages (`mdn.github.io`, `github.github.io/choosealicense.com`), a nie naszego wdrożenia. Po pierwszym wdrożeniu powtórz je (rozdział 8).
+Pomiary `curl` z 2026-12-09 dotyczą publicznych stron GitHub Pages (`mdn.github.io`, `github.github.io/choosealicense.com`). Nasza strona odpowiada tak samo (zmierzone 2026-12-22: typy plików, `max-age=600`, `http://` → `301` na `https://`). Po zmianie adresu powtórz pomiar (rozdział 8).
 
 | Ograniczenie | Fakt | Wpływ na aplikację |
 |---|---|---|
 | Brak własnych nagłówków | Nie ma `_headers`, `.htaccess` ani ustawień. Zespół GitHuba pisał w 2023 r., że jedyną drogą jest znacznik meta, a w 2024 r., że temat nie jest priorytetem. Typów MIME (z `mime-db`) nie da się zmienić. | CSP trafia do buildu jako `<meta http-equiv="Content-Security-Policy">` i blokuje żądania do innych originów. Meta nie obsługuje `frame-ancestors`, `sandbox`, `report-uri` ani `report-to` i nie obejmuje `sw.js` (CSP workera daje tylko nagłówek odpowiedzi). Tracimy ochronę przed osadzaniem w ramce, raporty naruszeń i CSP service workera. To do przyjęcia: serwer nie ma akcji ani sekretów. |
 | `Cache-Control: max-age=600` | Ten sam nagłówek dla HTML, `sw.js`, manifestu, MP3, SVG i WOFF2 (zmierzone), do tego `ETag` i odpowiedź 304. Nie da się go zmienić. GitHub podaje, że publikacja zmian trwa do 10 minut. | Przy sprawdzaniu aktualizacji `sw.js` omija cache HTTP (domyślne `updateViaCache: 'imports'`), a Workbox pobiera pliki z rewizją z `cache: 'reload'`. Nowa wersja jest dostępna najpóźniej ok. 10 minut po wdrożeniu. Tablet pobiera ją w tle przy sprawdzeniu aktualizacji (przy otwarciu aplikacji, powrocie do niej, co godzinę i przy wejściu do panelu rodzica) i od razu zapisuje jej pliki w cache. Przycisk „Zainstaluj aktualizację” w panelu rodzica (`registerType: 'prompt'`) tylko ją włącza. Czy CDN GitHuba tuż po wdrożeniu może serwować mieszankę starych i nowych plików, jest niesprawdzone, a wersja pobrana w tym czasie zapisałaby tę mieszankę w cache. Dlatego zamknij aplikację na tablecie przed wdrożeniem i nie otwieraj jej z internetem przez 10 minut po nim. |
 | Brak reguł przepisywania adresów (rewrites) | Nieznana ścieżka zwraca 404 (opcjonalnie własny `404.html`). Katalog bez końcowego `/` dostaje 301. Wielkość liter w ścieżce ma znaczenie (zmierzone). | Bez znaczenia: ekrany to stan Reacta, aplikacja startuje zawsze z `start_url`, a po instalacji service worker podaje `index.html` dla każdej nawigacji w swoim zakresie. Nazwy plików zasobów: tylko ASCII i stała wielkość liter, bo domyślny dysk macOS jej nie rozróżnia. |
-| Rozmiar i transfer | Strona do 1 GB, repozytorium zalecane do 1 GB, miękki limit transferu 100 GB na miesiąc, wdrożenie przerywane po 10 minutach, możliwe odpowiedzi HTTP 429. Miękki limit 10 buildów na godzinę nie dotyczy własnego workflow Actions. | Bez znaczenia: aplikacja waży dziesiątki MB i działa na jednym tablecie, rzędy wielkości poniżej limitów. |
+| Rozmiar i transfer | Strona do 1 GB, repozytorium zalecane do 1 GB, miękki limit transferu 100 GB na miesiąc, wdrożenie przerywane po 10 minutach, możliwe odpowiedzi HTTP 429. Miękki limit 10 buildów na godzinę nie dotyczy własnego workflow Actions. | Bez znaczenia: aplikacja waży ok. 2 MB i działa na jednym tablecie, rzędy wielkości poniżej limitów. |
 | Publiczne repozytorium (GitHub Free) | Na GitHub Free Pages działa tylko z publicznego repozytorium. Strona jest publiczna nawet z prywatnego repozytorium; strony z kontrolą dostępu daje tylko GitHub Enterprise Cloud dla organizacji. | Kod, wygenerowane MP3 i dokumenty są publiczne, ale strona i tak jest publiczna. Nie commituj danych osobowych: imienia dziecka (także jako wygenerowanego audio), nagrań rodziny, zdjęć. Te dane zostają w IndexedDB na tablecie. |
 | Logowanie IP | GitHub zapisuje i przechowuje adres IP każdego odwiedzającego, zalogowanego czy nie, ze względów bezpieczeństwa. | Każde otwarcie aplikacji online i każde sprawdzenie aktualizacji pokazuje GitHubowi domowy adres IP, jak przy każdym hostingu. Aplikacja nie wysyła żadnych danych, ale sama sprawdza aktualizacje (przy powrocie do niej, co godzinę i przy wejściu do panelu rodzica), czyli pobiera `sw.js`. Te żądania widać w DevTools, więc kryterium SPEC §13 pkt 8 nie da się spełnić dosłownie na żadnym hostingu (nowe brzmienie w [UWAGI-DO-SPECYFIKACJI.md](UWAGI-DO-SPECYFIKACJI.md)). |
 | Warunki użycia | Pages nie służy do prowadzenia biznesu online, sklepu internetowego ani komercyjnego SaaS. Nie należy go używać do wrażliwych transakcji (hasła, numery kart). | Niekomercyjna aplikacja rodzinna mieści się w warunkach. |
@@ -131,7 +131,7 @@ Safari kasuje dane zapisane przez skrypty (IndexedDB, rejestracje service worker
 
 Obecna strona WebKit o Tracking Prevention zastępuje ten opis. Nie ma już osobnego licznika dni: własna domena (first-party) aplikacji z ekranu początkowego jest całkowicie wyłączona z 7-dniowego limitu. Ikona z wyłączonym przełącznikiem „Open as Web App” to zwykła zakładka: otwiera kartę Safari, a dane kart Safari nadal podlegają temu limitowi.
 
-**Rób regularne kopie.** Eksport do pliku JSON to jedyna kopia zapasowa i jedyna droga przeniesienia danych, więc musi domyślnie zawierać nagrania (SPEC §8 przewiduje je tylko jako opcję). Na iPadzie eksportuj w zainstalowanej aplikacji. Eksport i import muszą być gotowe przed pierwszymi nagraniami, a nie dopiero w Etapie 7 — szczegóły w [UWAGI-DO-SPECYFIKACJI.md](UWAGI-DO-SPECYFIKACJI.md).
+**Rób regularne kopie.** Eksport do pliku JSON to jedyna kopia zapasowa i jedyna droga przeniesienia danych, więc musi domyślnie zawierać nagrania (SPEC §8 przewiduje je tylko jako opcję). Na iPadzie eksportuj w zainstalowanej aplikacji. Eksport i import są w panelu rodzica, w zakładce „Kopia zapasowa” (od Etapu 3, nagrania domyślnie w kopii).
 
 ## 7. Testowanie na prawdziwym tablecie przed wdrożeniem
 
@@ -186,9 +186,9 @@ Tunel wypisze adres `https://….trycloudflare.com` z publicznym certyfikatem; k
    curl -sI http://<adres>/
    ```
 
-   Oczekuj statusu `200`, typów `application/javascript; charset=utf-8` dla `sw.js` i `application/manifest+json; charset=utf-8` dla manifestu oraz `cache-control: max-age=600` (tak odpowiadały inne strony GitHub Pages). Trzecie polecenie powinno dać `301` na `https://`, gdy **Enforce HTTPS** jest włączone. Jeśli tuż po wdrożeniu dostajesz `404`, odczekaj do 10 minut.
+   Oczekuj statusu `200`, typów `application/javascript; charset=utf-8` dla `sw.js` i `application/manifest+json; charset=utf-8` dla manifestu oraz `cache-control: max-age=600` (tak odpowiada nasza strona). Trzecie polecenie powinno dać `301` na `https://`, gdy **Enforce HTTPS** jest włączone. Jeśli tuż po wdrożeniu dostajesz `404`, odczekaj do 10 minut.
 6. Wariant A: wykonaj kroki z rozdziału 2 (z ponownym wdrożeniem, bo ścieżka bazowa zmienia się z `/<repo>/` na `/`) i powtórz `curl` na nowym adresie.
-7. Zainstaluj aplikację na tablecie z docelowego adresu — kroki i lista kontrolna Etapu 1 są w [README.md](../README.md). Po instalacji otwórz aplikację z ikony raz przy włączonym internecie i poczekaj, aż panel rodzica pokaże „Działanie offline: gotowe”. Dopiero potem testuj tryb samolotowy.
+7. Zainstaluj aplikację na tablecie z docelowego adresu — kroki i lista kontrolna Etapu 1 są w [README.md](../README.md). Po instalacji otwórz aplikację z ikony raz przy włączonym internecie i poczekaj, aż panel rodzica (zakładka „O aplikacji”) pokaże „Działanie offline: gotowe”. Dopiero potem zamknij ją, włącz tryb samolotowy i otwórz z ikony.
 
 Nigdy nie zmieniaj nazwy `sw.js`. Zainstalowana aplikacja sprawdza aktualizacje pod adresem, pod którym zarejestrowano service workera, a jej stary kod z cache rejestruje ten sam adres. Po zmianie nazwy każde sprawdzenie kończyłoby się błędem 404, a aplikacja zostałaby na starej wersji, jak po przekierowaniu (rozdział 2).
 

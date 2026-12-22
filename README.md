@@ -52,8 +52,9 @@ npm run test:e2e                         # testy e2e (Playwright)
 `npm run test:e2e` sam buduje aplikację ze ścieżką bazową `/czytanie/` (`BASE_PATH=/czytanie/`)
 i serwuje ją przez `vite preview` na porcie 4373 (innym niż domyślne porty `npm run dev`
 i `npm run preview`). Testy działają w dwóch projektach: `android-tablet` (Chromium, Galaxy Tab S4
-poziomo) i `ipad` (WebKit, iPad Pro 11 poziomo). Service worker i tryb offline da się sprawdzić
-tylko w Chromium.
+poziomo) i `ipad` (WebKit, iPad Pro 11 poziomo). Pierwsze uruchomienie, pracę bez serwera
+i aktualizację (`e2e/update.spec.ts`) sprawdzają oba. Tryb samolotowy przeglądarki, dotyk
+(długie naciśnięcie, dłoń na ekranie) i warunki instalacji działają tylko w Chromium.
 
 Na macOS ekran musi być włączony: gdy zgaśnie, WebKit przestaje rysować klatki i testy `ipad`
 kończą się przekroczeniem czasu. Pomaga `caffeinate -dimsu npm run test:e2e`.
@@ -109,7 +110,9 @@ Głosek syntezator nie czyta: nagrywa je rodzic w panelu. Po zmianie fraz
 python3 -m venv .piper.local/venv
 .piper.local/venv/bin/pip install piper-tts==1.9.0
 .piper.local/venv/bin/python -m piper_tts.download_voices pl_PL-gosia-medium --download-dir .piper.local/voices
-npm run audio            # tylko nowe i zmienione; --force: wszystkie; --dry-run: tylko liczby
+npm run audio                # tylko nowe i zmienione
+npm run audio -- --dry-run   # tylko liczby, bez generowania
+npm run audio -- --force     # wszystkie od nowa
 ```
 
 Potem otwórz w przeglądarce `audio-review.local/index.html` i odsłuchaj nowe pliki (G20). Źle
@@ -153,6 +156,8 @@ danych wymaga eksportu, ponownej instalacji i importu. Szczegóły: [docs/HOSTIN
 Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górnym rogu
 przez 3 sekundy, dotknij podanej liczby i wybierz „O aplikacji”):
 
+- iPad: najpierw zaktualizuj system, co najmniej do iPadOS 26.7.3 albo 27.2.1. W starszych
+  wersjach bywa, że po ponownym otwarciu aplikacji nie ma dźwięku albo nagrania się nie odtwarzają.
 - iPad (Safari): Udostępnij → „Dodaj do ekranu początkowego”, zostaw włączone „Otwórz jako
   aplikację” → uruchom ikonę „Kotek”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania
   należą do tej ikony.
@@ -176,7 +181,8 @@ przez 3 sekundy, dotknij podanej liczby i wybierz „O aplikacji”):
 - [ ] Ikona „Kotek” jest na ekranie głównym (początkowym).
 - [ ] Aplikacja otwiera się bez pasków przeglądarki: Android – na pełnym ekranie; iPad – jako
       osobna aplikacja z widocznym paskiem stanu (to oczekiwane, iPad nie pozwala go ukryć).
-- [ ] ▶ odtwarza krótki dźwięk, a kotek podnosi łapki – także wtedy, gdy iPad jest w trybie cichym.
+- [ ] Panel rodzica → „O aplikacji” → „Test dźwięku” odtwarza krótki dźwięk – także wtedy, gdy iPad
+      jest w trybie cichym.
 - [ ] W pionie widać nakładkę „Obróć tablet poziomo”.
 - [ ] iPad z iPadOS 26+: w trybie wielozadaniowości, w którym aplikacje zajmują cały ekran,
       aplikacja wypełnia ekran, w lewym górnym rogu nie ma kontrolek okna, a w poziomie nie
@@ -202,27 +208,29 @@ przez 3 sekundy, dotknij podanej liczby i wybierz „O aplikacji”):
 Nagrywaj tylko w aplikacji uruchomionej z ikony (na iPadzie w karcie Safari nagrywanie jest
 zablokowane: dane karty i aplikacji są oddzielne).
 
-- [ ] Panel rodzica → „Nagrania”: widać „Nagrano 0 z 127” i listę „Nagraj najpierw” (A, U i głoski
-      pierwszych słów).
+- [ ] Panel rodzica → „Nagrania”: widać „Nagrano 0 z 127” i listę „Nagraj najpierw” z dziewięcioma
+      głoskami (K, L, M, S, D, A, U, I, O).
 - [ ] „● Nagraj” przy A: tablet pyta o mikrofon, pojawia się odliczanie 3-2-1 i „Mów teraz”;
       powiedz „aaa”. Nagranie kończy się samo, od razu je słychać, a wiersz pokazuje „nagrane”.
 - [ ] „▶ Odsłuchaj” przy A odtwarza nagranie (także w trybie cichym), a „▶ Odsłuchaj” przy MA
       odtwarza wygenerowaną sylabę.
 - [ ] Nagrania nie mają szumu ani ucięć; sss, fff i hhh brzmią naturalnie (bez tłumienia szumu, M3).
+- [ ] Nagranie jest tak samo głośne jak „Gdzie jest…” i wygenerowane sylaby, także gdy mówisz cicho.
 - [ ] Zamknij aplikację, otwórz ją z ikony: nagranie A nadal jest.
 - [ ] Tryb samolotowy: „▶ Odsłuchaj” przy MA nadal działa (pliki są w pamięci offline).
 - [ ] „Kopia zapasowa” → „Przygotuj kopię” → „Udostępnij lub zapisz plik”: na iPadzie otwiera się
-      arkusz udostępniania (np. „Zachowaj w Plikach”).
+      arkusz udostępniania (np. „Zachowaj w Plikach”), na Androidzie plik trafia do pobranych plików.
 - [ ] „Wybierz plik kopii” z zapisanym plikiem pokazuje podsumowanie; po „Zastąp postęp i dołącz
       nagrania” nagrania z kopii są na liście.
 
 ## Jak sprawdzić Etap 4 na tablecie
 
-Najpierw nagraj w panelu rodzica co najmniej listę „Nagraj najpierw” (bez nagrań głosek nie da się
-zaplanować żadnego zadania). Drugą sesję tego samego dnia odblokowuje panel rodzica →
-„Ustawienia” → „Pozwól na dodatkową sesję dziś” (jedna dziennie, tylko powtórki).
+Zacznij od pierwszego punktu, zanim cokolwiek nagrasz. Potem nagraj w panelu rodzica co najmniej
+listę „Nagraj najpierw” (bez nagrań głosek nie da się zaplanować żadnego zadania). Drugą sesję tego
+samego dnia odblokowuje panel rodzica → „Ustawienia” → „Pozwól na dodatkową sesję dziś” (jedna
+dziennie, tylko powtórki).
 
-- [ ] Bez żadnych nagrań ▶ wraca na ekran startowy z komunikatem „Brakuje nagrań…”, a Kotek mówi
+- [ ] Bez żadnych nagrań ▶ wraca na ekran startowy z komunikatem „Brakuje nagrań…”, a kotek mówi
       „Poproś rodzica o pomoc”.
 - [ ] Po nagraniu ▶ zaczyna sesję: powitanie, potem „Poznaj literkę” (A); każde dotknięcie litery
       odtwarza nagraną głoskę.
@@ -246,12 +254,20 @@ zaplanować żadnego zadania). Drugą sesję tego samego dnia odblokowuje panel 
 - [ ] ▶ tego samego dnia mówi „Dziś już ćwiczyliśmy. Wróć jutro!” i pokazuje album; panel rodzica →
       „Ustawienia” pokazuje „Dzisiejsza sesja: Zakończona”.
 - [ ] Obrazki i dźwięki działają w trybie samolotowym.
+- [ ] Gdy brakuje nagrań do następnej litery, na ekranie startowym jest o tym zdanie dla rodzica,
+      a „Postęp” mówi, że nowy materiał czeka na nagrania.
 
 ## Jak sprawdzić Etap 5 na tablecie
 
-„Zjeżdżalnia” pojawia się po poznaniu samogłosek i pierwszej spółgłoski, „Ułóż słowo” – po
-pierwszych sylabach (na nowym profilu po kilku–kilkunastu dniach). Szybciej: wczytaj kopię zapasową
-z dalszym postępem.
+Na nowym profilu „Zjeżdżalnia” pojawia się zwykle ok. 11. dnia, „Ułóż słowo” ok. 14., a czytanie słów
+z obrazkami ok. 22. Szybciej:
+
+1. Zapisz kopię zapasową (panel rodzica → „Kopia zapasowa”).
+2. W „Ustawieniach” → „Litery, które dziecko już zna” zaznacz A, U, I, O, E, Y i M.
+3. Nagraj wszystko z listy „Nagraj najpierw”, także sylaby: „Zjeżdżalnia” gra tylko głosem rodzica.
+4. „Zjeżdżalnia” jest już w następnej nowej sesji, „Ułóż słowo” ok. 4. dnia, a czytanie słów
+   z obrazkami ok. 12. dnia (jedna sesja dziennie).
+5. Po próbach wczytaj kopię, żeby dziecko zaczęło od swojego miejsca. Nagrania zostaną.
 
 - [ ] „Zjeżdżalnia”: po dotknięciu strzałki (albo pierwszej litery) M zjeżdża, gdy słychać „mmm”,
       A – gdy słychać „aaa”, potem widać jeden kafelek MA i słychać „MA”.
@@ -300,12 +316,13 @@ w czasie testu, zostałyby w albumie dziecka.
 - [ ] iPad: po dotknięciu pola z imieniem ekran się nie powiększa, a klawiatura go nie zasłania.
 - [ ] Głośność słychać po „Posłuchaj” i w następnej sesji.
 - [ ] Zaznacz znaną literę (z nagraną głoską): w następnej nowej sesji pojawia się w powtórkach.
-- [ ] Zrób kopię, usuń postęp, sprawdź pusty album, wczytaj kopię – album i postęp wracają.
+- [ ] Zrób kopię, usuń postęp, sprawdź w „Postęp”, że literki są „nowa”, a kalendarz jest pusty, wczytaj
+      kopię – album i postęp wracają.
 
 ## Odbiór: test na tablecie z dzieckiem
 
-Testy automatyczne sprawdzają całą sesję, tryb samolotowy i instalowalność, ale nie sprawdzą
-prawdziwego tabletu ani tego, czy dziecko rozumie polecenia. Zrób to w tej kolejności.
+Testy automatyczne sprawdzają całą sesję, tryb samolotowy, aktualizację i warunki instalacji, ale nie
+sprawdzą prawdziwego tabletu ani tego, czy dziecko rozumie polecenia. Zrób to w tej kolejności.
 
 **1. Przygotowanie (rodzic, raz)**
 
@@ -313,16 +330,26 @@ prawdziwego tabletu ani tego, czy dziecko rozumie polecenia. Zrób to w tej kole
 - [ ] Zainstaluj aplikację i uruchom ją z ikony z internetem. Panel rodzica → „O aplikacji” pokazuje
       „Działanie offline: gotowe”.
 - [ ] Nagraj listę „Nagraj najpierw” (potem resztę) i zrób kopię zapasową.
-- [ ] Posłuchaj poleceń w kilku zadaniach: czy głos jest zrozumiały i nigdzie nie czyta nazwy litery.
+- [ ] Odsłuchaj na komputerze słowa, które najsłabiej wypadły w automatycznym sprawdzeniu wymowy
+      (`public/audio/words/`): pomidor, ananas, kot, serce, buty, jajo, lis, mama, jez, banan, waz,
+      ryba. Źle wymówione popraw w `scripts/audio/overrides.ts` („Generowanie dźwięków”).
 - [ ] Włącz tryb samolotowy, zamknij aplikację i otwórz ją z ikony: ▶ zaczyna sesję, są obrazki
-      i dźwięk.
+      i dźwięk. Pierwsza sesja ma tylko 3 zadania: literę A i dwa zadania na słuch.
+- [ ] Posłuchaj poleceń: czy głos jest zrozumiały i nigdzie nie czyta nazwy litery. Więcej poleceń
+      naraz usłyszysz po zaznaczeniu znanych liter („Jak sprawdzić Etap 5”).
 - [ ] iPad z wyciszonym dzwonkiem: dźwięk nadal słychać. Jeśli nie, zapisz model i wersję systemu.
 - [ ] Obróć tablet pionowo: nakładka „Obróć tablet”. Szczypanie, przesuwanie i podwójne dotknięcie
       nie powiększają ekranu.
+- [ ] Dotykaj tak jak dziecko: przytrzymaj kafelek przez sekundę, przesuń po nim palec o pół centymetra,
+      oprzyj dłoń o brzeg ekranu i dotknij drugą ręką. Za każdym razem to jedna odpowiedź.
+- [ ] Na koniec oddaj dziecku początek programu: wczytaj kopię sprzed prób albo wybierz „Ustawienia” →
+      „Usuń postęp…” → „Usuń postęp na zawsze” (nagrania zostają) i odznacz litery zaznaczone na
+      próbę. Dziecko zaczyna wtedy od litery A.
 
 **2. Trzy sesje z dzieckiem w trzy różne dni (13.2)**
 
 Siedź obok i milcz. Pomoc to każde słowo, gest albo dotknięcie; zapisz ich liczbę i miejsce.
+Pierwsze sesje są krótkie (3 zadania, potem ok. 7 i 13), bo dziecko poznaje dopiero pierwsze litery.
 
 | Dzień | Pomoc (ile razy, gdzie) | Czas od ▶ do naklejki | Uwagi |
 | ----- | ----------------------- | --------------------- | ----- |
@@ -332,15 +359,19 @@ Siedź obok i milcz. Pomoc to każde słowo, gest albo dotknięcie; zapisz ich l
 
 - [ ] Dziecko samo przechodzi od ▶ do naklejki: 0 pomocy w trzech sesjach.
 - [ ] Rozumie każde polecenie bez pomocy. Jeśli nie: które zadanie i co zrobiło zamiast tego?
-- [ ] Trafia palcem w kafelki, 🔊 i klocki w „Ułóż słowo”; dłoń oparta o ekran nic nie psuje.
+- [ ] Trafia palcem w kafelki i 🔊; dłoń oparta o ekran nic nie psuje.
 - [ ] Rozpoznaje obrazki (sam obrazek, bez słowa). Zapisz te, które nazywa inaczej.
 - [ ] Zły kafelek go nie smuci ani nie bawi bardziej niż dobry.
 - [ ] Nie prosi o „jeszcze” po „Do jutra” i nie przechodzi bramki rodzica.
 
-**3. Po co najmniej pięciu sesjach (13.3)**
+**3. Po ok. 15 sesjach (13.3)**
 
-- [ ] Panel rodzica → „Postęp”: „Sesja trwa zwykle ok. … min” mieści się w 4–10. Za długo: wybierz
-      krótką sesję w „Ustawieniach”.
+- [ ] Panel rodzica → „Postęp”: „Sesja trwa zwykle ok. … min” mieści się w 4–10. W pierwszych dwóch
+      tygodniach sesje trwają 1–4 minuty i tak ma być: materiału jest mało (G8).
+- [ ] Za długo: wybierz krótką sesję w „Ustawieniach”. Za krótko, choć sesje mają już po 20 zadań:
+      zwiększ `session.length.normal` w `src/engine/params.ts` i uruchom `npm run simulate`.
+- [ ] „Ułóż słowo” (zwykle od trzeciego tygodnia): dziecko trafia klockiem w miejsce i wie, co ułożyć.
+- [ ] Czytanie słów z obrazkami (zwykle od czwartego tygodnia): samo czyta słowo i wybiera obrazek.
 - [ ] Stany liter w tabeli zgadzają się z tym, co dziecko umie; najwyżej jedna nowa litera na sesję.
 - [ ] Zrób nową kopię zapasową.
 

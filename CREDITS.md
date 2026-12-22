@@ -19,6 +19,12 @@ dźwięki) nie pochodzą z syntezatora: nagrywa je rodzic w aplikacji i zostają
 [Andika](https://software.sil.org/andika/) (SIL International), SIL Open Font License 1.1,
 z pakietu `@fontsource/andika`.
 
+## Biblioteki
+
+React, React DOM i scheduler (MIT), Workbox (MIT) oraz idb (ISC). Pełne teksty licencji bibliotek
+i czcionki są w pliku `licencje.txt` obok aplikacji: build składa go z zainstalowanych pakietów
+(`scripts/licences.ts`), a service worker zapisuje na tablecie.
+
 ## Obrazki
 
 Obrazki słów i naklejki w `public/pictures/`: [OpenMoji](https://openmoji.org/) 17.0.0 – projekt

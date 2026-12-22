@@ -46,12 +46,18 @@ Then on GitHub:
 - **iPad:** Safari → Share → Add to Home Screen, keep "Open as Web App" on.
 - **Android:** Chrome → ⋮ → Install app.
 
-Open it once online, wait until the parent panel (hold the padlock for 3 s) shows
-"Działanie offline: gotowe", then test in airplane mode.
+Open it from the icon once online and wait until the parent panel shows "Działanie offline: gotowe".
+Then close it, turn on airplane mode and open it again. To get there: hold the padlock for 3 s, tap
+the number it asks for and open the tab "O aplikacji".
 
 ## Updating
 
 Push to `main`. The tablet downloads the new version in the background; apply it with
-"Zainstaluj aktualizację" in the parent panel.
+"Zainstaluj aktualizację" in the parent panel, tab "O aplikacji". It also installs itself at the next
+start after the app has been closed completely.
+
+The very first published version (Etap 1) has a bug here: it can keep saying "brak nowej wersji" after
+a download that broke off. If it does so several minutes after a deploy, close the app completely and
+open it again.
 
 More detail: [docs/HOSTING.md](docs/HOSTING.md).
