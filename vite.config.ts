@@ -6,6 +6,7 @@ import { normalizeBase } from './src/config/base';
 import { createManifest } from './src/config/manifest';
 import { CONTENT_SECURITY_POLICY } from './src/config/csp';
 import { fillHtmlPlaceholders } from './src/config/html';
+import { inStoringOrder, VERSION_FILE } from './src/config/precache';
 import { LICENCES_FILE, licencesText } from './scripts/licences';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
@@ -52,6 +53,19 @@ function licencesPlugin(): Plugin {
   };
 }
 
+/** Tells which version the stored files are (src/pwa/stored.ts). */
+function versionPlugin(): Plugin {
+  return {
+    name: 'czytanie:version',
+    apply: 'build',
+    generateBundle(_, files) {
+      const bundle = Object.values(files).find((file) => file.type === 'chunk' && file.isEntry);
+      if (!bundle) throw new Error('Version plugin: no bundle found');
+      this.emitFile({ type: 'asset', fileName: VERSION_FILE, source: bundle.fileName });
+    },
+  };
+}
+
 export default defineConfig({
   base,
   define: {
@@ -64,6 +78,7 @@ export default defineConfig({
     appConfigHtmlPlugin(),
     cspMetaPlugin(),
     licencesPlugin(),
+    versionPlugin(),
     VitePWA({
       registerType: 'prompt',
       injectRegister: false, // src/pwa/updates.ts registers it
@@ -77,8 +92,10 @@ export default defineConfig({
         // so "webmanifest" is deliberately not listed here.
         // mp3: the generated phrases, syllables and words (each a few KB; a file above 2 MiB would
         // need maximumFileSizeToCacheInBytes).
-        // txt: the licences, so that their address shows them and not the app (NavigationRoute).
+        // txt: the version, and the licences, so that their address shows them and not the app
+        // (NavigationRoute).
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,mp3,txt}'],
+        manifestTransforms: [(files) => ({ manifest: inStoringOrder(files) })],
         cleanupOutdatedCaches: true,
         // The first installed version takes over the page it was installed from: the app works
         // offline at once, without being reopened. An update still waits (registerType 'prompt').

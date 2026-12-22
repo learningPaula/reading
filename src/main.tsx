@@ -7,6 +7,7 @@ import { installAudioAutoResume } from './audio/audioContext';
 import { AudioServicesContext, createAudioServices } from './audio/audioServices';
 import { installGestureGuards } from './platform/gestures';
 import { PwaProvider } from './pwa/PwaProvider';
+import { whatIsStored } from './pwa/stored';
 import { createUpdates } from './pwa/updates';
 import { createIdbRepository } from './storage/idbRepository';
 import { RepositoryContext } from './storage/repositoryContext';
@@ -29,20 +30,12 @@ const updates = createUpdates(
   {
     url: `${import.meta.env.BASE_URL}sw.js`,
     scope: import.meta.env.BASE_URL,
-    // The page, the manifest and the bundle that is running here. Workbox stores one file after
-    // another, and the manifest is the last one of the list. A stored address can end with a
-    // revision; the name of the bundle is different in every version.
-    whatIsStored: async () => {
-      const [page, manifest, bundle] = await Promise.all(
-        [
-          `${import.meta.env.BASE_URL}index.html`,
-          `${import.meta.env.BASE_URL}manifest.webmanifest`,
-          import.meta.url,
-        ].map((file) => caches.match(file, { ignoreSearch: true })),
-      );
-      if (!page || !manifest) return 'none';
-      return bundle ? 'own' : 'other';
-    },
+    whatIsStored: () =>
+      whatIsStored(
+        caches,
+        new URL(import.meta.env.BASE_URL, window.location.href).href,
+        import.meta.url,
+      ),
     reload: () => window.location.reload(),
     isOnline: () => navigator.onLine,
   },

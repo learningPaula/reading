@@ -1,3 +1,5 @@
+import type { Stored } from './stored';
+
 /**
  * - `unknown`: not checked yet (or no service workers here);
  * - `offline`: the tablet has no network, so nothing was asked;
@@ -24,9 +26,6 @@ export interface Updates {
   /** The parent installs the new version: this page reloads, once. */
   readonly apply: () => void;
 }
-
-/** Whose files Cache Storage has: this page's version, only another one, or no complete version. */
-export type Stored = 'own' | 'other' | 'none';
 
 export interface UpdateOptions {
   /** sw.js under the base path: a name that never changes (CLAUDE.md). */
@@ -79,7 +78,7 @@ export function createUpdates(
   let registration: ServiceWorkerRegistration | null = null;
   /** What the last check said, for the time when no new version is there. */
   let checked: Exclude<UpdateState, 'downloading' | 'ready'> = 'unknown';
-  /** `other`: a new version already has the worker, and this page is an old one. */
+  /** `other`: a new version waits, or it has the worker already and only this page is an old one. */
   let stored: Stored = 'own';
   let applying = false;
   let reloaded = false;
@@ -95,23 +94,20 @@ export function createUpdates(
     return isInstalled() && stored === 'none';
   }
 
-  /** From the address of the active worker. Without an active one it is the first version. */
+  /**
+   * From the address of the active worker. From the other one comes a copy, which brings lost files
+   * back, and without an active worker it is the first version.
+   */
   function isUpdate(worker: ServiceWorker | null | undefined): boolean {
     const active = registration?.active;
     return Boolean(active && worker) && isAgain(worker) === isAgain(active);
   }
 
-  /** From the other address: stored to bring lost files back, not to bring a new version. */
-  function isCopy(worker: ServiceWorker): boolean {
-    const active = registration?.active;
-    return Boolean(active) && isAgain(worker) !== isAgain(active);
-  }
-
   function read(): UpdateSnapshot {
     const offlineReady = isInstalled() && stored !== 'none';
     let update: UpdateState = checked;
-    // a version whose files are gone is not there any more
-    if (offlineReady && (stored === 'other' || isUpdate(registration?.waiting))) update = 'ready';
+    // from the files and not from a waiting worker: it can be the version of this page
+    if (offlineReady && stored === 'other') update = 'ready';
     else if (isUpdate(registration?.installing)) update = 'downloading';
     return { offlineReady, update };
   }
@@ -123,15 +119,23 @@ export function createUpdates(
     for (const listener of listeners) listener();
   }
 
-  async function lookForFiles(): Promise<void> {
-    // a cache that cannot be asked is not an empty one
-    stored = await whatIsStored().catch(() => stored);
+  /**
+   * A cache that cannot be asked is not an empty one: when iPadOS ends WebKit's network process, the
+   * open page gets no more answers. Then a new version that was just stored (`news`) speaks for
+   * itself.
+   */
+  async function lookForFiles(news = false): Promise<void> {
+    try {
+      stored = await whatIsStored();
+    } catch {
+      if (news) stored = 'other';
+    }
     refresh();
   }
 
-  /** A stored worker waits for the parent, unless the files of the running one are gone. */
+  /** A new version waits for the parent, unless the files of the running one are gone. */
   function admit(worker: ServiceWorker): void {
-    if (filesLost() || isCopy(worker)) takeOver(worker);
+    if (filesLost() || !isUpdate(worker)) takeOver(worker);
   }
 
   function watch(worker: ServiceWorker | null): void {
@@ -143,10 +147,12 @@ export function createUpdates(
         complete = true;
         admit(worker);
       }
-      // only now are the files of older versions gone (at `controllerchange` they are still there)
-      if (worker.state === 'activated') void lookForFiles();
-      if (worker.state === 'redundant' && !complete) checked = 'failed';
-      refresh();
+      if (worker.state === 'redundant' && !complete) {
+        checked = 'failed';
+        refresh();
+      } else {
+        void lookForFiles(worker.state === 'installed' && isUpdate(worker));
+      }
     });
   }
 
@@ -174,15 +180,14 @@ export function createUpdates(
     if (!container) return;
     // at once, for the panel: the server's answer may have to wait for a running download
     const looked = lookForFiles();
-    if (!isOnline()) {
-      checked = 'offline';
-      refresh();
-      return looked;
-    }
-    checked = 'checking';
+    const online = isOnline();
+    checked = online ? 'checking' : 'offline';
     refresh();
     try {
+      // Without a network too: while the app is open, Chromium brings an unregistered worker back.
       const found = await register(container);
+      refresh();
+      if (!online) return await looked;
       // The answer comes when the running download is over, and before the one that it starts can
       // break off: it is always the newest news.
       await found.update();
@@ -196,7 +201,7 @@ export function createUpdates(
         await container.register(address(!isAgain(newestOf(found))), { scope });
       }
     } catch {
-      checked = 'failed';
+      checked = online ? 'failed' : 'offline';
       refresh();
       return looked;
     }
@@ -222,15 +227,14 @@ export function createUpdates(
     },
     async start() {
       if (!container) return;
-      // at once: during a download the browser answers a registration only when it is over
-      const looked = lookForFiles();
+      // twice: during a download the browser answers a registration only when it is over
+      void lookForFiles();
       try {
         await register(container);
       } catch {
         checked = 'failed';
       }
-      refresh();
-      await looked;
+      await lookForFiles();
       if (filesLost()) await check();
     },
     check,

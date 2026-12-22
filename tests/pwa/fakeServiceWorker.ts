@@ -1,4 +1,4 @@
-import type { Stored } from '../../src/pwa/updates';
+import type { Stored } from '../../src/pwa/stored';
 
 const absolute = (url: string) => new URL(url, 'https://example.org').href;
 
@@ -138,9 +138,13 @@ export class FakeContainer extends EventTarget {
     return this.registration.server;
   }
 
-  /** What a page of `version` finds now. The answer comes later than the one to a registration. */
+  /**
+   * What a page of `version` finds now (src/pwa/stored.ts): the version stored last is the newest.
+   * The answer comes later than the one to a registration.
+   */
   async whatIsStored(version: string): Promise<Stored> {
-    const found = this.files.has(version) ? 'own' : this.files.size > 0 ? 'other' : 'none';
+    const newest = [...this.files].at(-1);
+    const found = newest === undefined ? 'none' : newest === version ? 'own' : 'other';
     for (let turn = 0; turn < 20; turn++) await Promise.resolve();
     return found;
   }
@@ -186,6 +190,20 @@ export class FakeContainer extends EventTarget {
     const { registration } = this;
     this.forget(registration);
     if (comesBack) this.unregistered = registration;
+  }
+
+  /**
+   * iPadOS ends WebKit's network process while the app is in the background. The registration is read
+   * from the disk again: the version that waited is active at once, without its `activate` step, so
+   * no files are deleted. The page keeps its old objects, and no event tells it.
+   */
+  restarted(): void {
+    const { waiting, active } = this.registration;
+    this.forget(this.registration);
+    this.registration.active = this.registration.like({
+      ...(waiting ?? active)!,
+      state: 'activated',
+    });
   }
 
   /** The page's old object stays, but it is dead: only register() makes a new one. */

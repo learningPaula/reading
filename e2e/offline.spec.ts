@@ -15,6 +15,7 @@ async function reopenOffline(page: Page, context: BrowserContext): Promise<void>
 
 test('the app opens offline after the first visit', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Offline service-worker emulation is verified in Chromium');
+  test.slow(); // the whole app is downloaded first
   await page.goto('./');
   await reopenOffline(page, context);
   await expect(page.getByTestId('start-screen')).toBeVisible();

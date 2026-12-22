@@ -18,7 +18,7 @@ const TYPES: Readonly<Record<string, string>> = {
   '.webmanifest': 'application/manifest+json',
 };
 
-/** The app's JavaScript. Its name is different in every version. */
+/** The app's JavaScript. Its name is another one in every version. */
 const BUNDLE = /assets\/(?:v\d+-)?index-[\w-]+\.js/g;
 
 /** A server of its own for one test: it can go away, lose a file or release a new version. */
@@ -70,7 +70,7 @@ export class BuildServer {
     // the bundle of an older version is gone, as it is on GitHub Pages
     if (this.#renamed(original) !== path) throw new Error('not in this version');
     const file = await readFile(new URL(original, DIST));
-    if (!/\.(html|js|webmanifest)$/.test(path)) return file;
+    if (!/\.(html|js|webmanifest|txt)$/.test(path)) return file;
     return this.change(path, this.#released(path, file.toString()));
   }
 
@@ -86,9 +86,10 @@ export class BuildServer {
     if (path === 'index.html') {
       return this.#renamed(text).replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
     }
+    if (path === 'version.txt') return this.#renamed(text);
     if (path !== 'sw.js') return text;
     return this.#renamed(text).replace(
-      /(url:"(?:index\.html|icon\.svg)",revision:")/g,
+      /(url:"(?:index\.html|icon\.svg|version\.txt)",revision:")/g,
       `$1v${String(version)}-`,
     );
   }

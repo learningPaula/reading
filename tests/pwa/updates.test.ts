@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createUpdates, TAKEOVER_LIMIT_MS, type Stored } from '../../src/pwa/updates';
+import type { Stored } from '../../src/pwa/stored';
+import { createUpdates, TAKEOVER_LIMIT_MS } from '../../src/pwa/updates';
 import { FakeContainer } from './fakeServiceWorker';
 
 /** Lets every answer of the browser arrive. No timers: some tests have fake ones. */
@@ -76,6 +77,34 @@ describe('the first visit', () => {
     expect(app.reload).toHaveBeenCalledTimes(1);
   });
 
+  it('a page opened during the download hears of its end, and has nothing to repair', async () => {
+    const container = new FakeContainer();
+    await launch(container); // this page is closed again, and the download goes on
+    const { register } = container;
+    container.register = async (...request) => {
+      await settled(); // the browser answers when the download is over
+      container.registration.finishDownload();
+      return register(...request);
+    };
+    const app = await launch(container);
+    expect(app.offlineReady()).toBe(false);
+    await settled();
+    await settled();
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'unknown' });
+    expect(container.registration.updates).toBe(0);
+  });
+
+  it('files of an old version without its worker are no "new version"', async () => {
+    const container = new FakeContainer(); // another page unregistered it while the app was closed
+    container.files.add('v1');
+    container.registration.server = 'v2';
+    const app = await launch(container);
+    expect(app.snapshot()).toEqual({ offlineReady: false, update: 'unknown' });
+    await download(container);
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'unknown' });
+    expect(app.seen).not.toContain('ready');
+  });
+
   it('without a network: the next check registers the app', async () => {
     const container = new FakeContainer();
     container.registration.server = null;
@@ -120,8 +149,9 @@ describe('an update', () => {
     expect(app.state()).toBe('checking');
     await checked;
     expect(app.state()).toBe('downloading');
+    app.seen.length = 0;
     await download(container);
-    expect(app.state()).toBe('ready');
+    expect(app.seen).toEqual(['ready']); // no "brak nowej wersji" in between
     expect(container.controller?.version).toBe('v1');
     expect(app.reload).not.toHaveBeenCalled();
     app.updates.apply();
@@ -207,6 +237,63 @@ describe('an update', () => {
     }
   });
 
+  it('that waited is still offered when the app comes back without its worker', async () => {
+    const container = FakeContainer.installed('v1');
+    const app = await launch(container);
+    container.registration.server = 'v2';
+    await app.updates.check();
+    await download(container);
+    container.restarted();
+    app.seen.length = 0;
+    for (let hour = 0; hour < 2; hour++) await app.updates.check();
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'ready' });
+    expect(app.seen).not.toContain('upToDate');
+    app.updates.apply();
+    expect(app.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('stored while the app was in the background is offered when it comes back', async () => {
+    const container = FakeContainer.installed('v1');
+    const app = await launch(container);
+    container.registration.server = 'v2';
+    await app.updates.check();
+    expect(app.state()).toBe('downloading');
+    // the page sleeps: it sees neither the end of the download nor the end of the process
+    const { registration } = container;
+    registration.installing!.dispatchEvent = () => true;
+    registration.finishDownload();
+    container.restarted();
+    await app.updates.check();
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'ready' });
+  });
+
+  /**
+   * WebKit's network process was ended with the page open. From then on the page may get no answer
+   * from Cache Storage, and a new version does not wait for it.
+   */
+  it('that takes over a page which can ask for no files is offered too', async () => {
+    const container = FakeContainer.installed('v1');
+    let deaf = false;
+    const app = await launch(container, {
+      whatIsStored: () =>
+        deaf ? Promise.reject(new TypeError('Internal error')) : container.whatIsStored('v1'),
+    });
+    container.restarted();
+    deaf = true;
+    container.registration.server = 'v2';
+    await app.updates.check();
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'downloading' });
+    container.registration.finishDownload();
+    container.registration.activate();
+    await settled();
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'ready' });
+    await app.updates.check();
+    expect(app.state()).toBe('ready');
+    expect(app.reload).not.toHaveBeenCalled();
+    app.updates.apply();
+    expect(app.reload).toHaveBeenCalledTimes(1);
+  });
+
   it.each([{ waitedBefore: false }, { waitedBefore: true }])(
     'installed in another window never reloads this one: the child may be playing (%o)',
     async ({ waitedBefore }) => {
@@ -221,10 +308,12 @@ describe('an update', () => {
         await app.updates.check();
         await download(container);
       }
+      app.seen.length = 0;
       container.registration.activate();
       await settled();
       expect(app.reload).not.toHaveBeenCalled();
       expect(app.snapshot()).toEqual({ offlineReady: true, update: 'ready' }); // it still runs v1
+      expect(app.seen).toEqual([]); // and the dot on the lock does not blink
       app.updates.apply();
       expect(app.reload).toHaveBeenCalledTimes(1);
     },
@@ -379,9 +468,11 @@ describe('files that another page of the address deleted', () => {
     await app.updates.check();
     expect(addresses(container)).toEqual(['/reading/sw.js']);
     expect(app.snapshot()).toEqual({ offlineReady: false, update: 'downloading' });
+    app.seen.length = 0;
     await download(container);
     expect(container.controller?.version).toBe('v2');
     expect(app.snapshot()).toEqual({ offlineReady: true, update: 'ready' }); // it still runs v1
+    expect(app.seen).toEqual(['ready']);
     expect(app.reload).not.toHaveBeenCalled();
     app.updates.apply();
     expect(app.reload).toHaveBeenCalledTimes(1);
@@ -397,6 +488,20 @@ describe('files that another page of the address deleted', () => {
     expect(app.snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
     expect(app.seen).not.toContain('ready');
     expect(app.reload).not.toHaveBeenCalled();
+  });
+
+  it('nor when that version was stored before the page could miss its files', async () => {
+    const container = FakeContainer.installed('v1');
+    container.registration.server = 'v2';
+    container.files.clear();
+    await container.registration.update(); // at a launch the browser looks for a new version itself
+    await download(container);
+    expect(container.registration.waiting?.version).toBe('v2');
+    const app = await launch(container); // v2, under the worker of v1
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'unknown' });
+    await app.updates.check();
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
+    expect(app.seen).not.toContain('ready');
   });
 
   /** The download takes a minute, and it goes on without a page. */
@@ -593,6 +698,21 @@ describe('files that another page of the address deleted', () => {
     expect(app.snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
   });
 
+  /** Chromium needs no network for that, as long as a page of the app is open. WebKit does. */
+  it.each([
+    { comesBack: true, registered: true },
+    { comesBack: false, registered: false },
+  ])('nor does it need a network where the browser can do without (%o)', async (browser) => {
+    const container = FakeContainer.installed('v1');
+    const app = await launch(container);
+    container.unregister(browser);
+    container.registration.server = null;
+    app.goOffline();
+    await app.updates.check();
+    expect(Boolean(await container.getRegistration())).toBe(browser.registered);
+    expect(app.state()).toBe('offline');
+  });
+
   it('are missed at once, though the browser answers a registration only after a download', async () => {
     const container = FakeContainer.installed('v1');
     container.files.clear();
@@ -623,6 +743,22 @@ describe('files that another page of the address deleted', () => {
     await app.updates.check();
     expect(app.snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
     expect(addresses(container)).toEqual(['/reading/sw.js']);
+    // and a copy that another window stored is no news, also before it has taken over
+    await container.register('/reading/sw.js?again');
+    container.registration.installing!.postMessage = () => undefined;
+    await download(container);
+    expect(container.registration.waiting).not.toBeNull();
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
+  });
+
+  it('nor is the first version news when the cache cannot be asked', async () => {
+    const container = new FakeContainer();
+    const app = await launch(container, {
+      whatIsStored: () => Promise.reject(new DOMException('storage error', 'UnknownError')),
+    });
+    container.registration.installing!.postMessage = () => undefined;
+    await download(container);
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'unknown' });
   });
 });
 

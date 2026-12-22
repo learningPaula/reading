@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PwaProvider } from '../../src/pwa/PwaProvider';
 import { createUpdates, type Updates } from '../../src/pwa/updates';
 import { ParentScreen } from '../../src/screens/parent/ParentScreen';
@@ -100,7 +100,7 @@ describe('the parent panel with a real update', () => {
     expect(row()).toHaveTextContent('nie udało się – sprawdź internet i spróbuj ponownie');
     await tapCheck();
     act(() => container.registration.finishDownload());
-    expect(row()).toHaveTextContent('dostępna nowa wersja');
+    await waitFor(() => expect(row()).toHaveTextContent('dostępna nowa wersja'));
     fireEvent.click(screen.getByRole('button', { name: 'Zainstaluj aktualizację' }));
     expect(container.controller?.version).toBe('v2');
     expect(reload).toHaveBeenCalledTimes(1);
