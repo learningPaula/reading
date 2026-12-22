@@ -9,6 +9,7 @@ import { BuildServer } from './server';
  * network" is a closed server, not an emulation.
  */
 const NEXT_TITLE = 'Nowa wersja';
+const LATEST_TITLE = 'Jeszcze nowsza wersja';
 
 // Every test downloads the whole app (over 300 files, one after another), some of them three times.
 test.describe.configure({ timeout: 120_000 });
@@ -131,6 +132,37 @@ for (const [trouble, begin] of Object.entries(TROUBLES)) {
   });
 }
 
+/** The app comes back from the background and looks for a new version. */
+const comeBack = (page: Page) =>
+  page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+
+test('two new versions in a row are installed one after the other', async ({ page }) => {
+  await page.goto(server.url);
+  await untilStored(page);
+  await openAbout(page);
+  server.release(NEXT_TITLE);
+  await checkButton(page).tap();
+  await expect(status(page)).toHaveText('dostępna nowa wersja', DOWNLOAD);
+
+  // The parent installs the first one before the server has answered whether there is a newer one.
+  // Its worker deletes all files but its own, and the second one must not be stored meanwhile.
+  server.release(LATEST_TITLE);
+  server.held = 'sw.js';
+  await comeBack(page);
+  await installButton(page).tap();
+  server.held = null;
+  await expect(page).toHaveTitle(NEXT_TITLE);
+  await openAbout(page);
+  await expect(status(page)).toHaveText('dostępna nowa wersja', DOWNLOAD);
+  await installButton(page).tap();
+  await expect(page).toHaveTitle(LATEST_TITLE);
+  await expect(page.getByTestId('play-button')).toBeVisible();
+  server.online = false;
+  await page.reload();
+  await expect(page).toHaveTitle(LATEST_TITLE);
+  await expect(page.getByTestId('play-button')).toBeVisible();
+});
+
 /** The address is shared with other pages, and they share Cache Storage and the workers too. */
 test.describe('another page of the address', () => {
   /**
@@ -148,6 +180,14 @@ test.describe('another page of the address', () => {
         if (count === 0) await caches.delete(name);
       }
     }, kept);
+
+  /** The version that is installed has everything but its page. */
+  const deletePage = (page: Page) =>
+    page.evaluate(async () => {
+      for (const name of await caches.keys()) {
+        await (await caches.open(name)).delete('index.html', { ignoreSearch: true });
+      }
+    });
 
   /** The parent sees that everything is stored and that there is nothing to install. */
   async function expectHealthy(page: Page) {
@@ -213,17 +253,20 @@ test.describe('another page of the address', () => {
     await expectOffline(page, appConfig.name);
   });
 
-  test('deleted the files when a new version was out: it opens, and nothing is announced', async ({
-    page,
-  }) => {
-    server.release(NEXT_TITLE);
-    await deleteFiles(page);
-    await page.reload();
-    await expect(page).toHaveTitle(NEXT_TITLE);
-    await openAbout(page);
-    await expectHealthy(page);
-    await expectOffline(page, NEXT_TITLE);
-  });
+  // Without its page the old version still counts as complete, but the page that opens is newer.
+  for (const [what, remove] of Object.entries({ files: deleteFiles, page: deletePage })) {
+    test(`deleted the ${what} when a new version was out: it opens, and nothing is announced`, async ({
+      page,
+    }) => {
+      server.release(NEXT_TITLE);
+      await remove(page);
+      await page.reload();
+      await expect(page).toHaveTitle(NEXT_TITLE);
+      await openAbout(page);
+      await expectHealthy(page);
+      await expectOffline(page, NEXT_TITLE);
+    });
+  }
 
   test('deleted the files, and storing them again broke off: the app opens, also after a release', async ({
     page,
@@ -289,11 +332,11 @@ test('the bundle, the styles and the page are stored first, and what names the v
   expect(files.filter((path) => /\.(?:js|css)$/.test(String(path)))).toEqual([bundle, styles]);
   expect(files.slice(-2)).toEqual(['version.txt', 'manifest.webmanifest']);
   const revision = /url:"version\.txt",revision:"([^"]+)"/.exec(list)?.[1] ?? '';
-  expect(revision).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z /);
-  expect(revision.split(' ')[1]).toBe(bundle);
-  // The commit is in the bundle, so its name is another one in every version (vite.config.ts).
-  const commit = process.env.GITHUB_SHA?.slice(0, 7) ?? `local ${revision.slice(11, 19)}`;
-  expect((await read(String(bundle))).includes(commit)).toBe(true);
+  const [time = '', path] = revision.split(' ');
+  expect(time).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
+  expect(path).toBe(bundle);
+  // The page compares it with its own time, which must be the same one (src/pwa/stored.ts).
+  expect((await read(String(bundle))).includes(time)).toBe(true);
   // A new version waits until it is told to take over (no `skipWaiting` in vite.config.ts).
   expect(list).toContain('SKIP_WAITING');
 });

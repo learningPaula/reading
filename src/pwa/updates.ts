@@ -106,9 +106,10 @@ export function createUpdates(
   function read(): UpdateSnapshot {
     const offlineReady = isInstalled() && stored !== 'none';
     let update: UpdateState = checked;
+    // First of all: a version that waits is not installed while a newer one is stored (see `check`).
+    if (isUpdate(registration?.installing)) update = 'downloading';
     // from the files and not from a waiting worker: it can be the version of this page
-    if (offlineReady && stored === 'other') update = 'ready';
-    else if (isUpdate(registration?.installing)) update = 'downloading';
+    else if (offlineReady && stored === 'other') update = 'ready';
     return { offlineReady, update };
   }
 
@@ -188,16 +189,26 @@ export function createUpdates(
       const found = await register(container);
       refresh();
       if (!online) return await looked;
-      // The answer comes when the running download is over, and before the one that it starts can
-      // break off: it is always the newest news.
-      await found.update();
+      let dead = false;
+      // One new version at a time. When the one that is stored takes over, its worker deletes every
+      // file that is not its own, also those of a still newer version that is just being stored. That
+      // one would be installed without its files, and the app would not open offline.
+      if (stored !== 'other') {
+        const running = found.installing;
+        // The answer comes when the running download is over, and before the one that it starts can
+        // break off: it is always the newest news.
+        await found.update();
+        // Still the same one: it is dead. WebKit ended it together with the process of a page
+        // (little memory, a closed tab), and it would "install" until the app is ended too.
+        dead = running !== null && found.installing === running;
+      }
       checked = 'upToDate';
       refresh();
       // again, because that download may have brought the files
       await lookForFiles();
       // From the other address, so that only what is missing is downloaded. No page is reloaded, and
       // the child can go on playing. A new version brings all files itself.
-      if (filesLost() && !found.installing) {
+      if (dead ? !snapshot.offlineReady : filesLost() && !found.installing) {
         await container.register(address(!isAgain(newestOf(found))), { scope });
       }
     } catch {

@@ -22,8 +22,8 @@ interface PrecachedFile {
  *   bundle of another version: a blank screen until the next release.
  * - The revision of version.txt is "<time of the build> <bundle>". Workbox stores a file under an
  *   address that ends with its revision, so the page can read there which versions the tablet has,
- *   and the greatest one is the newest. The text of a stored file would not do: it can be the one of
- *   another version, too.
+ *   and which of them are newer than itself. The text of a stored file would not do: it can be the
+ *   one of another version, too.
  *
  * (The plugin adds manifest.webmanifest at the very end.)
  */

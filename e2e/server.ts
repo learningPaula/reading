@@ -29,6 +29,8 @@ export class BuildServer {
   broken: string | null = null;
   /** The CDN still has this file of the first version. */
   stale: string | null = null;
+  /** The answer for this file waits until it is another one, so the download does not end. */
+  held: string | null = null;
   /** Changes a text file of the build on its way out. */
   change: (path: string, text: string) => string = (_, text) => text;
   #release: { version: number; title: string } | null = null;
@@ -68,6 +70,7 @@ export class BuildServer {
   }
 
   async #read(pathname: string, path: string): Promise<Buffer | string> {
+    while (path === this.held) await new Promise((resolve) => setTimeout(resolve, 50));
     if (!pathname.startsWith(BASE) || path === this.broken) throw new Error('not served');
     const original = path.replace(/^assets\/v\d+-/, 'assets/');
     // the ones of an older version are gone, as they are on GitHub Pages
@@ -89,19 +92,19 @@ export class BuildServer {
     if (path === 'index.html') {
       return this.#renamed(text).replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
     }
-    if (path !== 'sw.js') return text;
+    // Built later: the time is in the bundle and in the list. ("v2-2026-…" is greater than "2026-…")
+    const time = await readFile(new URL('version.txt', DIST), 'utf8');
+    const later = this.#renamed(text).replaceAll(time, `v${String(version)}-${time}`);
+    if (path !== 'sw.js') return later;
     const page = await readFile(new URL('index.html', DIST), 'utf8');
     const checksum = createHash('sha256').update(await this.#released('index.html', page));
-    // ("v2-2026-…" is greater than "2026-…": the revision of version.txt is the one of a newer version)
-    return this.#renamed(text)
-      .replace(
-        /(url:"(?:index\.html|icon\.svg|version\.txt)",revision:")/g,
-        `$1v${String(version)}-`,
-      )
+    return later
+      .replace(/(url:"(?:index\.html|icon\.svg)",revision:")/g, `$1v${String(version)}-`)
       .replace(/integrity:"[^"]+"/, `integrity:"sha256-${checksum.digest('base64')}"`);
   }
 
   close(): void {
+    this.held = null;
     this.#server.closeAllConnections();
     this.#server.close();
   }

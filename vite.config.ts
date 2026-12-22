@@ -85,12 +85,8 @@ export default defineConfig({
   base,
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
-    // Part of the bundle (the parent panel shows it), so the bundle has another name in every
-    // version, also when only a sound was changed. Without that the page cannot tell a new version
-    // from its own (src/pwa/stored.ts).
-    __BUILD_SHA__: JSON.stringify(
-      process.env.GITHUB_SHA?.slice(0, 7) ?? `local ${builtAt.slice(11, 19)}`,
-    ),
+    __BUILD_SHA__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'local'),
+    // By this time the page tells which stored versions are newer than itself (src/pwa/stored.ts).
     __BUILD_DATE__: JSON.stringify(builtAt),
   },
   plugins: [

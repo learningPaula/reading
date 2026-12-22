@@ -37,6 +37,9 @@ export class FakeRegistration extends EventTarget {
   /** The version on the server; null: the server cannot be reached. */
   server: string | null = 'v1';
   updates = 0;
+  /** The running download. While it lasts, the browsers answer nobody who asks for a new version. */
+  private running: Promise<void> = Promise.resolve();
+  private end: () => void = () => undefined;
   private readonly container: FakeContainer;
 
   constructor(container: FakeContainer) {
@@ -48,10 +51,11 @@ export class FakeRegistration extends EventTarget {
     return this.installing ?? this.waiting ?? this.active;
   }
 
-  update = (): Promise<void> => {
+  update = async (): Promise<void> => {
     this.updates++;
+    await this.running;
     if (this.container.registration !== this || !this.newest) {
-      return Promise.reject(new DOMException('newestWorker is null', 'InvalidStateError'));
+      throw new DOMException('newestWorker is null', 'InvalidStateError');
     }
     return this.look(this.newest.scriptURL);
   };
@@ -65,9 +69,22 @@ export class FakeRegistration extends EventTarget {
     if (this.newest?.version === this.server && this.newest.scriptURL === scriptURL) {
       return Promise.resolve();
     }
-    this.installing = this.like({ version: this.server, scriptURL, state: 'installing' });
+    this.install(this.like({ version: this.server, scriptURL, state: 'installing' }));
     this.dispatchEvent(new Event('updatefound'));
     return Promise.resolve();
+  }
+
+  install(worker: FakeWorker): void {
+    this.installing = worker;
+    this.running = new Promise((resolve) => (this.end = resolve));
+  }
+
+  /**
+   * The process of a page ends, and the download with it (WebKit: little memory, a closed tab). The
+   * worker stays "installing", and nothing waits for it.
+   */
+  orphan(): void {
+    this.end();
   }
 
   like({ version, scriptURL, state }: Pick<FakeWorker, 'version' | 'scriptURL' | 'state'>) {
@@ -83,6 +100,7 @@ export class FakeRegistration extends EventTarget {
     const worker = this.installing;
     if (!worker) throw new Error('nothing is being downloaded');
     this.installing = null;
+    this.end();
     if (!ok) {
       // without a version to fall back on the browser drops the whole registration
       if (this.active === null) this.container.forget(this);
@@ -139,12 +157,12 @@ export class FakeContainer extends EventTarget {
   }
 
   /**
-   * What a page of `version` finds now (src/pwa/stored.ts): the version stored last is the newest.
-   * The answer comes later than the one to a registration.
+   * What a page of `version` finds now (src/pwa/stored.ts): older versions are of no use to it. The
+   * answer comes later than the one to a registration.
    */
   async whatIsStored(version: string): Promise<Stored> {
-    const newest = [...this.files].at(-1);
-    const found = newest === undefined ? 'none' : newest === version ? 'own' : 'other';
+    const newest = [...this.files].sort().at(-1) ?? '';
+    const found = newest < version ? 'none' : newest === version ? 'own' : 'other';
     for (let turn = 0; turn < 20; turn++) await Promise.resolve();
     return found;
   }
@@ -177,7 +195,7 @@ export class FakeContainer extends EventTarget {
     const kept = [...this.files].filter((version) => windowLeft || version === running.version);
     next.files = new Set(kept);
     if (windowLeft && waiting) next.registration.waiting = next.registration.like(waiting);
-    if (installing) next.registration.installing = next.registration.like(installing);
+    if (installing) next.registration.install(next.registration.like(installing));
     return next;
   }
 

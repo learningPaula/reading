@@ -29,12 +29,15 @@ class FakeCaches {
   };
 }
 
-/** Version v1, v2… in the order of storing, with the addresses that Workbox gives to the files. */
+/** When version v1, v2… was built. */
+const built = (version: string) => `2026-12-22T1${version.slice(1)}:00:00.000Z`;
+
+/** Its files in the order of storing, with the addresses that Workbox gives to them. */
 function files(version: string): string[] {
   const urls = ['sowa.mp3', 'index.html', 'version.txt', `assets/index-${version}.js`];
   return precacheList(
     urls.map((url) => ({ url, revision: url.endsWith('.js') ? null : version })),
-    { time: `2026-12-22T1${version.slice(1)}:00:00.000Z`, pageIntegrity: '' },
+    { time: built(version), pageIntegrity: '' },
   ).map(({ url, revision }) => {
     const address = new URL(url, SCOPE);
     if (revision !== null) address.searchParams.set('__WB_REVISION__', revision);
@@ -43,7 +46,7 @@ function files(version: string): string[] {
 }
 
 const ask = (caches: FakeCaches, version: string) =>
-  whatIsStored(caches as unknown as CacheStorage, SCOPE, `${SCOPE}assets/index-${version}.js`);
+  whatIsStored(caches as unknown as CacheStorage, SCOPE, built(version));
 
 describe('whatIsStored', () => {
   it('nothing on the first visit, and nothing when every cache was deleted', async () => {
@@ -57,10 +60,21 @@ describe('whatIsStored', () => {
     expect(await ask(caches, 'v1')).toBe('own');
   });
 
-  it('another version: this page is an old one, or it came from the server', async () => {
+  it('a newer version: this page is an old one', async () => {
     const caches = new FakeCaches();
     caches.store(OURS, ...files('v2'));
     expect(await ask(caches, 'v1')).toBe('other');
+  });
+
+  /** Its worker has no files, so this page came from the server. */
+  it('nothing for a page that is newer than every stored version', async () => {
+    const caches = new FakeCaches();
+    caches.store(OURS, ...files('v1'), ...files('v2'));
+    expect(await ask(caches, 'v3')).toBe('none');
+    caches.store(OURS, ...files('v3').slice(0, -1));
+    expect(await ask(caches, 'v3')).toBe('none'); // the download goes on
+    caches.store(OURS, ...files('v3').slice(-1));
+    expect(await ask(caches, 'v3')).toBe('own');
   });
 
   it('of two versions the newest one, because it opens at the next launch', async () => {

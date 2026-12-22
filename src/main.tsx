@@ -34,7 +34,7 @@ const updates = createUpdates(
       whatIsStored(
         caches,
         new URL(import.meta.env.BASE_URL, window.location.href).href,
-        import.meta.url,
+        __BUILD_DATE__,
       ),
     reload: () => window.location.reload(),
     isOnline: () => navigator.onLine,
