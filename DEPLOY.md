@@ -45,7 +45,8 @@ there: hold the padlock for 3 s, tap the number it asks for and open the tab "O 
 
 Push to `main`. The tablet downloads the new version in the background; apply it with
 "Zainstaluj aktualizację" in the parent panel, tab "O aplikacji". It also installs itself at the next
-start after the app has been closed completely.
+start after the app has been closed completely. Two releases in a row are installed one after the
+other: the panel offers the second one when the first one runs.
 
 The very first published version (Etap 1) is different: its panel asks for no number and has no tabs,
 so the button is right there. It also has a bug: it can keep saying "brak nowej wersji" after
