@@ -56,4 +56,8 @@ If you ever take a release back (push the older code), the panel can keep saying
 although the older version is already downloaded. Open the app online for a minute, close it completely
 and open it again. Never delete the app or its data for that.
 
+Never take back a release that added a step to `src/storage/migrations.ts`: once the tablet has run
+it, older code cannot open the database and the child cannot play. Keep the step and publish the
+correction as a newer version.
+
 More detail: [docs/HOSTING.md](docs/HOSTING.md).
