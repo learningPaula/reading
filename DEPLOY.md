@@ -46,9 +46,9 @@ Then on GitHub:
 - **iPad:** Safari → Share → Add to Home Screen, keep "Open as Web App" on.
 - **Android:** Chrome → ⋮ → Install app.
 
-Open it from the icon once online and wait until the parent panel shows "Działanie offline: gotowe".
-Then close it, turn on airplane mode and open it again. To get there: hold the padlock for 3 s, tap
-the number it asks for and open the tab "O aplikacji".
+Open it from the icon once online and wait until the parent panel shows "Działanie offline: gotowe"
+(about a minute the first time). Then close it, turn on airplane mode and open it again. To get
+there: hold the padlock for 3 s, tap the number it asks for and open the tab "O aplikacji".
 
 ## Updating
 

@@ -188,7 +188,7 @@ Tunel wypisze adres `https://….trycloudflare.com` z publicznym certyfikatem; k
 
    Oczekuj statusu `200`, typów `application/javascript; charset=utf-8` dla `sw.js` i `application/manifest+json; charset=utf-8` dla manifestu oraz `cache-control: max-age=600` (tak odpowiada nasza strona). Trzecie polecenie powinno dać `301` na `https://`, gdy **Enforce HTTPS** jest włączone. Jeśli tuż po wdrożeniu dostajesz `404`, odczekaj do 10 minut.
 6. Wariant A: wykonaj kroki z rozdziału 2 (z ponownym wdrożeniem, bo ścieżka bazowa zmienia się z `/<repo>/` na `/`) i powtórz `curl` na nowym adresie.
-7. Zainstaluj aplikację na tablecie z docelowego adresu — kroki i lista kontrolna Etapu 1 są w [README.md](../README.md). Po instalacji otwórz aplikację z ikony raz przy włączonym internecie i poczekaj, aż panel rodzica (zakładka „O aplikacji”) pokaże „Działanie offline: gotowe”. Dopiero potem zamknij ją, włącz tryb samolotowy i otwórz z ikony.
+7. Zainstaluj aplikację na tablecie z docelowego adresu — kroki i lista kontrolna Etapu 1 są w [README.md](../README.md). Po instalacji otwórz aplikację z ikony raz przy włączonym internecie i poczekaj, aż panel rodzica (zakładka „O aplikacji”) pokaże „Działanie offline: gotowe” (za pierwszym razem ok. minuty). Dopiero potem zamknij ją, włącz tryb samolotowy i otwórz z ikony.
 
 Nigdy nie zmieniaj nazwy `sw.js`. Zainstalowana aplikacja sprawdza aktualizacje pod adresem, pod którym zarejestrowano service workera, a jej stary kod z cache rejestruje ten sam adres. Po zmianie nazwy każde sprawdzenie kończyłoby się błędem 404, a aplikacja zostałaby na starej wersji, jak po przekierowaniu (rozdział 2).
 

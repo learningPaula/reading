@@ -167,7 +167,8 @@ przez 3 sekundy, dotknij podanej liczby i wybierz „O aplikacji”):
   kontrolki okna nie zasłaniają lewego górnego rogu. Na Androidzie nie otwieraj aplikacji na
   podzielonym ekranie ani w wyskakującym okienku.
 - Test offline: uruchom zainstalowaną aplikację z internetem i poczekaj, aż „Działanie offline”
-  pokaże „gotowe”. Potem zamknij ją, włącz tryb samolotowy i otwórz ponownie z ikony.
+  pokaże „gotowe” (za pierwszym razem ok. minuty). Potem zamknij ją, włącz tryb samolotowy
+  i otwórz ponownie z ikony.
 - Brak dźwięku? Podgłośnij tablet, sprawdź tryb cichy i dotknij ▶ na ekranie startowym.
 - Napis „Obróć tablet poziomo”: ekran się nie obraca? Wyłącz blokadę orientacji w Centrum
   sterowania / szybkich ustawieniach. Tablet leży poziomo, a napis nie znika? Aplikacja jest
@@ -331,8 +332,8 @@ sprawdzą prawdziwego tabletu ani tego, czy dziecko rozumie polecenia. Zrób to 
 **1. Przygotowanie (rodzic, raz)**
 
 - [ ] Ustal ostateczny adres aplikacji, **zanim** cokolwiek nagrasz ([docs/HOSTING.md](docs/HOSTING.md)).
-- [ ] Zainstaluj aplikację i uruchom ją z ikony z internetem. Panel rodzica → „O aplikacji” pokazuje
-      „Działanie offline: gotowe”.
+- [ ] Zainstaluj aplikację i uruchom ją z ikony z internetem. Po ok. minucie panel rodzica →
+      „O aplikacji” pokazuje „Działanie offline: gotowe”.
 - [ ] Nagraj listę „Nagraj najpierw” (potem resztę) i zrób kopię zapasową.
 - [ ] Odsłuchaj na komputerze słowa, które najsłabiej wypadły w automatycznym sprawdzeniu wymowy
       (`public/audio/words/`): pomidor, ananas, kot, serce, buty, jajo, lis, mama, jez, banan, waz,

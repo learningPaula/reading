@@ -221,7 +221,7 @@ describe('ParentScreen', () => {
       await renderWith({ offlineReady: false });
       expect(
         within(rowOf('Działanie offline')).getByText(
-          'jeszcze nie – poczekaj chwilę z włączonym internetem',
+          'jeszcze nie – zostaw aplikację otwartą z internetem (za pierwszym razem ok. minuty)',
         ),
       ).toBeInTheDocument();
     });
