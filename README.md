@@ -151,9 +151,11 @@ i przekazuje ją do buildu jako `BASE_PATH`.
 na którym jest to repozytorium). Postęp i nagrania należą do adresu: pod nowym adresem aplikacja
 startuje pusta, a stara przestaje dostawać aktualizacje. Dlatego:
 
-- nie zmieniaj nazwy konta ani repozytorium i nie ustawiaj własnej domeny, ani tutaj, ani na
-  stronie użytkownika (`<użytkownik>.github.io`);
-- inne strony tego konta mają na tablecie wspólną pamięć z aplikacją, więc mogą kasować tylko
+- nie zmieniaj nazwy konta ani repozytorium, nie usuwaj repozytorium, nie rób z niego prywatnego
+  i nie ustawiaj własnej domeny, ani tutaj, ani na stronie użytkownika (`<użytkownik>.github.io`);
+- nie publikuj na tym koncie drugiej kopii aplikacji, choćby testowej: na Androidzie miałaby tę
+  samą bazę i mogłaby zmienić albo skasować postęp dziecka;
+- inne strony tego konta mają na tablecie wspólną pamięć z aplikacją, więc wolno im kasować tylko
   własne dane. Zasada do wklejenia przy tworzeniu nowej strony:
   [docs/HOSTING.md, rozdział 2](docs/HOSTING.md#zasady-dla-wspólnego-adresu).
 

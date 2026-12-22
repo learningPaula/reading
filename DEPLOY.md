@@ -4,8 +4,8 @@
 gives free HTTPS, which the PWA, offline mode and microphone need. The workflow
 `.github/workflows/deploy.yml` already tests, builds and deploys every push to `main`.
 
-Consider Cloudflare only if you want a **private repo for free**: on GitHub Free, Pages needs a
-public one.
+On GitHub Free, Pages needs a public repo. To hide the code, GitHub Pro keeps this address.
+Cloudflare does it for free, but at a new address, where the app starts empty (section 1).
 
 ## 1. The address stays
 
@@ -13,8 +13,9 @@ Decided on 2026-12-22: the app stays at the project page of this account,
 `https://<user>.github.io/<repo>/`. Progress and recordings are stored on the tablet **per address**,
 and at a new one the app would start empty. So:
 
-- Never rename the account or the repo, and never set a custom domain, here or on the account's own
-  site (`<user>.github.io`). The installed app would stop getting updates.
+- Never rename the account or the repo, never delete the repo or make it private, and never set a
+  custom domain, here or on the account's own site (`<user>.github.io`). The installed app would
+  stop getting updates.
 - All Pages sites of the account share one storage on the tablet. Another page may delete only its
   own caches, databases and service workers. A rule to paste when you make a new page:
   [docs/HOSTING.md](docs/HOSTING.md#zasady-dla-wspólnego-adresu).
@@ -27,9 +28,9 @@ Done. Every push to `main` tests, builds and publishes the app (7–8 minutes; w
 The repo is public: never commit the child's name, recordings or photos. Your commit author
 name and email are public too.
 
-To set it up from scratch: create a public repo, push `main`, then choose **Settings → Pages →
-Source: GitHub Actions**. If the deploy job failed because Pages was not enabled yet, click
-**Run workflow**.
+To set it up from scratch: create a public repo with the same name on the same account (another
+name is another address), push `main`, then choose **Settings → Pages → Source: GitHub Actions**.
+If the deploy job failed because Pages was not enabled yet, click **Run workflow**.
 
 ## 3. Install on the tablet
 

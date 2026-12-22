@@ -6,7 +6,7 @@ Stan na 2026-12-09; fakty sprawdzone w dokumentacji i pomiarami (`curl`). Odpowi
 
 GitHub Pages wystarczy, Cloudflare nie jest potrzebny, bo aplikacja nie potrzebuje serwera. Nie trzeba reguł przepisywania adresów (rewrites), bo ekrany przełącza stan Reacta. Nie trzeba własnych nagłówków: CSP wystarczy jako znacznik `<meta>`, a COOP/COEP, `Permissions-Policy` i `Service-Worker-Allowed` nie są potrzebne. Mikrofon, service worker i trwała pamięć wymagają tylko HTTPS, więc działają na każdym hostingu z HTTPS, a GitHub Pages daje HTTPS za darmo, także dla własnej domeny.
 
-Liczyły się dwie decyzje. Najważniejsza to adres aplikacji (origin): przeglądarka przechowuje wszystkie dane aplikacji na tablecie — postęp, log odpowiedzi i nagrania rodzica — osobno dla każdego originu. Adres jest wybrany i ma się nie zmieniać: strona projektu na obecnym koncie (wariant C). Dzieli origin z innymi stronami tego konta, więc obowiązują zasady z rozdziału 2. Druga decyzja to widoczność repozytorium: na GitHub Free repozytorium strony Pages musi być publiczne, więc nigdy nie commituj danych osobowych (rozdział 3). Prywatne repozytorium za darmo daje Cloudflare (rozdział 4).
+Liczyły się dwie decyzje. Najważniejsza to adres aplikacji (origin): przeglądarka przechowuje wszystkie dane aplikacji na tablecie — postęp, log odpowiedzi i nagrania rodzica — osobno dla każdego originu. Adres jest wybrany i ma się nie zmieniać: strona projektu na obecnym koncie (wariant C). Dzieli origin z innymi stronami tego konta, więc obowiązują zasady z rozdziału 2. Druga decyzja to widoczność repozytorium: na GitHub Free repozytorium strony Pages musi być publiczne, więc nigdy nie commituj danych osobowych (rozdział 3). Prywatne repozytorium bez zmiany adresu daje płatny GitHub Pro; darmowy Cloudflare (rozdział 4) to nowy adres, czyli przenoszenie danych.
 
 ## 2. Najważniejsza decyzja: adres aplikacji (origin)
 
@@ -14,16 +14,18 @@ Liczyły się dwie decyzje. Najważniejsza to adres aplikacji (origin): przeglą
 
 ### Zasady dla wspólnego adresu
 
-**Adres.** Nie zmieniaj nazwy konta ani repozytorium, nie usuwaj repozytorium i nie rób z niego prywatnego (GitHub Free publikuje tylko z publicznych). Nie ustawiaj własnej domeny w tym repozytorium ani na stronie użytkownika. Skutek zmiany adresu opisuje lista niżej.
+**Adres.** Nie zmieniaj nazwy konta ani repozytorium, nie usuwaj repozytorium i nie rób z niego prywatnego (GitHub Free publikuje tylko z publicznych). Nie ustawiaj własnej domeny w tym repozytorium ani na stronie użytkownika. Skutek zmiany adresu opisuje podrozdział „Co daje i co odbiera adres”.
+
+**Druga kopia tej aplikacji** (testowa albo dla drugiego dziecka) nie może stać na tym koncie: na Androidzie otwiera tę samą bazę, więc zmienia albo kasuje postęp dziecka. Testuj przez tunel (rozdział 7) albo na innym koncie.
 
 **Inne strony tego konta.** Każda ma na tablecie tę samą pamięć co aplikacja. Zasada do wklejenia, gdy prosisz AI o nową stronę albo piszesz ją sam:
 
-> Ta strona dzieli origin z inną aplikacją. Kasuj tylko własne dane: cache o nazwach zaczynających się od przedrostka tej strony, bazy IndexedDB i klucze `localStorage`, które sama utworzyła, i rejestrację service workera z własnym zakresem. Nigdy nie kasuj „wszystkich innych” cache, nie wyrejestrowuj wszystkich service workerów, nie usuwaj wszystkich baz i nie wywołuj `localStorage.clear()`. Nie dołączaj skryptów z innych serwerów.
+> Ta strona dzieli origin z inną aplikacją. Kasuj tylko własne dane: cache o nazwach zaczynających się od przedrostka tej strony, bazy IndexedDB i klucze `localStorage`, które sama utworzyła, i rejestrację service workera z własnym zakresem. Nigdy nie kasuj „wszystkich innych” cache, nie wyrejestrowuj wszystkich service workerów, nie usuwaj wszystkich baz i nie wywołuj `localStorage.clear()`. Nie dołączaj skryptów z innych serwerów. Strona użytkownika (`<użytkownik>.github.io`, bez ścieżki) w ogóle nie rejestruje service workera, także przez gotowe wtyczki PWA.
 
 Popularny fragment `caches.keys()` z kasowaniem wszystkiego poza bieżącym cache łamie tę zasadę. Poprawnie:
 
 ```js
-const PREFIX = 'moja-strona-';
+const PREFIX = 'nazwa-repozytorium-'; // inny na każdej stronie
 const CACHE = `${PREFIX}v2`;
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -50,8 +52,8 @@ Co się stanie, gdy inna strona złamie zasadę (sprawdzone 2026-12-22 w Chromiu
 
 | Inna strona kasuje | Skutek | Ratunek |
 |---|---|---|
-| cudze cache | aplikacja nie otwiera się bez internetu | sama pobiera pliki od nowa przy najbliższym uruchomieniu z internetem; do tego czasu panel mówi „Działanie offline: jeszcze nie” |
-| rejestracje service workerów | jak wyżej | sama rejestruje się od nowa przy najbliższym uruchomieniu z internetem |
+| cudze cache | aplikacja nie otwiera się bez internetu | sama pobiera pliki od nowa, gdy otworzysz ją z internetem; zostaw ją otwartą (ok. minuty), aż panel zamiast „Działanie offline: jeszcze nie” pokaże „gotowe” |
+| rejestracje service workerów | jak wyżej | sama rejestruje się od nowa z internetem: przy uruchomieniu, a otwarta przy powrocie do niej i co godzinę |
 | bazy IndexedDB | znikają postęp, ustawienia i nagrania | tylko kopia zapasowa |
 | `localStorage` | nic | – |
 
@@ -64,6 +66,7 @@ Zmiana adresu to migracja danych:
 - Aplikacja zainstalowana z nowego adresu startuje z pustą pamięcią. Postęp i nagrania zostają przy starym adresie.
 - Jedyna droga przeniesienia: eksport w starej aplikacji, instalacja nowej, import. Na iPadzie eksportuj w zainstalowanej aplikacji, bo jej pamięć jest oddzielona od Safari.
 - Gdy dodasz własną domenę później, stary adres na GitHub Pages odpowiada przekierowaniem 301 (zmierzone). Przeglądarka pobiera skrypt service workera w trybie przekierowań `error` (specyfikacja Service Workers), więc każde sprawdzenie aktualizacji w starej aplikacji kończy się błędem. Stara aplikacja dalej działa z cache, ale zostaje zamrożona na starej wersji, a dane zostają tylko w niej.
+- Po zmianie nazwy konta albo repozytorium stary adres zwraca 404, bez przekierowania. Zwolnioną nazwę konta może zająć ktoś obcy, a jego strona pod tym samym adresem mogłaby odczytać dane aplikacji.
 
 Poniżej warianty, które były do wyboru, od najbardziej odizolowanego; przydadzą się tylko wtedy, gdyby adres jednak trzeba było zmienić. W każdym z nich workflow sam bierze ścieżkę bazową buildu (Vite `base`, zmienna `BASE_PATH`) z `actions/configure-pages`, więc nie zmieniasz kodu.
 
@@ -102,7 +105,7 @@ Vite `base` = `/<repo>/`. Najprostszy, ale najmniej odizolowany. Skąd wzięły 
 - Chrome przy odinstalowaniu jednej z aplikacji proponuje wyczyszczenie danych, a to czyści dane wszystkich aplikacji na tym originie.
 - Własna domena ustawiona dla strony użytkownika domyślnie obejmuje każdą stronę projektu bez własnej domeny. Aplikacja trafiłaby pod `<domena>/<repo>`, czyli na nowy origin, choć w jej repozytorium nic się nie zmieniło.
 
-Gdyby adres trzeba było kiedyś zmienić: wariant A, jeśli masz domenę, w przeciwnym razie B. Darmową alternatywą poza GitHubem jest projekt Workers na `<worker>.<subdomena-konta>.workers.dev` (rozdział 4): też osobny origin, ale związany z Cloudflare i nazwą konta. Kolejność: kopia zapasowa w starej aplikacji, instalacja z nowego adresu, wczytanie kopii, a dopiero na końcu usunięcie starej ikony.
+Gdyby adres trzeba było kiedyś zmienić: wariant A, jeśli masz domenę, w przeciwnym razie B. Darmową alternatywą poza GitHubem jest projekt Workers na `<worker>.<subdomena-konta>.workers.dev` (rozdział 4): też osobny origin, ale związany z Cloudflare i nazwą konta. Kolejność: kopia zapasowa w starej aplikacji, zmiana adresu na GitHubie, instalacja z nowego adresu, wczytanie kopii, a dopiero na końcu usunięcie starej ikony. Obie ikony wyglądają tak samo; gdy stary adres już nie działa, stara to ta, w której „Sprawdź aktualizacje” kończy się komunikatem „nie udało się”.
 
 ## 3. Ograniczenia GitHub Pages i czy nam przeszkadzają
 
@@ -131,7 +134,7 @@ Nagłówki, których nie potrzebujemy:
 
 Cloudflare przydaje się w trzech sytuacjach. Wybierz wtedy Workers z zasobami statycznymi (Worker, który tylko serwuje pliki), budowany przez Workers Builds albo wdrażany narzędziem `wrangler` z GitHub Actions. Nie zaczynaj od Cloudflare Pages: nadal działa, ale w kwietniu 2025 r. Cloudflare zapowiedział, że cały rozwój idzie w Workers, a dokumentacja Pages każe nowe strony statyczne zaczynać od Workers.
 
-1. **Darmowe prywatne repozytorium.** Integracja Cloudflare z GitHubem obsługuje prywatne repozytoria bez płatnego planu. Plan darmowy: żądania do zasobów statycznych bez limitu i opłat, do 20 000 plików na wersję i 25 MiB na plik; Workers Builds: 3000 minut buildów miesięcznie, jeden build naraz, limit 20 minut. Alternatywa bez Cloudflare: GitHub Pro (Pages z prywatnego repozytorium; strona nadal jest publiczna).
+1. **Darmowe prywatne repozytorium.** Integracja Cloudflare z GitHubem obsługuje prywatne repozytoria bez płatnego planu. Plan darmowy: żądania do zasobów statycznych bez limitu i opłat, do 20 000 plików na wersję i 25 MiB na plik; Workers Builds: 3000 minut buildów miesięcznie, jeden build naraz, limit 20 minut. Alternatywa bez Cloudflare: GitHub Pro (Pages z prywatnego repozytorium; strona nadal jest publiczna). Dla nas Cloudflare to nowy adres (rozdział 2), a GitHub Pro nie.
 2. **Prawdziwe nagłówki odpowiedzi.** Plik `_headers` (do 100 reguł, do 2000 znaków w linii) pozwala np. na CSP z `frame-ancestors` albo cache `immutable` dla `/assets/*`. Domyślne `Cache-Control: public, max-age=0, must-revalidate` jest trochę lepsze niż stałe 600 s GitHuba przy pierwszym wczytaniu po wdrożeniu, ale różnica jest mała.
 3. **Wdrożenia podglądowe na osobnych originach.** Podgląd ma własny adres, więc własne dane. Wersję testową sprawdzisz na tablecie bez ruszania aplikacji dziecka.
 
@@ -217,7 +220,7 @@ Tunel wypisze adres `https://….trycloudflare.com` z publicznym certyfikatem; k
 
 ## 8. Wdrożenie krok po kroku
 
-Kroki 1–5 są zrobione, a kolejne wersje publikuje każdy push do `main`. Opis zostaje na wypadek zakładania strony od nowa.
+Kroki 1–5 są zrobione, a kolejne wersje publikuje każdy push do `main`. Opis zostaje na wypadek zakładania strony od nowa: użyj wtedy tego samego konta i dokładnie tej samej nazwy repozytorium, a adres i aplikacja na tablecie zostaną te same.
 
 1. Wybierz adres (rozdział 2). W wariancie B najpierw załóż organizację, a repozytorium nazwij `<org>.github.io`.
 2. Zanim cokolwiek wypchniesz, przejrzyj całą historię `main`, nie tylko bieżące pliki: publiczne repozytorium pokazuje każdy commit. Szukaj m.in. imion i ścieżek z nazwą użytkownika, np. `git log -p main | grep -n -i -e '<imię>' -e '/Users/'`. Znalezione dane usuń (w starszych commitach wymaga to przepisania historii) albo świadomie je zostaw. Dopiero potem utwórz publiczne repozytorium i wypchnij `main`.
