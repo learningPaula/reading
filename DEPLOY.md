@@ -22,7 +22,7 @@ and at a new one the app would start empty. So:
 
 ## 2. Deploy
 
-Done. Every push to `main` tests, builds and publishes the app (7–8 minutes; watch **Actions →
+Done. Every push to `main` tests, builds and publishes the app (about 10 minutes; watch **Actions →
 "CI & GitHub Pages"**).
 
 The repo is public: never commit the child's name, recordings or photos. Your commit author
@@ -51,5 +51,9 @@ The very first published version (Etap 1) is different: its panel asks for no nu
 so the button is right there. It also has a bug: it can keep saying "brak nowej wersji" after
 a download that broke off. If it does so several minutes after a deploy, close the app completely and
 open it again.
+
+If you ever take a release back (push the older code), the panel can keep saying "brak nowej wersji"
+although the older version is already downloaded. Open the app online for a minute, close it completely
+and open it again. Never delete the app or its data for that.
 
 More detail: [docs/HOSTING.md](docs/HOSTING.md).
