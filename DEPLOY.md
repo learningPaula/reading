@@ -4,8 +4,8 @@
 gives free HTTPS, which the PWA, offline mode and microphone need. The workflow
 `.github/workflows/deploy.yml` already tests, builds and deploys every push to `main`.
 
-On GitHub Free, Pages needs a public repo. To hide the code, GitHub Pro keeps this address.
-Cloudflare does it for free, but at a new address, where the app starts empty (section 1).
+On GitHub Free, Pages needs a public repo. To hide the code, buy GitHub Pro first: it keeps this
+address. Cloudflare does it for free, but at a new address, where the app starts empty (section 1).
 
 ## 1. The address stays
 
@@ -13,9 +13,9 @@ Decided on 2026-12-22: the app stays at the project page of this account,
 `https://<user>.github.io/<repo>/`. Progress and recordings are stored on the tablet **per address**,
 and at a new one the app would start empty. So:
 
-- Never rename the account or the repo, never delete the repo or make it private, and never set a
-  custom domain, here or on the account's own site (`<user>.github.io`). The installed app would
-  stop getting updates.
+- Never rename the account or the repo, never delete the repo or transfer it to another account or
+  organization, never make it private on GitHub Free, and never set a custom domain, here or on the
+  account's own site (`<user>.github.io`). The installed app would stop getting updates.
 - All Pages sites of the account share one storage on the tablet. Another page may delete only its
   own caches, databases and service workers. A rule to paste when you make a new page:
   [docs/HOSTING.md](docs/HOSTING.md#zasady-dla-wspólnego-adresu).

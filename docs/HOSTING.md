@@ -14,7 +14,7 @@ Liczyły się dwie decyzje. Najważniejsza to adres aplikacji (origin): przeglą
 
 ### Zasady dla wspólnego adresu
 
-**Adres.** Nie zmieniaj nazwy konta ani repozytorium, nie usuwaj repozytorium i nie rób z niego prywatnego (GitHub Free publikuje tylko z publicznych). Nie ustawiaj własnej domeny w tym repozytorium ani na stronie użytkownika. Skutek zmiany adresu opisuje podrozdział „Co daje i co odbiera adres”.
+**Adres.** Nie zmieniaj nazwy konta ani repozytorium, nie usuwaj repozytorium, nie przenoś go na inne konto ani do organizacji i nie rób z niego prywatnego (GitHub Free publikuje tylko z publicznych). Nie ustawiaj własnej domeny w tym repozytorium ani na stronie użytkownika. Skutek zmiany adresu opisuje podrozdział „Co daje i co odbiera adres”.
 
 **Druga kopia tej aplikacji** (testowa albo dla drugiego dziecka) nie może stać na tym koncie: na Androidzie otwiera tę samą bazę, więc zmienia albo kasuje postęp dziecka. Testuj przez tunel (rozdział 7) albo na innym koncie.
 
@@ -46,7 +46,7 @@ Skrypt na którejkolwiek z tych stron może też odczytać nagrania i imię dzie
 
 **Strona użytkownika** (repozytorium `<użytkownik>.github.io`) może powstać, ale bez service workera (jego zakres objąłby wszystkie strony konta) i bez własnej domeny.
 
-**Tablet z Androidem.** Pamięć jest wspólna z kartami Chrome, więc nie czyść w Chrome plików cookie i danych witryn. Na iPadzie ten problem nie istnieje: aplikacja z ekranu początkowego ma pamięć oddzieloną od Safari, więc inne strony konta otwierane w Safari jej nie dosięgną.
+**Tablet z Androidem.** Pamięć jest wspólna z kartami Chrome, więc nie czyść w Chrome plików cookie i danych witryn ani danych aplikacji Chrome w ustawieniach Androida. Na iPadzie ten problem nie istnieje: aplikacja z ekranu początkowego ma pamięć oddzieloną od Safari, więc inne strony konta otwierane w Safari jej nie dosięgną.
 
 Co się stanie, gdy inna strona złamie zasadę (sprawdzone 2026-12-22 w Chromium i WebKicie):
 
@@ -68,7 +68,7 @@ Zmiana adresu to migracja danych:
 - Gdy dodasz własną domenę później, stary adres na GitHub Pages odpowiada przekierowaniem 301 (zmierzone). Przeglądarka pobiera skrypt service workera w trybie przekierowań `error` (specyfikacja Service Workers), więc każde sprawdzenie aktualizacji w starej aplikacji kończy się błędem. Stara aplikacja dalej działa z cache, ale zostaje zamrożona na starej wersji, a dane zostają tylko w niej.
 - Po zmianie nazwy konta albo repozytorium stary adres zwraca 404, bez przekierowania. Zwolnioną nazwę konta może zająć ktoś obcy, a jego strona pod tym samym adresem mogłaby odczytać dane aplikacji.
 
-Poniżej warianty, które były do wyboru, od najbardziej odizolowanego; przydadzą się tylko wtedy, gdyby adres jednak trzeba było zmienić. W każdym z nich workflow sam bierze ścieżkę bazową buildu (Vite `base`, zmienna `BASE_PATH`) z `actions/configure-pages`, więc nie zmieniasz kodu.
+Poniżej warianty, które były do wyboru, od najbardziej odizolowanego; przydadzą się tylko wtedy, gdy adres jednak trzeba będzie zmienić. W każdym z nich workflow sam bierze ścieżkę bazową buildu (Vite `base`, zmienna `BASE_PATH`) z `actions/configure-pages`, więc nie zmieniasz kodu.
 
 ### Wariant A: własna subdomena w repozytorium aplikacji
 

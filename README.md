@@ -132,6 +132,9 @@ Kolejno: lint (ESLint + Prettier), typy (`tsc`), testy jednostkowe, build i bud�
 
 ## Wdrożenie na GitHub Pages
 
+Zrobione: każdy push do `main` wydaje nową wersję (krok 4). Kroki 1–3 są tylko na wypadek
+zakładania strony od nowa, na tym samym koncie i z tą samą nazwą repozytorium.
+
 1. Utwórz repozytorium na GitHubie. W planie GitHub Free strony Pages działają tylko z
    repozytoriów publicznych, więc **nigdy nie commituj danych osobowych** (imienia dziecka,
    nagrań, zdjęć).
@@ -143,16 +146,16 @@ Kolejno: lint (ESLint + Prettier), typy (`tsc`), testy jednostkowe, build i bud�
    Jeśli pierwsze wdrożenie się nie powiodło (Pages nie było jeszcze włączone), uruchom je
    ponownie: **Actions → „CI & GitHub Pages” → Run workflow**.
 
-Własna domena działa bez zmian w kodzie: workflow pobiera ścieżkę bazową z
-`actions/configure-pages` (`/<repozytorium>` dla strony projektu, pustą dla własnej domeny)
-i przekazuje ją do buildu jako `BASE_PATH`.
+Ścieżkę bazową (`/<repozytorium>`) workflow pobiera z `actions/configure-pages` i przekazuje do
+buildu jako `BASE_PATH`.
 
 **Adres aplikacji jest wybrany i ma się nie zmieniać** (2026-12-22: strona projektu na koncie,
 na którym jest to repozytorium). Postęp i nagrania należą do adresu: pod nowym adresem aplikacja
 startuje pusta, a stara przestaje dostawać aktualizacje. Dlatego:
 
-- nie zmieniaj nazwy konta ani repozytorium, nie usuwaj repozytorium, nie rób z niego prywatnego
-  i nie ustawiaj własnej domeny, ani tutaj, ani na stronie użytkownika (`<użytkownik>.github.io`);
+- nie zmieniaj nazwy konta ani repozytorium, nie usuwaj repozytorium, nie przenoś go na inne konto
+  ani do organizacji, nie rób z niego prywatnego i nie ustawiaj własnej domeny, ani tutaj, ani na
+  stronie użytkownika (`<użytkownik>.github.io`);
 - nie publikuj na tym koncie drugiej kopii aplikacji, choćby testowej: na Androidzie miałaby tę
   samą bazę i mogłaby zmienić albo skasować postęp dziecka;
 - inne strony tego konta mają na tablecie wspólną pamięć z aplikacją, więc wolno im kasować tylko
@@ -170,7 +173,8 @@ przez 3 sekundy, dotknij podanej liczby i wybierz „O aplikacji”):
   aplikację” → uruchom ikonę „Kotek”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania
   należą do tej ikony.
 - Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”). Nie czyść potem w Chrome
-  plików cookie i danych witryn: zniknęłyby postęp i nagrania.
+  plików cookie i danych witryn ani danych aplikacji Chrome w ustawieniach Androida: zniknęłyby
+  postęp i nagrania.
 - Cały ekran: na iPadzie z iPadOS 26 lub nowszym wybierz w ustawieniach wielozadaniowości tryb,
   w którym aplikacje zajmują cały ekran (nie aplikacje w oknach ani Stage Manager) – wtedy
   kontrolki okna nie zasłaniają lewego górnego rogu. Na Androidzie nie otwieraj aplikacji na
