@@ -95,34 +95,41 @@ test('a first download that broke off is started again by the next check', async
   }
 });
 
-test('a new version: a broken download, a second try, one tap and one reload', async ({ page }) => {
-  await page.goto(server.url);
-  await untilStored(page);
-  await openAbout(page);
-  await expect(status(page)).toHaveText('brak nowej wersji');
+const TROUBLES = {
+  'a file cannot be downloaded': () => (server.broken = 'icon.svg'),
+  'the server still sends the old page': () => (server.stale = 'index.html'),
+};
+for (const [trouble, begin] of Object.entries(TROUBLES)) {
+  test(`a new version: ${trouble}, a second try, one tap and one reload`, async ({ page }) => {
+    await page.goto(server.url);
+    await untilStored(page);
+    await openAbout(page);
+    await expect(status(page)).toHaveText('brak nowej wersji');
 
-  server.release(NEXT_TITLE);
-  server.broken = 'icon.svg';
-  await checkButton(page).tap();
-  await expect(status(page)).toHaveText(/nie udało się/, DOWNLOAD);
-  await expect(installButton(page)).toHaveCount(0);
+    server.release(NEXT_TITLE);
+    begin();
+    await checkButton(page).tap();
+    await expect(status(page)).toHaveText(/nie udało się/, DOWNLOAD);
+    await expect(installButton(page)).toHaveCount(0);
 
-  server.broken = null;
-  await checkButton(page).tap();
-  await expect(status(page)).toHaveText('dostępna nowa wersja', DOWNLOAD);
-  await expect(page).toHaveTitle(appConfig.name);
+    server.broken = null;
+    server.stale = null;
+    await checkButton(page).tap();
+    await expect(status(page)).toHaveText('dostępna nowa wersja', DOWNLOAD);
+    await expect(page).toHaveTitle(appConfig.name);
 
-  const loads = countLoads(page);
-  await installButton(page).tap();
-  await expect(page).toHaveTitle(NEXT_TITLE);
-  await expect(page.getByTestId('play-button')).toBeVisible();
-  await page.waitForTimeout(1000);
-  expect(loads()).toBe(1);
-  server.online = false;
-  await page.reload();
-  await expect(page).toHaveTitle(NEXT_TITLE);
-  await expect(page.getByTestId('play-button')).toBeVisible();
-});
+    const loads = countLoads(page);
+    await installButton(page).tap();
+    await expect(page).toHaveTitle(NEXT_TITLE);
+    await expect(page.getByTestId('play-button')).toBeVisible();
+    await page.waitForTimeout(1000);
+    expect(loads()).toBe(1);
+    server.online = false;
+    await page.reload();
+    await expect(page).toHaveTitle(NEXT_TITLE);
+    await expect(page.getByTestId('play-button')).toBeVisible();
+  });
+}
 
 /** The address is shared with other pages, and they share Cache Storage and the workers too. */
 test.describe('another page of the address', () => {
@@ -230,9 +237,12 @@ test.describe('another page of the address', () => {
 
     server.broken = null;
     server.release(NEXT_TITLE);
-    // What is stored again names files that the server no longer has. (Playwright's WebKit forgets
-    // it: there this page is already the next version.)
+    // The page that opens now was stored again, and the server has neither its bundle nor its styles
+    // any more. (In a test WebKit has no profile on disk, and there it forgets what a broken download
+    // stored: that page is already the next version.)
     await page.reload();
+    const play = page.getByTestId('play-button');
+    await expect.poll(async () => (await play.boundingBox())?.width ?? 0).toBeGreaterThan(100);
     await openAbout(page);
     await expect(page.getByTestId('offline-status')).toHaveText('gotowe', DOWNLOAD);
     await page.reload();
@@ -264,20 +274,23 @@ test.describe('another page of the address', () => {
 });
 
 /** The order decides what a launch finds when a download broke off (src/config/precache.ts). */
-test('the bundle and the page are stored first, and what names the bundle last', async ({
+test('the bundle, the styles and the page are stored first, and what names the version last', async ({
   request,
 }) => {
   const read = async (path: string) => (await request.get(`${server.url}${path}`)).text();
-  const files = [...(await read('sw.js')).matchAll(/\burl:"([^"]+)",revision:/g)].map(
-    ([, url]) => url,
-  );
+  const list = await read('sw.js');
+  const files = [...list.matchAll(/\burl:"([^"]+)",revision:/g)].map(([, url]) => url);
   expect(files.length).toBeGreaterThan(300);
-  const bundle = String(files[0]);
-  expect(files.filter((path) => path?.endsWith('.js'))).toEqual([bundle]);
-  expect(files[1]).toBe('index.html');
-  expect(await read('index.html')).toContain(`src="/czytanie/${bundle}"`);
+  const [bundle, styles] = files;
+  const page = await read('index.html');
+  expect(page).toContain(`src="/czytanie/${String(bundle)}"`);
+  expect(page).toContain(`href="/czytanie/${String(styles)}"`);
+  expect(files[2]).toBe('index.html');
+  expect(files.filter((path) => /\.(?:js|css)$/.test(String(path)))).toEqual([bundle, styles]);
   expect(files.slice(-2)).toEqual(['version.txt', 'manifest.webmanifest']);
-  expect(await read('version.txt')).toBe(bundle);
+  const revision = /url:"version\.txt",revision:"([^"]+)"/.exec(list)?.[1] ?? '';
+  expect(revision).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z /);
+  expect(revision.split(' ')[1]).toBe(bundle);
 });
 
 test('an update installed in one window does not reload another one', async ({ page, context }) => {

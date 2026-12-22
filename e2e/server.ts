@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -18,14 +19,16 @@ const TYPES: Readonly<Record<string, string>> = {
   '.webmanifest': 'application/manifest+json',
 };
 
-/** The app's JavaScript. Its name is another one in every version. */
-const BUNDLE = /assets\/(?:v\d+-)?index-[\w-]+\.js/g;
+/** The app's JavaScript and its styles. Here both have other names in every version. */
+const HASHED = /assets\/(?:v\d+-)?index-[\w-]+\.(?:js|css)/g;
 
 /** A server of its own for one test: it can go away, lose a file or release a new version. */
 export class BuildServer {
   online = true;
   /** This file cannot be downloaded (weak Wi-Fi, not yet on the CDN). */
   broken: string | null = null;
+  /** The CDN still has this file of the first version. */
+  stale: string | null = null;
   /** Changes a text file of the build on its way out. */
   change: (path: string, text: string) => string = (_, text) => text;
   #release: { version: number; title: string } | null = null;
@@ -59,7 +62,7 @@ export class BuildServer {
     return `http://localhost:${String((this.#server.address() as AddressInfo).port)}${BASE}`;
   }
 
-  /** The next version: another title and icon and, as always, another bundle. */
+  /** The next version: another title, icon and styles and, as always, another bundle. */
   release(title: string): void {
     this.#release = { version: (this.#release?.version ?? 1) + 1, title };
   }
@@ -67,31 +70,35 @@ export class BuildServer {
   async #read(pathname: string, path: string): Promise<Buffer | string> {
     if (!pathname.startsWith(BASE) || path === this.broken) throw new Error('not served');
     const original = path.replace(/^assets\/v\d+-/, 'assets/');
-    // the bundle of an older version is gone, as it is on GitHub Pages
+    // the ones of an older version are gone, as they are on GitHub Pages
     if (this.#renamed(original) !== path) throw new Error('not in this version');
     const file = await readFile(new URL(original, DIST));
-    if (!/\.(html|js|webmanifest|txt)$/.test(path)) return file;
-    return this.change(path, this.#released(path, file.toString()));
+    if (!/\.(html|js|webmanifest)$/.test(path) || path === this.stale) return file;
+    return this.change(path, await this.#released(path, file.toString()));
   }
 
   #renamed(text: string): string {
     if (!this.#release) return text;
     const { version } = this.#release;
-    return text.replace(BUNDLE, (name) => name.replace('/', `/v${String(version)}-`));
+    return text.replace(HASHED, (name) => name.replace('/', `/v${String(version)}-`));
   }
 
-  #released(path: string, text: string): string {
+  async #released(path: string, text: string): Promise<string> {
     if (!this.#release) return text;
     const { version, title } = this.#release;
     if (path === 'index.html') {
       return this.#renamed(text).replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
     }
-    if (path === 'version.txt') return this.#renamed(text);
     if (path !== 'sw.js') return text;
-    return this.#renamed(text).replace(
-      /(url:"(?:index\.html|icon\.svg|version\.txt)",revision:")/g,
-      `$1v${String(version)}-`,
-    );
+    const page = await readFile(new URL('index.html', DIST), 'utf8');
+    const checksum = createHash('sha256').update(await this.#released('index.html', page));
+    // ("v2-2026-…" is greater than "2026-…": the revision of version.txt is the one of a newer version)
+    return this.#renamed(text)
+      .replace(
+        /(url:"(?:index\.html|icon\.svg|version\.txt)",revision:")/g,
+        `$1v${String(version)}-`,
+      )
+      .replace(/integrity:"[^"]+"/, `integrity:"sha256-${checksum.digest('base64')}"`);
   }
 
   close(): void {

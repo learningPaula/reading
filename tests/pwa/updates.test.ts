@@ -194,6 +194,7 @@ describe('an update', () => {
       await app.updates.check();
       await download(container);
       expect(app.state()).toBe('ready');
+      expect(container.controller?.version).toBe('v1'); // the child goes on playing
     }
     app.updates.apply();
     expect(container.controller?.version).toBe('v3');
