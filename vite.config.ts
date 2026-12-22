@@ -17,6 +17,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 const base = normalizeBase(process.env.BASE_PATH);
 const builtAt = new Date().toISOString();
 let outDir = '';
+let written = false;
 
 /** Fills %APP_NAME% etc. in index.html from src/config/app.config.ts (dev and build). */
 function appConfigHtmlPlugin(): Plugin {
@@ -68,6 +69,9 @@ function versionPlugin(): Plugin {
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: VERSION_FILE, source: builtAt });
     },
+    writeBundle() {
+      written = true;
+    },
   };
 }
 
@@ -112,8 +116,12 @@ export default defineConfig({
         // (NavigationRoute).
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,mp3,txt}'],
         manifestTransforms: [
+          // Also called after a build that failed: an error from here (no page, no bundle) would
+          // take the place of the real one.
           (files) => ({
-            manifest: precacheList(files, { time: builtAt, pageIntegrity: pageIntegrity() }),
+            manifest: written
+              ? precacheList(files, { time: builtAt, pageIntegrity: pageIntegrity() })
+              : files,
           }),
         ],
         // The app is opened at the address of its folder. NavigationRoute answers it, and when the
