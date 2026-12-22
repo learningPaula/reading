@@ -192,9 +192,9 @@ przez 3 sekundy, dotknij podanej liczby i wybierz „O aplikacji”):
 - [ ] W karcie Chrome przeciągnięcie palcem w dół od górnej krawędzi nie odświeża strony.
 - [ ] Przytrzymaj kłódkę palcem 3 s i puść – bramka z liczbą zostaje otwarta (na iPadzie sprawdź
       w zainstalowanej aplikacji i w karcie Safari).
-- [ ] Panel rodzica → „O aplikacji” pokazuje „Tryb uruchomienia: aplikacja
-      z ekranu głównego” (na Androidzie z dopiskiem „(pełny ekran)”), „Działanie offline: gotowe”
-      i „Trwała pamięć: tak”.
+- [ ] Dotknij ▶ (dopiero wtedy aplikacja prosi o trwałą pamięć). Potem panel rodzica → „O aplikacji”
+      pokazuje „Tryb uruchomienia: aplikacja z ekranu głównego” (na Androidzie z dopiskiem „(pełny
+      ekran)”), „Działanie offline: gotowe” i „Trwała pamięć: tak”.
 - [ ] Zamknij aplikację, włącz tryb samolotowy i otwórz ją ponownie z ikony → działa.
 
 ## Jak sprawdzić Etap 2 na tablecie
@@ -225,10 +225,10 @@ zablokowane: dane karty i aplikacji są oddzielne).
 
 ## Jak sprawdzić Etap 4 na tablecie
 
-Zacznij od pierwszego punktu, zanim cokolwiek nagrasz. Potem nagraj w panelu rodzica co najmniej
-listę „Nagraj najpierw” (bez nagrań głosek nie da się zaplanować żadnego zadania). Drugą sesję tego
-samego dnia odblokowuje panel rodzica → „Ustawienia” → „Pozwól na dodatkową sesję dziś” (jedna
-dziennie, tylko powtórki).
+Pierwszy punkt sprawdź, zanim cokolwiek nagrasz, czyli przed listą Etapu 3 (albo po usunięciu nagrań
+przyciskiem „Usuń”). Potem nagraj w panelu rodzica co najmniej listę „Nagraj najpierw” (bez nagrań
+głosek nie da się zaplanować żadnego zadania). Drugą sesję tego samego dnia odblokowuje panel
+rodzica → „Ustawienia” → „Pozwól na dodatkową sesję dziś” (jedna dziennie, tylko powtórki).
 
 - [ ] Bez żadnych nagrań ▶ wraca na ekran startowy z komunikatem „Brakuje nagrań…”, a kotek mówi
       „Poproś rodzica o pomoc”.
@@ -237,7 +237,8 @@ dziennie, tylko powtórki).
 - [ ] Polecenie pada samo po wejściu w zadanie; 🔊 w lewym dolnym rogu je powtarza. Kropki postępu
       są u góry, kłódka w prawym górnym rogu, w lewym górnym rogu nie ma nic.
 - [ ] Dobra odpowiedź: dźwięk sukcesu, nagranie elementu, co druga – pochwała; zadanie zmienia się
-      samo (najpóźniej po ok. 2 s, dotknięcie ekranu przyspiesza).
+      samo (najpóźniej po ok. 2 s). Dotknięcie ekranu pomija resztę, ale dopiero gdy wybrzmi nagranie
+      elementu.
 - [ ] Zła odpowiedź: łagodny dźwięk, kafelek się trzęsie i szarzeje, polecenie wraca; druga zła:
       poprawny kafelek pulsuje i tylko on reaguje.
 - [ ] Bez dotykania przez ok. 8 s polecenie się powtarza; po trzecim powtórzeniu poprawny kafelek
@@ -254,19 +255,22 @@ dziennie, tylko powtórki).
 - [ ] ▶ tego samego dnia mówi „Dziś już ćwiczyliśmy. Wróć jutro!” i pokazuje album; panel rodzica →
       „Ustawienia” pokazuje „Dzisiejsza sesja: Zakończona”.
 - [ ] Obrazki i dźwięki działają w trybie samolotowym.
-- [ ] Gdy brakuje nagrań do następnej litery, na ekranie startowym jest o tym zdanie dla rodzica,
-      a „Postęp” mówi, że nowy materiał czeka na nagrania.
+- [ ] Gdy brakuje nagrań do następnej litery albo usuniesz nagranie litery, której dziecko się uczy,
+      na ekranie startowym jest o tym zdanie dla rodzica, a „Postęp” mówi, że nowy materiał czeka na
+      nagrania.
 
 ## Jak sprawdzić Etap 5 na tablecie
 
 Na nowym profilu „Zjeżdżalnia” pojawia się zwykle ok. 11. dnia, „Ułóż słowo” ok. 14., a czytanie słów
 z obrazkami ok. 22. Szybciej:
 
-1. Zapisz kopię zapasową (panel rodzica → „Kopia zapasowa”).
+1. Zapisz kopię zapasową (panel rodzica → „Kopia zapasowa”). Jeśli była już choć jedna sesja, usuń
+   potem postęp („Ustawienia” → „Usuń postęp…”): litery A nie da się już zaznaczyć, a sylaby czekają,
+   aż dziecko ją opanuje.
 2. W „Ustawieniach” → „Litery, które dziecko już zna” zaznacz A, U, I, O, E, Y i M.
 3. Nagraj wszystko z listy „Nagraj najpierw”, także sylaby: „Zjeżdżalnia” gra tylko głosem rodzica.
-4. „Zjeżdżalnia” jest już w następnej nowej sesji, „Ułóż słowo” ok. 4. dnia, a czytanie słów
-   z obrazkami ok. 12. dnia (jedna sesja dziennie).
+4. „Zjeżdżalnia” jest już w pierwszej sesji (w dodatkowej jej nie ma, to same powtórki), „Ułóż słowo”
+   ok. 4. dnia, a czytanie słów z obrazkami ok. 12. dnia (jedna sesja dziennie).
 5. Po próbach wczytaj kopię, żeby dziecko zaczęło od swojego miejsca. Nagrania zostaną.
 
 - [ ] „Zjeżdżalnia”: po dotknięciu strzałki (albo pierwszej litery) M zjeżdża, gdy słychać „mmm”,
@@ -316,8 +320,8 @@ w czasie testu, zostałyby w albumie dziecka.
 - [ ] iPad: po dotknięciu pola z imieniem ekran się nie powiększa, a klawiatura go nie zasłania.
 - [ ] Głośność słychać po „Posłuchaj” i w następnej sesji.
 - [ ] Zaznacz znaną literę (z nagraną głoską): w następnej nowej sesji pojawia się w powtórkach.
-- [ ] Zrób kopię, usuń postęp, sprawdź w „Postęp”, że literki są „nowa”, a kalendarz jest pusty, wczytaj
-      kopię – album i postęp wracają.
+- [ ] Zrób kopię, usuń postęp, sprawdź w „Postęp”, że literki są „nowa” (zaznaczone jako znane:
+      „w nauce”), a kalendarz jest pusty, wczytaj kopię – album i postęp wracają.
 
 ## Odbiór: test na tablecie z dzieckiem
 
@@ -335,13 +339,15 @@ sprawdzą prawdziwego tabletu ani tego, czy dziecko rozumie polecenia. Zrób to 
       ryba. Źle wymówione popraw w `scripts/audio/overrides.ts` („Generowanie dźwięków”).
 - [ ] Włącz tryb samolotowy, zamknij aplikację i otwórz ją z ikony: ▶ zaczyna sesję, są obrazki
       i dźwięk. Pierwsza sesja ma tylko 3 zadania: literę A i dwa zadania na słuch.
-- [ ] Posłuchaj poleceń: czy głos jest zrozumiały i nigdzie nie czyta nazwy litery. Więcej poleceń
-      naraz usłyszysz po zaznaczeniu znanych liter („Jak sprawdzić Etap 5”).
+- [ ] Posłuchaj poleceń: czy głos jest zrozumiały i nigdzie nie czyta nazwy litery. Pierwsza sesja
+      kończy dzień, więc do dalszych prób zaznacz znane litery („Jak sprawdzić Etap 5”) i wybierz
+      „Ustawienia” → „Pozwól na dodatkową sesję dziś”: będzie miała ok. 20 zadań.
 - [ ] iPad z wyciszonym dzwonkiem: dźwięk nadal słychać. Jeśli nie, zapisz model i wersję systemu.
 - [ ] Obróć tablet pionowo: nakładka „Obróć tablet”. Szczypanie, przesuwanie i podwójne dotknięcie
       nie powiększają ekranu.
-- [ ] Dotykaj tak jak dziecko: przytrzymaj kafelek przez sekundę, przesuń po nim palec o pół centymetra,
-      oprzyj dłoń o brzeg ekranu i dotknij drugą ręką. Za każdym razem to jedna odpowiedź.
+- [ ] Dotykaj tak jak dziecko: przytrzymaj kafelek przez sekundę, przesuń po nim palec o ok. 3 mm,
+      oprzyj dłoń o brzeg ekranu i dotknij drugą ręką. Za każdym razem to jedna odpowiedź
+      (przesunięcie o pół centymetra i więcej to już nie dotknięcie).
 - [ ] Na koniec oddaj dziecku początek programu: wczytaj kopię sprzed prób albo wybierz „Ustawienia” →
       „Usuń postęp…” → „Usuń postęp na zawsze” (nagrania zostają) i odznacz litery zaznaczone na
       próbę. Dziecko zaczyna wtedy od litery A.

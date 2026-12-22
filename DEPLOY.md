@@ -56,7 +56,8 @@ Push to `main`. The tablet downloads the new version in the background; apply it
 "Zainstaluj aktualizację" in the parent panel, tab "O aplikacji". It also installs itself at the next
 start after the app has been closed completely.
 
-The very first published version (Etap 1) has a bug here: it can keep saying "brak nowej wersji" after
+The very first published version (Etap 1) is different: its panel asks for no number and has no tabs,
+so the button is right there. It also has a bug: it can keep saying "brak nowej wersji" after
 a download that broke off. If it does so several minutes after a deploy, close the app completely and
 open it again.
 
