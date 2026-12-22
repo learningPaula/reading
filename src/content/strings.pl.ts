@@ -234,7 +234,7 @@ export const strings = {
     installSteps: [
       'iPad: najpierw zaktualizuj system, co najmniej do iPadOS 26.7.3 albo 27.2.1. W starszych wersjach bywa, że po ponownym otwarciu aplikacji nie ma dźwięku albo nagrania się nie odtwarzają.',
       `iPad (Safari): Udostępnij → „Dodaj do ekranu początkowego”, zostaw włączone „Otwórz jako aplikację” → uruchom ikonę „${appConfig.shortName}”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania należą do tej ikony.`,
-      'Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”).',
+      'Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”). Nie czyść potem w Chrome plików cookie i danych witryn: zniknęłyby postęp i nagrania.',
       'Cały ekran: na iPadzie z iPadOS 26 lub nowszym wybierz w ustawieniach wielozadaniowości tryb, w którym aplikacje zajmują cały ekran (nie aplikacje w oknach ani Stage Manager) – wtedy kontrolki okna nie zasłaniają lewego górnego rogu. Na Androidzie nie otwieraj aplikacji na podzielonym ekranie ani w wyskakującym okienku.',
       'Test offline: uruchom zainstalowaną aplikację z internetem i poczekaj, aż „Działanie offline” pokaże „gotowe” (za pierwszym razem ok. minuty). Potem zamknij ją, włącz tryb samolotowy i otwórz ponownie z ikony.',
       'Brak dźwięku? Podgłośnij tablet, sprawdź tryb cichy i dotknij ▶ na ekranie startowym.',

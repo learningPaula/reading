@@ -1,26 +1,73 @@
 # Hosting: GitHub Pages czy Cloudflare?
 
-Stan na 2026-12-09; fakty sprawdzone w dokumentacji i pomiarami (`curl`). Odpowiedzi naszej strony zmierzono 2026-12-22.
+Stan na 2026-12-09; fakty sprawdzone w dokumentacji i pomiarami (`curl`). Odpowiedzi naszej strony zmierzono 2026-12-22. Tego dnia właściciel wybrał też adres: wariant C (rozdział 2).
 
 ## 1. Werdykt
 
 GitHub Pages wystarczy, Cloudflare nie jest potrzebny, bo aplikacja nie potrzebuje serwera. Nie trzeba reguł przepisywania adresów (rewrites), bo ekrany przełącza stan Reacta. Nie trzeba własnych nagłówków: CSP wystarczy jako znacznik `<meta>`, a COOP/COEP, `Permissions-Policy` i `Service-Worker-Allowed` nie są potrzebne. Mikrofon, service worker i trwała pamięć wymagają tylko HTTPS, więc działają na każdym hostingu z HTTPS, a GitHub Pages daje HTTPS za darmo, także dla własnej domeny.
 
-Liczą się dwie decyzje. Najważniejsza to adres aplikacji (origin): przeglądarka przechowuje wszystkie dane aplikacji na tablecie — postęp, log odpowiedzi i nagrania rodzica — osobno dla każdego originu. Ustal ten adres, zanim rodzic cokolwiek nagra. Zalecany adres to własna subdomena (wariant A) albo osobna darmowa organizacja GitHub (wariant B), zgodna z założeniem „Zero kosztów” z SPEC §2. Kiedy który wybrać, opisuje rozdział 2. Druga decyzja to widoczność repozytorium: na GitHub Free repozytorium strony Pages musi być publiczne, więc nigdy nie commituj danych osobowych (rozdział 3). Prywatne repozytorium za darmo daje Cloudflare (rozdział 4).
+Liczyły się dwie decyzje. Najważniejsza to adres aplikacji (origin): przeglądarka przechowuje wszystkie dane aplikacji na tablecie — postęp, log odpowiedzi i nagrania rodzica — osobno dla każdego originu. Adres jest wybrany i ma się nie zmieniać: strona projektu na obecnym koncie (wariant C). Dzieli origin z innymi stronami tego konta, więc obowiązują zasady z rozdziału 2. Druga decyzja to widoczność repozytorium: na GitHub Free repozytorium strony Pages musi być publiczne, więc nigdy nie commituj danych osobowych (rozdział 3). Prywatne repozytorium za darmo daje Cloudflare (rozdział 4).
 
 ## 2. Najważniejsza decyzja: adres aplikacji (origin)
 
+**Decyzja z 2026-12-22: aplikacja zostaje pod obecnym adresem, `https://<użytkownik>.github.io/<repo>/` (wariant C).** Nic nie kosztuje i niczego nie trzeba przenosić. Cena to origin wspólny z innymi stronami konta. Tego dnia było ich siedem i żadna nie koliduje: używają tylko `localStorage` pod własnymi kluczami, a aplikacja nie używa go wcale; nie mają service workerów, Cache Storage, IndexedDB ani skryptów z innych serwerów.
+
+### Zasady dla wspólnego adresu
+
+**Adres.** Nie zmieniaj nazwy konta ani repozytorium, nie usuwaj repozytorium i nie rób z niego prywatnego (GitHub Free publikuje tylko z publicznych). Nie ustawiaj własnej domeny w tym repozytorium ani na stronie użytkownika. Skutek zmiany adresu opisuje lista niżej.
+
+**Inne strony tego konta.** Każda ma na tablecie tę samą pamięć co aplikacja. Zasada do wklejenia, gdy prosisz AI o nową stronę albo piszesz ją sam:
+
+> Ta strona dzieli origin z inną aplikacją. Kasuj tylko własne dane: cache o nazwach zaczynających się od przedrostka tej strony, bazy IndexedDB i klucze `localStorage`, które sama utworzyła, i rejestrację service workera z własnym zakresem. Nigdy nie kasuj „wszystkich innych” cache, nie wyrejestrowuj wszystkich service workerów, nie usuwaj wszystkich baz i nie wywołuj `localStorage.clear()`. Nie dołączaj skryptów z innych serwerów.
+
+Popularny fragment `caches.keys()` z kasowaniem wszystkiego poza bieżącym cache łamie tę zasadę. Poprawnie:
+
+```js
+const PREFIX = 'moja-strona-';
+const CACHE = `${PREFIX}v2`;
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) =>
+        Promise.all(
+          names
+            .filter((name) => name.startsWith(PREFIX) && name !== CACHE)
+            .map((name) => caches.delete(name)),
+        ),
+      ),
+  );
+});
+```
+
+Skrypt na którejkolwiek z tych stron może też odczytać nagrania i imię dziecka, a na Androidzie używać mikrofonu bez pytania, gdy aplikacja dostała na niego zgodę. Stąd zakaz cudzych skryptów (reklamy, statystyki, biblioteki z CDN).
+
+**Strona użytkownika** (repozytorium `<użytkownik>.github.io`) może powstać, ale bez service workera (jego zakres objąłby wszystkie strony konta) i bez własnej domeny.
+
+**Tablet z Androidem.** Pamięć jest wspólna z kartami Chrome, więc nie czyść w Chrome plików cookie i danych witryn. Na iPadzie ten problem nie istnieje: aplikacja z ekranu początkowego ma pamięć oddzieloną od Safari, więc inne strony konta otwierane w Safari jej nie dosięgną.
+
+Co się stanie, gdy inna strona złamie zasadę (sprawdzone 2026-12-22 w Chromium i WebKicie):
+
+| Inna strona kasuje | Skutek | Ratunek |
+|---|---|---|
+| cudze cache | aplikacja nie otwiera się bez internetu | sama pobiera pliki od nowa przy najbliższym uruchomieniu z internetem; do tego czasu panel mówi „Działanie offline: jeszcze nie” |
+| rejestracje service workerów | jak wyżej | sama rejestruje się od nowa przy najbliższym uruchomieniu z internetem |
+| bazy IndexedDB | znikają postęp, ustawienia i nagrania | tylko kopia zapasowa |
+| `localStorage` | nic | – |
+
+### Co daje i co odbiera adres
+
 Origin to schemat, host i port, np. `https://czytanie.<twoja-domena>.pl`; ścieżka do niego nie należy. Do originu przeglądarka przypisuje IndexedDB (postęp, log, nagrania), Cache Storage (pliki do pracy offline), rejestrację service workera, zgodę na trwałą pamięć (`navigator.storage.persist()`) i zgodę na mikrofon. Liczy się adres, nie dostawca hostingu.
 
-Zmiana adresu w trakcie nauki to migracja danych:
+Zmiana adresu to migracja danych:
 
 - Aplikacja zainstalowana z nowego adresu startuje z pustą pamięcią. Postęp i nagrania zostają przy starym adresie.
 - Jedyna droga przeniesienia: eksport w starej aplikacji, instalacja nowej, import. Na iPadzie eksportuj w zainstalowanej aplikacji, bo jej pamięć jest oddzielona od Safari.
 - Gdy dodasz własną domenę później, stary adres na GitHub Pages odpowiada przekierowaniem 301 (zmierzone). Przeglądarka pobiera skrypt service workera w trybie przekierowań `error` (specyfikacja Service Workers), więc każde sprawdzenie aktualizacji w starej aplikacji kończy się błędem. Stara aplikacja dalej działa z cache, ale zostaje zamrożona na starej wersji, a dane zostają tylko w niej.
 
-Poniżej warianty, od najlepszego. W każdym z nich workflow sam bierze ścieżkę bazową buildu (Vite `base`, zmienna `BASE_PATH`) z `actions/configure-pages`, więc nie zmieniasz kodu.
+Poniżej warianty, które były do wyboru, od najbardziej odizolowanego; przydadzą się tylko wtedy, gdyby adres jednak trzeba było zmienić. W każdym z nich workflow sam bierze ścieżkę bazową buildu (Vite `base`, zmienna `BASE_PATH`) z `actions/configure-pages`, więc nie zmieniasz kodu.
 
-### Wariant A: własna subdomena w repozytorium aplikacji (zalecany)
+### Wariant A: własna subdomena w repozytorium aplikacji
 
 Adres `https://czytanie.<twoja-domena>.pl`, Vite `base` = `/`.
 
@@ -46,16 +93,16 @@ Repozytorium `<org>.github.io`, adres `https://<org>.github.io`, Vite `base` = `
 - Minusy: origin zależy od GitHuba i od nazwy organizacji. Zmiana nazwy albo przeprowadzka do innego hostingu to nowy origin, czyli eksport i import.
 - Co ustawić: załóż organizację, a w niej publiczne repozytorium o nazwie dokładnie `<org>.github.io`. Nie publikuj w tej organizacji innych stron Pages: strony projektów `https://<org>.github.io/<repo>/` miałyby ten sam origin. Nie dodawaj później własnej domeny, bo to też zmiana originu.
 
-### Wariant C: strona projektu `https://<użytkownik>.github.io/<repo>/`
+### Wariant C: strona projektu `https://<użytkownik>.github.io/<repo>/` (wybrany)
 
-Vite `base` = `/<repo>/`. Wybierz ten wariant tylko wtedy, gdy na tym koncie nie ma i nie będzie żadnej innej strony Pages, w tym strony użytkownika (repozytorium `<użytkownik>.github.io`), a więc i jej własnej domeny. Powody:
+Vite `base` = `/<repo>/`. Najprostszy, ale najmniej odizolowany. Skąd wzięły się zasady na początku rozdziału:
 
 - Strona użytkownika i wszystkie strony projektów konta mają jeden origin `https://<użytkownik>.github.io`; różnią się tylko ścieżką. Dzielą IndexedDB, Cache Storage, limit miejsca i uprawnienia, w tym mikrofon.
 - Zakres service workera (`/<repo>/`) nie chroni danych. Specyfikacja Service Workers mówi, że ograniczenie ścieżki nie jest twardą granicą bezpieczeństwa; są nią tylko originy. Skrypt z każdej innej strony Pages tego konta może odczytać albo skasować postęp i nagrania lub wyrejestrować service workera aplikacji.
 - Chrome przy odinstalowaniu jednej z aplikacji proponuje wyczyszczenie danych, a to czyści dane wszystkich aplikacji na tym originie.
 - Własna domena ustawiona dla strony użytkownika domyślnie obejmuje każdą stronę projektu bez własnej domeny. Aplikacja trafiłaby pod `<domena>/<repo>`, czyli na nowy origin, choć w jej repozytorium nic się nie zmieniło.
 
-**Zalecenie:** wariant A, jeśli masz już domenę, chcesz używać aplikacji latami albo możesz kiedyś zmienić hosting. W przeciwnym razie wariant B: bez kosztów, jak zakłada SPEC §2. Równorzędną darmową alternatywą poza GitHubem jest projekt Workers na `<worker>.<subdomena-konta>.workers.dev` (rozdział 4): też osobny origin, ale związany z Cloudflare i nazwą konta. Wybierz i ustaw adres, zanim rodzic cokolwiek nagra. Jeśli zaczynasz od wariantu C, przejdź na docelowy adres przed pierwszymi nagraniami.
+Gdyby adres trzeba było kiedyś zmienić: wariant A, jeśli masz domenę, w przeciwnym razie B. Darmową alternatywą poza GitHubem jest projekt Workers na `<worker>.<subdomena-konta>.workers.dev` (rozdział 4): też osobny origin, ale związany z Cloudflare i nazwą konta. Kolejność: kopia zapasowa w starej aplikacji, instalacja z nowego adresu, wczytanie kopii, a dopiero na końcu usunięcie starej ikony.
 
 ## 3. Ograniczenia GitHub Pages i czy nam przeszkadzają
 
@@ -70,7 +117,7 @@ Pomiary `curl` z 2026-12-09 dotyczą publicznych stron GitHub Pages (`mdn.github
 | Publiczne repozytorium (GitHub Free) | Na GitHub Free Pages działa tylko z publicznego repozytorium. Strona jest publiczna nawet z prywatnego repozytorium; strony z kontrolą dostępu daje tylko GitHub Enterprise Cloud dla organizacji. | Kod, wygenerowane MP3 i dokumenty są publiczne, ale strona i tak jest publiczna. Nie commituj danych osobowych: imienia dziecka (także jako wygenerowanego audio), nagrań rodziny, zdjęć. Te dane zostają w IndexedDB na tablecie. |
 | Logowanie IP | GitHub zapisuje i przechowuje adres IP każdego odwiedzającego, zalogowanego czy nie, ze względów bezpieczeństwa. | Każde otwarcie aplikacji online i każde sprawdzenie aktualizacji pokazuje GitHubowi domowy adres IP, jak przy każdym hostingu. Aplikacja nie wysyła żadnych danych, ale sama sprawdza aktualizacje (przy powrocie do niej, co godzinę i przy wejściu do panelu rodzica), czyli pobiera `sw.js`. Te żądania widać w DevTools, więc kryterium SPEC §13 pkt 8 nie da się spełnić dosłownie na żadnym hostingu (nowe brzmienie w [UWAGI-DO-SPECYFIKACJI.md](UWAGI-DO-SPECYFIKACJI.md)). |
 | Warunki użycia | Pages nie służy do prowadzenia biznesu online, sklepu internetowego ani komercyjnego SaaS. Nie należy go używać do wrażliwych transakcji (hasła, numery kart). | Niekomercyjna aplikacja rodzinna mieści się w warunkach. |
-| Jedna strona na repozytorium | Repozytorium ma jedną stronę Pages, konto jedną stronę użytkownika albo organizacji. | Kopia testowa (staging) wymaga drugiego repozytorium albo lokalnego tunelu (rozdział 7). Drugie repozytorium chroni aplikację dziecka tylko wtedy, gdy jego strona ma inny origin: w wariancie A wystarczy strona projektu na twoim koncie, w wariancie B repozytorium poza organizacją aplikacji. W wariancie C każda inna strona Pages tego konta dzieli origin z aplikacją dziecka, więc testuj przez tunel albo na innym koncie. |
+| Jedna strona na repozytorium | Repozytorium ma jedną stronę Pages, konto jedną stronę użytkownika albo organizacji. | Kopia testowa (staging) wymaga drugiego repozytorium albo lokalnego tunelu (rozdział 7). Drugie repozytorium chroni aplikację dziecka tylko wtedy, gdy jego strona ma inny origin: w wariancie A wystarczy strona projektu na twoim koncie, w wariancie B repozytorium poza organizacją aplikacji. W wariancie C (naszym) każda inna strona Pages tego konta dzieli origin z aplikacją dziecka, więc testuj przez tunel albo na innym koncie. |
 | Żądania `Range` | `Range: bytes=0-99` na pliku MP3 zwraca `206 Partial Content` z `Content-Range` (zmierzone). | Niepotrzebne: dźwięk gra przez Web Audio, które pobiera cały plik, a offline pliki są w cache service workera. |
 
 Nagłówki, których nie potrzebujemy:
@@ -169,6 +216,8 @@ Tunel wypisze adres `https://….trycloudflare.com` z publicznym certyfikatem; k
 **Nie klikaj przez ostrzeżenie o certyfikacie.** Chrome nie rejestruje service workera, gdy pobranie skryptu kończy się błędem certyfikatu („An SSL certificate error occurred when fetching the script”), a FAQ Chromium podaje tylko flagi wiersza poleceń dla wersji desktopowej. Dla iPada nie znaleźliśmy dokumentacji Apple ani WebKit, że po zaakceptowaniu ostrzeżenia service worker się zarejestruje (niesprawdzone).
 
 ## 8. Wdrożenie krok po kroku
+
+Kroki 1–5 są zrobione, a kolejne wersje publikuje każdy push do `main`. Opis zostaje na wypadek zakładania strony od nowa.
 
 1. Wybierz adres (rozdział 2). W wariancie B najpierw załóż organizację, a repozytorium nazwij `<org>.github.io`.
 2. Zanim cokolwiek wypchniesz, przejrzyj całą historię `main`, nie tylko bieżące pliki: publiczne repozytorium pokazuje każdy commit. Szukaj m.in. imion i ścieżek z nazwą użytkownika, np. `git log -p main | grep -n -i -e '<imię>' -e '/Users/'`. Znalezione dane usuń (w starszych commitach wymaga to przepisania historii) albo świadomie je zostaw. Dopiero potem utwórz publiczne repozytorium i wypchnij `main`.

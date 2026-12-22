@@ -7,39 +7,29 @@ gives free HTTPS, which the PWA, offline mode and microphone need. The workflow
 Consider Cloudflare only if you want a **private repo for free**: on GitHub Free, Pages needs a
 public one.
 
-## 1. Pick the address first
+## 1. The address stays
 
-Progress and recordings are stored on the tablet **per address**. Changing it later means
-export, reinstall, import.
+Decided on 2026-12-22: the app stays at the project page of this account,
+`https://<user>.github.io/<repo>/`. Progress and recordings are stored on the tablet **per address**,
+and at a new one the app would start empty. So:
 
-| Option                          | Address                        | Cost   | Use when                             |
-| ------------------------------- | ------------------------------ | ------ | ------------------------------------ |
-| Free GitHub org **(default)**   | `https://<org>.github.io`      | free   | you have no domain                   |
-| Own subdomain                   | `https://czytanie.<domain>`    | domain | you have a domain                    |
-| Project page on your account    | `https://<user>.github.io/...` | free   | only if the account has no other Pages |
-
-For the default: create a free organization on GitHub. The repo must be named exactly
-`<org>.github.io`.
+- Never rename the account or the repo, and never set a custom domain, here or on the account's own
+  site (`<user>.github.io`). The installed app would stop getting updates.
+- All Pages sites of the account share one storage on the tablet. Another page may delete only its
+  own caches, databases and service workers. A rule to paste when you make a new page:
+  [docs/HOSTING.md](docs/HOSTING.md#zasady-dla-wspólnego-adresu).
 
 ## 2. Deploy
 
+Done. Every push to `main` tests, builds and publishes the app (7–8 minutes; watch **Actions →
+"CI & GitHub Pages"**).
+
 The repo is public: never commit the child's name, recordings or photos. Your commit author
-name and email become public too.
+name and email are public too.
 
-Run from the main project folder (not a worktree):
-
-```bash
-gh repo create <org>/<org>.github.io --public --source=. --remote=origin
-git push -u origin main
-```
-
-Then on GitHub:
-
-1. **Settings → Pages → Source: GitHub Actions**.
-2. **Actions → "CI & GitHub Pages"**: wait for green. If the deploy job failed because Pages was not
-   enabled yet, click **Run workflow**.
-3. Own subdomain only: set it in **Settings → Pages → Custom domain**, add a DNS `CNAME` record
-   `czytanie` → `<account>.github.io`, turn on **Enforce HTTPS**, then **Run workflow** again.
+To set it up from scratch: create a public repo, push `main`, then choose **Settings → Pages →
+Source: GitHub Actions**. If the deploy job failed because Pages was not enabled yet, click
+**Run workflow**.
 
 ## 3. Install on the tablet
 

@@ -147,9 +147,15 @@ Własna domena działa bez zmian w kodzie: workflow pobiera ścieżkę bazową z
 `actions/configure-pages` (`/<repozytorium>` dla strony projektu, pustą dla własnej domeny)
 i przekazuje ją do buildu jako `BASE_PATH`.
 
-**Ostateczny adres wybierz, ZANIM rodzic cokolwiek nagra.** Postęp i nagrania należą do adresu
-(originu) aplikacji: po zmianie adresu tablet traktuje ją jak nową aplikację, więc przeniesienie
-danych wymaga eksportu, ponownej instalacji i importu. Szczegóły: [docs/HOSTING.md](docs/HOSTING.md).
+**Adres aplikacji jest wybrany i ma się nie zmieniać** (2026-12-22: strona projektu na koncie,
+na którym jest to repozytorium). Postęp i nagrania należą do adresu: pod nowym adresem aplikacja
+startuje pusta, a stara przestaje dostawać aktualizacje. Dlatego:
+
+- nie zmieniaj nazwy konta ani repozytorium i nie ustawiaj własnej domeny, ani tutaj, ani na
+  stronie użytkownika (`<użytkownik>.github.io`);
+- inne strony tego konta mają na tablecie wspólną pamięć z aplikacją, więc mogą kasować tylko
+  własne dane. Zasada do wklejenia przy tworzeniu nowej strony:
+  [docs/HOSTING.md, rozdział 2](docs/HOSTING.md#zasady-dla-wspólnego-adresu).
 
 ## Instalacja na tablecie
 
@@ -161,7 +167,8 @@ przez 3 sekundy, dotknij podanej liczby i wybierz „O aplikacji”):
 - iPad (Safari): Udostępnij → „Dodaj do ekranu początkowego”, zostaw włączone „Otwórz jako
   aplikację” → uruchom ikonę „Kotek”. Twórz tylko jedną ikonę i nie usuwaj jej: postęp i nagrania
   należą do tej ikony.
-- Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”).
+- Android (Chrome): menu ⋮ → „Zainstaluj aplikację” (nie „Dodaj skrót”). Nie czyść potem w Chrome
+  plików cookie i danych witryn: zniknęłyby postęp i nagrania.
 - Cały ekran: na iPadzie z iPadOS 26 lub nowszym wybierz w ustawieniach wielozadaniowości tryb,
   w którym aplikacje zajmują cały ekran (nie aplikacje w oknach ani Stage Manager) – wtedy
   kontrolki okna nie zasłaniają lewego górnego rogu. Na Androidzie nie otwieraj aplikacji na
@@ -331,7 +338,6 @@ sprawdzą prawdziwego tabletu ani tego, czy dziecko rozumie polecenia. Zrób to 
 
 **1. Przygotowanie (rodzic, raz)**
 
-- [ ] Ustal ostateczny adres aplikacji, **zanim** cokolwiek nagrasz ([docs/HOSTING.md](docs/HOSTING.md)).
 - [ ] Zainstaluj aplikację i uruchom ją z ikony z internetem. Po ok. minucie panel rodzica →
       „O aplikacji” pokazuje „Działanie offline: gotowe”.
 - [ ] Nagraj listę „Nagraj najpierw” (potem resztę) i zrób kopię zapasową.
@@ -411,6 +417,6 @@ npm run build && npm run preview
 
 - [SPEC.md](SPEC.md) – specyfikacja
 - [ANALIZA.md](ANALIZA.md) – analiza i uzasadnienie
-- [docs/HOSTING.md](docs/HOSTING.md) – hosting i wybór adresu
+- [docs/HOSTING.md](docs/HOSTING.md) – hosting, adres i zasady dla innych stron konta
 - [docs/UWAGI-DO-SPECYFIKACJI.md](docs/UWAGI-DO-SPECYFIKACJI.md) – uwagi i decyzje do specyfikacji
 - [CLAUDE.md](CLAUDE.md) – zasady projektu
