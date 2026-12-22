@@ -291,6 +291,11 @@ test('the bundle, the styles and the page are stored first, and what names the v
   const revision = /url:"version\.txt",revision:"([^"]+)"/.exec(list)?.[1] ?? '';
   expect(revision).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z /);
   expect(revision.split(' ')[1]).toBe(bundle);
+  // The commit is in the bundle, so its name is another one in every version (vite.config.ts).
+  const commit = process.env.GITHUB_SHA?.slice(0, 7) ?? `local ${revision.slice(11, 19)}`;
+  expect((await read(String(bundle))).includes(commit)).toBe(true);
+  // A new version waits until it is told to take over (no `skipWaiting` in vite.config.ts).
+  expect(list).toContain('SKIP_WAITING');
 });
 
 test('an update installed in one window does not reload another one', async ({ page, context }) => {
