@@ -66,7 +66,7 @@ describe('the parent panel with a real update', () => {
     const updates = createUpdates(container as unknown as ServiceWorkerContainer, {
       url: '/reading/sw.js',
       scope: '/reading/',
-      isStored: () => Promise.resolve(container.stored),
+      whatIsStored: () => container.whatIsStored('v1'),
       reload,
       isOnline: () => navigator.onLine,
     });

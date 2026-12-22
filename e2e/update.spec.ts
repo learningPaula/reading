@@ -10,15 +10,6 @@ import { BuildServer } from './server';
  */
 const NEXT_TITLE = 'Nowa wersja';
 
-/** The next version: another title and another icon, so two files have to be downloaded. */
-function nextVersion(path: string, text: string): string {
-  if (path === 'index.html') {
-    return text.replace(/<title>[^<]*<\/title>/, `<title>${NEXT_TITLE}</title>`);
-  }
-  if (path !== 'sw.js') return text;
-  return text.replace(/(url:"(?:index\.html|icon\.svg)",revision:")/g, '$1next-');
-}
-
 let server: BuildServer;
 
 test.beforeEach(async () => {
@@ -70,24 +61,35 @@ test('after the first visit the app needs no network, without being reopened', a
 });
 
 test('a first download that broke off is started again by the next check', async ({
-  page,
+  playwright,
   browserName,
-}) => {
-  server.broken = 'icon.svg';
-  await page.goto(server.url);
-  await openAbout(page);
-  await expect(status(page)).toHaveText(/nie udało się/, { timeout: 20_000 });
-  await expect(page.getByTestId('offline-status')).toHaveText(/jeszcze nie/);
+}, info) => {
+  test.slow(); // it starts a browser of its own
+  // A profile on disk, as on a tablet. Playwright's own is in memory, and there WebKit loses for
+  // good what was stored before the failure.
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = info.project.use;
+  const context = await playwright[browserName].launchPersistentContext(
+    info.outputPath('profile'),
+    { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch },
+  );
+  try {
+    const page = await context.newPage();
+    server.broken = 'icon.svg';
+    await page.goto(server.url);
+    await openAbout(page);
+    await expect(status(page)).toHaveText(/nie udało się/, { timeout: 20_000 });
+    await expect(page.getByTestId('offline-status')).toHaveText(/jeszcze nie/);
 
-  server.broken = null;
-  await checkButton(page).tap();
-  await expect(page.getByTestId('offline-status')).toHaveText('gotowe', { timeout: 20_000 });
-  await expect(status(page)).toHaveText('brak nowej wersji');
-  // Playwright's WebKit keeps its cache in memory and loses files of it after a failed download
-  if (browserName === 'webkit') return;
-  server.online = false;
-  await page.reload();
-  await expect(page.getByTestId('play-button')).toBeVisible();
+    server.broken = null;
+    await checkButton(page).tap();
+    await expect(page.getByTestId('offline-status')).toHaveText('gotowe', { timeout: 20_000 });
+    await expect(status(page)).toHaveText('brak nowej wersji');
+    server.online = false;
+    await page.reload();
+    await expect(page.getByTestId('play-button')).toBeVisible();
+  } finally {
+    await context.close();
+  }
 });
 
 test('a new version: a broken download, a second try, one tap and one reload', async ({ page }) => {
@@ -96,7 +98,7 @@ test('a new version: a broken download, a second try, one tap and one reload', a
   await openAbout(page);
   await expect(status(page)).toHaveText('brak nowej wersji');
 
-  server.change = nextVersion;
+  server.release(NEXT_TITLE);
   server.broken = 'icon.svg';
   await checkButton(page).tap();
   await expect(status(page)).toHaveText(/nie udało się/);
@@ -119,46 +121,129 @@ test('a new version: a broken download, a second try, one tap and one reload', a
   await expect(page.getByTestId('play-button')).toBeVisible();
 });
 
-/** The address is shared with other pages, and their service workers may delete "all other caches". */
-test('files deleted by another page of the address are stored again', async ({ page }) => {
-  await page.goto(server.url);
-  await untilStored(page);
-  await page.evaluate(async () => {
-    for (const name of await caches.keys()) await caches.delete(name);
-  });
-  await page.reload();
-  const loads = countLoads(page);
-  await openAbout(page);
-  await expect(page.getByTestId('offline-status')).toHaveText('gotowe', { timeout: 20_000 });
-  // the same version once more: no news for the parent
-  await expect(status(page)).toHaveText('brak nowej wersji');
-  await expect(installButton(page)).toHaveCount(0);
-  expect(loads()).toBe(0);
+/** The address is shared with other pages, and they share Cache Storage and the workers too. */
+test.describe('another page of the address', () => {
+  /** What a service worker of that page does to "all other caches"; `kept`: it was stopped. */
+  const deleteFiles = (page: Page, kept = 0) =>
+    page.evaluate(async (first) => {
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        for (const file of (await cache.keys()).slice(first)) await cache.delete(file);
+        if (first === 0) await caches.delete(name);
+      }
+    }, kept);
 
-  server.online = false;
-  await page.reload();
-  await expect(page.getByTestId('play-button')).toBeVisible();
-  // the last file of the list, and one that no screen has asked for yet
-  const answers = await page.evaluate(() =>
-    Promise.all(
-      ['manifest.webmanifest', 'audio/words/sowa.mp3'].map((path) =>
-        fetch(path).then(
-          ({ ok }) => ok,
-          () => false,
+  /** The parent sees that everything is stored and that there is nothing to install. */
+  async function expectHealthy(page: Page) {
+    await expect(page.getByTestId('offline-status')).toHaveText('gotowe', { timeout: 20_000 });
+    await expect(status(page)).toHaveText('brak nowej wersji');
+    await expect(installButton(page)).toHaveCount(0);
+  }
+
+  /** Without a network: the page, the last file of the list and one that no screen has used yet. */
+  async function expectOffline(page: Page, title: string) {
+    server.online = false;
+    await page.reload();
+    await expect(page.getByTestId('play-button')).toBeVisible();
+    await expect(page).toHaveTitle(title);
+    const answers = await page.evaluate(() =>
+      Promise.all(
+        ['manifest.webmanifest', 'audio/words/sowa.mp3'].map((path) =>
+          fetch(path).then(
+            ({ ok }) => ok,
+            () => false,
+          ),
         ),
       ),
-    ),
-  );
-  expect(answers).toEqual([true, true]);
+    );
+    expect(answers).toEqual([true, true]);
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto(server.url);
+    await untilStored(page);
+  });
+
+  for (const kept of [0, 100]) {
+    test(`deleted the files (${String(kept)} are left): they are stored again`, async ({
+      page,
+    }) => {
+      await deleteFiles(page, kept);
+      await page.reload();
+      const loads = countLoads(page);
+      await openAbout(page);
+      await expectHealthy(page);
+      expect(loads()).toBe(0);
+
+      // and the next launch finds an app like any other
+      await page.reload();
+      await openAbout(page);
+      await expectHealthy(page);
+      await expectOffline(page, appConfig.name);
+    });
+  }
+
+  test('unregistered the workers too, while the app was open', async ({ page }) => {
+    await deleteFiles(page);
+    await page.evaluate(async () => {
+      for (const found of await navigator.serviceWorker.getRegistrations()) {
+        await found.unregister();
+      }
+    });
+    const loads = countLoads(page);
+    await openAbout(page); // the panel makes a check
+    await expectHealthy(page);
+    expect(loads()).toBe(0);
+    await expectOffline(page, appConfig.name);
+  });
+
+  test('deleted the files when a new version was out: it opens, and nothing is announced', async ({
+    page,
+  }) => {
+    server.release(NEXT_TITLE);
+    await deleteFiles(page);
+    await page.reload();
+    await expect(page).toHaveTitle(NEXT_TITLE);
+    await openAbout(page);
+    await expectHealthy(page);
+    await expectOffline(page, NEXT_TITLE);
+  });
+
+  test('a version released after the files are back is offered like any other', async ({
+    page,
+  }) => {
+    await deleteFiles(page);
+    await openAbout(page);
+    await expectHealthy(page);
+
+    server.release(NEXT_TITLE);
+    await checkButton(page).tap();
+    await expect(status(page)).toHaveText('dostępna nowa wersja');
+    await expect(page).toHaveTitle(appConfig.name);
+    const loads = countLoads(page);
+    await installButton(page).tap();
+    await expect(page).toHaveTitle(NEXT_TITLE);
+    await openAbout(page);
+    await expectHealthy(page);
+    expect(loads()).toBe(1);
+    await expectOffline(page, NEXT_TITLE);
+  });
 });
 
-/** src/main.tsx asks for these two files to learn whether everything is stored. */
-test('the page is on the list of stored files, and the manifest ends it', async ({ request }) => {
-  const list = await (await request.get(`${server.url}sw.js`)).text();
-  const files = [...list.matchAll(/\burl:"([^"]+)",revision:/g)].map(([, url]) => url);
+/** src/main.tsx asks for these three files to learn what is stored. */
+test('the page, its bundle and, at the end, the manifest are on the list of stored files', async ({
+  request,
+}) => {
+  const read = async (path: string) => (await request.get(`${server.url}${path}`)).text();
+  const files = [...(await read('sw.js')).matchAll(/\burl:"([^"]+)",revision:/g)].map(
+    ([, url]) => url,
+  );
   expect(files.length).toBeGreaterThan(300);
   expect(files).toContain('index.html');
   expect(files.at(-1)).toBe('manifest.webmanifest');
+  const bundles = files.filter((path) => path?.endsWith('.js'));
+  expect(bundles).toHaveLength(1);
+  expect(await read('index.html')).toContain(`src="/czytanie/${String(bundles[0])}"`);
 });
 
 test('an update installed in one window does not reload another one', async ({ page, context }) => {
@@ -169,7 +254,7 @@ test('an update installed in one window does not reload another one', async ({ p
   await untilStored(child);
   const loads = countLoads(child);
 
-  server.change = nextVersion;
+  server.release(NEXT_TITLE);
   await page.bringToFront();
   await openAbout(page);
   await installButton(page).tap();

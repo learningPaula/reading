@@ -29,13 +29,19 @@ const updates = createUpdates(
   {
     url: `${import.meta.env.BASE_URL}sw.js`,
     scope: import.meta.env.BASE_URL,
-    // The page itself, and the manifest: Workbox stores one file after another, and the manifest
-    // is the last one of the list. A stored address ends with a revision.
-    isStored: async () => {
-      const files = ['index.html', 'manifest.webmanifest'].map((file) =>
-        caches.match(import.meta.env.BASE_URL + file, { ignoreSearch: true }),
+    // The page, the manifest and the bundle that is running here. Workbox stores one file after
+    // another, and the manifest is the last one of the list. A stored address can end with a
+    // revision; the name of the bundle is different in every version.
+    whatIsStored: async () => {
+      const [page, manifest, bundle] = await Promise.all(
+        [
+          `${import.meta.env.BASE_URL}index.html`,
+          `${import.meta.env.BASE_URL}manifest.webmanifest`,
+          import.meta.url,
+        ].map((file) => caches.match(file, { ignoreSearch: true })),
       );
-      return !(await Promise.all(files)).includes(undefined);
+      if (!page || !manifest) return 'none';
+      return bundle ? 'own' : 'other';
     },
     reload: () => window.location.reload(),
     isOnline: () => navigator.onLine,

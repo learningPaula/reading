@@ -1,3 +1,5 @@
+import type { Stored } from '../../src/pwa/updates';
+
 const absolute = (url: string) => new URL(url, 'https://example.org').href;
 
 /**
@@ -63,9 +65,17 @@ export class FakeRegistration extends EventTarget {
     if (this.newest?.version === this.server && this.newest.scriptURL === scriptURL) {
       return Promise.resolve();
     }
-    this.installing = new FakeWorker(this.server, scriptURL, () => this.activate());
+    this.installing = this.like({ version: this.server, scriptURL, state: 'installing' });
     this.dispatchEvent(new Event('updatefound'));
     return Promise.resolve();
+  }
+
+  like({ version, scriptURL, state }: Pick<FakeWorker, 'version' | 'scriptURL' | 'state'>) {
+    const worker = new FakeWorker(version, scriptURL, () => {
+      if (this.waiting === worker) this.activate();
+    });
+    worker.state = state;
+    return worker;
   }
 
   /** The download of the found version ends. */
@@ -79,7 +89,7 @@ export class FakeRegistration extends EventTarget {
       worker.become('redundant');
       return;
     }
-    this.container.stored = true;
+    this.container.files.add(worker.version);
     this.waiting?.become('redundant');
     this.waiting = worker;
     worker.become('installed');
@@ -94,6 +104,9 @@ export class FakeRegistration extends EventTarget {
     this.active = worker;
     worker.become('activating');
     this.container.controlBy(worker);
+    // the files of older versions go after the change of the worker, in both browsers
+    const { files } = this.container;
+    for (const version of files) if (version !== worker.version) files.delete(version);
     worker.become('activated');
   }
 }
@@ -102,8 +115,9 @@ export class FakeContainer extends EventTarget {
   controller: FakeWorker | null = null;
   registration = new FakeRegistration(this);
   registrations: Array<{ url: string; scope: string | undefined }> = [];
-  /** The files of the app are in Cache Storage. Any page of the origin can delete them. */
-  stored = false;
+  /** The versions that Cache Storage has complete. Any page of the origin can delete them. */
+  files = new Set<string>();
+  private unregistered: FakeRegistration | null = null;
 
   /** A tablet where `version` is installed; `controlled`: this page came from it. */
   static installed(version: string, controlled = true, url = '/reading/sw.js'): FakeContainer {
@@ -112,13 +126,34 @@ export class FakeContainer extends EventTarget {
     worker.state = 'activated';
     container.registration.active = worker;
     container.registration.server = version;
-    container.stored = true;
+    container.files.add(version);
     if (controlled) container.controller = worker;
     return container;
   }
 
+  /** The version that opens now: the one of the worker, or without its files the server's. */
+  get opens(): string | null {
+    const { version } = this.controller ?? {};
+    if (version !== undefined && this.files.has(version)) return version;
+    return this.registration.server;
+  }
+
+  /** What a page of `version` finds now. The answer comes later than the one to a registration. */
+  async whatIsStored(version: string): Promise<Stored> {
+    const found = this.files.has(version) ? 'own' : this.files.size > 0 ? 'other' : 'none';
+    for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+    return found;
+  }
+
+  getRegistration = (): Promise<FakeRegistration | undefined> =>
+    Promise.resolve(this.registration.newest ? this.registration : undefined);
+
   register = async (url: string, options?: { scope?: string }): Promise<FakeRegistration> => {
     this.registrations.push({ url, scope: options?.scope });
+    if (this.unregistered) {
+      this.registration = this.unregistered;
+      this.unregistered = null;
+    }
     // the address of the newest worker: the registration comes without the network
     if (this.registration.newest?.scriptURL !== absolute(url)) {
       await this.registration.look(absolute(url));
@@ -126,14 +161,31 @@ export class FakeContainer extends EventTarget {
     return this.registration;
   };
 
-  /** Every window of the app was closed: a waiting worker takes over before the next launch. */
-  reopened(): FakeContainer {
-    const { server } = this.registration;
-    const { version, scriptURL } = (this.registration.waiting ?? this.registration.active)!;
-    const next = FakeContainer.installed(version, true, scriptURL);
+  /**
+   * The next launch: a page with objects of its own. A waiting worker has taken over, unless another
+   * window was open all the time. A download goes on without a page.
+   */
+  reopened({ windowLeft = false } = {}): FakeContainer {
+    const { installing, waiting, active, server } = this.registration;
+    const running = (windowLeft ? active : (waiting ?? active))!;
+    const next = FakeContainer.installed(running.version, true, running.scriptURL);
     next.registration.server = server;
-    next.stored = this.stored;
+    const kept = [...this.files].filter((version) => windowLeft || version === running.version);
+    next.files = new Set(kept);
+    if (windowLeft && waiting) next.registration.waiting = next.registration.like(waiting);
+    if (installing) next.registration.installing = next.registration.like(installing);
     return next;
+  }
+
+  /**
+   * Another page of the address unregisters every worker it finds. This page keeps the one it has,
+   * but nothing can be asked of it. When the app registers again, Chromium gives the old
+   * registration back, and WebKit begins with a new one.
+   */
+  unregister({ comesBack }: { comesBack: boolean }): void {
+    const { registration } = this;
+    this.forget(registration);
+    if (comesBack) this.unregistered = registration;
   }
 
   /** The page's old object stays, but it is dead: only register() makes a new one. */

@@ -18,13 +18,17 @@ const TYPES: Readonly<Record<string, string>> = {
   '.webmanifest': 'application/manifest+json',
 };
 
-/** A server of its own for one test: it can go away, lose a file or serve a changed build. */
+/** The app's JavaScript. Its name is different in every version. */
+const BUNDLE = /assets\/(?:v\d+-)?index-[\w-]+\.js/g;
+
+/** A server of its own for one test: it can go away, lose a file or release a new version. */
 export class BuildServer {
   online = true;
   /** This file cannot be downloaded (weak Wi-Fi, not yet on the CDN). */
   broken: string | null = null;
   /** Changes a text file of the build on its way out. */
   change: (path: string, text: string) => string = (_, text) => text;
+  #release: { version: number; title: string } | null = null;
   readonly #server: Server;
 
   private constructor() {
@@ -55,10 +59,38 @@ export class BuildServer {
     return `http://localhost:${String((this.#server.address() as AddressInfo).port)}${BASE}`;
   }
 
+  /** The next version: another title and icon and, as always, another bundle. */
+  release(title: string): void {
+    this.#release = { version: (this.#release?.version ?? 1) + 1, title };
+  }
+
   async #read(pathname: string, path: string): Promise<Buffer | string> {
     if (!pathname.startsWith(BASE) || path === this.broken) throw new Error('not served');
-    const file = await readFile(new URL(path, DIST));
-    return /\.(html|js|webmanifest)$/.test(path) ? this.change(path, file.toString()) : file;
+    const original = path.replace(/^assets\/v\d+-/, 'assets/');
+    // the bundle of an older version is gone, as it is on GitHub Pages
+    if (this.#renamed(original) !== path) throw new Error('not in this version');
+    const file = await readFile(new URL(original, DIST));
+    if (!/\.(html|js|webmanifest)$/.test(path)) return file;
+    return this.change(path, this.#released(path, file.toString()));
+  }
+
+  #renamed(text: string): string {
+    if (!this.#release) return text;
+    const { version } = this.#release;
+    return text.replace(BUNDLE, (name) => name.replace('/', `/v${String(version)}-`));
+  }
+
+  #released(path: string, text: string): string {
+    if (!this.#release) return text;
+    const { version, title } = this.#release;
+    if (path === 'index.html') {
+      return this.#renamed(text).replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+    }
+    if (path !== 'sw.js') return text;
+    return this.#renamed(text).replace(
+      /(url:"(?:index\.html|icon\.svg)",revision:")/g,
+      `$1v${String(version)}-`,
+    );
   }
 
   close(): void {
