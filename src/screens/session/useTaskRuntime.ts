@@ -6,6 +6,11 @@ import { useSessionUi } from './sessionUi';
 
 /** No answer for this long after the prompt ended: the prompt is repeated (SPEC §4, G25). */
 export const IDLE_MS = 8000;
+/**
+ * The same for a sentence (E8). A beginner needs 1.5-2 s for a syllable, and most sentences have five or
+ * six: after 8 s the voice would talk over the reading, and after 30 s show the answer.
+ */
+export const SENTENCE_IDLE_MS = 20_000;
 /** After the feedback sequence (G28). */
 export const AFTER_FEEDBACK_MS = 300;
 /** Feedback never holds the next task longer than this after the tap (G28), praise excepted. */
@@ -21,8 +26,8 @@ const PRAISE_MAX_MS = 1000;
  */
 export const SETTLE_MS = 400;
 /**
- * Idle repeats in one task after which the session rests (about 2 minutes): nobody is there. The
- * wake lock would keep the screen on and the mascot talking all night, and the first tap in the
+ * Idle repeats in one task after which the session rests (about 2 minutes, with a sentence 5): nobody
+ * is there. The wake lock would keep the screen on and the mascot talking all night, and the first tap in the
  * morning would count for the day before.
  */
 export const IDLE_REPEATS_BEFORE_REST = 12;
@@ -131,7 +136,7 @@ export function useTaskRuntime(onDone: () => void) {
 
   /** (Re)starts the idle timer; `onIdle` runs once when it fires. */
   const armIdle = useCallback(
-    (onIdle: () => void) => {
+    (onIdle: () => void, ms: number = IDLE_MS) => {
       window.clearTimeout(idleTimer.current);
       if (!live()) return;
       idleTimer.current = window.setTimeout(() => {
@@ -139,7 +144,7 @@ export function useTaskRuntime(onDone: () => void) {
         idleRepeats.current += 1;
         if (idleRepeats.current > IDLE_REPEATS_BEFORE_REST) rest();
         else onIdle();
-      }, IDLE_MS);
+      }, ms);
     },
     [live, rest],
   );

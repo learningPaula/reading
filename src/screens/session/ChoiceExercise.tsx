@@ -19,7 +19,7 @@ import styles from './exercises.module.css';
 import { fitTiles, inSmallLetters } from './fit';
 import { useSessionUi } from './sessionUi';
 import { useAnswerClock } from './useAnswerClock';
-import { useTaskRuntime } from './useTaskRuntime';
+import { IDLE_MS, SENTENCE_IDLE_MS, useTaskRuntime } from './useTaskRuntime';
 
 /** scene: two pictures on every tile (E8). */
 export type ChoiceVariant = 'text' | 'picture' | 'scene' | 'sound';
@@ -83,6 +83,8 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
   const [shaking, setShaking] = useState<number | null>(null);
   const [sounding, setSounding] = useState<number | null>(null);
   const hintRun = useRef(0);
+  const sentence = task.exercise === 'E8_READ_SENTENCE';
+  const idleMs = sentence ? SENTENCE_IDLE_MS : IDLE_MS;
 
   // intro and onIdle call each other; the effects reach intro through a ref.
   const introRef = useRef<() => Promise<void>>(() => Promise.resolve());
@@ -111,7 +113,7 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
       setReady(true);
     }
     promptEnded((at) => update({ ...stateRef.current, shownAt: at }));
-    armIdle(onIdle);
+    armIdle(onIdle, idleMs);
   };
 
   useLayoutEffect(() => {
@@ -124,8 +126,7 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
   }, [ui.replay]);
 
   /** A sentence takes longer than all feedback may: the time counts from its end (G28). */
-  const spoken =
-    task.exercise === 'E8_READ_SENTENCE' ? { lead: rightKeys, keys: [] } : { keys: rightKeys };
+  const spoken = sentence ? { lead: rightKeys, keys: [] } : { keys: rightKeys };
 
   const tap = (index: number) => {
     if (skip()) return;
@@ -171,7 +172,7 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
       if (!more) break;
     }
     setSounding(null);
-    if (more) armIdle(onIdle);
+    if (more) armIdle(onIdle, idleMs);
   };
 
   const onHint = () => {

@@ -48,7 +48,7 @@
   --side: 40px;
   display: flex;
   margin: 0;
-  padding: 0.22em var(--side) 0.3em;
+  padding: 0.24em var(--side) 0.3em;
   border-radius: 28px;
   background: var(--color-surface);
   box-shadow: 0 6px 0 rgb(0 0 0 / 0.08);
@@ -142,7 +142,7 @@
   padding-top: 2px;
 }
 .exercise[data-small] .sentence {
-  padding-top: 0.1em;
+  padding-top: 0.18em; /* the stroke of Ś, the dot of Ż */
   padding-bottom: 0.34em;
 }
 

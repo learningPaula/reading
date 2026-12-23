@@ -177,6 +177,11 @@ const SMALL: readonly Case[] = [
     exercise: 'E8_READ_SENTENCE',
     target: 'sent:kot_je_rybe',
   },
+  {
+    name: 'a sentence that begins with a stroke',
+    exercise: 'E8_READ_SENTENCE',
+    target: 'sent:swinia_je_wisnie',
+  },
 ];
 
 for (const { name, ...seeded } of [
