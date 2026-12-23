@@ -545,7 +545,8 @@ Dobór zdań i uzasadnienie: `docs/superpowers/plans/2026-12-23-zdania.md`.
 
 - **Zdania (SPEC §6, poziom 8) przychodzą wcześniej, niż mówi SPEC:** nie po poziomie 7, lecz od poziomu 3, każde osobno, gdy dziecko poznało wszystkie jego litery i **opanowało** słowa z obrazków. Pierwsze jest zwykle w drugim miesiącu („MAMA MA LODY.”). Po ostatnim poziomie dziecko czekałoby na nie ponad pół roku.
 - **Nowe zadanie E8:** zdanie na karcie i trzy obrazki (na początku dwa), każdy z dwóch części: kto i co. Złe obrazki zmieniają jedną z nich albo obie, więc trzeba przeczytać całość. Żarówka czyta zdanie słowo po słowie, a po dobrej odpowiedzi słychać je w całości.
-- **Najwyżej jedno zdanie w sesji.** W symulacji program zwalnia przez to o kilka dni na cztery miesiące.
+- **Najwyżej jedno zdanie w sesji**, także po pomyłce. Zdanie z pomyłką wraca pierwsze następnym razem, a przeczytane z żarówką – raz, następnego dnia; potem idą nowe. W symulacji program zwalnia przez zdania o kilka dni na cztery miesiące.
+- **Przy zdaniu polecenie powtarza się po 20 s, a nie po 8 (SPEC §4).** Początkujące dziecko składa całe zdanie kilkanaście sekund i głos przerywałby mu czytanie. Poprawny obrazek podświetla się po około minucie.
 - **126 zdań, 2–4 słowa.** Nie ma w nich słów z jednej litery („w”, „z”, „i”), bo pojedynczej głoski nie wolno wziąć z syntezatora, ani form, w których Polacy się różnią („je banan” i „je banana”). Końcowe „ę” czyta głos jak „e”, tak jak się mówi („rybe”, „kawe”).
 - **Rodzic nic nowego nie nagrywa.** Zdania i formy słów (RYBĘ, JEST) czyta ten sam głos co polecenia, a MA, JE, NA i TO brzmią jak sylaby, które dziecko zna, także z nagrania rodzica.
 - **W panelu rodzica** zdania są w raporcie tygodniowym. Osobnej listy w „Postępie” nie mają, tak jak słowa.

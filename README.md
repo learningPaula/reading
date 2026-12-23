@@ -124,7 +124,8 @@ npm run audio -- --force     # wszystkie od nowa
 
 Sylaby, słowa i zdania głos czyta bez losowości: ten sam tekst daje zawsze ten sam plik, wyraźniejszy
 niż z domyślną, „żywą” intonacją, która zostaje w poleceniach. Zdania czyta o 20% wolniej, bo inaczej
-słowa się zlewają („panda je lody” brzmiało jak „pan daje lody”). Tekst sylaby
+słowa się zlewają; gdy to nie wystarcza, zmień zdanie („panda je lody” brzmiało jak „pan daje lody”,
+więc jest „panda lubi lody”). Tekst sylaby
 i słowa kończy się kropką albo wykrzyknikiem, bo bez znaku głos urywa ostatnią samogłoskę w połowie.
 Test porównuje fonemy każdego pliku z zasadami polskiej wymowy (`scripts/audio/pronounce.ts`).
 
@@ -371,6 +372,7 @@ miesiącu, potem najwyżej jedno w sesji.
 - [ ] „MAMA MA LODY.” i dwa obrazki, każdy z dwóch części: kto i co. Od czwartego zdania obrazki są trzy.
 - [ ] 💡 czyta zdanie słowo po słowie i podświetla to, które słychać. Czy dziecko z tej pomocy korzysta,
       zamiast zgadywać z obrazków?
+- [ ] Bez dotykania polecenie wraca dopiero po ok. 20 s. Czy dziecko zdąży przeczytać całe zdanie?
 - [ ] Po dobrym obrazku słychać całe zdanie. Czy głos jest dla dziecka zrozumiały?
 - [ ] Czy dziecko rozumie obrazek złożony z dwóch części („kot” i „ryba” to „Kot je rybę”)?
 
