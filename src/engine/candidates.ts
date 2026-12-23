@@ -153,7 +153,9 @@ export function wordsBeforeReviews(pl: Planner): boolean {
 /**
  * The sentence of the session (level 8), up to sentences.perSession: one that went wrong the last time,
  * then a new one, the easiest first, then the most overdue. Reading something new is worth more than
- * reading the same again, and no step of the program waits for sentences.
+ * reading the same again, and no step of the program waits for sentences. A sentence that needed help
+ * the first time comes once more, then new ones do: with the light bulb it would stay in box 0, and a
+ * child who always takes the hint would never read another.
  */
 export function sentenceCandidates(pl: Planner): Candidate[] {
   const { index, params } = pl.ctx;
@@ -168,7 +170,14 @@ export function sentenceCandidates(pl: Planner): Candidate[] {
   const due = readable
     .filter((id) => pl.scheduled.has(id) && recordOf(id)?.day?.date !== state.date)
     .sort((a, b) => (recordOf(a)?.dueDate ?? '').localeCompare(recordOf(b)?.dueDate ?? ''));
-  const missed = due.filter((id) => recordOf(id)?.box === 0);
+  const wentWrong = (id: SentenceId): boolean => {
+    const last = recordOf(id)?.day?.date;
+    return state.attempts.some((a) => a.target === id && a.date === last && !a.correct);
+  };
+  const missed = due.filter((id) => {
+    const record = recordOf(id);
+    return wentWrong(id) || (record?.box === 0 && record.gradedCount === 1);
+  });
   return [...new Set([...missed, ...unseen, ...due])].map((item) => ({ item, source: 'sentence' }));
 }
 

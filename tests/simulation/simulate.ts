@@ -72,6 +72,8 @@ export interface SimulationOptions {
   known?: ProgressMap;
   /** The parent's setting (Z5); small letters after level 5 when left out. */
   letterCase?: LetterCase;
+  /** How often the child takes the hint of the light bulb (E7, E8); never when left out. */
+  bulb?: number;
 }
 
 export interface DayReport {
@@ -283,6 +285,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
         sessionId,
         date: today,
         at,
+        bulb: options.bulb ?? 0,
       });
       const result = answerTask(ctx, state, { taskId: task.id, answer, attempts, at });
       report(leitner.check(task, answer, result.events, today));

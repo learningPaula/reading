@@ -40,4 +40,10 @@ describe('sentences', () => {
     const before = await play({ seed: 1, days: 30, known, params: WITHOUT });
     expect(stepDays.size).toBeGreaterThanOrEqual(before.stepDays.size - 2);
   }, 120_000);
+
+  it('a child who always takes the hint still gets a new one every other day', async () => {
+    const known = knownBefore('6', DEFAULT_ENGINE_PARAMS);
+    const { met } = await play({ seed: 1, days: 30, known, bulb: 1 });
+    expect(met.length).toBeGreaterThanOrEqual(12);
+  }, 120_000);
 });

@@ -1,4 +1,5 @@
 import { itemKindOf } from '../content/index';
+import { isSentenceId } from './ids';
 import { applyAnswer, newProgress } from './leitner';
 import { gradeFromAttempts } from './stats';
 import type {
@@ -33,7 +34,8 @@ export function hintGiven(state: SessionState): SessionState {
  * Applies the answer of the pending task. Introduces task.introduces (engine record), grades a
  * graded task with the G5 day ledger, counts in-session errors (G15): at maxErrorsPerItem the
  * item leaves the session and the next task is easy; a box-0 item answered non-correct comes
- * back later in the session (requeue); a correct answer takes it out of the requeue.
+ * back later in the session (requeue); a correct answer takes it out of the requeue. A sentence
+ * comes back another day: a few minutes later the child would know it by heart.
  * Throws when the result is not for the pending task or does not fit it (a grade for an
  * ungraded task, "ungraded" for a graded one, two attempts with one attemptNo: the attempts
  * store keeps one entry per attempt), or does not fit its attempts (an ungraded task logs none;
@@ -105,7 +107,7 @@ export function answerTask(
       events.push({ type: 'leftSession', item: after.id });
     } else if (result.answer === 'correct') {
       requeue = requeue.filter((id) => id !== after.id);
-    } else if (after.box === 0 && !requeue.includes(after.id)) {
+    } else if (after.box === 0 && !isSentenceId(after.id) && !requeue.includes(after.id)) {
       requeue = [...requeue, after.id];
     }
   }

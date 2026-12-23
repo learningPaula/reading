@@ -5,6 +5,7 @@
  */
 import {
   SOFT_I,
+  asciiSlug,
   decodingViolations,
   sentenceViolations,
   softens,
@@ -189,7 +190,7 @@ export interface ShapeContext {
  */
 function sceneViolations(
   task: Extract<Task, { exercise: 'E8_READ_SENTENCE' }>,
-  { index, params, progress }: ShapeContext,
+  { index, params, progress, today }: ShapeContext,
 ): string[] {
   const right = index.content.sentences.find(({ id }) => id === task.target)?.scene ?? [];
   const scenes = task.options.map(({ scene = [] }) => scene);
@@ -201,6 +202,12 @@ function sceneViolations(
     if (!record || record.box < minBox || record.correctDays.length < minCorrectDays) {
       violations.push(`E8 ${task.target}: ${word} is not mastered`);
     }
+  }
+  // every sign in it came a day before at the latest: with small letters every shape too
+  const text = task.words.join('');
+  const shapes = text === text.toLocaleUpperCase('pl-PL') ? '' : asciiSlug(text);
+  for (const x of new Set(shapes)) {
+    if (progress[`small:${x}`]?.introducedAt === today) violations.push(`E8 today's ${x}: ${text}`);
   }
   if (shown[task.correctIndex] !== right.join('+'))
     violations.push(`E8 wrong scene ${shown.join()}`);
@@ -303,7 +310,7 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
   if (task.exercise === 'E8_READ_SENTENCE') {
     violations.push(...sceneViolations(task, ctx));
     const read = previous.filter((other) => other.exercise === 'E8_READ_SENTENCE');
-    if (read.some((other) => other.target !== task.target)) violations.push('two sentences');
+    if (read.length > 0) violations.push('two sentences');
   }
   return violations;
 }

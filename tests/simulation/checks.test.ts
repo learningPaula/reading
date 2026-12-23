@@ -344,14 +344,22 @@ describe('taskShapeViolations (G15, options)', () => {
     expect(shape(e8([right, goat]), [], slipped)).toEqual([
       'E8 sent:kot_je_rybe: word:ryba is not mastered',
     ]);
-    // one sentence in a session; the same one may come back after a mistake
+    // one sentence in a session, not even the same one again after a mistake
     const before = (target: E8Task['target']) => [
       { ...e8([right, goat]), target, index: 0 },
       ...[1, 2, 3].map((i) => e2(i, i % 2 === 0 ? 'letter:a' : 'letter:u', am)),
     ];
     const again = e8([goat, right], { index: 4, correctIndex: 1 });
-    expect(shape(again, before('sent:kot_je_rybe'), progress)).toEqual([]);
+    expect(shape(again, before('sent:kot_je_rybe'), progress)).toEqual(['two sentences']);
     expect(shape(again, before('sent:mama_ma_lody'), progress)).toEqual(['two sentences']);
+    // in small letters no shape of today
+    const small = e8([right, goat], { words: ['Kot', 'je', 'rybę.'] });
+    const shapes = (day: string): ProgressMap => ({
+      ...progress,
+      'small:e': record('small:e', { introducedAt: day }),
+    });
+    expect(shape(small, [], shapes('2027-01-01'))).toEqual([]);
+    expect(shape(small, [], shapes(TODAY))).toEqual(["E8 today's e: Kotjerybę."]);
   });
 
   it('flags E7 pictures and stems that repeat (G13)', () => {

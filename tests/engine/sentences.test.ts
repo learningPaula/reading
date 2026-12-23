@@ -11,6 +11,7 @@ import { createRng } from '../../src/engine/rng';
 import { answerTask, canResume, nextTask, startSession } from '../../src/engine/session';
 import { buildTask } from '../../src/engine/taskBuilder';
 import type {
+  AttemptLog,
   BuildRequest,
   E8Task,
   EngineContext,
@@ -21,6 +22,8 @@ import type {
   SessionKind,
   SessionState,
   Task,
+  TaskAnswer,
+  TaskGrade,
   WordId,
 } from '../../src/engine/types';
 import {
@@ -28,6 +31,7 @@ import {
   TODAY,
   YESTERDAY,
   allAudio,
+  attempt,
   audioWithout,
   item,
   masteredItem,
@@ -171,6 +175,15 @@ describe('E8: read a sentence and find its picture', () => {
     expect(read('kot_je_rybe', viewWith(before)).words).toEqual(['KOT', 'JE', 'RYBĘ.']);
   });
 
+  it('stands in capitals on the day on which one of its small letters came', () => {
+    const records = [...taughtUpTo('e-ogonek'), ...mastered('kot ryba pies pilka')];
+    const words = (...newToday: ItemId[]) =>
+      read('kot_je_rybe', viewWith(records, { newToday: new Set(newToday) })).words.join(' ');
+    expect(words('small:y')).toBe('KOT JE RYBĘ.');
+    expect(words('small:e')).toBe('KOT JE RYBĘ.'); // the shape under the tail of ę
+    expect(words('small:m')).toBe('Kot je rybę.');
+  });
+
   it('has two pictures in the first three sentences, then three', () => {
     const count = (records: readonly ItemProgress[]) =>
       new Set(SEEDS.map((seed) => read('mama_ma_lody', viewWith(records), seed).options.length));
@@ -308,7 +321,11 @@ describe('the sentence of a session', () => {
   });
   const started = (
     records: readonly ItemProgress[],
-    { kind = 'regular', seed = 1 }: { kind?: SessionKind; seed?: number } = {},
+    {
+      kind = 'regular',
+      seed = 1,
+      attempts = [],
+    }: { kind?: SessionKind; seed?: number; attempts?: readonly AttemptLog[] } = {},
   ): SessionState =>
     startSession(context(), {
       id: 's1',
@@ -318,26 +335,33 @@ describe('the sentence of a session', () => {
       seed,
       length: 'normal',
       progress: progressOf(...records),
-      attempts: [],
+      attempts,
       sessions: [],
     });
   const candidates = (state: SessionState): ItemId[] =>
     sentenceCandidates(makePlanner(context(), state, createRng(1))).map(({ item: id }) => id);
 
-  const due = (slug: string, box: 0 | 1 | 2 | 3, days: string) =>
-    item(`sent:${slug}`, { box, dueDate: days, introducedAt: '2027-01-02' });
+  const due = (slug: string, box: 0 | 1 | 2 | 3, days: string, readings = 5) =>
+    item(`sent:${slug}`, {
+      ...{ box, dueDate: days, introducedAt: '2027-01-02', gradedCount: readings },
+      day: { date: YESTERDAY, startBox: box, graded: 1, rose: false, dropped: false },
+    });
+  const wrong = (slug: string, date = YESTERDAY) =>
+    attempt({ target: `sent:${slug}`, exercise: 'E8_READ_SENTENCE', correct: false, date });
 
   it('is one that went wrong, then a new one, then the one that has waited the longest', () => {
-    const state = started([
+    const records = [
       ...LEVEL_3,
       ...taughtUpTo('s'),
       ...mastered('sowa samoloty kiwi koala'),
       due('tata_ma_medale', 2, YESTERDAY),
       due('lama_ma_lody', 1, '2027-01-05'),
-      due('sowa_ma_lody', 0, TODAY),
+      due('sowa_ma_lody', 1, TODAY),
       due('mama_ma_kiwi', 3, '2027-01-20'),
-    ]);
-    expect(candidates(state)).toEqual([
+    ];
+    // a wrong tap long before the last reading does not count any more
+    const attempts = [wrong('sowa_ma_lody'), wrong('lama_ma_lody', '2027-01-04')];
+    expect(candidates(started(records, { attempts }))).toEqual([
       'sent:sowa_ma_lody',
       'sent:mama_ma_lody',
       'sent:koala_ma_medale',
@@ -345,6 +369,13 @@ describe('the sentence of a session', () => {
       'sent:lama_ma_lody',
       'sent:tata_ma_medale',
     ]);
+  });
+
+  it('is one that was read with help the first time, but only once: then a new one comes', () => {
+    const next = (readings: number) =>
+      candidates(started([...LEVEL_3, due('tata_ma_medale', 0, TODAY, readings)]))[0];
+    expect(next(1)).toBe('sent:tata_ma_medale');
+    expect(next(2)).toBe('sent:mama_ma_lody');
   });
 
   it('is never a new one in an extra session', () => {
@@ -366,8 +397,8 @@ describe('the sentence of a session', () => {
     expect(candidates({ ...state, checkpoint })).toEqual(['sent:tata_ma_medale']);
   });
 
-  /** Plays a whole session; `right` decides every answer. */
-  const play = (state: SessionState, right: (task: Task) => boolean): Task[] => {
+  /** Plays a whole session; `grade` decides every answer. */
+  const play = (state: SessionState, grade: (task: Task) => TaskGrade): Task[] => {
     const tasks: Task[] = [];
     let current = state;
     for (;;) {
@@ -375,18 +406,21 @@ describe('the sentence of a session', () => {
       if (next.kind === 'end') return tasks;
       const { task } = next;
       tasks.push(task);
-      const good = right(task);
-      const log = (attemptNo: 1 | 2, correct: boolean) => ({
-        ...{ at: 0, date: TODAY, sessionId: 's1', taskIndex: task.index, exercise: task.exercise },
-        ...{ target: task.target, expected: null, chosen: task.target, options: [task.target] },
-        ...{ correct, attemptNo, hintUsed: false, responseMs: 1, scheduled: task.scheduled },
-      });
-      current = answerTask(context(), next.state, {
-        taskId: task.id,
-        answer: !task.graded ? 'ungraded' : good ? 'correct' : 'wrong',
-        attempts: !task.graded ? [] : good ? [log(1, true)] : [log(1, false), log(2, false)],
-        at: 0,
-      }).state;
+      const answer: TaskAnswer = task.graded ? grade(task) : 'ungraded';
+      const log = (attemptNo: 1 | 2, correct: boolean) =>
+        attempt({
+          ...{ taskIndex: task.index, exercise: task.exercise, target: task.target },
+          ...{ correct, attemptNo, hintUsed: answer === 'hinted', scheduled: task.scheduled },
+        });
+      const attempts = {
+        ungraded: [],
+        correct: [log(1, true)],
+        hinted: [log(1, true)],
+        secondTry: [log(1, false), log(2, true)],
+        wrong: [log(1, false), log(2, false)],
+      }[answer];
+      const result = { taskId: task.id, answer, attempts, at: 0 };
+      current = answerTask(context(), next.state, result).state;
     }
   };
   const sentencesIn = (tasks: readonly Task[]) =>
@@ -398,7 +432,7 @@ describe('the sentence of a session', () => {
       ...['mama_ma_lody', 'tata_ma_medale', 'lama_ma_lody'].map((slug) => due(slug, 1, YESTERDAY)),
     ];
     for (const seed of SEEDS.slice(0, 20)) {
-      const tasks = play(started(records, { seed }), () => true);
+      const tasks = play(started(records, { seed }), () => 'correct');
       const [sentence, ...more] = sentencesIn(tasks);
       expect(more).toEqual([]);
       expect(sentence?.source).toBe('sentence');
@@ -407,11 +441,16 @@ describe('the sentence of a session', () => {
     }
   });
 
-  it('comes back later in the same session after two wrong answers only until it leaves it', () => {
-    const tasks = play(started(LEVEL_3), ({ exercise }) => exercise !== 'E8_READ_SENTENCE');
-    // two wrong taps: the sentence leaves the session, like every other item (G15)
-    expect(sentencesIn(tasks)).toHaveLength(1);
-  });
+  // a letter would come back two tasks later; the child knows the sentence by heart then
+  it.each(['hinted', 'secondTry', 'wrong'] as const)(
+    'does not come back in the same session after "%s"',
+    (grade) => {
+      const tasks = play(started(LEVEL_3), ({ exercise }) =>
+        exercise === 'E8_READ_SENTENCE' ? grade : 'correct',
+      );
+      expect(sentencesIn(tasks)).toHaveLength(1);
+    },
+  );
 
   it('is only for reading: no other exercise, nothing easy', () => {
     const view = viewWith(LEVEL_3);

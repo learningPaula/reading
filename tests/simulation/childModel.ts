@@ -50,6 +50,8 @@ export interface ChildContext {
   date: LocalDate;
   /** When the task appeared. */
   at: EpochMs;
+  /** Probability that the child touches the light bulb where there is one (E7, E8); never by default. */
+  bulb?: number;
 }
 
 export interface ChildAnswer {
@@ -59,8 +61,8 @@ export interface ChildAnswer {
 
 /**
  * The simulated child (R3 engine design §12): attempt 1 is right with probability p; after a wrong
- * attempt 1, attempt 2 is right with probability p. No hints. A wrong choice is uniform among the
- * other choices; in E6 the slot expects the word's first part and a wrong tap is another tile.
+ * attempt 1, attempt 2 is right with probability p. A wrong choice is uniform among the other choices;
+ * in E6 the slot expects the word's first part and a wrong tap is another tile.
  */
 export function answerAsChild(task: Task, p: number, rng: Rng, ctx: ChildContext): ChildAnswer {
   if (!task.graded) return { answer: 'ungraded', attempts: [] };
@@ -70,6 +72,8 @@ export function answerAsChild(task: Task, p: number, rng: Rng, ctx: ChildContext
     task.exercise === 'E6_BUILD_WORD' ? task.tiles.map((tile) => tile.item) : choiceItems(task);
   const right = expected ?? task.target;
   const wrong = shown.filter((item) => item !== right);
+  const { bulb = 0 } = ctx;
+  const hintUsed = 'hint' in task && bulb > 0 && rng.next() < bulb;
 
   const attempt = (attemptNo: 1 | 2, correct: boolean): AttemptLog => ({
     at: ctx.at + attemptNo * RESPONSE_MS,
@@ -83,12 +87,14 @@ export function answerAsChild(task: Task, p: number, rng: Rng, ctx: ChildContext
     options: shown,
     correct,
     attemptNo,
-    hintUsed: false,
+    hintUsed,
     responseMs: RESPONSE_MS,
     scheduled: task.scheduled,
   });
 
-  if (rng.next() < p) return { answer: 'correct', attempts: [attempt(1, true)] };
+  if (rng.next() < p) {
+    return { answer: hintUsed ? 'hinted' : 'correct', attempts: [attempt(1, true)] };
+  }
   const first = attempt(1, false);
   const secondRight = rng.next() < p;
   return {

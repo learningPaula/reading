@@ -1,4 +1,4 @@
-import { inSentenceCase, inSmall } from '../content/graphemes';
+import { asciiSlug, inSentenceCase, inSmall } from '../content/graphemes';
 import {
   chooseDistractors,
   chooseE7Distractors,
@@ -60,15 +60,19 @@ const EASY_SOURCES: ReadonlySet<TaskSource> = new Set(['warmup', 'easy', 'ending
  * Z5: how a task about this item is written, the best first. Small letters as soon as the child knows
  * every shape of the text (with 'both' not every time), so the change comes word by word; capitals
  * also when a task in small letters cannot be built yet. `letter:m` stands for the capital M, which has
- * a small shape of its own; Ł and SZ have none, so they follow the texts.
+ * a small shape of its own; Ł and SZ have none, so they follow the texts. A sentence waits a day for
+ * every new sign (words.delayDays), and so for every small shape.
  */
 function textCases(item: ItemId, view: PlanningView, rng: Rng): readonly TextCase[] {
   if (isSmallId(item)) return ['lower'];
-  const { index, letterCase, params, progress } = view;
+  const { index, letterCase, newToday, params, progress } = view;
   const text = itemText(index, item);
   if (letterCase === 'upper' || text === null) return ['upper'];
   if (isLetterId(item) && smallOf(index, item) !== undefined) return ['upper'];
   if (!knowsSmall(progress, text)) return ['upper'];
+  if (isSentenceId(item) && [...asciiSlug(text)].some((x) => newToday.has(`small:${x}`))) {
+    return ['upper'];
+  }
   return letterCase === 'both' && rng.next() < params.both.capitals
     ? ['upper']
     : ['lower', 'upper'];
