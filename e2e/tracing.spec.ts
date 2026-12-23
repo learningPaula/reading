@@ -71,6 +71,26 @@ test.describe('E9: writing with a finger', () => {
     expect(await place(page)).not.toBe(at);
   });
 
+  test('a touch beside the ball is answered also with less movement', async ({
+    page,
+    browserName,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openTask(page, { exercise: 'E9_TRACE_LETTER', target: 'letter:o' });
+    await page.waitForTimeout(450);
+    const card = await page.getByTestId('trace-card').boundingBox();
+    if (card === null) throw new Error('no card');
+    const finger = await Finger.on(page, browserName);
+    await finger.down({ x: card.x + card.width / 2, y: card.y + card.height / 2 });
+    await finger.up();
+    const drawn = ball(page).locator('[data-hops]');
+    await expect(drawn).toHaveAttribute('data-hops', '1');
+    const animation = await drawn.evaluate((el) => getComputedStyle(el).animationName);
+    expect(animation).toMatch(/blink/);
+    // and the paw goes on
+    await expect(page.getByTestId('trace-paw')).toBeVisible();
+  });
+
   test('a palm on the card does not stop the finger', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'two fingers need CDP touch events');
     await openTask(page, { exercise: 'E9_TRACE_LETTER', target: 'letter:l' });

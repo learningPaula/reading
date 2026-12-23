@@ -151,6 +151,7 @@ function violationsOfRun(
       previous: planned,
       newToday: newTodayOf(state.progress, TODAY),
       kind,
+      length,
     });
     out.push(...violations.map((v) => `state ${stateSeed} seed ${sessionSeed}: ${v}`));
     planned.push(task);

@@ -6,6 +6,7 @@ import { ungradedResult } from '../../session/taskMachine';
 import {
   ballOf,
   demoAt,
+  distance,
   follow,
   frameOf,
   headingAt,
@@ -14,6 +15,8 @@ import {
   press,
   START,
   strokeLine,
+  takesBack,
+  wentOn,
   type Point,
   type StrokeLine,
   type Tracing,
@@ -35,6 +38,8 @@ const ARROW_AHEAD = 160;
 const DOTS_AHEAD = 230;
 /** No arrow when so little of the stroke is left: the ball hides it. */
 const ARROW_FROM = 100;
+/** A finger that led the ball on so lately keeps it: what comes down beside it is a knuckle or a palm. */
+const LEADING_MS = 500;
 
 const pathOf = (points: readonly Point[]): string => {
   const [first, ...rest] = points;
@@ -44,20 +49,26 @@ const pathOf = (points: readonly Point[]): string => {
   return `M${points.map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`;
 };
 
-/** Where the stroke goes from the ball: an arrow in front of it, then dots to the end. */
+/**
+ * Where the stroke goes from the ball: an arrow in front of it, then dots to the end. None close to the
+ * ball: at the beginning of O the last ones would show the other way round.
+ */
 function Way({ line, at }: { line: StrokeLine; at: number }) {
-  if (line.points.length === 1) return null;
+  const ball = line.points[at];
+  if (ball === undefined || line.points.length === 1) return null;
   const end = line.points.length - 1;
   const every = Math.round(DOT_EVERY / line.step);
-  const from = at + DOTS_AHEAD / line.step;
   const tip = Math.min(end, at + Math.round(ARROW_AHEAD / line.step));
   const arrow = (end - at) * line.step < ARROW_FROM ? undefined : line.points[tip];
   return (
     <>
       {line.points.map(
-        ({ x, y }, i) =>
+        (p, i) =>
+          i > at &&
           i % every === 0 &&
-          i >= from && <circle key={i} className={styles.dot} cx={x} cy={y} r="13" />,
+          distance(p, ball) >= DOTS_AHEAD && (
+            <circle key={i} className={styles.dot} cx={p.x} cy={p.y} r="13" />
+          ),
       )}
       {arrow !== undefined && (
         <path
@@ -112,31 +123,39 @@ export function TraceLetter({ task, onDone }: TraceLetterProps) {
   const stateRef = useRef(state);
   /** What the paw shows now. */
   const [demo, setDemo] = useState<Tracing | null>(null);
+  const demoRef = useRef(demo);
+  const show = (next: Tracing | null) => {
+    demoRef.current = next;
+    setDemo(next);
+  };
   const [hops, setHops] = useState(0);
   const card = useRef<SVGSVGElement>(null);
   /** Where each finger was last, by pointer id. */
   const fingers = useRef(new Map<number, Point>());
-  /** The child has touched the letter since the paw began. */
-  const began = useRef(false);
+  /** Demonstrations so far: only the newest one goes on to "Teraz ty!". */
+  const intros = useRef(0);
+  /** When a finger last led the ball on. */
+  const ledAt = useRef(-Infinity);
   /** The finger came down after the letter was done: its click may skip the praise. */
   const newTap = useRef(false);
 
   const intro = async () => {
     if (isFinished()) return;
     stopIdle();
-    began.current = false;
+    const mine = ++intros.current;
     // the paw takes the ball from the finger; a finger that goes on takes it back
     const from: Tracing = { ...stateRef.current, finger: null };
     stateRef.current = from;
     setState(from);
+    show(from);
     const shown = animate((ms) => {
       const next = demoAt(lines, from, ms);
-      setDemo(next);
+      show(next);
       return next !== null;
     });
     const [said] = await Promise.all([say(task.prompt), shown]);
-    if (!said) return;
-    if (!began.current && !(await say(E9_TURN))) return;
+    if (!said || mine !== intros.current) return;
+    if (!wentOn(from, stateRef.current) && !(await say(E9_TURN))) return;
     armIdle(() => void intro());
   };
 
@@ -145,19 +164,17 @@ export function TraceLetter({ task, onDone }: TraceLetterProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ui.replay]);
 
-  /** The child takes over: the ball goes back to where its finger left it. */
-  const takeOver = () => {
-    began.current = true;
-    stillness();
-    setDemo(null);
-  };
-
   const update = (next: Tracing) => {
     const before = stateRef.current;
     if (next === before) return;
-    takeOver();
+    // the child takes over from the paw: the ball goes back to where its finger left it
+    stillness();
+    show(null);
     stateRef.current = next;
     setState(next);
+    // only taking the ball, or losing it: a child who tries the wrong way is still to be shown the way
+    if (!wentOn(before, next)) return;
+    ledAt.current = performance.now();
     if (isWritten(lines, next)) {
       ui.setMood('happy');
       finish(ungradedResult(task.id, ui.now()), {
@@ -190,9 +207,12 @@ export function TraceLetter({ task, onDone }: TraceLetterProps) {
       // the pointer is already gone, or the test's DOM has no capture
     }
     if (tooSoon()) return; // it may stay and take the ball later
-    takeOver();
-    const next = press(lines, stateRef.current, event.pointerId, at);
-    if (next === stateRef.current) setHops((n) => n + 1);
+    const before = stateRef.current;
+    const { finger } = before;
+    const led = finger !== null && performance.now() - ledAt.current < LEADING_MS;
+    if (led && finger !== event.pointerId) return;
+    const next = press(lines, before, event.pointerId, at);
+    if (next === before) setHops((n) => n + 1);
     else update(next);
   };
 
@@ -200,10 +220,16 @@ export function TraceLetter({ task, onDone }: TraceLetterProps) {
     const last = fingers.current.get(event.pointerId);
     if (last === undefined || isFinished()) return;
     const at = pointOf(event);
-    fingers.current.set(event.pointerId, at);
     // the finger may still be on the glass behind the pause screen
-    if (!ui.paused && !tooSoon())
-      update(follow(lines, stateRef.current, event.pointerId, last, at));
+    if (!ui.paused && !tooSoon()) {
+      const before = stateRef.current;
+      const next = follow(lines, before, event.pointerId, last, at);
+      // The paw is seen also under a finger that only rests on the ball, or pulls it the wrong way. How
+      // far it goes counts from where it was when the paw came.
+      if (demoRef.current !== null && !takesBack(lines, before, next)) return;
+      update(next);
+    }
+    fingers.current.set(event.pointerId, at);
   };
 
   const onEnd = ({ pointerId }: PointerEvent<HTMLDivElement>) => {

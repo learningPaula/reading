@@ -386,10 +386,11 @@ prowadzą kłębek „palcem” tylko w Chromium, więc iPada warto sprawdzić r
       zanim skończy.
 - [ ] Kłębek idzie za palcem i zostawia nitkę; po całej literze słychać Twoją głoskę.
 - [ ] Oderwij palec w połowie i dotknij obok litery: kłębek czeka i podskakuje. Po ok. 8 s łapka pokazuje
-      resztę.
+      resztę; tak samo, gdy próbujesz w złą stronę.
 - [ ] Połóż na ekranie dłoń i prowadź kłębek palcem drugiej ręki: dalej idzie za palcem.
 - [ ] Czy kolejność kresek jest taka, jakiej dziecko uczy się w przedszkolu (np. „E”, „M”, „a”)?
-- [ ] „Ustawienia” → „Pisanie liter palcem”: po wyłączeniu w następnej nowej sesji nie ma pisania.
+- [ ] „Ustawienia” → „Pisanie liter palcem”: po wyłączeniu nie ma już pisania, także w przerwanej
+      sesji.
 
 ## Jak sprawdzić Etap 7 na tablecie
 

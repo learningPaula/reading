@@ -45,11 +45,11 @@ const AHEAD = 240;
  * (the line of Ś) a part of it, or it could be written from its end.
  */
 const FINISH = 80;
-const FINISH_PART = 0.3;
+const FINISH_PART = 0.37;
 /** The way between two positions of a finger is followed in steps of at most this. */
 const SAMPLE = 15;
 
-const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+export const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 const between = (a: Point, b: Point, t: number): Point => ({
   x: a.x + (b.x - a.x) * t,
@@ -184,6 +184,21 @@ export function follow(
   for (let k = 1; k <= samples; k++)
     next = step(lines, next, finger, between(from, to, k / samples));
   return next;
+}
+
+/** The ball went on, and not only from one finger to another. */
+export function wentOn(from: Tracing, to: Tracing): boolean {
+  return to.stroke !== from.stroke || to.at !== from.at;
+}
+
+/** So far a finger must lead the ball to take it back from the paw: resting on it is not enough. */
+const TAKE_BACK = 40;
+
+/** While the paw shows the way: the finger goes on by itself, and does not only tremble on the ball. */
+export function takesBack(lines: readonly StrokeLine[], from: Tracing, to: Tracing): boolean {
+  return (
+    to.stroke !== from.stroke || (to.at - from.at) * (lines[to.stroke]?.step ?? 0) >= TAKE_BACK
+  );
 }
 
 /**

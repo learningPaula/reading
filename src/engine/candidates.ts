@@ -257,7 +257,8 @@ function blockRun(state: SessionState): number {
 export function blockTask(pl: Planner, ignoreRun: boolean): Task | null {
   const block = pl.state.block;
   if (block === null) return null;
-  const queue = [...block.queue];
+  // the parent may switch writing off during the session
+  const queue = block.queue.filter(({ trace }) => !trace || pl.ctx.tracing);
   const enough = !ignoreRun && blockRun(pl.state) >= pl.ctx.params.session.maxNewInRow;
   if (enough && !queue[0]?.trace) return null;
   const step = block.decision.step;

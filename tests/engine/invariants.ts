@@ -19,6 +19,7 @@ import type {
   LocalDate,
   ProgressMap,
   SessionKind,
+  SessionLength,
   SyllableId,
   Task,
 } from '../../src/engine/types';
@@ -34,6 +35,7 @@ export interface InvariantContext {
   newToday: ReadonlySet<ItemId>;
   /** An extra session only reviews (G16, D5). */
   kind: SessionKind;
+  length: SessionLength;
 }
 
 /** Items the child chooses from: choice options and E4 question options. */
@@ -148,7 +150,9 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
     out.push(`spacing ${at}`);
   }
   const written = ctx.previous.filter((t) => t.source === 'trace').length;
-  if (writes && written >= ctx.params.tracing.newLetters.normal) out.push(`too much writing ${at}`);
+  // the new letters, and before a late start of them a known one
+  const most = ctx.params.tracing.newLetters[ctx.length] + 1;
+  if (writes && written >= most) out.push(`too much writing ${at}`);
   if (writes !== (task.exercise === 'E9_TRACE_LETTER')) out.push(`source ${task.source} ${at}`);
   // §4: at most one new item among the options (E0 options are sounds)
   const options = optionItems(task);

@@ -19,7 +19,7 @@ import type {
   StepId,
   Task,
 } from '../../src/engine/types';
-import { grading, playSession, startInput } from './drive';
+import { attemptsFor, grading, playSession, startInput } from './drive';
 import {
   INDEX,
   LATER_INDEX,
@@ -85,12 +85,14 @@ describe('the block of new material', () => {
     expect(block(INDEX, 'step:m', items)).toEqual(['+m', '~m', ...without.slice(1)]);
   });
 
-  it('of three small letters it writes two, in a short session one', () => {
+  it('all the small letters of a day, three or in a short session two', () => {
     const items: ItemId[] = ['small:m', 'small:a', 'small:t'];
     const written = (length: SessionLength) =>
       block(SMALL_INDEX, 'step:small-1', items, length).filter((id) => id.startsWith('~'));
-    expect(written('normal')).toEqual(['~m', '~a']);
-    expect(written('short')).toEqual(['~m']);
+    expect(written('normal')).toEqual(['~m', '~a', '~t']);
+    expect(written('short')).toEqual(['~m', '~a']);
+    // never more than a day brings (pacing.smallPerSession)
+    expect(PARAMS.tracing.newLetters).toEqual(PARAMS.pacing.smallPerSession);
   });
 
   it('two letters that make one sound are not written: the child knows them both', () => {
@@ -126,15 +128,15 @@ describe('when', () => {
     expect(sessionRecordOf(state, null)).toMatchObject({ newStep: 'step:m', tasks: 21 });
   });
 
-  it('two small letters: each right after its intro, also when two new tasks just ran', () => {
+  it('three small letters: each right after its intro, also when two new tasks just ran', () => {
     const { content } = SMALL_INDEX;
     const known = [...content.letters, ...content.syllables]
       .filter(({ level }) => level < '5b')
       .map(({ id }) => masteredItem(id));
     const context = { ...ctx, index: SMALL_INDEX };
     const { tasks } = play(known, { context });
-    expect(afterIntro(tasks)).toEqual(['small:m', 'small:a']);
-    expect(traces(tasks)).toHaveLength(2);
+    expect(afterIntro(tasks)).toEqual(['small:m', 'small:a', 'small:t']);
+    expect(traces(tasks)).toHaveLength(3);
     expect(newRuns(tasks)).not.toContain('NNN');
   });
 
@@ -214,6 +216,35 @@ describe('when', () => {
     const off = { ...ctx, tracing: false };
     expect(traces(play([], { context: off }).tasks)).toEqual([]);
     expect(traces(play(done(), { context: off }).tasks)).toEqual([]);
+  });
+
+  it('switched off in the middle of a session: the letter to write goes, also the later ones', () => {
+    const known = [...SMALL_INDEX.content.letters, ...SMALL_INDEX.content.syllables]
+      .filter(({ level }) => level < '5b')
+      .map(({ id }) => masteredItem(id));
+    const on = { ...ctx, index: SMALL_INDEX };
+    let state = startSession(on, startInput({ progress: progressOf(...known) }));
+    let stuckAt = -1;
+    while (stuckAt === -1) {
+      const next = nextTask(on, state, { activeMs: 0 });
+      if (next.kind === 'end') throw new Error('nothing to write');
+      state = next.state;
+      const { exercise, graded, id, index } = next.task;
+      if (exercise === E9) stuckAt = index;
+      else {
+        const answer = graded ? 'correct' : 'ungraded';
+        const attempts = answer === 'correct' ? attemptsFor(next.task, state, answer) : [];
+        state = answerTask(on, state, { taskId: id, answer, attempts, at: 0 }).state;
+      }
+    }
+    // the parent switches writing off and comes back to the session
+    const { tasks, state: ended } = playSession({ ...on, tracing: false }, state);
+    expect(traces(tasks)).toEqual([]);
+    expect(tasks[0]?.index).toBe(stuckAt);
+    const all = ended.tasks.map(({ task }) => task);
+    expect(traces(all)).toEqual([]);
+    expect(all).toHaveLength(PARAMS.session.length.normal);
+    expect(newRuns(all)).not.toContain('NNN');
   });
 
   it('takes nothing from the practice of its letter, but keeps the distance', () => {

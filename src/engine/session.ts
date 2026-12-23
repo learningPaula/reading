@@ -33,7 +33,7 @@ import type {
   Task,
 } from './types';
 
-export { sessionTasks } from './planner';
+export { sessionDots } from './planner';
 export { answerTask, hintGiven, sessionRecordOf } from './sessionAnswer';
 export { canResume, sessionForToday, startSession } from './sessionStart';
 export type { TodaySession } from './sessionStart';
@@ -140,7 +140,12 @@ export function nextTask(
 ): NextTaskResult {
   if (state.end !== null) return { state, kind: 'end', reason: state.end.reason };
   const last = state.tasks.at(-1);
-  if (last !== undefined && last.result === null) return { state, kind: 'task', task: last.task };
+  if (last !== undefined && last.result === null) {
+    if (ctx.tracing || last.task.source !== 'trace')
+      return { state, kind: 'task', task: last.task };
+    // the parent has switched writing off, perhaps because the child is stuck on this letter
+    return nextTask(ctx, { ...state, tasks: state.tasks.slice(0, -1) }, clock);
+  }
   const { session } = ctx.params;
   const i = state.tasks.length;
   const length = sessionTasks(ctx.params, state);

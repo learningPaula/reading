@@ -11,6 +11,7 @@ import {
   type AppContext,
   type RunnerDeps,
 } from '../../src/session/runner';
+import { updateSettings } from '../../src/session/settings';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { SIMULATION_START, knownBefore } from '../simulation/simulate';
 import { attemptRecord } from '../storage/fixtures';
@@ -52,14 +53,16 @@ async function playWhole(deps: RunnerDeps, tick: (ms: number) => number) {
   const handle = await openSession(deps);
   if (handle === null) throw new Error('no session');
   const exercises: string[] = [];
+  const totals: number[] = [];
   let active = 0;
   for (;;) {
     const step = await handle.next(active);
     if (step.kind === 'end') {
       await handle.finish();
-      return { handle, exercises, reason: step.reason };
+      return { handle, exercises, totals, reason: step.reason };
     }
     exercises.push(step.task.exercise);
+    totals.push(step.total);
     const at = tick(4000);
     active += 4000;
     await handle.answer(answerLikeScreen(step.task, handle.id, deps.today(), at));
@@ -116,6 +119,44 @@ describe('session runner', () => {
     expect(again.activeMs).toBe(9000);
     const step = await again.next(0);
     expect(step.kind === 'task' && step.task.id).toBe(pending.task.id);
+  });
+
+  it('writing switched off while a letter waits to be written: the session goes on without it', async () => {
+    const { deps, tick, repository } = setup();
+    await repository.open();
+    const first = await openSession(deps);
+    const intro = await first?.next(0);
+    if (first === null || intro?.kind !== 'task') throw new Error('no session');
+    await first.answer(answerLikeScreen(intro.task, first.id, '2026-12-21', tick(1000)));
+    const writing = { kind: 'task', index: 1, task: { exercise: 'E9_TRACE_LETTER' } };
+    expect(await first.next(1000)).toMatchObject(writing);
+    expect(await (await openSession(deps))?.next(1000)).toMatchObject(writing);
+    await updateSettings(repository, { tracing: false });
+    expect(await todaySession(deps)).toBe('resume');
+    const again = await openSession(deps);
+    const step = await again?.next(1000);
+    expect(step).toMatchObject({
+      kind: 'task',
+      index: 1,
+      task: { exercise: 'E0_FIRST_SOUND_PIC' },
+    });
+  });
+
+  it('the number of dots is known from the start, or from the moment the new letters come', async () => {
+    for (const [level, tracing, dots] of [
+      ['5b', true, [21, 23]], // three small letters: decided after the warm-up
+      ['6', true, [21]],
+      ['6', false, [20]],
+    ] as const) {
+      const { deps, tick, repository } = setup();
+      await repository.open();
+      await updateSettings(repository, { tracing });
+      const known = knownBefore(level, DEFAULT_ENGINE_PARAMS);
+      await repository.commit({ progress: progressRecords(known) });
+      const { totals } = await playWhole(deps, tick);
+      expect([...new Set(totals)], level).toEqual(dots);
+      expect(totals).toHaveLength(totals.at(-1) ?? 0);
+    }
   });
 
   it('a wrong first answer is stored as two attempts', async () => {

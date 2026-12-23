@@ -105,10 +105,19 @@
   }
 }
 
+@keyframes blink {
+  30% {
+    opacity: 0.35;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ring,
-  .ball {
+  .ring {
     animation: none;
+  }
+  /* a touch beside the ball is still answered, without movement */
+  .ball {
+    animation-name: blink;
   }
   .letter {
     transition: none;

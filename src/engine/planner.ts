@@ -80,6 +80,16 @@ export function sessionTasks({ session }: EngineParams, { length, tasks }: Sessi
   return session.length[length] + tasks.filter(({ task }) => task.source === 'trace').length;
 }
 
+/**
+ * The same for the row of dots: known from the start, so with the letters that are still to be written,
+ * and at least one of them, for a session without a new letter has a known one.
+ */
+export function sessionDots({ params, tracing }: EngineContext, state: SessionState): number {
+  const toWrite = tracing ? (state.block?.queue.filter(({ trace }) => trace).length ?? 0) : 0;
+  const least = params.session.length[state.length] + (tracing ? 1 : 0);
+  return Math.max(sessionTasks(params, state) + toWrite, least);
+}
+
 /** Tasks of this session that target the item; writing it (E9) takes no practice away from it. */
 export function appearances(state: SessionState, id: ItemId): number {
   return state.tasks.filter(({ task }) => task.target === id && task.source !== 'trace').length;

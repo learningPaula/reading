@@ -22,6 +22,7 @@ function context(overrides: Partial<InvariantContext> = {}): InvariantContext {
     previous: [],
     newToday: new Set<ItemId>(),
     kind: 'regular',
+    length: 'normal',
     ...overrides,
   };
 }

@@ -14,8 +14,8 @@ import {
   hintGiven,
   nextTask,
   sessionForToday,
+  sessionDots,
   sessionRecordOf,
-  sessionTasks,
   startSession,
   type TodaySession,
 } from '../engine/session';
@@ -358,7 +358,7 @@ function createHandle(
       const { task } = result;
       const attempts = prior.filter((a) => a.taskIndex === task.index);
       const hinted = state.tasks.at(-1)?.hinted === true;
-      const total = sessionTasks(ctx.params, state);
+      const total = sessionDots(ctx, state);
       return { kind: 'task', task, index: task.index, total, attempts, hinted };
     },
     logAttempt: (attempt) => commit({ attempts: [attempt] }),

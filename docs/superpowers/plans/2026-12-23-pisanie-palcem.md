@@ -12,17 +12,20 @@ p) różnią się właśnie kierunkiem kresek.
    Na początku kreski leży kłębek. Dziecko prowadzi go palcem po literze, a za nim zostaje nitka. Gdy cała
    litera jest gotowa, ciemnieje i słychać jej głoskę.
 3. **Najpierw pokazuje łapka kotka** („Popatrz, jak się pisze” + głoska), potem „Teraz ty! Prowadź kłębek
-   palcem”. Dziecko może zacząć w każdej chwili. Po 8 s bez ruchu łapka pokazuje resztę litery, od miejsca, w
-   którym leży kłębek.
+   palcem”. Dziecko może zacząć w każdej chwili; dotknięcie obok kłębka niczego nie przerywa. Po 8 s, w
+   których kłębek nie ruszył dalej (także gdy dziecko ciągnie go w złą stronę), łapka pokazuje resztę litery,
+   od miejsca, w którym leży kłębek.
 4. **Wolno oderwać palec i wolno zjechać z litery.** Kłębek czeka tam, gdzie go zostawiono, i podskakuje,
    gdy dziecko dotknie obok. Palec może być do 110 jednostek od środka kreski (1000 = rozmiar czcionki; na
    tablecie to 54–80 px).
 5. **Kreski po kolei i od początku.** Kolejność i kierunek jak w elementarzach: z góry na dół, z lewej na
    prawo, brzuszki od góry, znak nad literą i ogonek na końcu. Kreski nie da się narysować od końca: kłębek
    rusza tylko ze swojego miejsca.
-6. **Kiedy.** Zaraz po „Poznaj literkę” nowej litery, najwyżej raz w krótkiej i dwa razy w normalnej sesji
-   (jednego dnia przychodzą nawet trzy małe litery). Gdy sesja nie ma nowej litery, raz w jej połowie znana
-   litera: najpierw mylona w ostatnich dniach, potem będąca w nauce, potem dowolna.
+6. **Kiedy.** Zaraz po „Poznaj literkę” każdej nowej litery. Małych liter przychodzi jednego dnia do trzech (w
+   krótkiej sesji do dwóch), a „b”, „d” i „p”, które najłatwiej pomylić, są w swoich trójkach ostatnie, więc
+   żadnej nie wolno pominąć. Gdy sesja nie ma nowej litery, raz w jej połowie znana litera: najpierw mylona w
+   ostatnich dniach, potem będąca w nauce, potem dowolna. Gdy nowa litera przyjdzie dopiero później w sesji,
+   dziecko pisze obie.
 7. **Które litery.** Wszystkie pojedyncze, wielkie i małe, razem 64 kształty. Dwuznaki nie (SZ to dwie litery,
    które dziecko już pisało). „Ł” i „ł” to jeden element: dziecko pisze ten kształt, w którym czyta (mały, gdy zna
    małą „l”, a rodzic nie wybrał „Tylko wielkie”).
@@ -30,7 +33,8 @@ p) różnią się właśnie kierunkiem kresek.
    tym opis w ustawieniach, a kto woli zostawić pisanie szkole, wyłącza zadanie („Pisanie palcem”, domyślnie
    włączone).
 9. **Dochodzi do zadań sesji, a nie zabiera im miejsca.** Sesja ma tyle samo zadań z czytaniem co dotąd
-   (20 albo 12) i do tego jedno, najwyżej dwa z pisaniem, po ok. pół minuty. W pierwszej wersji pisanie
+   (20 albo 12) i do tego jedno, w dniu małych liter do trzech z pisaniem, po ok. pół minuty. Tylko limit
+   czasu (SPEC §5.1) jest ten sam, więc bardzo powolnemu dziecku może zabraknąć zadania. W pierwszej wersji pisanie
    zajmowało miejsce jednego z dwunastu zadań i w krótkich sesjach program zwalniał o kilka dni w miesiącu.
 
 ## Technika
@@ -44,7 +48,7 @@ p) różnią się właśnie kierunkiem kresek.
   została bez kreski i że cała mieści się na karcie, sprawdza `e2e/strokes.spec.ts` w obu przeglądarkach na
   działającej czcionce.
 - Planista: `BlockEntry.trace` po wstępie litery i `traceCandidates()`. Długość sesji podaje `sessionTasks()`:
-  tyle zadań, ile było, i te z pisaniem. Zadanie nie liczy się do limitu wystąpień elementu, więc nie
+  tyle zadań, ile było, i te z pisaniem; liczbę kropek u góry, znaną z wyprzedzeniem, `sessionDots()`. Zadanie nie liczy się do limitu wystąpień elementu, więc nie
   zabiera mu powtórek.
 - Palce śledzi całe tło zadania, a nie kłębek: pod palcem elementy się zmieniają, a przeglądarka wysyła dotyk do
   tego, na którym się zaczął, także już usuniętego.
@@ -56,4 +60,4 @@ p) różnią się właśnie kierunkiem kresek.
 - [x] Planista, parametry, ustawienie rodzica, symulacja.
 - [x] Dwie frazy z syntezatora.
 - [x] Ekran, testy, zrzuty na trzech rozmiarach.
-- [ ] Dokumentacja, przegląd, publikacja.
+- [x] Dokumentacja, przegląd, publikacja.

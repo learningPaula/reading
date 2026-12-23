@@ -128,6 +128,31 @@ describe('writing with a finger', () => {
     });
   });
 
+  it('B: the two bellies may be written like a "3", without going back to the stem', () => {
+    const lines = linesOf('B');
+    const [down, bellies] = lines as [StrokeLine, StrokeLine];
+    const written = draw(lines, START, along(down));
+    const way = along(bellies, 1);
+    const waist = ({ y }: Point) => y > -400 && y < -350;
+    const leftmost = Math.min(...way.filter(waist).map(({ x }) => x));
+    const notch = way.findIndex((p) => waist(p) && p.x === leftmost);
+    for (const turn of [300, 340, 370, 400]) {
+      const short = (p: Point, i: number) => !(waist(p) && p.x < turn && Math.abs(i - notch) < 60);
+      const state = draw(lines, written, way.filter(short));
+      expect(isWritten(lines, state), `turned at ${String(turn)}`).toBe(true);
+    }
+  });
+
+  it('the line above a letter is short: a flick over two thirds of it is enough', () => {
+    for (const glyph of [...'ĆŃÓŚŹćńóśź']) {
+      const lines = linesOf(glyph);
+      const line = lastOf(lines);
+      const state = { stroke: lines.length - 1, at: 0, finger: null };
+      const flick = line.points.slice(0, Math.round(line.points.length * 0.66));
+      expect(isWritten(lines, draw(lines, state, flick)), glyph).toBe(true);
+    }
+  });
+
   const I = linesOf('I');
   const [stem] = I as [StrokeLine];
 

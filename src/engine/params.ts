@@ -76,7 +76,8 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   both: { capitals: 0.5 },
   sentences: { perSession: { short: 1, normal: 1 }, options: 3, easyStart: 3 },
   exercises: { e1Touches: 3 },
-  tracing: { newLetters: { short: 1, normal: 2 }, reviewFromTask: { short: 5, normal: 8 } },
+  // every new letter: b, d and p come last among the small ones of a day
+  tracing: { newLetters: { short: 2, normal: 3 }, reviewFromTask: { short: 5, normal: 8 } },
   known: { initialBox: 3 },
   audio: { e4NeedsRecordedSyllable: true },
 };

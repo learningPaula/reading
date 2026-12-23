@@ -556,10 +556,10 @@ Dobór zdań i uzasadnienie: `docs/superpowers/plans/2026-12-23-zdania.md`.
 
 Kolejność kresek, wygląd i uzasadnienie: `docs/superpowers/plans/2026-12-23-pisanie-palcem.md`.
 
-- **Nowe zadanie E9:** na literze leży kłębek włóczki, dziecko prowadzi go palcem po kreskach, a za nim zostaje nitka. Najpierw drogę pokazuje łapka kotka, a gdy dziecko się zatrzyma, po 8 s pokazuje resztę. SPEC wymienia tylko „rysowanie liter palcem”, bez szczegółów.
+- **Nowe zadanie E9:** na literze leży kłębek włóczki, dziecko prowadzi go palcem po kreskach, a za nim zostaje nitka. Najpierw drogę pokazuje łapka kotka, a gdy dziecko się zatrzyma albo próbuje w złą stronę, po 8 s pokazuje resztę. SPEC wymienia tylko „rysowanie liter palcem”, bez szczegółów.
 - **Bez ocen i bez błędów.** Wolno oderwać palec i zjechać z litery: kłębek czeka. Zadanie nie zmienia pudełek ani raportu tygodniowego.
-- **Zaraz po „Poznaj literkę”** nowej litery (najwyżej dwa razy w normalnej i raz w krótkiej sesji), a w sesji bez nowej litery raz, z literą, którą dziecko ostatnio myliło albo się jej uczy.
-- **Dochodzi do zadań sesji:** z czytaniem jest ich tyle samo co przedtem (20 albo 12), więc program nie zwalnia, a sesja trwa ok. pół minuty dłużej. Kropek u góry jest wtedy o jedną albo dwie więcej.
+- **Zaraz po „Poznaj literkę”** każdej nowej litery (małych przychodzi jednego dnia do trzech, w krótkiej sesji do dwóch), a w sesji bez nowej litery raz, z literą, którą dziecko ostatnio myliło albo się jej uczy.
+- **Dochodzi do zadań sesji:** z czytaniem jest ich tyle samo co przedtem (20 albo 12), więc program nie zwalnia, a sesja trwa ok. pół minuty dłużej. Kropek u góry jest wtedy o jedną więcej, a w dniu małych liter o dwie albo trzy. Limit czasu sesji (SPEC §5.1) się nie zmienia.
 - **Wszystkie pojedyncze litery, wielkie i małe (64 kształty).** Dwuznaki nie: SZ to dwie litery, które dziecko już pisało.
 - **Litery drukowane, takie jak w zadaniach z czytaniem.** Pisanych dziecko nauczy się w szkole, a tu ruch ręki ma tylko pomóc zapamiętać kształt. Kto woli zostawić pisanie szkole, wyłącza je w „Ustawieniach” („Pisanie liter palcem”).
 - **Kopia zapasowa ma wersję formatu 4**, bo przerwana sesja może czekać na zadaniu, którego starsza aplikacja nie zna.

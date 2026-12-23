@@ -76,5 +76,6 @@ test('settings survive a restart and change the session', async ({ page }) => {
   await page.getByRole('button', { name: 'Wróć' }).tap();
   await page.getByTestId('play-button').click({ force: true });
   await expect(page.getByTestId('exercise')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByTestId('session-progress').locator('li')).toHaveCount(12);
+  // 12 tasks and a letter to write
+  await expect(page.getByTestId('session-progress').locator('li')).toHaveCount(13);
 });
