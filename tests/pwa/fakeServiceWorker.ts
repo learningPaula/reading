@@ -38,7 +38,9 @@ export class FakeRegistration extends EventTarget {
   server: string | null = 'v1';
   updates = 0;
   /** The running download. While it lasts, the browsers answer nobody who asks for a new version. */
-  private running: Promise<void> = Promise.resolve();
+  running: Promise<void> = Promise.resolve();
+  /** A check found it, not a registration. */
+  isUpdate = false;
   private end: () => void = () => undefined;
   private readonly container: FakeContainer;
 
@@ -53,11 +55,14 @@ export class FakeRegistration extends EventTarget {
 
   update = async (): Promise<void> => {
     this.updates++;
+    // Chromium takes this check for the one that found the running download: it has its answer.
+    if (this.container.isChromium && this.installing && this.isUpdate) return;
     await this.running;
     if (this.container.registration !== this || !this.newest) {
       throw new DOMException('newestWorker is null', 'InvalidStateError');
     }
-    return this.look(this.newest.scriptURL);
+    await this.look(this.newest.scriptURL);
+    this.isUpdate = true;
   };
 
   /**
@@ -76,6 +81,7 @@ export class FakeRegistration extends EventTarget {
 
   install(worker: FakeWorker): void {
     this.installing = worker;
+    this.isUpdate = false;
     this.running = new Promise((resolve) => (this.end = resolve));
   }
 
@@ -122,14 +128,20 @@ export class FakeRegistration extends EventTarget {
     this.active = worker;
     worker.become('activating');
     this.container.controlBy(worker);
-    // the files of older versions go after the change of the worker, in both browsers
+    if (!this.container.isChromium) this.finishActivation();
+  }
+
+  /** The files of other versions go after the change of the worker, in Chromium a second later. */
+  finishActivation(): void {
     const { files } = this.container;
-    for (const version of files) if (version !== worker.version) files.delete(version);
-    worker.become('activated');
+    for (const version of files) if (version !== this.active?.version) files.delete(version);
+    this.active?.become('activated');
   }
 }
 
 export class FakeContainer extends EventTarget {
+  /** Two things that Chromium does in its own way: `update` and `finishActivation` above. */
+  isChromium = false;
   controller: FakeWorker | null = null;
   registration = new FakeRegistration(this);
   registrations: Array<{ url: string; scope: string | undefined }> = [];
@@ -176,6 +188,7 @@ export class FakeContainer extends EventTarget {
       this.registration = this.unregistered;
       this.unregistered = null;
     }
+    if (this.isChromium && this.registration.isUpdate) await this.registration.running;
     // the address of the newest worker: the registration comes without the network
     if (this.registration.newest?.scriptURL !== absolute(url)) {
       await this.registration.look(absolute(url));

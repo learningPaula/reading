@@ -15,11 +15,17 @@ async function launch(
 ) {
   const version = container?.opens ?? 'v1';
   const reload = vi.fn();
+  /** After how many registrations the page forgot what is left of its files. */
+  const forgot: (number | undefined)[] = [];
   const updates = createUpdates(container as unknown as ServiceWorkerContainer | undefined, {
     url: '/reading/sw.js',
     scope: '/reading/',
     whatIsStored:
       whatIsStored ?? (() => container?.whatIsStored(version) ?? Promise.resolve('none')),
+    forgetVersions: () => {
+      forgot.push(container?.registrations.length);
+      return Promise.reject(new Error('a cache that cannot be asked')); // changes nothing
+    },
     reload,
     isOnline: () => online,
   });
@@ -32,6 +38,7 @@ async function launch(
     updates,
     reload,
     seen,
+    forgot,
     snapshot: () => updates.getSnapshot(),
     state: () => updates.getSnapshot().update,
     offlineReady: () => updates.getSnapshot().offlineReady,
@@ -270,6 +277,37 @@ describe('an update', () => {
     });
   });
 
+  /** It would be installed without its files, and at the next launch the app needed a network. */
+  it('is not looked for while the worker that has just taken over deletes files', async () => {
+    const container = new FakeContainer();
+    container.isChromium = true;
+    const app = await launch(container);
+    await download(container);
+    expect(container.registration.active?.state).toBe('activating');
+    container.registration.server = 'v2';
+    await ask(app);
+    expect(app.state()).toBe('checking');
+    expect(container.registration.installing).toBeNull();
+    container.registration.finishActivation();
+    await settled();
+    expect(app.state()).toBe('downloading');
+    await download(container);
+    expect(app.state()).toBe('ready');
+    expect(container.files).toContain('v2');
+  });
+
+  it('is looked for all the same when the page hears nothing more of that worker', async () => {
+    vi.useFakeTimers();
+    const container = FakeContainer.installed('v1');
+    container.registration.active!.state = 'activating';
+    container.registration.server = 'v2';
+    const app = await launch(container);
+    await ask(app);
+    expect(app.state()).toBe('checking');
+    await vi.advanceTimersByTimeAsync(TAKEOVER_LIMIT_MS);
+    expect(app.state()).toBe('downloading');
+  });
+
   /** A page that was opened with a forced reload may get no `controllerchange`. */
   it.each(['controllerchange', 'statechange'])(
     'is installed with one reload when the page gets no `%s`',
@@ -413,6 +451,32 @@ describe('files that another page of the address deleted', () => {
     // and nothing is left to do
     await app.updates.check();
     expect(container.registrations).toHaveLength(2);
+  });
+
+  /** With the first files of the new download, the last old one would pass for all of them. */
+  it('are stored again after what is left of them was forgotten', async () => {
+    const container = FakeContainer.installed('v1');
+    const app = await launch(container);
+    await app.updates.check();
+    expect(app.forgot).toEqual([]); // nothing is lost
+    container.files.clear();
+    await app.updates.check();
+    expect(app.forgot).toEqual([1]);
+    expect(container.registrations).toHaveLength(2);
+  });
+
+  /** The launch, the panel and the return of the network ask at the same time. */
+  it('are stored again once, however many checks notice it at the same time', async () => {
+    const container = FakeContainer.installed('v1');
+    const app = await launch(container);
+    container.files.clear();
+    await Promise.all([app.updates.check(), app.updates.check(), app.updates.check()]);
+    await settled();
+    // a worker from the first address would store them over again, and it could be a newer version
+    expect(new Set(addresses(container).slice(1))).toEqual(new Set(['/reading/sw.js?again']));
+    await download(container);
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
+    expect(container.registration.installing).toBeNull();
   });
 
   it('are stored again by a check: the app may stay open for days', async () => {
@@ -720,6 +784,24 @@ describe('files that another page of the address deleted', () => {
     expect(addresses(container)).toEqual(['/reading/sw.js', '/reading/sw.js?again']);
     expect(app.snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
   });
+
+  /** Chromium answers this check at once, and the download seemed to be a dead one. */
+  it.each([true, false])(
+    'a check during an update does not store them once more either (Chromium: %o)',
+    async (isChromium) => {
+      const container = FakeContainer.installed('v1');
+      container.isChromium = isChromium;
+      container.files.clear();
+      container.registration.server = 'v2';
+      const app = await launch(container);
+      await ask(app);
+      expect(app.snapshot()).toEqual({ offlineReady: false, update: 'downloading' });
+      await download(container);
+      expect(new Set(addresses(container))).toEqual(new Set(['/reading/sw.js']));
+      expect(container.registration.installing).toBeNull();
+      expect(app.snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
+    },
+  );
 
   it('a check during a download that breaks off starts it again and forgets the failure', async () => {
     const container = FakeContainer.installed('v1');

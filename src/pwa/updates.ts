@@ -32,6 +32,7 @@ export interface UpdateOptions {
   url: string;
   scope: string;
   whatIsStored: () => Promise<Stored>;
+  forgetVersions: () => Promise<void>;
   reload: () => void;
   isOnline: () => boolean;
 }
@@ -55,6 +56,20 @@ const newestOf = (registration: ServiceWorkerRegistration | undefined) =>
 const takeOver = (worker: ServiceWorker) => worker.postMessage({ type: 'SKIP_WAITING' });
 
 /**
+ * A worker that has just taken over deletes every file that is not its own, in Chromium a second
+ * later. (With a limit: a page whose worker is gone hears nothing more of it.)
+ */
+const tookOver = (worker: ServiceWorker | null) =>
+  new Promise<void>((resolve) => {
+    if (worker?.state !== 'activating') {
+      resolve();
+      return;
+    }
+    worker.addEventListener('statechange', () => resolve(), { once: true });
+    setTimeout(resolve, TAKEOVER_LIMIT_MS);
+  });
+
+/**
  * The app's service worker in "prompt" mode: a new version is downloaded in the background and
  * waits. It takes over when the parent installs it, or on its own at the next launch once every
  * window of the app has been closed – never while the app is running.
@@ -71,7 +86,7 @@ const takeOver = (worker: ServiceWorker) => worker.postMessage({ type: 'SKIP_WAI
  */
 export function createUpdates(
   container: ServiceWorkerContainer | undefined,
-  { url, scope, whatIsStored, reload, isOnline }: UpdateOptions,
+  { url, scope, whatIsStored, forgetVersions, reload, isOnline }: UpdateOptions,
 ): Updates {
   const listeners = new Set<() => void>();
   const watched = new WeakSet<ServiceWorker>();
@@ -194,6 +209,7 @@ export function createUpdates(
       // deletes every file that is not its own, also those of a still newer version that is just
       // being stored. That one would be installed without its files, and the app would not open
       // offline.
+      await tookOver(found.active);
       // (A waiting worker alone can have the version of this page, and newer files alone can be what
       // a download left that broke off at its very last file.)
       if (!applying && (!found.waiting || stored !== 'other')) {
@@ -201,6 +217,11 @@ export function createUpdates(
         // The answer comes when the running download is over, and before the one that it starts can
         // break off: it is always the newest news.
         await found.update();
+        // But Chromium answers at once when the running download is an update as well. A registration
+        // of the same address changes nothing, and it is answered only after that download.
+        if (running && found.installing === running) {
+          await container.register(address(isAgain(running)), { scope });
+        }
         // Still the same one: it is dead. WebKit ended it together with the process of a page
         // (little memory, a closed tab), and it would "install" until the app is ended too.
         dead = running !== null && found.installing === running;
@@ -212,6 +233,9 @@ export function createUpdates(
       // From the other address, so that only what is missing is downloaded. No page is reloaded, and
       // the child can go on playing. A new version brings all files itself.
       if (dead ? !snapshot.offlineReady : filesLost() && !found.installing) {
+        // Not awaited: another check may have come here too, and between the question which address is
+        // the other one and the registration nothing may change.
+        void forgetVersions().catch(() => undefined);
         await container.register(address(!isAgain(newestOf(found))), { scope });
       }
     } catch {

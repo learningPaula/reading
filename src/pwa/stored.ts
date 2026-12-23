@@ -7,15 +7,20 @@ import { VERSION_FILE } from '../config/precache';
  */
 export type Stored = 'own' | 'other' | 'none';
 
+/**
+ * By the name that Workbox gives it. (After iPadOS ended WebKit's network process, the list of all
+ * caches can stay empty in a page that saw it empty before.)
+ */
+const openCache = (caches: CacheStorage, scope: string) =>
+  caches.open(`workbox-precache-v2-${scope}`);
+
 /** `scope`: the address of the app; `built`: when the version that is running here was built. */
 export async function whatIsStored(
   caches: CacheStorage,
   scope: string,
   built: string,
 ): Promise<Stored> {
-  // By the name that Workbox gives it. (After iPadOS ended WebKit's network process, the list of all
-  // caches can stay empty in a page that saw it empty before.)
-  const cache = await caches.open(`workbox-precache-v2-${scope}`);
+  const cache = await openCache(caches, scope);
   // An old version stays until the new one becomes active, on an iPad sometimes longer. The order in
   // the cache does not tell which is which: WebKit's follows a clock that a restart of the tablet
   // sets back.
@@ -30,4 +35,13 @@ export async function whatIsStored(
   if (!bundle || time < built) return 'none';
   if (!(await cache.match(new URL(bundle, scope).href))) return 'none';
   return time === built ? 'own' : 'other';
+}
+
+/**
+ * Before lost files are stored again: the last file of a version may be left, and with the first
+ * ones of the new download it would pass for all of them.
+ */
+export async function forgetVersions(caches: CacheStorage, scope: string): Promise<void> {
+  const cache = await openCache(caches, scope);
+  await cache.delete(scope + VERSION_FILE, { ignoreSearch: true });
 }

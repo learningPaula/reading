@@ -84,6 +84,7 @@ describe('while the app stays open', () => {
       url: '/reading/sw.js',
       scope: '/reading/',
       whatIsStored: () => container.whatIsStored('v1'),
+      forgetVersions: () => Promise.resolve(),
       reload: () => undefined,
       isOnline: () => true,
     });
@@ -167,6 +168,7 @@ describe('the parent panel with a real update', () => {
       url: '/reading/sw.js',
       scope: '/reading/',
       whatIsStored: () => container.whatIsStored('v1'),
+      forgetVersions: () => Promise.resolve(),
       reload,
       isOnline: () => navigator.onLine,
     });

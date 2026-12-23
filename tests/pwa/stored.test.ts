@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { precacheList } from '../../src/config/precache';
-import { whatIsStored } from '../../src/pwa/stored';
+import { forgetVersions, whatIsStored } from '../../src/pwa/stored';
 
 const SCOPE = 'https://example.org/reading/';
 const OURS = `workbox-precache-v2-${SCOPE}`;
@@ -25,6 +25,12 @@ class FakeCaches {
       match: (address: string) => Promise.resolve(find(address)[0]),
       keys: (address: string, options?: { ignoreSearch: boolean }) =>
         Promise.resolve(find(address, options)),
+      delete: (address: string, options?: { ignoreSearch: boolean }) => {
+        const gone = find(address, options).map(({ url }) => url);
+        const left = (this.caches.get(name) ?? []).filter((url) => !gone.includes(url));
+        this.caches.set(name, left);
+        return Promise.resolve(gone.length > 0);
+      },
     });
   };
 }
@@ -106,5 +112,20 @@ describe('whatIsStored', () => {
     caches.store(OURS, ...files('v1').slice(1));
     expect(await ask(caches, 'v1')).toBe('none');
     expect(await ask(caches, 'v2')).toBe('none');
+  });
+});
+
+/** Someone deleted all files but the last ones, and the app stores them again. */
+describe('forgetVersions', () => {
+  it('the last file that was left does not make the new download complete before its end', async () => {
+    const caches = new FakeCaches();
+    const [first = '', ...rest] = files('v1');
+    caches.store(OURS, ...rest.slice(-1));
+    caches.store('other-page-v1', ...files('v2'));
+    await forgetVersions(caches as unknown as CacheStorage, SCOPE);
+    caches.store(OURS, first);
+    expect(await ask(caches, 'v1')).toBe('none');
+    caches.store(OURS, ...rest);
+    expect(await ask(caches, 'v1')).toBe('own');
   });
 });
