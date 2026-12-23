@@ -8,8 +8,9 @@ import type { AudioAvailability } from '../engine/types';
 import { localToday } from '../platform/clock';
 import type { Repository } from '../storage/types';
 import type { RunnerDeps } from './runner';
+import type { WordStore } from './wordStore';
 
-/** The content index, built once (pure data). */
+/** The index of the program, built once (pure data); WordStore adds the words of the parent. */
 export const CONTENT_INDEX = indexContent(curriculum);
 
 /** What can be played now: the parent's recordings as they are at each call, plus the files. */
@@ -24,11 +25,15 @@ function liveAvailability(recordings: Pick<RecordingStore, 'getKeys'>): AudioAva
 export function createAppRunnerDeps(
   repository: Repository,
   recordings: Pick<RecordingStore, 'getKeys'>,
+  words: Pick<WordStore, 'getIndex' | 'load'>,
 ): RunnerDeps {
   return {
     repository,
+    ready: () => words.load(),
     ctx: {
-      index: CONTENT_INDEX,
+      get index() {
+        return words.getIndex();
+      },
       params: DEFAULT_ENGINE_PARAMS,
       audio: liveAvailability(recordings),
     },

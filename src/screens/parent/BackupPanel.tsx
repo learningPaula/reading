@@ -11,6 +11,7 @@ import {
   type BackupMeta,
 } from '../../storage/backup';
 import { applyStoredVolume } from '../../session/settings';
+import { WordStoreContext } from '../../session/wordStore';
 import { SCHEMA_VERSION } from '../../storage/migrations';
 import { RepositoryContext } from '../../storage/repositoryContext';
 import { errorName, type StoredDump } from '../../storage/types';
@@ -70,6 +71,7 @@ type ImportState =
 export function BackupPanel() {
   const repository = useContext(RepositoryContext);
   const { player, recordings } = useAudioServices();
+  const words = useContext(WordStoreContext);
   const [exportState, setExportState] = useState<ExportState>({ kind: 'idle' });
   const [importState, setImportState] = useState<ImportState>({ kind: 'idle' });
 
@@ -145,7 +147,11 @@ export function BackupPanel() {
         // the takes of the copy replace what was already decoded, also a generated syllable
         for (const { key } of dump.recordings) player.forget(key);
         return withLimit(
-          Promise.all([recordings.refresh(), applyStoredVolume(repository, player)]),
+          Promise.all([
+            recordings.refresh(),
+            words?.refresh(),
+            applyStoredVolume(repository, player),
+          ]),
         );
       })
       .then(

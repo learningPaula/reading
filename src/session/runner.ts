@@ -71,6 +71,8 @@ export function contextFor(
 export interface RunnerDeps {
   repository: Repository;
   ctx: AppContext;
+  /** What the content waits for: the words of the parent. Before that a session with one is unknown. */
+  ready?: () => Promise<void>;
   now: () => number;
   today: () => LocalDate;
   /** A fresh RNG seed for a new session. */
@@ -129,6 +131,7 @@ export interface SessionHandle {
 }
 
 async function snapshotFor(deps: RunnerDeps, today: LocalDate): Promise<StoredSnapshot> {
+  await deps.ready?.();
   return deps.repository.loadSnapshot(addDays(today, -deps.ctx.params.session.confusionWindowDays));
 }
 
@@ -275,8 +278,8 @@ export interface Album {
 
 /** The sticker album, derived from the stored sessions and progress. */
 export async function loadAlbum(deps: RunnerDeps): Promise<Album> {
-  const { index } = deps.ctx;
   const snapshot = await snapshotFor(deps, deps.today());
+  const { index } = deps.ctx;
   const progress = progressMapOf(snapshot.progress);
   return {
     stickers: sessionStickers(snapshot.sessions),

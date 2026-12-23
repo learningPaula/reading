@@ -11,8 +11,9 @@ import { forgetVersions, whatIsStored } from './pwa/stored';
 import { createUpdates } from './pwa/updates';
 import { createIdbRepository } from './storage/idbRepository';
 import { RepositoryContext } from './storage/repositoryContext';
-import { createAppRunnerDeps, RunnerDepsContext } from './session/runnerDeps';
+import { CONTENT_INDEX, createAppRunnerDeps, RunnerDepsContext } from './session/runnerDeps';
 import { applyStoredVolume } from './session/settings';
+import { createWordStore, WordStoreContext } from './session/wordStore';
 
 installGestureGuards(document);
 installAudioAutoResume(document);
@@ -23,7 +24,9 @@ void repository.open();
 const audio = createAudioServices(repository);
 void audio.recordings.refresh().catch(() => undefined);
 void applyStoredVolume(repository, audio.player).catch(() => undefined);
-const runnerDeps = createAppRunnerDeps(repository, audio.recordings);
+const words = createWordStore(repository, CONTENT_INDEX, audio.recordings);
+void words.load().catch(() => undefined);
+const runnerDeps = createAppRunnerDeps(repository, audio.recordings, words);
 const appAddress = new URL(import.meta.env.BASE_URL, window.location.href).href;
 // `npm run dev` has no sw.js; plain http:// and Lockdown Mode have no service workers.
 const updates = createUpdates(
@@ -45,11 +48,13 @@ createRoot(rootElement).render(
   <StrictMode>
     <RepositoryContext.Provider value={repository}>
       <AudioServicesContext.Provider value={audio}>
-        <RunnerDepsContext.Provider value={runnerDeps}>
-          <PwaProvider updates={updates}>
-            <App />
-          </PwaProvider>
-        </RunnerDepsContext.Provider>
+        <WordStoreContext.Provider value={words}>
+          <RunnerDepsContext.Provider value={runnerDeps}>
+            <PwaProvider updates={updates}>
+              <App />
+            </PwaProvider>
+          </RunnerDepsContext.Provider>
+        </WordStoreContext.Provider>
       </AudioServicesContext.Provider>
     </RepositoryContext.Provider>
   </StrictMode>,

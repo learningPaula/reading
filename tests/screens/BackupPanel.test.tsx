@@ -8,9 +8,14 @@ vi.mock('../../src/platform/share', () => ({
 import { AudioServicesContext, createAudioServices } from '../../src/audio/audioServices';
 import { shareOrDownload } from '../../src/platform/share';
 import { BackupPanel, EXPORT_LIMIT_MS } from '../../src/screens/parent/BackupPanel';
+import type { PersonalWord } from '../../src/content/personalWords';
+import { CONTENT_INDEX } from '../../src/session/runnerDeps';
+import { createWordStore, WordStoreContext } from '../../src/session/wordStore';
 import { createBackupJson } from '../../src/storage/backup';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
+import { SCHEMA_VERSION } from '../../src/storage/migrations';
 import { RepositoryContext } from '../../src/storage/repositoryContext';
+import { DRAWING, own } from '../personalWords.helper';
 import {
   progressRecord,
   recordingRecord,
@@ -21,18 +26,25 @@ import {
 function setup() {
   const repository = createMemoryRepository();
   const services = createAudioServices(repository);
+  const words = createWordStore(repository, CONTENT_INDEX, services.recordings);
   render(
     <RepositoryContext.Provider value={repository}>
       <AudioServicesContext.Provider value={services}>
-        <BackupPanel />
+        <WordStoreContext.Provider value={words}>
+          <BackupPanel />
+        </WordStoreContext.Provider>
       </AudioServicesContext.Provider>
     </RepositoryContext.Provider>,
   );
-  return { repository, services };
+  return { repository, services, words };
 }
 
 /** Chooses a copy with these recordings, made at `exportedAt`. */
-function chooseCopy(recordings = [recordingRecord([7])], exportedAt = '2026-12-02T10:00:00.000Z') {
+function chooseCopy(
+  recordings = [recordingRecord([7])],
+  exportedAt = '2026-12-02T10:00:00.000Z',
+  personalWords: PersonalWord[] = [],
+) {
   const json = createBackupJson(
     {
       progress: [progressRecord('syl:ma')],
@@ -41,9 +53,9 @@ function chooseCopy(recordings = [recordingRecord([7])], exportedAt = '2026-12-0
       settings: settingsRecord,
       sessionState: null,
       recordings,
-      personalWords: [],
+      personalWords,
     },
-    { appVersion: '0.1.0', exportedAt, schemaVersion: 1 },
+    { appVersion: '0.1.0', exportedAt, schemaVersion: SCHEMA_VERSION },
   );
   fireEvent.change(screen.getByTestId('import-file'), {
     target: { files: [new File([json], 'kopia.json', { type: 'application/json' })] },
@@ -85,6 +97,18 @@ describe('BackupPanel', () => {
     expect(await screen.findByText('Kopia wczytana.')).toBeInTheDocument();
     expect((await t.repository.exportAll()).progress.map((p) => p.id)).toEqual(['syl:ma']);
     expect([...t.services.recordings.getKeys()]).toEqual(['ph:m']);
+  });
+
+  it('the words of the copy are there at once, without a restart', async () => {
+    const { words } = setup();
+    await words.load();
+    const ZOSIA = own('ZOSIA', { picture: DRAWING });
+    chooseCopy([], undefined, [ZOSIA]);
+    expect(await screen.findByTestId('import-review')).toHaveTextContent('dodane słowa: 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Zastąp postęp, dołącz nagrania i słowa' }));
+    expect(await screen.findByText('Kopia wczytana.')).toBeInTheDocument();
+    expect(words.getWords()).toEqual([ZOSIA]);
+    expect(words.getIndex().words.has(ZOSIA.id)).toBe(true);
   });
 
   it('keeps the file at hand when it could not be handed over', async () => {

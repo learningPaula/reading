@@ -1,5 +1,6 @@
 import { SOFT_I } from '../content/graphemes';
 import { LAND_LEVELS, indexContent, landOf } from '../content/index';
+import { isPersonalWord } from '../content/personalWords';
 import type {
   Content,
   LetterDef,
@@ -14,9 +15,9 @@ import type { RecordingKey } from '../storage/types';
 /** The child's name, recorded by the parent only (G30): never TTS, never in the repository. */
 export const CHILD_NAME_KEY: RecordingKey = 'rec:child_name';
 
-/** Keys the parent can record; phrases and words always come from the generated files. */
+/** Keys the parent can record; phrases and the program's words always come from the generated files. */
 export function isRecordable(key: RecordingKey): boolean {
-  return /^(ph|syl|rec):/.test(key);
+  return /^(ph|syl|rec):/.test(key) || isPersonalWord(key);
 }
 
 export interface PhonemeEntry {
