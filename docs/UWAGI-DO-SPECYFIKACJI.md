@@ -536,7 +536,7 @@ Kolejność, tempo i uzasadnienie: `docs/superpowers/plans/2026-12-23-male-liter
 - **Ustawienie rodzica (Z5)** ma trzy możliwości: „Najpierw wielkie, potem małe” (domyślna), „Najpierw wielkie, potem na zmianę” i „Tylko wielkie”. SPEC proponuje samo „małe” i „obie” od pierwszego dnia; tu program zawsze zaczyna od wielkich, bo b, d i p mylą się dużo częściej niż B, D i P. Przerwana sesja nie wraca, jeśli rodzic w międzyczasie włączył albo wyłączył małe litery, które dziecko już zna: ▶ zaczyna wtedy nową.
 - **Małe litery mają ten sam rozmiar pisma co wielkie**, choć „o” wychodzi przez to niższe niż 120 px ze SPEC §9: po wysokości dziecko odróżnia „o” od „O”. Napis stoi na kafelku trochę wyżej, żeby zmieścić „g”, „j”, „p” i „y”.
 - **Mała litera dochodzi do naklejki swojej wielkiej** („A a”), a nie jako osobna: album się nie wydłuża. Gdy rodzic zaznaczy jako znaną tylko małą, nagroda za nią przychodzi razem z wielką.
-- **Kopia zapasowa z małymi literami ma wersję formatu 2.** Tablet ze starszą aplikacją powie „nowsza wersja”, zamiast wczytać plik i zatrzymywać się przy każdym ▶.
+- **Kopia zapasowa z małymi literami ma wersję formatu 2, a ze zdaniami 3.** Tablet ze starszą aplikacją powie „nowsza wersja”, zamiast wczytać plik i zatrzymywać się przy każdym ▶.
 - **Do sprawdzenia przez właściciela** (działa wariant domyślny): czy „To jest mała literka” jest zrozumiałe bez dodatkowego wyjaśnienia i czy zacząć małe litery dopiero po poziomie 5, a nie po poziomie 7.
 
 ### Zdania
@@ -547,6 +547,6 @@ Dobór zdań i uzasadnienie: `docs/superpowers/plans/2026-12-23-zdania.md`.
 - **Nowe zadanie E8:** zdanie na karcie i trzy obrazki (na początku dwa), każdy z dwóch części: kto i co. Złe obrazki zmieniają jedną z nich albo obie, więc trzeba przeczytać całość. Żarówka czyta zdanie słowo po słowie, a po dobrej odpowiedzi słychać je w całości.
 - **Najwyżej jedno zdanie w sesji.** W symulacji program zwalnia przez to o kilka dni na cztery miesiące.
 - **126 zdań, 2–4 słowa.** Nie ma w nich słów z jednej litery („w”, „z”, „i”), bo pojedynczej głoski nie wolno wziąć z syntezatora, ani form, w których Polacy się różnią („je banan” i „je banana”). Końcowe „ę” czyta głos jak „e”, tak jak się mówi („rybe”, „kawe”).
-- **Rodzic nic nowego nie nagrywa.** Zdania i formy słów (RYBĘ, JE) czyta ten sam głos co polecenia.
+- **Rodzic nic nowego nie nagrywa.** Zdania i formy słów (RYBĘ, JEST) czyta ten sam głos co polecenia, a MA, JE, NA i TO brzmią jak sylaby, które dziecko zna, także z nagrania rodzica.
 - **W panelu rodzica** zdania są w raporcie tygodniowym. Osobnej listy w „Postępie” nie mają, tak jak słowa.
 - **Do sprawdzenia przez właściciela** (działa wariant domyślny): czy dziecko rozumie obrazek złożony z dwóch części, czy głos czyta zdania wyraźnie i czy jedno zdanie dziennie to dobra ilość.
