@@ -50,3 +50,50 @@ export async function openParentPanel(page: Page): Promise<void> {
   await holdParentLock(page);
   await passGate(page);
 }
+
+/**
+ * Texts inside `selector` that come closer than `free` px to the edge of the tile they stand on, as
+ * readable messages. Up and down it is the ink that counts, not the line it stands in: ł and Ś are
+ * high, p, j and Ą hang below the line.
+ */
+export async function inkProblems(page: Page, selector: string, free: number): Promise<string[]> {
+  return page.evaluate(
+    ({ selector, free }) => {
+      const canvas = document.createElement('canvas').getContext('2d');
+      if (canvas === null) return ['no canvas'];
+      const texts = [...document.querySelectorAll(`${selector} *`)].filter(
+        (el) => el.children.length === 0 && (el.textContent ?? '') !== '',
+      );
+      if (texts.length === 0) return [`no text in ${selector}`];
+      return texts.flatMap((el): string[] => {
+        const text = el.textContent ?? '';
+        const { fontSize, fontWeight } = getComputedStyle(el);
+        canvas.font = `${fontWeight} ${fontSize} Andika`;
+        const ink = canvas.measureText(text);
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const line = range.getBoundingClientRect();
+        const baseline = line.top + ink.fontBoundingBoxAscent;
+        let tile = el;
+        while (
+          getComputedStyle(tile).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+          tile.parentElement
+        ) {
+          tile = tile.parentElement;
+        }
+        const edge = tile.getBoundingClientRect();
+        const border = parseFloat(getComputedStyle(tile).borderTopWidth);
+        const room = {
+          above: baseline - ink.actualBoundingBoxAscent - edge.top,
+          below: edge.bottom - baseline - ink.actualBoundingBoxDescent,
+          left: line.left - edge.left,
+          right: edge.right - line.right,
+        };
+        return Object.entries(room).flatMap(([side, px]) =>
+          px - border < free ? [`"${text}": ${(px - border).toFixed(1)} px free ${side}`] : [],
+        );
+      });
+    },
+    { selector, free },
+  );
+}

@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { curriculum } from '../src/content/curriculum';
+import { inSmall } from '../src/content/graphemes';
 import { indexContent } from '../src/content/index';
 import { widthEm } from '../src/screens/session/fit';
+import { inkProblems } from './helpers';
 import { openTask, type SeededTask } from './seed';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -53,29 +55,6 @@ async function layoutProblems(page: Page): Promise<string[]> {
     const texts = [...document.querySelectorAll('[data-testid="exercise"] *')].filter(
       (el) => el.children.length === 0 && (el.textContent ?? '') !== '',
     );
-    // what is drawn, not the line it stands in: ł and Ś are high, p, j and Ą hang below the line
-    const canvas = document.createElement('canvas').getContext('2d');
-    for (const el of texts) {
-      const { fontSize, fontWeight } = getComputedStyle(el);
-      if (canvas === null) return ['no canvas'];
-      canvas.font = `${fontWeight} ${fontSize} Andika`;
-      const ink = canvas.measureText(el.textContent ?? '');
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const line = range.getBoundingClientRect().top + ink.fontBoundingBoxAscent;
-      let tile = el;
-      while (getComputedStyle(tile).backgroundColor === 'rgba(0, 0, 0, 0)' && tile.parentElement) {
-        tile = tile.parentElement;
-      }
-      const { top, bottom } = tile.getBoundingClientRect();
-      const [above, below] = [
-        line - ink.actualBoundingBoxAscent - top,
-        bottom - line - ink.actualBoundingBoxDescent,
-      ];
-      if (above < 8 || below < 8) {
-        problems.push(`${name(el)}: ${round(above)} px free above, ${round(below)} px below`);
-      }
-    }
     if (texts.every((el) => el.textContent?.length === 1)) {
       for (const el of texts) {
         const height = parseFloat(getComputedStyle(el).fontSize) * 0.713;
@@ -191,17 +170,19 @@ for (const { name, ...seeded } of [
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
       const label = `${String(viewport.width)}x${String(viewport.height)}`;
-      expect(await layoutProblems(page), label).toEqual([]);
+      const cramped = await inkProblems(page, '[data-testid="exercise"]', 8);
+      expect([...(await layoutProblems(page)), ...cramped], label).toEqual([]);
     }
   });
 }
 
 test('the table of widths (fit.ts) has room for every tile of the program', async ({ page }) => {
   const index = indexContent(curriculum);
-  const texts = [
+  const capitals = [
     ...curriculum.letters.map((letter) => letter.glyph),
     ...[...index.tiles.values()].map((tile) => tile.text),
   ];
+  const texts = [...capitals, ...capitals.map(inSmall)];
   await page.goto('./');
   const measured = await page.evaluate(async (all) => {
     const span = document.createElement('span');

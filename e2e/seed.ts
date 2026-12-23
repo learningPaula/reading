@@ -95,7 +95,7 @@ export interface SeededHistory {
   sessions: number;
   /** The program's first steps, introduced whole. */
   steps: number;
-  /** How many of their letters have a sticker. */
+  /** How many of their letters, small ones too, have a sticker. */
   won: number;
   doneToday?: boolean;
   /** Tries stored for each session, every fifth one wrong; without them no try is stored. */
@@ -107,14 +107,12 @@ function historyFor({ sessions, steps, won, doneToday = false, tries = 0 }: Seed
   const today = localToday();
   const last = doneToday ? today : addDays(today, -1);
   const known = curriculum.steps.slice(0, steps);
-  const letters = known.flatMap((s) => (s.letter === null ? [] : [s.letter]));
+  const letters = known.flatMap((s): ItemId[] => (s.letter === null ? [...s.small] : [s.letter]));
   const day = addDays(today, -10);
-  const progress = known
-    .flatMap((s): ItemId[] => [...(s.letter === null ? [] : [s.letter]), ...s.syllables])
-    .map((id) => ({
-      ...newProgress(id, itemKindOf(id), day, 'engine', ctx.params),
-      masteredAt: (letters as ItemId[]).indexOf(id) in letters.slice(0, won) ? day : null,
-    }));
+  const progress = [...letters, ...known.flatMap((s) => s.syllables)].map((id) => ({
+    ...newProgress(id, itemKindOf(id), day, 'engine', ctx.params),
+    masteredAt: letters.slice(0, won).includes(id) ? day : null,
+  }));
   const records = Array.from({ length: sessions }, (_, i) => {
     const date = addDays(last, i + 1 - sessions);
     const state = startSession(ctx, {

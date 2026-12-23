@@ -33,16 +33,17 @@ export function LetterSticker({
   small = null,
   className,
 }: LetterStickerProps) {
-  const text = small === null ? glyph : `${glyph} ${small}`;
   return (
     <span
       className={[styles.letter, className].filter(Boolean).join(' ')}
       data-testid={`mastered-${id}`}
+      data-digraph={glyph.length > 1 || undefined}
       data-pair={small !== null || undefined}
       role="img"
-      aria-label={strings.reward.mastered(text)}
+      aria-label={strings.reward.mastered(small === null ? glyph : `${glyph} ${small}`)}
     >
-      {text.length > 1 ? <small>{text}</small> : text}
+      <span>{glyph}</span>
+      {small !== null && <span>{small}</span>}
     </span>
   );
 }

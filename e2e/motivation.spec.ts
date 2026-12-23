@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { inkProblems } from './helpers';
 import { openTask, seedHistory } from './seed';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -113,7 +114,8 @@ test('the island where the child is can be hit by a finger on a small tablet', a
 });
 
 test('the album fits every tablet and opens at the newest page', async ({ page }) => {
-  await seedHistory(page, { sessions: 24, steps: 25, won: 23, doneToday: true });
+  // every letter of the program, each with its small shape: „W w”, „DŻ dż”
+  await seedHistory(page, { sessions: 24, steps: 51, won: 62, doneToday: true });
   await expect(page.getByTestId('start-notice')).toBeVisible();
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('album-screen')).toHaveAttribute('data-ready', 'true');
@@ -122,7 +124,9 @@ test('the album fits every tablet and opens at the newest page', async ({ page }
     const label = `${String(viewport.width)}x${String(viewport.height)}`;
     const shown = '[data-testid^="sticker-"], [data-testid^="mastered-"]';
     expect(await problems(page, shown), label).toEqual([]);
+    expect(await inkProblems(page, '[data-testid^="mastered-"]', 3), label).toEqual([]);
   }
+  await expect(page.locator('[data-testid^="mastered-"]')).toHaveCount(39);
   await expect(page.getByTestId('sticker-23')).toBeVisible();
   await page.getByRole('button', { name: 'Poprzednia strona' }).click();
   await expect(page.getByTestId('sticker-0')).toBeVisible();

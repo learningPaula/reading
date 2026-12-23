@@ -73,7 +73,7 @@ describe('RewardScreen', () => {
     );
     await run(2600);
     const sticker = screen.getByTestId('mastered-letter:m');
-    expect(sticker).toHaveTextContent('M m');
+    expect(sticker).toHaveTextContent('Mm');
     expect(sticker).toHaveAccessibleName('Znasz już literkę M m');
     expect(keys()).toEqual(['phr:dostajesz_naklejke', 'phr:znasz_juz_mala_literke ph:m']);
   });

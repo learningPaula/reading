@@ -66,7 +66,7 @@ describe('AlbumScreen', () => {
   it('a letter whose small shape is mastered too shows both (Z5)', async () => {
     await open(1, ['letter:a', 'small:a', 'letter:o', 'letter:ł', 'small:l']);
     const { getAllByRole } = within(screen.getByRole('list', { name: 'Naklejki z literkami' }));
-    expect(getAllByRole('img').map((sticker) => sticker.textContent)).toEqual(['A a', 'O', 'Ł ł']);
+    expect(getAllByRole('img').map((sticker) => sticker.textContent)).toEqual(['Aa', 'O', 'Łł']);
   });
 
   it('opens at the newest page; the arrows turn the pages', async () => {

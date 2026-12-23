@@ -31,6 +31,9 @@
 }
 
 .letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border: 0.07em solid #ffffff;
   background: #ffd84d;
   color: var(--color-ink);
@@ -38,13 +41,22 @@
   line-height: 1;
 }
 
-/* SZ, DŻ, A a: two letters on the place of one */
-.letter small {
+/* SZ, DŻ: two letters on the place of one */
+.letter[data-digraph] span {
   font-size: 0.7em;
 }
 
+/* A a */
+.letter[data-pair] {
+  gap: 0.11em;
+}
+
+.letter[data-pair] span {
+  font-size: 0.57em;
+}
+
 /* SZ sz: one above the other, as there is no room for four letters in a row */
-.letter[data-pair] small {
-  max-width: min-content;
-  text-align: center;
+.letter[data-digraph][data-pair] {
+  flex-direction: column;
+  gap: 0;
 }
