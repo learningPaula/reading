@@ -65,7 +65,7 @@ test('after the first visit the app needs no network, without being reopened', a
   await expect(page).toHaveTitle(appConfig.name);
 });
 
-test('a first download that broke off is started again by the next check', async ({
+test('a first download that broke off goes on by itself while the app is open', async ({
   playwright,
   browserName,
 }, info) => {
@@ -84,8 +84,7 @@ test('a first download that broke off is started again by the next check', async
     await expect(status(page)).toHaveText(/nie udało się/, DOWNLOAD);
     await expect(page.getByTestId('offline-status')).toHaveText(/jeszcze nie/);
 
-    server.broken = null;
-    await checkButton(page).tap();
+    server.broken = null; // the next try comes after half a minute (src/pwa/PwaProvider.tsx)
     await expect(page.getByTestId('offline-status')).toHaveText('gotowe', DOWNLOAD);
     await expect(status(page)).toHaveText('brak nowej wersji');
     server.online = false;

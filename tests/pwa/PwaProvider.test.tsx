@@ -6,6 +6,7 @@ import { ParentScreen } from '../../src/screens/parent/ParentScreen';
 import { FakeContainer } from './fakeServiceWorker';
 
 const HOUR_MS = 60 * 60 * 1000;
+const RETRY_MS = 30 * 1000;
 
 function setVisibility(state: DocumentVisibilityState) {
   Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
@@ -14,7 +15,7 @@ function setVisibility(state: DocumentVisibilityState) {
 describe('PwaProvider: when it checks', () => {
   const check = vi.fn(() => Promise.resolve());
   const start = vi.fn(() => Promise.resolve());
-  const snapshot = { offlineReady: false, update: 'unknown' } as const;
+  const snapshot = { offlineReady: true, update: 'unknown' } as const;
   const updates: Updates = {
     getSnapshot: () => snapshot,
     subscribe: () => () => undefined,
@@ -43,6 +44,12 @@ describe('PwaProvider: when it checks', () => {
     expect(check).toHaveBeenCalledTimes(2);
   });
 
+  it('checks as soon as the network is back', () => {
+    render(<PwaProvider updates={updates}>{null}</PwaProvider>);
+    window.dispatchEvent(new Event('online'));
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
   it('does not check when the app is hidden', () => {
     render(<PwaProvider updates={updates}>{null}</PwaProvider>);
     setVisibility('hidden');
@@ -54,8 +61,101 @@ describe('PwaProvider: when it checks', () => {
     const view = render(<PwaProvider updates={updates}>{null}</PwaProvider>);
     view.unmount();
     document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('online'));
     vi.advanceTimersByTime(HOUR_MS);
     expect(check).not.toHaveBeenCalled();
+  });
+});
+
+/** The panel asks the parent to leave the app open until everything is stored. */
+describe('while the app stays open', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  async function open(container: FakeContainer) {
+    const updates = createUpdates(container as unknown as ServiceWorkerContainer, {
+      url: '/reading/sw.js',
+      scope: '/reading/',
+      whatIsStored: () => container.whatIsStored('v1'),
+      reload: () => undefined,
+      isOnline: () => true,
+    });
+    const view = render(<PwaProvider updates={updates}>{null}</PwaProvider>);
+    await pass(0);
+    return { view, snapshot: () => updates.getSnapshot() };
+  }
+
+  it('a first download that broke off goes on by itself, as often as it takes', async () => {
+    const container = new FakeContainer();
+    const { snapshot } = await open(container);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      act(() => container.registration.finishDownload(false));
+      expect(snapshot()).toEqual({ offlineReady: false, update: 'failed' });
+      await pass(RETRY_MS - 1);
+      expect(container.registration.installing).toBeNull();
+      await pass(1);
+      expect(container.registration.installing).not.toBeNull();
+    }
+    act(() => container.registration.finishDownload());
+    await pass(0);
+    expect(snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
+    const { updates } = container.registration;
+    await pass(HOUR_MS / 2); // the server is not asked every half a minute for ever
+    expect(container.registration.updates).toBe(updates);
+  });
+
+  it('so does one that died with its page, without a word', async () => {
+    const container = new FakeContainer();
+    (await open(container)).view.unmount();
+    container.registration.orphan();
+    const { snapshot } = await open(container);
+    expect(snapshot()).toEqual({ offlineReady: false, update: 'unknown' });
+    await pass(RETRY_MS);
+    expect(container.registration.installing?.scriptURL).toMatch(/\/sw\.js\?again$/);
+    act(() => container.registration.finishDownload());
+    await pass(0);
+    expect(snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
+  });
+
+  it('a slow first download is asked about once and left alone', async () => {
+    const container = new FakeContainer();
+    const { snapshot } = await open(container);
+    const { installing } = container.registration;
+    await pass(10 * RETRY_MS);
+    expect(container.registration.updates).toBe(1);
+    act(() => container.registration.finishDownload());
+    await pass(0);
+    expect(snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
+    expect(container.registration.active).toBe(installing);
+    expect(container.registration.installing).toBeNull();
+  });
+
+  it('a server that does not answer is asked again until it does', async () => {
+    const container = FakeContainer.installed('v1');
+    const { view, snapshot } = await open(container);
+    container.registration.server = null;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await pass(0);
+    for (let asked = 1; asked < 4; asked++) {
+      expect(snapshot().update).toBe('failed');
+      expect(container.registration.updates).toBe(asked);
+      await pass(RETRY_MS);
+    }
+    container.registration.server = 'v2';
+    await pass(RETRY_MS);
+    expect(snapshot().update).toBe('downloading');
+    act(() => container.registration.finishDownload(false));
+    view.unmount();
+    const { updates } = container.registration;
+    await pass(HOUR_MS);
+    expect(container.registration.updates).toBe(updates);
   });
 });
 

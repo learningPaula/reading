@@ -246,6 +246,15 @@ describe('an update', () => {
       expect(reloaded.state()).toBe('ready');
     });
 
+    it('nor is it looked for between the tap and the reload', async () => {
+      const { container, app } = await waiting();
+      const { updates } = container.registration;
+      app.updates.apply();
+      await app.updates.check(); // the network is back, or the app is shown again
+      expect(container.registration.updates).toBe(updates);
+      expect(container.registration.installing).toBeNull();
+    });
+
     it('is not offered while the browser itself downloads the newer one', async () => {
       const { container, app } = await waiting();
       for (const ok of [false, true]) {
