@@ -76,7 +76,7 @@ describe('E6: building a word', () => {
   });
 
   it('dragging: every tile is read, then success and the whole word', async () => {
-    const { keys, answers, onDone } = showTask(LODY);
+    const { keys, started, answers, onDone } = showTask(LODY, 200);
     await run(700);
     drag(LO, 0);
     expect(slots()).toEqual(['LO', '']);
@@ -86,6 +86,9 @@ describe('E6: building a word', () => {
     expect(answers[0]?.attempts).toHaveLength(1);
     await run(3000);
     expect(keys()).toEqual([PROMPT.join(' '), 'syl:lo', 'syl:dy', 'word:lody']);
+    // "dy", a pause, "lody": without it the child hears "dylody"
+    const [tile, word] = started.slice(-2).map(({ at }) => at);
+    expect((word ?? 0) - (tile ?? 0)).toBeGreaterThanOrEqual(200 + 100);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
@@ -397,7 +400,7 @@ describe('E6: building a word', () => {
     drag(DY, 1);
     await run(100);
     fireEvent.click(tileEl(MA), { detail: 1 }); // the word was not read yet: nothing to skip
-    await run(600);
+    await run(700);
     expect(keys().slice(-2)).toEqual(['syl:dy', 'word:lody']);
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.pointerDown(tileEl(MA), { pointerId: 3, button: 0, ...at(MA, 'tile') });

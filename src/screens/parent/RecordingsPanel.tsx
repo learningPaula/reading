@@ -125,8 +125,8 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
     });
   }, [player]);
 
-  // Leaving the tab or the panel ends a running take, like leaving the app (onRecord): it must not
-  // replace a good recording with the sounds of the room.
+  // Leaving the tab or the panel ends a running take, like leaving the app (onRecord) or folding its
+  // part away: it must not replace a good recording with the sounds of the room.
   useEffect(() => () => takeRef.current?.abort(), []);
 
   useEffect(() => {
@@ -425,6 +425,9 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
           title={s.laterTitle(part.phonemes.map((p) => p.label).join(', '))}
           counter={counter(part)}
           due={part.keys.some((key) => needed.includes(key))}
+          onFold={() => {
+            if (active !== null && part.keys.includes(active.key)) takeRef.current?.abort();
+          }}
         >
           {() => lists(part)}
         </LaterPart>
@@ -438,19 +441,23 @@ interface LaterPartProps {
   counter: string;
   /** The program needs one of its sounds soon: it opens by itself. */
   due: boolean;
+  onFold: () => void;
   /** Its rows, made only when they show. */
   children: () => ReactNode;
 }
 
 /** Recordings for later: folded away, so that nobody thinks they are needed for the start. */
-function LaterPart({ title, counter, due, children }: LaterPartProps) {
+function LaterPart({ title, counter, due, onFold, children }: LaterPartProps) {
   const [chosen, setChosen] = useState<boolean | null>(null);
   const open = chosen ?? due;
   return (
     <details
       className={styles.later}
       open={open}
-      onToggle={(event) => setChosen(event.currentTarget.open)}
+      onToggle={({ currentTarget }) => {
+        setChosen(currentTarget.open);
+        if (!currentTarget.open) onFold();
+      }}
       data-testid="recordings-later"
     >
       <summary>

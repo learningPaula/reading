@@ -12,7 +12,8 @@ export const AFTER_FEEDBACK_MS = 300;
 export const MAX_FEEDBACK_MS = 2000;
 /** Praise starts only this early in the feedback; once started it is not cut (all are < 0.8 s). */
 export const PRAISE_BEFORE_MS = 1600;
-const PRAISE_GAP_MS = 120;
+/** Between two sounds of the feedback: as long as the player waits between keys of one sequence. */
+const SOUND_GAP_MS = 120;
 const PRAISE_MAX_MS = 1000;
 /**
  * A tap this soon after a task appeared was meant for the previous one (a child taps fast):
@@ -185,6 +186,7 @@ export function useTaskRuntime(onDone: () => void) {
         }
         if (lead.length > 0) {
           if (!(await play(lead))) return;
+          await wait(SOUND_GAP_MS); // "ta", "gazeta": without it one word, "tagazeta"
           startedAt = performance.now();
           cap = window.setTimeout(complete, MAX_FEEDBACK_MS);
         }
@@ -192,8 +194,8 @@ export function useTaskRuntime(onDone: () => void) {
         shown.heard = true;
         if (praise !== null && performance.now() - startedAt < PRAISE_BEFORE_MS) {
           window.clearTimeout(cap);
-          cap = window.setTimeout(complete, PRAISE_GAP_MS + PRAISE_MAX_MS);
-          await wait(PRAISE_GAP_MS);
+          cap = window.setTimeout(complete, SOUND_GAP_MS + PRAISE_MAX_MS);
+          await wait(SOUND_GAP_MS);
           if (!(await play([praise]))) return;
         }
         await wait(AFTER_FEEDBACK_MS);

@@ -228,6 +228,33 @@ describe('RecordingsPanel', () => {
     expect(t.record).toHaveBeenCalledTimes(1);
   });
 
+  it('folding the part away ends its take: nobody could see or cancel it any more', async () => {
+    const t = setup();
+    await act(() => t.recordings.save('ph:ł', WAV, 1));
+    const take = endlessTake();
+    t.record.mockImplementation(take.record);
+    const [levelSix, levelSeven] = screen.getAllByTestId<HTMLDetailsElement>('recordings-later');
+    const toggle = (part: HTMLDetailsElement | undefined, open: boolean) => {
+      if (part === undefined) throw new Error('no later part');
+      part.open = open;
+      fireEvent(part, new Event('toggle'));
+    };
+    toggle(levelSix, true);
+    toggle(levelSeven, true);
+    fireEvent.click(rowOf('ph:ł').getByRole('button', { name: /Nagraj ponownie/ }));
+    await rowOf('ph:ł').findByText('Mów teraz', undefined, SLOW);
+    toggle(levelSeven, false); // the other part has nothing to do with it
+    expect(take.aborted()).toBe(false);
+    toggle(levelSix, false);
+    expect(take.aborted()).toBe(true);
+    await waitFor(
+      () => expect(rowOf('ph:a').getByRole('button', { name: /Nagraj/ })).toBeEnabled(),
+      SLOW,
+    );
+    expect(await t.repository.getRecording('ph:ł')).toMatchObject({ recordedAt: 1 });
+    expect(t.player.play).not.toHaveBeenCalled();
+  });
+
   it('leaving the app ends the take too, but not the question about the microphone', async () => {
     const t = setup();
     await act(() => t.recordings.save('ph:a', WAV, 1));
