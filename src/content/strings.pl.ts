@@ -115,7 +115,7 @@ export const strings = {
       kinds: { letters: 'litery', small: 'małe litery', syllables: 'sylaby', words: 'słowa' },
       percent: (percent: number, count: number) => `${String(percent)}% z ${String(count)}`,
       shortPercent: (percent: number) => `${String(percent)}%`,
-      pair: (a: string, b: string, count: number) => `${a} z ${b} ${String(count)}×`,
+      pair: (a: string, b: string, count: number) => `„${a}” z „${b}” ${String(count)}×`,
       hard: (text: string, correct: number, count: number) =>
         `${text} (${String(correct)} z ${String(count)})`,
       nextLetter: (letter: string) =>
@@ -129,9 +129,9 @@ export const strings = {
       andMore: (count: number) => ` i jeszcze ${String(count)}`,
       tips: {
         confused: (a: string, b: string) =>
-          `Zabawa bez tabletu: napisz na kartkach ${a} i ${b}, pomieszaj je i szukajcie razem ${a}.`,
+          `Zabawa bez tabletu: napisz na kartkach „${a}” i „${b}”, pomieszaj je i szukajcie razem „${a}”.`,
         look: (text: string) =>
-          `Zabawa bez tabletu: poszukajcie razem ${text} w książce albo na szyldach.`,
+          `Zabawa bez tabletu: poszukajcie razem „${text}” w książce albo na szyldach.`,
       },
     },
   },
@@ -160,7 +160,7 @@ export const strings = {
       upper: 'Tylko wielkie',
     },
     caseHint:
-      'Program zaczyna od wielkich liter. Małe wprowadza, gdy dziecko czyta już pierwsze 23 litery. Każde słowo przechodzi na małe litery dopiero wtedy, gdy dziecko zna je wszystkie.',
+      'Program zaczyna od wielkich liter. Małe wprowadza, gdy dziecko czyta już pierwsze 23 litery. Każde słowo pojawia się małymi literami dopiero wtedy, gdy dziecko zna wszystkie jego małe litery. Po zmianie tego ustawienia przerwana sesja może zacząć się od nowa.',
     knownTitle: 'Litery, które dziecko już zna',
     knownHint:
       'Zaznacz tylko te, które dziecko czyta jako głoski („m”, nie „em”). Zaczną się od powtórek w następnej nowej sesji; do tego czasu możesz zmienić zdanie. Szare litery są już w programie. Nagraj też ich głoski – bez nagrania litera się nie pojawi.',
@@ -385,7 +385,7 @@ export const strings = {
     inWord: (word: string) => `jak w słowie ${word}`,
     laterTitle: (letters: string) => `Na później: ${letters}`,
     laterHint:
-      'Te dźwięki przydadzą się, gdy dziecko pozna wszystkie zwykłe litery, przy codziennej zabawie po mniej więcej trzech miesiącach. Kiedy przyjdzie ich pora, pojawią się na górze tej zakładki. Ó, RZ i CH brzmią jak U, Ż i H, więc nie trzeba ich nagrywać.',
+      'Te dźwięki przydadzą się, gdy dziecko pozna wszystkie zwykłe litery, przy codziennej zabawie po mniej więcej trzech–czterech miesiącach. Kiedy przyjdzie ich pora, pojawią się na górze tej zakładki. Ó, RZ i CH brzmią jak U, Ż i H, więc nie trzeba ich nagrywać.',
     status: {
       recorded: 'nagrane',
       generated: 'jest plik (głos syntezatora)',

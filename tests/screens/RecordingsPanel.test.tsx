@@ -7,10 +7,11 @@ import { isRecordingBlocked } from '../../src/audio/recordingPolicy';
 import { createRecordingStore } from '../../src/audio/recordingStore';
 import { curriculum } from '../../src/content/curriculum';
 import { levelIndex } from '../../src/content/index';
-import type { ItemProgress } from '../../src/engine/types';
+import type { ItemProgress, LevelId } from '../../src/engine/types';
 import { RecordingsPanel } from '../../src/screens/parent/RecordingsPanel';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { RepositoryContext } from '../../src/storage/repositoryContext';
+import { normalizeSettings, type Settings } from '../../src/storage/types';
 import { DB_LIMIT_MS } from '../../src/storage/withLimit';
 import { passingItem } from '../engine/fixtures';
 
@@ -33,9 +34,10 @@ function setup(
   result: TakeResult = { kind: 'saved', audio: WAV },
   answers = true,
   known: readonly ItemProgress[] = [],
+  settings: Partial<Settings> = {},
 ) {
   const repository = createMemoryRepository();
-  void repository.commit({ progress: known });
+  void repository.commit({ progress: known, settings: { ...normalizeSettings({}), ...settings } });
   if (!answers) repository.loadSnapshot = () => new Promise(() => undefined);
   const player = fakePlayer();
   const recordings = createRecordingStore(repository, (key) => {
@@ -121,12 +123,26 @@ describe('RecordingsPanel', () => {
     expect(screen.queryByTestId('rec-ph:ś')).toBeNull();
   });
 
-  it('opens the later part whose time has come, and counts it apart', async () => {
-    const { letters, smallLetters, syllables } = curriculum;
-    const known = [...letters, ...smallLetters, ...syllables]
-      .filter(({ level }) => levelIndex(level) < levelIndex('6'))
+  const before = (level: LevelId) =>
+    [...curriculum.letters, ...curriculum.smallLetters, ...curriculum.syllables]
+      .filter((def) => levelIndex(def.level) < levelIndex(level))
       .map(({ id }) => passingItem(id));
-    const t = setup(undefined, true, known);
+
+  it('opens it after level 5 for a parent who wants capitals only: small letters never come', async () => {
+    setup(undefined, true, before('5b'), { letterCase: 'upper' });
+    expect(await screen.findByTestId('rec-ph:ł', undefined, SLOW)).toBeInTheDocument();
+    const needed = within(screen.getByTestId('recordings-needed'));
+    expect(needed.getByText('Ł')).toBeInTheDocument();
+  });
+
+  it('lists the sound of a small letter that the parent marked as known', async () => {
+    setup(undefined, true, [], { knownLetters: ['small:f'] });
+    const needed = within(screen.getByTestId('recordings-needed'));
+    expect(await needed.findByText('F', undefined, SLOW)).toBeInTheDocument();
+  });
+
+  it('opens the later part whose time has come, and counts it apart', async () => {
+    const t = setup(undefined, true, before('6'));
     expect(await screen.findByTestId('rec-ph:ł', undefined, SLOW)).toBeInTheDocument();
     expect(screen.queryByTestId('rec-ph:ś')).toBeNull();
     const [levelSix] = screen.getAllByTestId('recordings-later');

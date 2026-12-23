@@ -3,6 +3,7 @@ import { strings } from '../../content/strings.pl';
 import { addDays, mondayOf } from '../../engine/dates';
 import type {
   AttemptLog,
+  ContentIndex,
   EngineContext,
   LocalDate,
   ProgressMap,
@@ -30,6 +31,8 @@ const rangeOf = (from: LocalDate, to: LocalDate) =>
 
 export interface WeekPanelProps {
   ctx: EngineContext;
+  /** The whole content: a week keeps the small letters learned before the parent chose capitals only. */
+  index: ContentIndex;
   today: LocalDate;
   progress: ProgressMap;
   attempts: readonly AttemptLog[];
@@ -37,17 +40,17 @@ export interface WeekPanelProps {
 }
 
 /** The weekly report: this week first, and every earlier one back to the first session. */
-export function WeekPanel({ ctx, today, progress, attempts, sessions }: WeekPanelProps) {
+export function WeekPanel({ ctx, index, today, progress, attempts, sessions }: WeekPanelProps) {
   const last = mondayOf(today);
   const first = firstWeek(sessions, today);
   const [monday, setMonday] = useState(last);
   const [week, before] = useMemo(() => {
     const history = { progress, attempts, sessions };
     return [
-      weeklyReport(ctx.index, history, monday),
-      weeklyReport(ctx.index, history, addDays(monday, -7)),
+      weeklyReport(index, history, monday),
+      weeklyReport(index, history, addDays(monday, -7)),
     ];
-  }, [ctx, progress, attempts, sessions, monday]);
+  }, [index, progress, attempts, sessions, monday]);
   const next = monday === last ? whatIsNext(ctx, progress, today) : null;
   const tip = tipFor(week);
 

@@ -199,6 +199,8 @@ describe('session runner', () => {
     const known = [
       'letter:m',
       'letter:from-another-version',
+      // a damaged backup
+      ...['m', 'digraph:sz', 'syl:ma', null, 7],
     ] as (typeof settings.knownLetters)[0][];
     await repository.commit({ settings: { ...settings, knownLetters: known } });
     const handle = await openSession(deps);
@@ -428,6 +430,27 @@ describe('capitals only, or small letters too (Z5)', () => {
       'O - phr:znasz_juz_literke ph:o',
       'O o phr:znasz_juz_mala_literke ph:o',
     ]);
+  });
+
+  it('a small letter that is known before its capital waits for it, and gets its prize then', async () => {
+    const { deps, repository, tick, setDay } = setup();
+    await repository.open();
+    const { settings } = await repository.loadSnapshot('2026-12-21');
+    await repository.commit({
+      settings: { ...settings, knownLetters: ['small:a', 'small:m', 'small:t'] },
+    });
+    const prizes: string[] = [];
+    for (let day = 0; day < 21; day++) {
+      setDay(day);
+      const { handle } = await playWhole(deps, tick);
+      const inAlbum = (await loadAlbum(deps)).letters.map(({ letter }) => letter.id);
+      for (const { letter, small } of handle.newLetters()) {
+        expect(inAlbum).toContain(letter.id);
+        prizes.push(`${letter.glyph}${small ?? ''}`);
+      }
+    }
+    expect(prizes).toEqual(expect.arrayContaining(['A', 'Aa', 'M', 'Mm']));
+    expect(prizes).toHaveLength(new Set(prizes).size);
   });
 
   it('a change in the middle of a session starts a new one, and nothing starts over', async () => {

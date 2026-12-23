@@ -61,7 +61,7 @@ export function ProgressPanel() {
           sessions: calendar.flat().reduce((n, day) => n + day.sessions, 0),
           minutes: typicalSessionMinutes(sessions),
           childName: settings.childName,
-          week: { ctx, today, progress: known, attempts, sessions },
+          week: { ctx, index: deps.ctx.index, today, progress: known, attempts, sessions },
         });
       })
       // also when the report cannot be computed from a damaged record

@@ -4,7 +4,7 @@
  * Time, day and seed are injected, so tests run it on the memory repository.
  */
 import { capitalsOnly } from '../content/index';
-import type { LetterDef } from '../content/types';
+import type { ContentIndex, LetterDef } from '../content/types';
 import { adventureMap, type AdventureMap } from '../engine/adventureMap';
 import { letterStickers, sessionStickers, smallOnSticker, unannounced } from '../engine/album';
 import { addDays } from '../engine/dates';
@@ -51,13 +51,17 @@ import {
 /** What the app gives the engine; the rest of its context is the parent's choice (contextFor). */
 export type AppContext = Omit<EngineContext, 'letterCase'>;
 
-/** The engine's context for these settings: with capitals only, the program has no small letters (Z5). */
-export function contextFor(
-  ctx: AppContext,
-  { letterCase }: Pick<EngineSettings, 'letterCase'>,
-): EngineContext {
-  const index = letterCase === 'upper' ? capitalsOnly(ctx.index) : ctx.index;
-  return { ...ctx, index, letterCase };
+type CaseSetting = Pick<EngineSettings, 'letterCase'>;
+
+/** The program for these settings: with capitals only it has no steps with small letters (Z5). */
+export function programFor(index: ContentIndex, { letterCase }: CaseSetting): ContentIndex {
+  return letterCase === 'upper' ? capitalsOnly(index) : index;
+}
+
+/** The engine's context for these settings. */
+export function contextFor(ctx: AppContext, settings: CaseSetting): EngineContext {
+  const { letterCase } = settings;
+  return { ...ctx, index: programFor(ctx.index, settings), letterCase };
 }
 
 export interface RunnerDeps {
@@ -239,14 +243,20 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
   return createHandle(ctx, deps, commit, state, stored, first, prior, map);
 }
 
-/** The progress with the letters the parent marked as known; unknown ids (old backups) are left out. */
+/**
+ * The progress with the letters the parent marked as known. What is no letter of the program is left
+ * out: an old or a damaged backup must not stop every session.
+ */
 export function withKnownLetters(
   ctx: Pick<EngineContext, 'index' | 'params'>,
   progress: ProgressMap,
   settings: EngineSettings,
   today: LocalDate,
 ): ProgressMap {
-  const known = settings.knownLetters.filter((id) => itemExists(ctx.index, id));
+  const { letters, smallLetters } = ctx.index;
+  const known = settings.knownLetters.filter(
+    (id) => letters.has(id as LetterId) || smallLetters.has(id as SmallId),
+  );
   return applyKnownLetters(progress, known, today, ctx.params);
 }
 
@@ -373,7 +383,9 @@ function createHandle(
     async finish() {
       if (!stored) return;
       const record = sessionRecordOf(state, deps.now());
-      const mastered = [...new Set([...record.mastered, ...newLetterIds()])];
+      // a small letter that waits for its capital (unannounced) is not named yet
+      const others = record.mastered.filter((id) => !isSmallId(id));
+      const mastered = [...new Set([...others, ...newLetterIds()])];
       await commit({ session: { ...record, mastered }, sessionState: null });
     },
   };

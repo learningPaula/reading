@@ -306,13 +306,13 @@ describe('ProgressPanel', () => {
     expect(week()).toHaveTextContent('Nowelitery: U');
     expect(week()).toHaveTextContent('Opanowanelitery: A');
     expect(week()).toHaveTextContent('Co dalejnowa literka I');
-    expect(week()).toHaveTextContent('poszukajcie razem U');
+    expect(week()).toHaveTextContent('poszukajcie razem „U” w książce');
     fireEvent.click(screen.getByRole('button', { name: 'Poprzedni tydzień' }));
     expect(week()).toHaveTextContent('Tydzień 14–20 grudnia');
     expect(week()).toHaveTextContent('50% z 4');
-    expect(week()).toHaveTextContent('A z U 2×');
+    expect(week()).toHaveTextContent('„A” z „U” 2×');
     expect(week()).toHaveTextContent('A (2 z 4)');
-    expect(week()).toHaveTextContent('napisz na kartkach A i U');
+    expect(week()).toHaveTextContent('napisz na kartkach „A” i „U”, pomieszaj je');
     expect(week()).not.toHaveTextContent('Co dalej');
     expect(screen.getByRole('button', { name: 'Poprzedni tydzień' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Następny tydzień' }));
@@ -347,6 +347,8 @@ describe('ProgressPanel', () => {
     expect(screen.queryByRole('button', { name: /^Małe litery/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Tydzień' }));
     expect(screen.getByTestId('week-panel')).toHaveTextContent('nowe sylaby: ');
+    // what the child did learn stays in its week
+    expect(screen.getByTestId('week-panel')).toHaveTextContent('małe litery: o');
   });
 
   it('a record that cannot be counted gives a message, not an empty tab', async () => {

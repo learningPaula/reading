@@ -16,12 +16,13 @@ import { strings } from '../../content/strings.pl';
 import type { AudioKey } from '../../content/types';
 import { DEFAULT_ENGINE_PARAMS } from '../../engine/params';
 import { missingAudioForNextSteps } from '../../engine/program';
+import { itemAudioKey } from '../../engine/prompts';
 import { e0Status } from '../../engine/stats';
-import type { ProgressMap } from '../../engine/types';
+import type { ContentIndex, ProgressMap } from '../../engine/types';
 import { localToday } from '../../platform/clock';
 import { getDisplayMode } from '../../platform/display';
 import { detectPlatform } from '../../platform/platform';
-import { withKnownLetters } from '../../session/runner';
+import { programFor, withKnownLetters } from '../../session/runner';
 import { RepositoryContext } from '../../storage/repositoryContext';
 import { errorName, progressMapOf, type RecordingKey } from '../../storage/types';
 import { withLimit } from '../../storage/withLimit';
@@ -30,7 +31,6 @@ import styles from './RecordingsPanel.module.css';
 const s = strings.recordings;
 const LIST = recordingList(curriculum);
 const INDEX = indexContent(curriculum);
-const ENGINE = { index: INDEX, params: DEFAULT_ENGINE_PARAMS };
 const LIST_KEYS: ReadonlySet<RecordingKey> = new Set(LIST.allKeys);
 /**
  * Steps of the program on the "record first" list: about a week of practice. With a weekly look at
@@ -59,7 +59,9 @@ interface ActiveTake {
   phase: Phase;
 }
 
-type ProgressInfo = { progress: ProgressMap; e0Done: boolean } | 'error' | null;
+/** `index`: the program the parent chose, with small letters or without. */
+type ProgressInfo =
+  { index: ContentIndex; progress: ProgressMap; e0Done: boolean } | 'error' | null;
 
 const wait = (ms: number) =>
   new Promise<void>((resolve) => {
@@ -137,8 +139,11 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
       ([snapshot]) => {
         if (!alive) return;
         const stored = progressMapOf(snapshot.progress);
+        const index = programFor(INDEX, snapshot.settings);
+        const ctx = { index, params: DEFAULT_ENGINE_PARAMS };
         setProgress({
-          progress: withKnownLetters(ENGINE, stored, snapshot.settings, localToday()),
+          index,
+          progress: withKnownLetters(ctx, stored, snapshot.settings, localToday()),
           e0Done: e0Status(snapshot.sessions, DEFAULT_ENGINE_PARAMS).done,
         });
       },
@@ -156,12 +161,13 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
     const availability = createAudioAvailability(BUNDLED_AUDIO, recorded);
     // Letters already in the program (also the ones marked as known) are not practised without
     // their sound either.
-    const met = curriculum.letters
-      .filter((letter) => progress.progress[letter.id] !== undefined)
-      .map((letter): RecordingKey => `ph:${letter.phoneme}`)
+    const { letters, smallLetters } = progress.index.content;
+    const met = [...letters, ...smallLetters]
+      .filter(({ id }) => progress.progress[id] !== undefined)
+      .map(({ id }): RecordingKey => itemAudioKey(id, progress.index))
       .filter((key) => !recorded.has(key));
     const next = missingAudioForNextSteps(
-      INDEX,
+      progress.index,
       progress.progress,
       availability,
       DEFAULT_ENGINE_PARAMS,
