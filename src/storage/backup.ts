@@ -13,9 +13,9 @@ import {
 export const BACKUP_FORMAT = 'czytam-z-sowka-backup';
 /**
  * One more whenever the data gets a new kind of item: a version that does not know the kind would
- * load the file and then stop at every ▶. 2: small letters. Older files are always read.
+ * load the file and then stop at every ▶. 2: small letters, 3: sentences. Older files are always read.
  */
-export const BACKUP_FORMAT_VERSION = 2;
+export const BACKUP_FORMAT_VERSION = 3;
 
 export interface BackupMeta {
   appVersion: string;
