@@ -29,7 +29,7 @@ export async function holdParentLock(page: Page, ms = 3300): Promise<void> {
 export async function untilStored(page: Page): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null), {
-      timeout: 60_000, // over 300 files, one after another
+      timeout: 60_000, // over 800 files, one after another
     })
     .toBe(true);
 }

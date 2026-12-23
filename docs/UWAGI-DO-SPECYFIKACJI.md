@@ -507,3 +507,19 @@ Plan: `docs/superpowers/plans/2026-12-23-po-mvp.md` (SPEC §11, „Po MVP”).
 
 - **Raport tygodniowy** to pierwszy widok zakładki „Postęp”, gdy była już jakaś sesja. Obejmuje tydzień od poniedziałku do niedzieli i daje się cofać do tygodnia pierwszej sesji. Mówi o dniach z sesją, dobrych odpowiedziach za pierwszym razem (obok liczby z poprzedniego tygodnia), nowym i opanowanym materiale, parach mylonych co najmniej dwa razy i o tym, co było najtrudniejsze. Bieżący tydzień mówi też, co będzie dalej i na utrwalenie czego program czeka.
 - **Raport nie ocenia dziecka i niczego nie wysyła.** Nie ma w nim serii dni ani celów (SPEC §1: bez presji). Kończy się jedną propozycją zabawy bez tabletu, o tym, co się myli. Jest wyliczany z dziennika, więc działa też dla sesji sprzed tej wersji.
+
+### Poziomy 6 i 7
+
+Kroki, słowa i uzasadnienie: `docs/superpowers/plans/2026-12-23-poziomy-6-7.md`.
+
+- **18 kroków, 16 liter, 54 sylaby i 180 słów** do Ł Ó Ż Ę Ą, dwuznaków oraz Ś Ć Ń Ź z miękkim „i”. SPEC §6 wymienia tylko litery. Poziom 6 zaczyna krok bez nowej litery (STO, KRO, PLA, DRA), bo większość późniejszych słów ma dwie spółgłoski obok siebie. Dwuznaki i litery z kreską przeplatają się: podobne znaki (Ś i SZ, Ć i CZ) nigdy nie są na jednym podpoziomie.
+- **Ćwiczone są tylko sylaby, które rodzic nagrywa (2–4 na krok).** Pozostałe sylaby słów dziecko widzi wyłącznie w słowach. Do nagrania dochodzi 13 głosek i 48 sylab, w dwóch osobnych, zwiniętych częściach zakładki „Nagrania”. Ó, CH i RZ nie mają własnych nagrań, bo brzmią jak U, H i Ż.
+- **W ostatnim pudełku przerwa rośnie** (inaczej niż w SPEC §5.3: „5 → 14 dni”): 14, 28, 56 i dalej 60 dni, dopóki odpowiedzi są dobre; po pomyłce znów od 14. Ze stałą przerwą powtórki ponad stu opanowanych elementów zajmowały prawie całą sesję i dziecko przez 160 dni poznawało 3–11 z nowych słów.
+- **Nowy krok czeka też na słowa:** dopóki dziecko nie przeczyta czterech słów z poprzednią nowością (albo wszystkich, gdy jest ich mniej). Dotyczy całego programu. Raport tygodniowy mówi o tym w „Co dalej”.
+- **Sesja zaczyna od jednego nowego słowa**, a powtórki bierze na zmianę z trzech źródeł: w nauce, potrzebne do następnego kroku, opanowane. Nowe słowo czeka, gdy zaległych powtórek (pudełka 0–2) jest więcej niż zadań do końca sesji: w krótkich sesjach, przy 75–80% dobrych odpowiedzi, niektóre słowa wracały dopiero po kilku tygodniach.
+- **Po aktualizacji dziecko nadrabia też stare słowa.** Poprzednia wersja wprowadzała je wolno, więc po dwóch miesiącach czekało ich ok. 30. Gdy następny krok nie czeka na nowe słowa, pierwsze są te, które czekają najdłużej.
+- **„Przeczytaj i pokaż” (E7) czeka na pasujący obrazek tylko z tej samej krainy mapy.** Inaczej DOM, DOMY, JAJO, CEBULA, FOKA i ANANASY straciłyby to zadanie aż do poziomu 6 lub 7, bo dopiero tam są słowa na tę samą literę (G13).
+- **Dobry kafelek w „Ułóż słowo” najpierw daje krótki dźwięk, potem swoją sylabę.** Samo „nie” z NIEDŹWIEDŹ brzmiałoby jak odmowa.
+- **Sylaby i słowa mają nowe pliki audio.** Głos urywał ostatnią samogłoskę, gdy tekst nie kończył się kropką. Nagrania rodzica zostają i nadal mają pierwszeństwo.
+- **Bramka (G31) nie słabnie po poziomach 6–7:** pyta o iloczyn zapisany słowami („trzy razy siedem”), a samo przeczytanie liczebników do odpowiedzi nie wystarcza.
+- **Do sprawdzenia przez właściciela** (działa wariant domyślny): czy dziecko rozumie nowe polecenia („Te dwie literki razem to…”, „To też jest…”) i czy ok. 5 dni na krok to dobre tempo.

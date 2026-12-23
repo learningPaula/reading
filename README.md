@@ -8,19 +8,19 @@ zostają na tablecie.
 Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady pracy nad kodem:
 [CLAUDE.md](CLAUDE.md).
 
-Stan: **Etap 8 – szlif i testy**: wszystkie etapy MVP są zaprogramowane, zostaje
-[odbiór na tablecie z dzieckiem](#odbiór-test-na-tablecie-z-dzieckiem). Wcześniej: Etap 7 – panel
-rodzica (bramka, postęp z pomyłkami i kalendarzem, ustawienia, nagrania, kopia zapasowa); Etap 6 – motywacja (kotek z czterema minami, mapa przygody, naklejki
-i album); Etap 5 – przeciąganie sylab
-w „Ułóż słowo” i „Zjeżdżalnia”, w której litery zjeżdżają się w rytm głosek; Etap 4 –
-codzienna sesja: powitanie, zadania wszystkich ośmiu typów E0–E7, informacja zwrotna, podpowiedzi
-po bezczynności, nagroda i „Do jutra” (jedna sesja dziennie, przerwana sesja wraca tego samego
-dnia); Etap 3 – dźwięk
-i nagrania (moduł odtwarzania, nagrania rodzica w panelu, wygenerowane pliki z poleceniami,
-sylabami i słowami, kopia zapasowa z nagraniami); Etap 2 – program nauki sprawdzony testami, silnik
-sesji z powtórkami Leitnera, zapis postępu w bazie na tablecie, symulacja 30 dni; Etap 1 – szkielet:
-ekran startowy z odblokowaniem dźwięku, blokada gestów, układ poziomy, instalacja jako PWA,
-działanie offline i wdrożenie na GitHub Pages.
+Stan: MVP (SPEC §11, etapy 1–8) jest gotowe i działa pod stałym adresem; zostaje
+[odbiór na tablecie z dzieckiem](#odbiór-test-na-tablecie-z-dzieckiem). Po MVP doszły raport
+tygodniowy dla rodzica oraz poziomy 6 i 7: polskie znaki, dwuznaki i miękkie „i”. Co dalej:
+[docs/superpowers/plans/2026-12-23-po-mvp.md](docs/superpowers/plans/2026-12-23-po-mvp.md).
+
+Co jest w aplikacji:
+
+- codzienna sesja: powitanie, mapa przygody, zadania ośmiu typów (E0–E7), podpowiedzi, naklejka
+  i „Do jutra”; jedna dziennie, przerwana wraca tego samego dnia;
+- program od samogłosek do słów w rodzaju NIEDŹWIEDŹ (43 kroki, 39 liter i dwuznaków, 252 słowa),
+  z powtórkami Leitnera;
+- panel rodzica: postęp i raport tygodniowy, nagrania głosek i sylab, ustawienia, kopia zapasowa;
+- praca bez internetu, bez kont, reklam i zbierania danych.
 
 ## Wymagania
 
@@ -81,7 +81,7 @@ Dla każdego wiersza (np. `p=0.85 normal`) test wypisuje przebieg z ziarnem 1, d
 | `right/graded`, `accuracy` | odpowiedzi poprawne za pierwszym razem i bez podpowiedzi / wszystkie ocenione (bez E0) |
 | `step started` | krok programu rozpoczęty tego dnia (najwyżej jeden) |
 | `continued` | krok, którego rodzina sylab była kontynuowana |
-| `checkpoint` | decyzja o nowym materiale: `newStep`, `continueStep` albo powód odmowy – `gate` (warunek odblokowania), `brake` (więcej niż 2 elementy w pudełku 0), `weakDay` (co najmniej 5 odpowiedzi i mniej niż 60% poprawnych), `alreadyToday`, `noRoom`, `missingAudio`, `adventureComplete`; `no checkpoint` – sesja skończyła się wcześniej |
+| `checkpoint` | decyzja o nowym materiale: `newStep`, `continueStep` albo powód odmowy – `gate` (warunek odblokowania), `words` (dziecko nie przeczytało jeszcze czterech słów z poprzednim krokiem), `brake` (więcej niż 2 elementy w pudełku 0), `weakDay` (co najmniej 5 odpowiedzi i mniej niż 60% poprawnych), `alreadyToday`, `noRoom`, `missingAudio`, `adventureComplete`; `no checkpoint` – sesja skończyła się wcześniej |
 | `introduced` | elementy wprowadzone w sesji (litery, sylaby, słowa, głoski E0); po odmowie `weakDay` albo `brake` także żadne nowe słowo |
 
 Pod tabelą jest podsumowanie wszystkich 100 przebiegów: w ilu dziecko poznało samogłoski oraz M i L
@@ -97,6 +97,10 @@ początku sesji nie był do powtórki (G5), za dużo lub za gęsto powtórzeń j
 pasujące do jednego słowa w E7 (G14). Komunikat błędu
 podaje pierwsze naruszenia z numerem ziarna i dnia. Liczby programu (próg 80%, okno 5 prób,
 hamulec…) są w `DEFAULT_ENGINE_PARAMS` (`src/engine/params.ts`).
+
+Poziomy 6 i 7 sprawdza osobny test (`tests/simulation/later.test.ts`): dziecko, które opanowało
+poziomy 1–5, przez 100 dni odpowiada poprawnie w 90%. Każdy z 18 kroków musi się w tym czasie zacząć,
+a dziecko musi poznać co najmniej 4 słowa z nowością w ciągu 10 dni.
 
 ## Generowanie dźwięków
 
@@ -114,6 +118,11 @@ npm run audio                # tylko nowe i zmienione
 npm run audio -- --dry-run   # tylko liczby, bez generowania
 npm run audio -- --force     # wszystkie od nowa
 ```
+
+Sylaby i słowa głos czyta bez losowości: ten sam tekst daje zawsze ten sam plik, a pojedyncze słowo
+jest wyraźniejsze niż z domyślną, „żywą” intonacją, która zostaje w poleceniach. Tekst sylaby
+i słowa kończy się kropką albo wykrzyknikiem, bo bez znaku głos urywa ostatnią samogłoskę w połowie.
+Test porównuje fonemy każdego pliku z zasadami polskiej wymowy (`scripts/audio/pronounce.ts`).
 
 Potem otwórz w przeglądarce `audio-review.local/index.html` i odsłuchaj nowe pliki (G20). Źle
 wymówiony plik popraw w `scripts/audio/overrides.ts` (inna pisownia albo fonemy w `[[ ]]`)
@@ -165,7 +174,7 @@ startuje pusta, a stara przestaje dostawać aktualizacje. Dlatego:
 ## Instalacja na tablecie
 
 Te same wskazówki pokazuje panel rodzica (przytrzymaj kłódkę w prawym górnym rogu
-przez 3 sekundy, dotknij podanej liczby i wybierz „O aplikacji”):
+przez 3 sekundy, dotknij wyniku mnożenia i wybierz „O aplikacji”):
 
 - iPad: najpierw zaktualizuj system, co najmniej do iPadOS 26.7.3 albo 27.2.1. W starszych
   wersjach bywa, że po ponownym otwarciu aplikacji nie ma dźwięku albo nagrania się nie odtwarzają.
@@ -204,7 +213,7 @@ przez 3 sekundy, dotknij podanej liczby i wybierz „O aplikacji”):
 - [ ] Szczypanie (powiększanie), długie przytrzymanie (menu), zaznaczanie tekstu i podwójne
       stuknięcie (powiększanie) nic nie robią.
 - [ ] W karcie Chrome przeciągnięcie palcem w dół od górnej krawędzi nie odświeża strony.
-- [ ] Przytrzymaj kłódkę palcem 3 s i puść – bramka z liczbą zostaje otwarta (na iPadzie sprawdź
+- [ ] Przytrzymaj kłódkę palcem 3 s i puść – bramka z pytaniem zostaje otwarta (na iPadzie sprawdź
       w zainstalowanej aplikacji i w karcie Safari).
 - [ ] Dotknij ▶ (dopiero wtedy aplikacja prosi o trwałą pamięć). Potem panel rodzica → „O aplikacji”
       pokazuje „Tryb uruchomienia: aplikacja z ekranu głównego” (na Androidzie z dopiskiem „(pełny
@@ -324,10 +333,26 @@ w czasie testu, zostałyby w albumie dziecka.
       strony (od 13. naklejki), domek wraca na początek.
 - [ ] Czy dziecko po obejrzeniu albumu odkłada tablet bez próśb o „jeszcze”?
 
+## Jak sprawdzić poziomy 6 i 7 na tablecie
+
+Dziecko dojdzie do nich po ok. trzech miesiącach, więc od razu sprawdzisz tylko dwa pierwsze punkty.
+Zapisz przed nimi kopię zapasową, a potem ją wczytaj.
+
+- [ ] Panel rodzica → „Nagrania”: na dole są dwie zwinięte części „Na później”. Nagraj SZ, CZ, Ś i Ć
+      według wskazówek przy wierszach: czy słychać różnicę między SZ i Ś oraz CZ i Ć?
+- [ ] Zaznacz SZ jako znaną literę („Ustawienia”): w następnej nowej sesji jest „Gdzie jest…?”
+      z kafelkiem SZ.
+- [ ] Gdy program dojdzie do Ł: część „Na później” z jej dźwiękami otwiera się sama, a na mapie jest
+      nowa kraina.
+- [ ] „Poznaj literkę” dla SZ: „Te dwie literki razem to”, Twoje „szszsz”, „jak w słowie”, szalik.
+- [ ] „Ułóż słowo” z długimi kafelkami (NIEDŹWIEDŹ, NOŻYCZKI): kafelki się mieszczą i dają się
+      przeciągać palcem dziecka.
+
 ## Jak sprawdzić Etap 7 na tablecie
 
-- [ ] Po przytrzymaniu kłódki przez 3 s pojawia się pytanie o liczbę zapisaną słowem. Zła liczba
-      blokuje bramkę na 30 s, także po wyjściu domkiem i ponownym przytrzymaniu.
+- [ ] Po przytrzymaniu kłódki przez 3 s pojawia się pytanie o wynik mnożenia zapisanego słowami
+      („trzy razy siedem”). Zły wynik blokuje bramkę na 30 s, także po wyjściu domkiem i ponownym
+      przytrzymaniu.
 - [ ] Daj bramkę dziecku: czy nie umie jej przejść i samo wraca domkiem?
 - [ ] „Postęp”: stany liter zgadzają się z tym, co widzisz przy dziecku; w kalendarzu są dni z sesją.
 - [ ] „Postęp” → „Tydzień”: raport zgadza się z tym, co pamiętasz z ostatnich dni; ‹ pokazuje
@@ -350,8 +375,8 @@ sprawdzą prawdziwego tabletu ani tego, czy dziecko rozumie polecenia. Zrób to 
       „O aplikacji” pokazuje „Działanie offline: gotowe”.
 - [ ] Nagraj listę „Nagraj najpierw” (potem resztę) i zrób kopię zapasową.
 - [ ] Odsłuchaj na komputerze słowa, które najsłabiej wypadły w automatycznym sprawdzeniu wymowy
-      (`public/audio/words/`): pomidor, ananas, kot, serce, buty, jajo, lis, mama, jez, banan, waz,
-      ryba. Źle wymówione popraw w `scripts/audio/overrides.ts` („Generowanie dźwięków”).
+      (`public/audio/words/`): duch, ucho, but, ges, nuty, ananasy, buty, kon, pedzel, dzwig, jajo,
+      mucha. Źle wymówione popraw w `scripts/audio/overrides.ts` („Generowanie dźwięków”).
 - [ ] Włącz tryb samolotowy, zamknij aplikację i otwórz ją z ikony: ▶ zaczyna sesję, są obrazki
       i dźwięk. Pierwsza sesja ma tylko 3 zadania: literę A i dwa zadania na słuch.
 - [ ] Posłuchaj poleceń: czy głos jest zrozumiały i nigdzie nie czyta nazwy litery. Pierwsza sesja

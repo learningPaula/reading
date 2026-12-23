@@ -32,7 +32,7 @@ export function PwaProvider({ updates, children }: { updates: Updates; children:
     };
   }, [updates, checkForUpdate]);
 
-  // One file of over 300 that does not come breaks the whole download off, and WebKit ends it
+  // One file of over 800 that does not come breaks the whole download off, and WebKit ends it
   // without a word when the page's process ends (little memory). The next one goes on from there,
   // and the parent was told only to leave the app open.
   const unfinished = update === 'failed' || (!offlineReady && update !== 'checking');

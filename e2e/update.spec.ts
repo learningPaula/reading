@@ -11,7 +11,7 @@ import { BuildServer } from './server';
 const NEXT_TITLE = 'Nowa wersja';
 const LATEST_TITLE = 'Jeszcze nowsza wersja';
 
-// Every test downloads the whole app (over 300 files, one after another), some of them three times.
+// Every test downloads the whole app (over 800 files, one after another), some of them three times.
 test.describe.configure({ timeout: 120_000 });
 const DOWNLOAD = { timeout: 60_000 };
 
