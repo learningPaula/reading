@@ -1,6 +1,6 @@
 import { getAudioContext } from './audioContext';
 
-export type SfxKind = 'success' | 'soft';
+export type SfxKind = 'success' | 'placed' | 'soft';
 
 interface Note {
   hz: number;
@@ -21,6 +21,8 @@ const SOUNDS: Readonly<Record<SfxKind, { type: OscillatorType; gain: number; not
       { hz: 1568, at: 0.16, length: 0.2 },
     ],
   },
+  // The first note of "success" alone: this tile is right, the word goes on
+  placed: { type: 'triangle', gain: 0.22, notes: [{ hz: 1046.5, at: 0, length: 0.14 }] },
   // A soft low "boop" falling a fourth: never harsh, no buzzer (SPEC §4 "łagodny dźwięk")
   soft: {
     type: 'sine',

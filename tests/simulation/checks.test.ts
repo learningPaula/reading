@@ -2,7 +2,7 @@
 // Each check must catch what it is for: otherwise "0 violations" in the simulation proves nothing.
 import { describe, expect, it } from 'vitest';
 import { curriculum } from '../../src/content/curriculum';
-import { indexContent } from '../../src/content/index';
+import { indexContent, levelIndex } from '../../src/content/index';
 import { DEFAULT_ENGINE_PARAMS as params } from '../../src/engine/params';
 import type {
   AttemptLog,
@@ -178,8 +178,11 @@ describe('displayViolations (13.4, G1, G2, G3)', () => {
     expect(displayViolations(e1('letter:m', 'M'), index, progressOf('letter:a'))).toEqual([]);
   });
 
-  it('flags digraphs and the soft I even when every letter is known', () => {
-    const all = progressOf(...index.content.letters.map((letter) => letter.id));
+  it('flags digraphs and the soft I even when every letter of levels 1-5 is known', () => {
+    const early = index.content.letters.filter(
+      (letter) => levelIndex(letter.level) < levelIndex('6'),
+    );
+    const all = progressOf(...early.map((letter) => letter.id));
     const task = e2(1, 'letter:a', [['letter:a', 'A']], { display: ['A', 'SZAFA', 'PIES'] });
     const found = displayViolations(task, index, all);
     expect(found).toContain('13.4 E2_FIND_LETTER: "SZAFA": grapheme SZ is not known yet');

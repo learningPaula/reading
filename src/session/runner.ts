@@ -19,9 +19,11 @@ import {
 } from '../engine/session';
 import { isLetterId } from '../engine/ids';
 import { applyKnownLetters, progressRecords } from '../engine/leitner';
+import { letterPrizePrompt } from '../engine/prompts';
 import { waitsForRecordings } from '../engine/program';
 import type {
   AttemptLog,
+  AudioKey,
   EngineContext,
   EngineEvent,
   EngineSettings,
@@ -64,6 +66,12 @@ export type NextStep =
     }
   | { kind: 'end'; reason: SessionEndReason };
 
+/** A letter the child has won, and what the voice says with its sticker. */
+export interface LetterPrize {
+  letter: LetterDef;
+  prompt: readonly AudioKey[];
+}
+
 export interface SessionHandle {
   readonly id: string;
   readonly kind: SessionKind;
@@ -86,7 +94,7 @@ export interface SessionHandle {
    * Letters mastered in this session, and in earlier ones left before their reward: the reward
    * screen names each once.
    */
-  newLetters(): readonly LetterDef[];
+  newLetters(): readonly LetterPrize[];
   /** Closes the session after the reward was shown: it counts for today from now on (G25). */
   finish(): Promise<void>;
 }
@@ -300,7 +308,11 @@ function createHandle(
       return answered.events;
     },
     sticker: () => sessionStickers([...state.sessions, sessionRecordOf(state, 0)]) - 1,
-    newLetters: () => lettersOf(deps, newLetterIds()),
+    newLetters: () =>
+      lettersOf(deps, newLetterIds()).map((letter) => ({
+        letter,
+        prompt: letterPrizePrompt(letter, ctx.index),
+      })),
     async finish() {
       if (!stored) return;
       const record = sessionRecordOf(state, deps.now());

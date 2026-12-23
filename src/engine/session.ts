@@ -2,12 +2,11 @@ import { makeBlock } from './block';
 import {
   blockTask,
   confusedCandidates,
-  consolidateCandidates,
-  dueCandidates,
   e0Candidates,
   fillCandidates,
   firstWordCandidates,
   requeueCandidates,
+  reviewCandidates,
 } from './candidates';
 import { makePlanner, planEasy, planEnding, planWarmup, tryCandidates } from './planner';
 import type { Planner } from './planner';
@@ -70,11 +69,11 @@ function runCheckpoint(pl: Planner): void {
 }
 
 /**
- * Main planning (§11.3 step 9): up to weakDay.reviewsBeforeCheckpoint tasks from due reviews and
- * consolidation, then the checkpoint (and late-start re-checks while enough slots are left);
- * then a block task, unless maxNewInRow block tasks just ran; otherwise the first buildable of
- * requeue, E0 (spaced by minGap), due reviews, consolidation, first words, confusions, fill and
- * E0 as a last resort; finally a block task even after maxNewInRow in a row.
+ * Main planning (§11.3 step 9): up to weakDay.reviewsBeforeCheckpoint reviews, then the checkpoint
+ * (and late-start re-checks while enough slots are left); then a block task, unless maxNewInRow
+ * block tasks just ran; otherwise the first buildable of requeue, E0 (spaced by minGap), first words
+ * (firstWordsBeforeReviews), reviews, more first words, confusions, fill and E0 as a last resort;
+ * finally a block task even after maxNewInRow in a row.
  */
 function planMain(pl: Planner): Task | null {
   const { params } = pl.ctx;
@@ -82,7 +81,7 @@ function planMain(pl: Planner): Task | null {
   if (state.checkpoint === null) {
     const beforeCheckpoint = state.tasks.filter(({ task }) => task.source !== 'warmup').length;
     if (beforeCheckpoint < params.weakDay.reviewsBeforeCheckpoint) {
-      const task = tryCandidates(pl, [...dueCandidates(pl), ...consolidateCandidates(pl)]);
+      const task = tryCandidates(pl, reviewCandidates(pl));
       if (task !== null) return task;
     }
     runCheckpoint(pl);
@@ -96,12 +95,15 @@ function planMain(pl: Planner): Task | null {
   const lastE0 = pl.state.tasks.findLast(({ task }) => task.exercise === 'E0_FIRST_SOUND_PIC');
   const e0Spaced = lastE0 === undefined || pl.i - lastE0.task.index - 1 >= params.session.minGap;
   const e0 = e0Candidates(pl);
+  const firstWords = firstWordCandidates(pl);
+  const met = pl.state.tasks.filter(({ task }) => task.source === 'firstWord').length;
+  const wordsAhead = met < params.session.firstWordsBeforeReviews[state.length];
   const other = tryCandidates(pl, [
     ...requeueCandidates(pl),
     ...(e0Spaced ? e0 : []),
-    ...dueCandidates(pl),
-    ...consolidateCandidates(pl),
-    ...firstWordCandidates(pl),
+    ...(wordsAhead ? firstWords : []),
+    ...reviewCandidates(pl),
+    ...firstWords,
     ...confusedCandidates(pl),
     ...fillCandidates(pl),
     ...(e0Spaced ? [] : e0),

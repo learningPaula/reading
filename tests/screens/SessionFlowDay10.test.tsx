@@ -17,8 +17,8 @@ vi.mock('../../src/platform/storage', () => ({
 import { allAudio, playToReward, setup } from './sessionFlow.helper';
 
 // One file per day count: Vitest runs files in parallel and a whole session takes a while.
-it('after 12 days the other exercise screens run too', async () => {
-  await setup(allAudio, 12);
+it('after 10 days the other exercise screens run too', async () => {
+  await setup(allAudio, 10);
   const kinds = await playToReward();
   expect([...kinds]).toEqual(
     expect.arrayContaining([

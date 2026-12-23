@@ -5,10 +5,14 @@ import type { AudioPlayer } from '../../src/audio/player';
 import type { TakeResult } from '../../src/audio/recorder';
 import { isRecordingBlocked } from '../../src/audio/recordingPolicy';
 import { createRecordingStore } from '../../src/audio/recordingStore';
+import { curriculum } from '../../src/content/curriculum';
+import { levelIndex } from '../../src/content/index';
+import type { ItemProgress } from '../../src/engine/types';
 import { RecordingsPanel } from '../../src/screens/parent/RecordingsPanel';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { RepositoryContext } from '../../src/storage/repositoryContext';
 import { DB_LIMIT_MS } from '../../src/storage/withLimit';
+import { passingItem } from '../engine/fixtures';
 
 const WAV = { bytes: new ArrayBuffer(48), mimeType: 'audio/wav', durationMs: 400 };
 
@@ -25,8 +29,13 @@ function fakePlayer(): AudioPlayer {
   };
 }
 
-function setup(result: TakeResult = { kind: 'saved', audio: WAV }, answers = true) {
+function setup(
+  result: TakeResult = { kind: 'saved', audio: WAV },
+  answers = true,
+  known: readonly ItemProgress[] = [],
+) {
   const repository = createMemoryRepository();
+  void repository.commit({ progress: known });
   if (!answers) repository.loadSnapshot = () => new Promise(() => undefined);
   const player = fakePlayer();
   const recordings = createRecordingStore(repository, (key) => {
@@ -90,8 +99,38 @@ describe('RecordingsPanel', () => {
     vi.restoreAllMocks();
   });
 
-  it('counts the 127 recordings of the list', () => {
+  it('counts the 127 recordings to start with; those of levels 6 and 7 are folded away', () => {
     setup();
+    expect(screen.getByTestId('recordings-counter')).toHaveTextContent('Nagrano 0 z 127');
+    const later = screen.getAllByTestId('recordings-later');
+    expect(later.map((part) => part.textContent)).toEqual([
+      'Na później: Ł, Ż, Ę, SZ, Ń, Ą, CZ Nagrano 0 z 35',
+      'Na później: Ś, Ć, DŻ, Ź, DZ, DŹ Nagrano 0 z 26',
+    ]);
+    expect(screen.queryByTestId('rec-ph:ł')).toBeNull();
+  });
+
+  it('opens a later part on demand, with hints for its sounds', () => {
+    setup();
+    const [levelSix] = screen.getAllByTestId<HTMLDetailsElement>('recordings-later');
+    if (levelSix === undefined) throw new Error('no later part');
+    levelSix.open = true;
+    fireEvent(levelSix, new Event('toggle'));
+    expect(rowOf('ph:ń').getByText(/nie „ni”, jak na końcu słowa KOŃ/)).toBeInTheDocument();
+    expect(rowOf('syl:zę').getByText('jak w słowie ZĘBY')).toBeInTheDocument();
+    expect(screen.queryByTestId('rec-ph:ś')).toBeNull();
+  });
+
+  it('opens the later part whose time has come, and counts it apart', async () => {
+    const known = [...curriculum.letters, ...curriculum.syllables]
+      .filter(({ level }) => levelIndex(level) < levelIndex('6'))
+      .map(({ id }) => passingItem(id));
+    const t = setup(undefined, true, known);
+    expect(await screen.findByTestId('rec-ph:ł', undefined, SLOW)).toBeInTheDocument();
+    expect(screen.queryByTestId('rec-ph:ś')).toBeNull();
+    const [levelSix] = screen.getAllByTestId('recordings-later');
+    await act(() => t.recordings.save('ph:ł', WAV, 1));
+    await waitFor(() => expect(levelSix).toHaveTextContent('Nagrano 1 z 35'), SLOW);
     expect(screen.getByTestId('recordings-counter')).toHaveTextContent('Nagrano 0 z 127');
   });
 

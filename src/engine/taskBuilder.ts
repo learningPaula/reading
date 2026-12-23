@@ -15,6 +15,7 @@ import {
   e4Demo,
   e6Prompt,
   findPrompt,
+  isDigraph,
   itemAudioKey,
   requiredAudio,
 } from './prompts';
@@ -99,10 +100,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       if (letter === undefined) return null;
       const cue = letter.cueWord === null ? undefined : index.words.get(letter.cueWord);
       const cueOk =
-        cue !== undefined &&
-        cue.firstSound === letter.phoneme &&
-        view.audio.has(cue.id) &&
-        view.audio.has('phr:jak');
+        cue !== undefined && e1Prompt(letter, cue, index).every((key) => view.audio.has(key));
       task = {
         ...base,
         exercise: 'E1_INTRO_LETTER',
@@ -112,7 +110,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
         cueWord: cueOk ? cue.id : null,
         image: cueOk ? cue.image : null,
         touches: params.exercises.e1Touches,
-        prompt: e1Prompt(letter, cueOk ? cue : null),
+        prompt: e1Prompt(letter, cueOk ? cue : null, index),
         display: [letter.glyph],
       };
       break;
@@ -148,6 +146,9 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       if (ids === null) return null;
       const { list, correctIndex } = placeCorrect(item, ids.slice(1), req.blockedCorrectIndex, rng);
       const options = list.map((id) => textOption(view, id));
+      const knowsDigraph = index.content.letters.some(
+        (letter) => isDigraph(letter) && view.progress[letter.id] !== undefined,
+      );
       task = {
         ...base,
         exercise: 'E3_FIRST_LETTER',
@@ -155,7 +156,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
         image: cue.image,
         options,
         correctIndex,
-        prompt: e3Prompt(cue),
+        prompt: e3Prompt(cue, knowsDigraph),
         display: options.map((o) => o.text ?? ''),
       };
       break;

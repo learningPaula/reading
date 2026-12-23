@@ -29,7 +29,7 @@ const rangeOf = (from: LocalDate, to: LocalDate) =>
   RANGE.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
 
 export interface WeekPanelProps {
-  ctx: Pick<EngineContext, 'index' | 'params'>;
+  ctx: EngineContext;
   today: LocalDate;
   progress: ProgressMap;
   attempts: readonly AttemptLog[];
@@ -48,7 +48,7 @@ export function WeekPanel({ ctx, today, progress, attempts, sessions }: WeekPane
       weeklyReport(ctx.index, history, addDays(monday, -7)),
     ];
   }, [ctx, progress, attempts, sessions, monday]);
-  const next = monday === last ? whatIsNext(ctx.index, progress, ctx.params) : null;
+  const next = monday === last ? whatIsNext(ctx, progress, today) : null;
   const tip = tipFor(week);
 
   return (
@@ -105,9 +105,13 @@ function namesOf(items: NamedItems): string {
     .join('; ');
 }
 
-function nextOf({ letter, syllables, waitsFor }: NextMaterial): string {
+function nextOf({ letter, syllables, waitsFor, words }: NextMaterial): string {
   const what = letter === null ? s.nextSyllables(some(syllables)) : s.nextLetter(letter);
-  return what + (waitsFor.length > 0 ? s.waitsFor(some(waitsFor)) : '');
+  const first = [
+    ...(waitsFor.length > 0 ? [s.toSettle(some(waitsFor))] : []),
+    ...(words > 0 ? [s.toRead(words)] : []),
+  ];
+  return what + (first.length > 0 ? s.waitsFor(first) : '');
 }
 
 /** Only rows that have something to say. */

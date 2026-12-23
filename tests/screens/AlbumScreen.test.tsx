@@ -57,7 +57,7 @@ describe('AlbumScreen', () => {
     const letters = screen.getByRole('list', { name: 'Naklejki z literkami' });
     expect(within(letters).getAllByRole('img')).toHaveLength(1);
     expect(letters).toHaveTextContent(/^A$/);
-    expect(within(letters).getAllByRole('listitem')).toHaveLength(23);
+    expect(within(letters).getAllByRole('listitem')).toHaveLength(39);
     expect(stickers().every((s) => s.getAttribute('aria-label') === 'Naklejka')).toBe(true);
     expect(screen.queryByRole('button', { name: 'Następna strona' })).toBeNull();
   });

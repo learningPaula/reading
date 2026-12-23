@@ -27,9 +27,9 @@ export const SETTLE_MS = 400;
 export const IDLE_REPEATS_BEFORE_REST = 12;
 
 export interface Feedback {
-  /** Before the effect: the last tile's own sound (E6). Not counted in MAX_FEEDBACK_MS. */
-  lead?: readonly PlayableKey[];
   effect: SfxKind | null;
+  /** The last tile's own sound (E6). MAX_FEEDBACK_MS counts from its end. */
+  lead?: readonly PlayableKey[];
   keys: readonly PlayableKey[];
   praise?: PlayableKey | null;
 }
@@ -115,9 +115,14 @@ export function useTaskRuntime(onDone: () => void) {
     player.stopAll();
   }, [player]);
 
-  const sfx = useCallback((kind: SfxKind) => {
-    playSfx(kind);
-  }, []);
+  /** Plays an effect; true when the voice may follow it (gap). */
+  const sfx = useCallback(
+    (kind: SfxKind): Promise<boolean> => {
+      playSfx(kind);
+      return gap(sfxDurationMs(kind) - 100);
+    },
+    [gap],
+  );
 
   const stopIdle = useCallback(() => {
     window.clearTimeout(idleTimer.current);
@@ -144,7 +149,7 @@ export function useTaskRuntime(onDone: () => void) {
    * once. onDone runs once.
    */
   const finish = useCallback(
-    (result: TaskResult, { lead = [], effect, keys, praise = null }: Feedback) => {
+    (result: TaskResult, { effect, lead = [], keys, praise = null }: Feedback) => {
       if (finished.current) return;
       hush();
       finished.current = true;
@@ -172,12 +177,16 @@ export function useTaskRuntime(onDone: () => void) {
         return !over();
       };
       void (async () => {
-        if (lead.length > 0 && !(await play(lead))) return;
-        const startedAt = performance.now();
-        cap = window.setTimeout(complete, MAX_FEEDBACK_MS);
+        let startedAt = performance.now();
+        if (lead.length === 0) cap = window.setTimeout(complete, MAX_FEEDBACK_MS);
         if (effect !== null) {
           playSfx(effect);
           await wait(sfxDurationMs(effect) - 100);
+        }
+        if (lead.length > 0) {
+          if (!(await play(lead))) return;
+          startedAt = performance.now();
+          cap = window.setTimeout(complete, MAX_FEEDBACK_MS);
         }
         if (!(await play(keys))) return;
         shown.heard = true;

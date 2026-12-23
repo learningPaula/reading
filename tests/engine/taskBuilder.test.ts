@@ -6,6 +6,7 @@ import { exercisesFor } from '../../src/engine/eligibility';
 import { createRng } from '../../src/engine/rng';
 import { buildTask } from '../../src/engine/taskBuilder';
 import type {
+  AudioAvailability,
   AudioKey,
   BuildRequest,
   ExerciseId,
@@ -23,6 +24,7 @@ import {
   M_FAMILY,
   PARAMS,
   VOWEL_IDS,
+  allAudio,
   audioWithout,
   deepFreeze,
   item,
@@ -140,16 +142,24 @@ describe('buildTask: E1', () => {
     expect(y).toMatchObject({ cueWord: null, prompt: ['phr:to_jest_literka', 'ph:y'] });
   });
 
-  it('ignores a cue word that does not start with the letter sound', () => {
+  it('says „jak w słowie” when the key word has the sound inside (Ń in KOŃ), if it can', () => {
     const letters = CONTENT.letters.map((l) =>
-      l.id === 'letter:m' ? { ...l, cueWord: 'word:lis' as const } : l,
+      l.id === 'letter:m' ? { ...l, cueWord: 'word:lama' as const } : l,
     );
     const index = indexContent({ ...CONTENT, letters });
-    const task = build(
-      req('letter:m', 'E1_INTRO_LETTER', { introduces: 'letter:m' }),
-      viewOf({}, { index }),
-    );
-    expect(task).toMatchObject({ cueWord: null, prompt: ['phr:to_jest_literka', 'ph:m'] });
+    const intro = (audio: AudioAvailability) =>
+      build(
+        req('letter:m', 'E1_INTRO_LETTER', { introduces: 'letter:m' }),
+        viewOf({}, { index, audio }),
+      );
+    expect(intro(allAudio)).toMatchObject({
+      cueWord: 'word:lama',
+      prompt: ['phr:to_jest_literka', 'ph:m', 'phr:jak_w_slowie', 'word:lama'],
+    });
+    expect(intro(audioWithout('phr:jak_w_slowie'))).toMatchObject({
+      cueWord: null,
+      prompt: ['phr:to_jest_literka', 'ph:m'],
+    });
   });
 
   it('is not built without the parent recording of the phoneme (G9)', () => {

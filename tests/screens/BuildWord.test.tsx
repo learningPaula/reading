@@ -89,6 +89,22 @@ describe('E6: building a word', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it('a right tile is confirmed by a sound before it speaks: NIE would say "no"', async () => {
+    const { keys } = showTask(LODY);
+    await run(700);
+    drag(LO, 0);
+    expect(vi.mocked(playSfx).mock.calls).toEqual([['placed']]);
+    await run(150);
+    expect(keys()).toHaveLength(1);
+    await run(100);
+    expect(keys().slice(1)).toEqual(['syl:lo']);
+    drag(DY, 1);
+    expect(vi.mocked(playSfx).mock.calls).toEqual([['placed'], ['success']]);
+    expect(keys()).toHaveLength(2);
+    await run(250);
+    expect(keys().slice(1)).toEqual(['syl:lo', 'syl:dy']);
+  });
+
   it('the slot under the tile counts: the last syllable may go first', async () => {
     const { answers, attempts } = showTask(LODY);
     await run(700);

@@ -3,7 +3,7 @@
  * They re-derive every rule from the content and the attempt log; they never call engine
  * functions, so an engine bug cannot hide behind the same bug in its own helper.
  */
-import { decodingViolations } from '../../src/content/graphemes';
+import { SOFT_I, decodingViolations, softens, toGraphemes } from '../../src/content/graphemes';
 import type { AdventureMap } from '../../src/engine/adventureMap';
 import type {
   AttemptLog,
@@ -32,20 +32,25 @@ import { choiceItems, correctChoiceIndex, isWordId } from './childModel';
 export const GATE_FREE_LETTERS = 3;
 export const MAX_SAME_POSITION_IN_ROW = 2;
 
+/** Spelling that only syllables teach (NI, SOFT_I), as far as this syllable is written with it. */
+function spellingIn(index: ContentIndex, text: string): string[] {
+  const taught = new Set(index.content.steps.flatMap((step) => step.teaches));
+  const shown = softens(text) ? [...toGraphemes(text), SOFT_I] : toGraphemes(text);
+  return shown.filter((spelling) => taught.has(spelling));
+}
+
 /**
  * Graphemes of the letters the child has been introduced to (by the program or the parent), and the
- * spelling taught by the syllables of a step that has begun.
+ * spelling seen in introduced syllables.
  */
 export function introducedGlyphSet(index: ContentIndex, progress: ProgressMap): Set<string> {
-  const glyphs = new Set<string>();
-  for (const letter of index.content.letters) {
-    if (progress[letter.id]) glyphs.add(letter.glyph);
-  }
-  for (const syllable of index.content.syllables) {
-    if (!progress[syllable.id]) continue;
-    for (const spelling of index.steps.get(syllable.step)?.teaches ?? []) glyphs.add(spelling);
-  }
-  return glyphs;
+  const { letters, syllables } = index.content;
+  return new Set([
+    ...letters.filter((letter) => progress[letter.id]).map((letter) => letter.glyph),
+    ...syllables
+      .filter((syllable) => progress[syllable.id])
+      .flatMap((syllable) => spellingIn(index, syllable.text)),
+  ]);
 }
 
 const displayableCache = new WeakMap<ContentIndex, ReadonlySet<string>>();
@@ -97,11 +102,9 @@ export function displayViolations(
 ): string[] {
   const known = introducedGlyphSet(index, progress);
   if (task.exercise === 'E1_INTRO_LETTER') known.add(task.glyph);
-  // the first syllable of a step brings the spelling the step teaches (NI, the soft I of PIE)
-  const step = [...index.steps.values()].find((s) =>
-    s.syllables.some((id) => id === task.introduces),
-  );
-  for (const spelling of step?.teaches ?? []) known.add(spelling);
+  // a new syllable brings its spelling (NI, the soft I of PIE)
+  const fresh = index.content.syllables.find((syllable) => syllable.id === task.introduces);
+  for (const spelling of spellingIn(index, fresh?.text ?? '')) known.add(spelling);
   const violations: string[] = [];
   for (const text of shownTexts(task)) {
     if (!task.display.includes(text)) {

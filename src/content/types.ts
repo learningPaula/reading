@@ -15,7 +15,7 @@
 export type LevelId =
   | ('0' | '1' | '2' | '2b' | '3' | '3b' | '4' | '5')
   | ('6' | '6b' | '6c' | '6d' | '6e')
-  | ('7' | '7b' | '7c' | '7d' | '7e' | '7f' | '7g');
+  | ('7' | '7b' | '7c' | '7d');
 
 /**
  * `letter:<lower>`, e.g. `letter:m`, `letter:ł`, `letter:sz`: one item per letter or digraph that
@@ -85,8 +85,8 @@ export interface SyllableDef {
   /** Open: ends in a vowel. */
   kind: 'open' | 'closed';
   /**
-   * What slides together in E4, left to right: MA = M + A, KOT = KO + T, KRO = K + RO, PIE = PI + E.
-   * The parts need not join into the text: SIA = Ś + A shows how the soft sound is written.
+   * What slides together in E4, left to right: MA = M + A, KOT = KO + T, KRO = K + RO, PIE = PI + E,
+   * SI = S + I, SIE = SI + E. The two always join into the text: what the child slides stays as it is.
    */
   blend: readonly [ItemId, ItemId];
   level: LevelId;
@@ -107,7 +107,7 @@ export interface LooseSyllableDef {
   after: StepId;
 }
 
-/** A syllable slot of a reading word: a syllable item, or the vowel's letter item (G11: O in O-KO). */
+/** A tile of a reading word: a syllable, or a letter's item (G11: the O of O-KO, the T of KO + T). */
 export type WordPart = SyllableId | LetterId;
 
 export interface WordDef {
@@ -116,7 +116,11 @@ export interface WordDef {
   text: string;
   /** G3: "cue" = heard + picture only (E0, E1, E3), never displayed; "reading" = displayed, validated. */
   role: 'cue' | 'reading';
-  /** Reading words: hand-written syllable split (G11), joins back to `text`. Cue words: []. */
+  /**
+   * Reading words: what the child joins in E6 and hears as the E7 hint, written by hand (G11): the
+   * syllables, or the two parts of a one-syllable word (KO + T, SMO + K). Joins back to `text`. Cue
+   * words: [].
+   */
   parts: readonly WordPart[];
   graphemes: readonly string[];
   /** "To jest" (sg) / "To są" (pl) in E3 and E6 prompts (G19). */
@@ -168,11 +172,10 @@ export interface Content {
   phonemes: readonly PhonemeDef[];
   /** introductionSequence: the engine always takes the first incomplete step. */
   steps: readonly StepDef[];
-  /**
-   * G12 graphemes that look alike (C/G, O/Ó, SZ/S): they, and syllables that differ only by them,
-   * are never distractors for each other until both are mastered.
-   */
+  /** G12 graphemes that look alike: C/G, O/Ó, SZ/S. See ContentIndex.similar. */
   visualPairs: readonly (readonly [string, string])[];
+  /** Phonemes that a child easily mixes up by ear: ś/sz, ć/cz. See ContentIndex.similar. */
+  soundPairs: readonly (readonly [string, string])[];
   /**
    * G13/G14 reading words whose pictures could both answer either word (a shark is a fish):
    * never two pictures of one E7 task.
@@ -203,12 +206,17 @@ export interface ContentIndex {
   syllableAudio: ReadonlyMap<SyllableId, SyllableAudioKey>;
   /**
    * G7, 13.4: everything the child must have met before a reading word is shown, the latest first: its
-   * letters, its taught parts and, for a loose part, the whole step it waits for. No entry: some
+   * letters, its taught parts, the taught syllable that is the whole word (KOT), and for a loose part
+   * the whole step it waits for. The words that wait for the latest step come first. No entry: some
    * grapheme is never taught.
    */
   wordNeeds: ReadonlyMap<WordId, readonly (LetterId | SyllableId)[]>;
-  /** visualPairs in both directions: grapheme -> graphemes that look like it. */
-  lookAlikes: ReadonlyMap<string, ReadonlySet<string>>;
+  /**
+   * visualPairs and soundPairs in both directions: grapheme -> graphemes easily taken for it. They,
+   * and syllables that differ only by them, are no distractors for each other until both are
+   * mastered (G12), and good ones afterwards.
+   */
+  similar: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /**

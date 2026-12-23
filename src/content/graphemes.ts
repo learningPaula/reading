@@ -49,7 +49,7 @@ export function phonemeOf(grapheme: string): string {
 
 /** An I between a consonant and a vowel only softens the consonant: PIES, KWIAT, RAKIETA (G2). */
 const softensAt = (graphemes: readonly string[], i: number): boolean => {
-  const [before, letter, after] = graphemes.slice(i - 1, i + 2);
+  const [before, letter, after] = [graphemes[i - 1], graphemes[i], graphemes[i + 1]];
   return (
     letter === 'I' &&
     before !== undefined &&
@@ -63,17 +63,27 @@ const softensAt = (graphemes: readonly string[], i: number): boolean => {
 /** The text has an I that only softens (the I of SI, ZI, CI, NI and DZI belongs to them). */
 export function softens(text: string): boolean {
   const graphemes = toGraphemes(text);
-  return graphemes.some((_, i) => i > 0 && softensAt(graphemes, i));
+  return graphemes.some((_, i) => softensAt(graphemes, i));
 }
 
-/** What a text sounds like, as phoneme symbols: GÓ and GU are both "g u", SIA is "ś a", NI "ń i". */
+/** The graphemes without an I that only softens: PIE and PE both leave P, E. */
+export function withoutSoftI(graphemes: readonly string[]): string[] {
+  return graphemes.filter((_, i) => !softensAt(graphemes, i));
+}
+
+/**
+ * What a text sounds like, as phoneme symbols: GÓ and GU are both "g u", SIA is "ś a", NI "ń i". The
+ * I that only softens is no sound but a mark on the one before it: PIE is "p' e".
+ */
 export function soundsOf(text: string): string {
   const graphemes = toGraphemes(text);
   return graphemes
     .flatMap((grapheme, i) => {
       const next = graphemes[i + 1];
+      if (softensAt(graphemes, i)) return [];
+      const sound = phonemeOf(grapheme) + (softensAt(graphemes, i + 1) ? "'" : '');
       const syllabic = SOFT_GROUPS.has(grapheme) && (next === undefined || !VOWELS.has(next));
-      return syllabic ? [phonemeOf(grapheme), 'i'] : [phonemeOf(grapheme)];
+      return syllabic ? [sound, 'i'] : [sound];
     })
     .join(' ');
 }
@@ -154,7 +164,7 @@ export function pronunciationWarnings(text: string): string[] {
   const warnings: string[] = [];
   const graphemes = toGraphemes(text);
   const last = graphemes.at(-1);
-  if (last !== undefined && VOICED_OBSTRUENTS.has(last)) {
+  if (last !== undefined && VOICED_OBSTRUENTS.has(last) && !SOFT_GROUPS.has(last)) {
     warnings.push(`final devoicing: final ${last} is pronounced voiceless`);
   }
   graphemes.forEach((a, i) => {
@@ -170,7 +180,9 @@ export function pronunciationWarnings(text: string): string[] {
   if (/AU|EU/u.test(text)) warnings.push('AU or EU is pronounced [aw] or [ɛw]');
   if (text.startsWith('Y')) warnings.push('starts with Y (no Polish word does)');
   for (const [syllable, reason] of Object.entries(UNUSUAL_OPEN_SYLLABLES)) {
-    if (text.includes(syllable)) warnings.push(`contains ${syllable}: ${reason}`);
+    // ORZECHY has CH + Y, not HY
+    const found = graphemes.some((a, i) => a + (graphemes[i + 1] ?? '') === syllable);
+    if (found) warnings.push(`contains ${syllable}: ${reason}`);
   }
   return warnings;
 }

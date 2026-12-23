@@ -1,9 +1,14 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAudioServices, useRecordedKeys } from '../../audio/audioServices';
 import { createAudioAvailability } from '../../audio/availability';
 import { BUNDLED_AUDIO } from '../../audio/bundled';
 import type { TakeResult } from '../../audio/recorder';
-import { CHILD_NAME_KEY, recordingList, type PhonemeEntry } from '../../audio/recordingList';
+import {
+  CHILD_NAME_KEY,
+  recordingList,
+  type PhonemeEntry,
+  type RecordingPart,
+} from '../../audio/recordingList';
 import { isRecordingBlocked } from '../../audio/recordingPolicy';
 import { curriculum } from '../../content/curriculum';
 import { indexContent } from '../../content/index';
@@ -34,9 +39,14 @@ const LIST_KEYS: ReadonlySet<RecordingKey> = new Set(LIST.allKeys);
 const STEPS_AHEAD = 4;
 const LABELS = new Map<RecordingKey, string>([
   [CHILD_NAME_KEY, s.nameLabel],
-  ...LIST.phonemes.map((p): [RecordingKey, string] => [p.key, p.label]),
-  ...LIST.syllables.flatMap((g) => g.entries.map((e): [RecordingKey, string] => [e.key, e.label])),
+  ...LIST.parts
+    .flatMap((part) => [...part.phonemes, ...part.syllables.flatMap((group) => group.entries)])
+    .map(({ key, label }): [RecordingKey, string] => [key, label]),
 ]);
+/** What to start with, and what the child gets to after some months (levels 6 and 7). */
+const [FIRST, ...LATER] = LIST.parts;
+/** The sounds of the later parts need more than "long" or "short". */
+const TIPS: Partial<Record<RecordingKey, string>> = s.tips;
 
 type Phase =
   | { kind: 'opening' }
@@ -163,7 +173,8 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
     return [...new Set([...met, ...next])];
   }, [progress, recorded]);
 
-  const recordedOnList = LIST.allKeys.filter((key) => recorded.has(key)).length;
+  const counter = ({ keys }: RecordingPart) =>
+    s.counter(keys.filter((key) => recorded.has(key)).length, keys.length);
 
   function setMessage(key: RecordingKey, message: string | null) {
     setMessages((previous) => {
@@ -339,16 +350,40 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
     );
   }
 
-  const phonemeRow = (p: PhonemeEntry) => row(p.key, p.label, s.hints[p.hint]);
+  const phonemeRow = (p: PhonemeEntry) => row(p.key, p.label, TIPS[p.key] ?? s.hints[p.hint]);
+
+  function lists(part: RecordingPart) {
+    return (
+      <>
+        <h3>{s.phonemesTitle}</h3>
+        <ul className={styles.list}>{part.phonemes.map(phonemeRow)}</ul>
+        <h3>{s.syllablesTitle}</h3>
+        {part.syllables.map((group) => (
+          <div key={group.step}>
+            <h4>
+              {typeof group.title === 'string'
+                ? s.groupTitles[group.title]
+                : s.familyTitle(group.title.letter)}
+            </h4>
+            <ul className={styles.list}>
+              {group.entries.map(({ key, label, word }) =>
+                row(key, label, part === FIRST || word === null ? null : s.inWord(word)),
+              )}
+            </ul>
+          </div>
+        ))}
+      </>
+    );
+  }
 
   // „Nagrano 0 z 127” would look as if every recording were lost
-  if (progress === 'error') return <p role="alert">{s.unavailable}</p>;
+  if (progress === 'error' || FIRST === undefined) return <p role="alert">{s.unavailable}</p>;
 
   return (
     <section className={styles.panel} aria-labelledby="recordings-title">
       <h2 id="recordings-title">{s.title}</h2>
       <p className={styles.counter} data-testid="recordings-counter">
-        {s.counter(recordedOnList, LIST.allKeys.length)}
+        {counter(FIRST)}
       </p>
       {blocked && (
         <p className={styles.warning} role="note" data-testid="recordings-blocked">
@@ -383,21 +418,50 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
       </details>
       <h3>{s.nameTitle}</h3>
       <ul className={styles.list}>{row(CHILD_NAME_KEY, s.nameLabel, s.nameHint)}</ul>
-      <h3>{s.phonemesTitle}</h3>
-      <ul className={styles.list}>{LIST.phonemes.map(phonemeRow)}</ul>
-      <h3>{s.syllablesTitle}</h3>
-      {LIST.syllables.map((group) => (
-        <div key={group.step}>
-          <h4>
-            {typeof group.title === 'string'
-              ? s.groupTitles[group.title]
-              : s.familyTitle(group.title.letter)}
-          </h4>
-          <ul className={styles.list}>
-            {group.entries.map((entry) => row(entry.key, entry.label, null))}
-          </ul>
-        </div>
+      {lists(FIRST)}
+      {LATER.map((part) => (
+        <LaterPart
+          key={part.keys[0]}
+          title={s.laterTitle(part.phonemes.map((p) => p.label).join(', '))}
+          counter={counter(part)}
+          due={part.keys.some((key) => needed.includes(key))}
+        >
+          {() => lists(part)}
+        </LaterPart>
       ))}
     </section>
+  );
+}
+
+interface LaterPartProps {
+  title: string;
+  counter: string;
+  /** The program needs one of its sounds soon: it opens by itself. */
+  due: boolean;
+  /** Its rows, made only when they show. */
+  children: () => ReactNode;
+}
+
+/** Recordings for later: folded away, so that nobody thinks they are needed for the start. */
+function LaterPart({ title, counter, due, children }: LaterPartProps) {
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const open = chosen ?? due;
+  return (
+    <details
+      className={styles.later}
+      open={open}
+      onToggle={(event) => setChosen(event.currentTarget.open)}
+      data-testid="recordings-later"
+    >
+      <summary>
+        {title} <span className={styles.laterCounter}>{counter}</span>
+      </summary>
+      {open && (
+        <>
+          <p>{s.laterHint}</p>
+          {children()}
+        </>
+      )}
+    </details>
   );
 }

@@ -33,6 +33,10 @@
       "text": "jak",
       "phonemes": "jˈak"
     },
+    "phr:jak_w_slowie": {
+      "text": "jak w słowie",
+      "phonemes": "jˈak f swˈɔvʲɛ"
+    },
     "phr:na_jaka_gloske_zaczyna_sie_to_slowo": {
       "text": "Na jaką głoskę zaczyna się to słowo?",
       "phonemes": "na jˈakɔ̃ ɡwˈɔskɛ zatʃˈɨna ɕɛ tɔ swˈɔvɔ?"
@@ -40,6 +44,10 @@
     "phr:na_jaka_literke_zaczyna_sie_to_slowo": {
       "text": "Na jaką literkę zaczyna się to słowo?",
       "phonemes": "na jˈakɔ̃ litˈɛrkɛ zatʃˈɨna ɕɛ tɔ swˈɔvɔ?"
+    },
+    "phr:od_czego_zaczyna_sie_to_slowo": {
+      "text": "Od czego zaczyna się to słowo?",
+      "phonemes": "ɔt tʃˈɛɡɔ zatʃˈɨna ɕɛ tɔ swˈɔvɔ?"
     },
     "phr:poczytamy": {
       "text": "Poczytamy?",
@@ -69,6 +77,14 @@
       "text": "Świetnie!",
       "phonemes": "ɕfʲˈɛtɲʲɛ!"
     },
+    "phr:te_dwie_literki_razem_to": {
+      "text": "Te dwie literki razem to",
+      "phonemes": "tɛ dvʲˈɛ litˈɛrki rˈazɛm tɔ"
+    },
+    "phr:te_dwie_literki_razem_to_tez": {
+      "text": "Te dwie literki razem to też",
+      "phonemes": "tɛ dvʲˈɛ litˈɛrki rˈazɛm tɔ tˈɛʃ"
+    },
     "phr:to_jest": {
       "text": "To jest",
       "phonemes": "tɔ jˈɛst"
@@ -81,9 +97,17 @@
       "text": "To są",
       "phonemes": "tɔ sˈɔ̃"
     },
+    "phr:to_tez_jest": {
+      "text": "To też jest",
+      "phonemes": "tɔ tˈɛʃ jˈɛst"
+    },
     "phr:uloz_to_slowo": {
       "text": "Ułóż to słowo.",
       "phonemes": "ˈuwuʃ tɔ swˈɔvɔ."
+    },
+    "phr:umiesz_juz_czytac": {
+      "text": "Umiesz już czytać",
+      "phonemes": "ˈumjɛʃ jˈuʃ tʃˈɨtatɕ"
     },
     "phr:znasz_juz_literke": {
       "text": "Znasz już literkę",
@@ -93,13 +117,37 @@
       "text": "ba",
       "phonemes": "bˈa"
     },
+    "syl:bab": {
+      "text": "bab",
+      "phonemes": "bˈap"
+    },
+    "syl:bak": {
+      "text": "bak",
+      "phonemes": "bˈak"
+    },
+    "syl:bał": {
+      "text": "bał",
+      "phonemes": "bˈaw"
+    },
+    "syl:bań": {
+      "text": "bań",
+      "phonemes": "bˈaɲ"
+    },
     "syl:be": {
       "text": "be",
       "phonemes": "bˈɛ"
     },
+    "syl:ben": {
+      "text": "ben",
+      "phonemes": "bˈɛn"
+    },
     "syl:bi": {
       "text": "bi",
       "phonemes": "bʲˈi"
+    },
+    "syl:bie": {
+      "text": "bie",
+      "phonemes": "bjˈɛ"
     },
     "syl:bo": {
       "text": "bo",
@@ -109,6 +157,10 @@
       "text": "bot",
       "phonemes": "bˈɔt"
     },
+    "syl:bra": {
+      "text": "bra",
+      "phonemes": "brˈa"
+    },
     "syl:bu": {
       "text": "bu",
       "phonemes": "bˈu"
@@ -117,17 +169,73 @@
       "text": "but",
       "phonemes": "bˈut"
     },
+    "syl:buź": {
+      "text": "buź",
+      "phonemes": "bˈuɕ"
+    },
     "syl:by": {
       "text": "by",
       "phonemes": "bˈɨ"
+    },
+    "syl:bę": {
+      "text": "[[bˈɛ̃]]",
+      "phonemes": "bˈɛ̃"
+    },
+    "syl:będź": {
+      "text": "będź",
+      "phonemes": "bˈɛɲtɕ"
     },
     "syl:ca": {
       "text": "ca",
       "phonemes": "tsˈa"
     },
+    "syl:cak": {
+      "text": "cak",
+      "phonemes": "tsˈak"
+    },
     "syl:ce": {
       "text": "ce",
       "phonemes": "tsˈɛ"
+    },
+    "syl:chew": {
+      "text": "chew",
+      "phonemes": "xˈɛf"
+    },
+    "syl:chle": {
+      "text": "chle",
+      "phonemes": "xlˈɛ"
+    },
+    "syl:chmu": {
+      "text": "chmu",
+      "phonemes": "xmˈu"
+    },
+    "syl:chy": {
+      "text": "chy",
+      "phonemes": "xˈɨ"
+    },
+    "syl:ci": {
+      "text": "ci",
+      "phonemes": "tɕˈi"
+    },
+    "syl:cia": {
+      "text": "cia",
+      "phonemes": "tɕˈa"
+    },
+    "syl:ciast": {
+      "text": "ciast",
+      "phonemes": "tɕˈast"
+    },
+    "syl:cie": {
+      "text": "cie",
+      "phonemes": "tɕˈɛ"
+    },
+    "syl:ciąg": {
+      "text": "ciąg",
+      "phonemes": "tɕˈɔŋk"
+    },
+    "syl:cię": {
+      "text": "[[tɕˈɛ̃]]",
+      "phonemes": "tɕˈɛ̃"
     },
     "syl:co": {
       "text": "co",
@@ -141,6 +249,30 @@
       "text": "cy",
       "phonemes": "tsˈɨ"
     },
+    "syl:cza": {
+      "text": "cza",
+      "phonemes": "tʃˈa"
+    },
+    "syl:czak": {
+      "text": "czak",
+      "phonemes": "tʃˈak"
+    },
+    "syl:czap": {
+      "text": "czap",
+      "phonemes": "tʃˈap"
+    },
+    "syl:cze": {
+      "text": "cze",
+      "phonemes": "tʃˈɛ"
+    },
+    "syl:czek": {
+      "text": "czek",
+      "phonemes": "tʃˈɛk"
+    },
+    "syl:czy": {
+      "text": "[[tʃˈɨ]]",
+      "phonemes": "tʃˈɨ"
+    },
     "syl:da": {
       "text": "da",
       "phonemes": "dˈa"
@@ -148,6 +280,18 @@
     "syl:de": {
       "text": "de",
       "phonemes": "dˈɛ"
+    },
+    "syl:dek": {
+      "text": "dek",
+      "phonemes": "dˈɛk"
+    },
+    "syl:del": {
+      "text": "del",
+      "phonemes": "dˈɛl"
+    },
+    "syl:deł": {
+      "text": "deł",
+      "phonemes": "dˈɛw"
     },
     "syl:do": {
       "text": "do",
@@ -157,6 +301,18 @@
       "text": "dom",
       "phonemes": "dˈɔm"
     },
+    "syl:dra": {
+      "text": "dra",
+      "phonemes": "drˈa"
+    },
+    "syl:dron": {
+      "text": "dron",
+      "phonemes": "drˈɔn"
+    },
+    "syl:drze": {
+      "text": "drze",
+      "phonemes": "dʒˈɛ"
+    },
     "syl:du": {
       "text": "du",
       "phonemes": "dˈu"
@@ -164,6 +320,74 @@
     "syl:dy": {
       "text": "dy",
       "phonemes": "dˈɨ"
+    },
+    "syl:dyl": {
+      "text": "dyl",
+      "phonemes": "dˈɨl"
+    },
+    "syl:dza": {
+      "text": "[[dzˈa]]",
+      "phonemes": "dzˈa"
+    },
+    "syl:dze": {
+      "text": "[[dzˈɛ]]",
+      "phonemes": "dzˈɛ"
+    },
+    "syl:dzel": {
+      "text": "[[dzˈɛl]]",
+      "phonemes": "dzˈɛl"
+    },
+    "syl:dzi": {
+      "text": "dzi",
+      "phonemes": "dʑˈi"
+    },
+    "syl:dzia": {
+      "text": "dzia",
+      "phonemes": "dʑˈa"
+    },
+    "syl:dzie": {
+      "text": "dzie",
+      "phonemes": "dʑˈɛ"
+    },
+    "syl:dziec": {
+      "text": "dziec",
+      "phonemes": "dʑˈɛts"
+    },
+    "syl:dzik": {
+      "text": "dzik",
+      "phonemes": "dʑˈik"
+    },
+    "syl:dziu": {
+      "text": "dziu",
+      "phonemes": "dʑˈu"
+    },
+    "syl:dzwo": {
+      "text": "[[dzvˈɔ]]",
+      "phonemes": "dzvˈɔ"
+    },
+    "syl:dło": {
+      "text": "dło",
+      "phonemes": "dwˈɔ"
+    },
+    "syl:dźwi": {
+      "text": "dźwi",
+      "phonemes": "dʑvˈi"
+    },
+    "syl:dźwiedź": {
+      "text": "dźwiedź",
+      "phonemes": "dʑvʲˈɛtɕ"
+    },
+    "syl:dże": {
+      "text": "dże",
+      "phonemes": "dʒˈɛ"
+    },
+    "syl:dżi": {
+      "text": "dżi",
+      "phonemes": "dʒˈi"
+    },
+    "syl:dżin": {
+      "text": "dżin",
+      "phonemes": "dʒˈin"
     },
     "syl:fa": {
       "text": "fa",
@@ -177,9 +401,17 @@
       "text": "fi",
       "phonemes": "fˈi"
     },
+    "syl:fin": {
+      "text": "fin",
+      "phonemes": "fˈin"
+    },
     "syl:fo": {
       "text": "fo",
       "phonemes": "fˈɔ"
+    },
+    "syl:fryt": {
+      "text": "fryt",
+      "phonemes": "frˈɨt"
     },
     "syl:fu": {
       "text": "fu",
@@ -197,13 +429,65 @@
       "text": "gi",
       "phonemes": "ɡʲˈi"
     },
+    "syl:gień": {
+      "text": "gień",
+      "phonemes": "ɡʲˈɛɲ"
+    },
+    "syl:gle": {
+      "text": "gle",
+      "phonemes": "ɡlˈɛ"
+    },
+    "syl:gnia": {
+      "text": "gnia",
+      "phonemes": "ɡɲʲˈa"
+    },
     "syl:go": {
       "text": "go",
       "phonemes": "ɡˈɔ"
     },
+    "syl:grusz": {
+      "text": "grusz",
+      "phonemes": "ɡrˈuʃ"
+    },
+    "syl:grys": {
+      "text": "grys",
+      "phonemes": "ɡrˈɨs"
+    },
+    "syl:grzy": {
+      "text": "grzy",
+      "phonemes": "ɡʒˈɨ"
+    },
     "syl:gu": {
       "text": "gu",
       "phonemes": "ɡˈu"
+    },
+    "syl:gur": {
+      "text": "gur",
+      "phonemes": "ɡˈur"
+    },
+    "syl:gwia": {
+      "text": "gwia",
+      "phonemes": "ɡvjˈa"
+    },
+    "syl:gwin": {
+      "text": "gwin",
+      "phonemes": "ɡvˈin"
+    },
+    "syl:gą": {
+      "text": "gą",
+      "phonemes": "ɡˈɔ̃"
+    },
+    "syl:gąb": {
+      "text": "gąb",
+      "phonemes": "ɡˈɔmp"
+    },
+    "syl:gę": {
+      "text": "[[ɡˈɛ̃]]",
+      "phonemes": "ɡˈɛ̃"
+    },
+    "syl:gła": {
+      "text": "gła",
+      "phonemes": "ɡwˈa"
     },
     "syl:ha": {
       "text": "ha",
@@ -225,6 +509,10 @@
       "text": "hu",
       "phonemes": "xˈu"
     },
+    "syl:in": {
+      "text": "in",
+      "phonemes": "ˈin"
+    },
     "syl:ja": {
       "text": "ja",
       "phonemes": "jˈa"
@@ -241,9 +529,29 @@
       "text": "ju",
       "phonemes": "jˈu"
     },
+    "syl:jąk": {
+      "text": "jąk",
+      "phonemes": "jˈɔŋk"
+    },
+    "syl:ję": {
+      "text": "[[jˈɛ̃]]",
+      "phonemes": "jˈɛ̃"
+    },
     "syl:ka": {
       "text": "ka",
       "phonemes": "kˈa"
+    },
+    "syl:kacz": {
+      "text": "kacz",
+      "phonemes": "kˈatʃ"
+    },
+    "syl:kak": {
+      "text": "kak",
+      "phonemes": "kˈak"
+    },
+    "syl:kan": {
+      "text": "kan",
+      "phonemes": "kˈan"
     },
     "syl:ke": {
       "text": "ke",
@@ -253,6 +561,26 @@
       "text": "ki",
       "phonemes": "kˈi"
     },
+    "syl:kie": {
+      "text": "kie",
+      "phonemes": "kʲˈɛ"
+    },
+    "syl:kien": {
+      "text": "kien",
+      "phonemes": "kʲˈɛn"
+    },
+    "syl:kier": {
+      "text": "kier",
+      "phonemes": "kʲˈɛr"
+    },
+    "syl:kiew": {
+      "text": "kiew",
+      "phonemes": "kʲˈɛf"
+    },
+    "syl:klu": {
+      "text": "klu",
+      "phonemes": "klˈu"
+    },
     "syl:ko": {
       "text": "ko",
       "phonemes": "kˈɔ"
@@ -261,9 +589,49 @@
       "text": "kot",
       "phonemes": "kˈɔt"
     },
+    "syl:koń": {
+      "text": "koń",
+      "phonemes": "kˈɔɲ"
+    },
+    "syl:koś": {
+      "text": "koś",
+      "phonemes": "kˈɔɕ"
+    },
+    "syl:kro": {
+      "text": "kro",
+      "phonemes": "krˈɔ"
+    },
+    "syl:krzes": {
+      "text": "krzes",
+      "phonemes": "kʃˈɛs"
+    },
+    "syl:kró": {
+      "text": "kró",
+      "phonemes": "krˈu"
+    },
+    "syl:krę": {
+      "text": "[[krˈɛ̃]]",
+      "phonemes": "krˈɛ̃"
+    },
+    "syl:książ": {
+      "text": "książ",
+      "phonemes": "kɕˈɔ̃ʃ"
+    },
+    "syl:księ": {
+      "text": "[[kɕˈɛ̃]]",
+      "phonemes": "kɕˈɛ̃"
+    },
     "syl:ku": {
       "text": "ku",
       "phonemes": "kˈu"
+    },
+    "syl:kur": {
+      "text": "kur",
+      "phonemes": "kˈur"
+    },
+    "syl:kwia": {
+      "text": "kwia",
+      "phonemes": "kfjˈa"
     },
     "syl:la": {
       "text": "la",
@@ -273,13 +641,29 @@
       "text": "le",
       "phonemes": "lˈɛ"
     },
+    "syl:lerz": {
+      "text": "lerz",
+      "phonemes": "lˈɛʃ"
+    },
+    "syl:leń": {
+      "text": "leń",
+      "phonemes": "lˈɛɲ"
+    },
     "syl:li": {
       "text": "li",
       "phonemes": "lˈi"
     },
+    "syl:lik": {
+      "text": "lik",
+      "phonemes": "lˈik"
+    },
     "syl:lis": {
       "text": "lis",
       "phonemes": "lˈis"
+    },
+    "syl:liś": {
+      "text": "liś",
+      "phonemes": "lˈiɕ"
     },
     "syl:lo": {
       "text": "lo",
@@ -297,21 +681,61 @@
       "text": "lu",
       "phonemes": "lˈu"
     },
+    "syl:lusz": {
+      "text": "lusz",
+      "phonemes": "lˈuʃ"
+    },
     "syl:ma": {
       "text": "ma",
       "phonemes": "mˈa"
+    },
+    "syl:mak": {
+      "text": "mak",
+      "phonemes": "mˈak"
+    },
+    "syl:mar": {
+      "text": "mar",
+      "phonemes": "mˈar"
+    },
+    "syl:mał": {
+      "text": "mał",
+      "phonemes": "mˈaw"
     },
     "syl:me": {
       "text": "me",
       "phonemes": "mˈɛ"
     },
+    "syl:mek": {
+      "text": "mek",
+      "phonemes": "mˈɛk"
+    },
     "syl:mi": {
       "text": "[[mˈi]]",
       "phonemes": "mˈi"
     },
+    "syl:mia": {
+      "text": "mia",
+      "phonemes": "mjˈa"
+    },
+    "syl:mik": {
+      "text": "mik",
+      "phonemes": "mˈik"
+    },
+    "syl:miot": {
+      "text": "miot",
+      "phonemes": "mʲˈɔt"
+    },
+    "syl:miś": {
+      "text": "miś",
+      "phonemes": "mˈiɕ"
+    },
     "syl:mo": {
       "text": "mo",
       "phonemes": "mˈɔ"
+    },
+    "syl:mrów": {
+      "text": "mrów",
+      "phonemes": "mrˈuf"
     },
     "syl:mu": {
       "text": "[[mˈu]]",
@@ -320,6 +744,14 @@
     "syl:my": {
       "text": "my",
       "phonemes": "mˈɨ"
+    },
+    "syl:mysz": {
+      "text": "mysz",
+      "phonemes": "mˈɨʃ"
+    },
+    "syl:mło": {
+      "text": "mło",
+      "phonemes": "mwˈɔ"
     },
     "syl:na": {
       "text": "na",
@@ -332,6 +764,34 @@
     "syl:ne": {
       "text": "ne",
       "phonemes": "nˈɛ"
+    },
+    "syl:nek": {
+      "text": "nek",
+      "phonemes": "nˈɛk"
+    },
+    "syl:ni": {
+      "text": "[[ɲˈi]]",
+      "phonemes": "ɲˈi"
+    },
+    "syl:nia": {
+      "text": "nia",
+      "phonemes": "ɲʲˈa"
+    },
+    "syl:niak": {
+      "text": "niak",
+      "phonemes": "ɲʲˈak"
+    },
+    "syl:nie": {
+      "text": "[[ɲʲˈɛ]]",
+      "phonemes": "ɲʲˈɛ"
+    },
+    "syl:nioł": {
+      "text": "nioł",
+      "phonemes": "ɲʲˈɔw"
+    },
+    "syl:nią": {
+      "text": "nią",
+      "phonemes": "ɲʲˈɔ̃"
     },
     "syl:no": {
       "text": "no",
@@ -349,9 +809,17 @@
       "text": "ny",
       "phonemes": "nˈɨ"
     },
+    "syl:ok": {
+      "text": "[[ˈɔk]]",
+      "phonemes": "ˈɔk"
+    },
     "syl:pa": {
       "text": "pa",
       "phonemes": "pˈa"
+    },
+    "syl:pal": {
+      "text": "pal",
+      "phonemes": "pˈal"
     },
     "syl:pan": {
       "text": "pan",
@@ -361,13 +829,61 @@
       "text": "pe",
       "phonemes": "pˈɛ"
     },
+    "syl:perz": {
+      "text": "perz",
+      "phonemes": "pˈɛʃ"
+    },
     "syl:pi": {
       "text": "pi",
       "phonemes": "pˈi"
     },
+    "syl:pia": {
+      "text": "pia",
+      "phonemes": "pjˈa"
+    },
+    "syl:pie": {
+      "text": "pie",
+      "phonemes": "pʲˈɛ"
+    },
+    "syl:pin": {
+      "text": "pin",
+      "phonemes": "pˈin"
+    },
+    "syl:pió": {
+      "text": "pió",
+      "phonemes": "pjˈu"
+    },
+    "syl:pić": {
+      "text": "pić",
+      "phonemes": "pˈitɕ"
+    },
+    "syl:pił": {
+      "text": "pił",
+      "phonemes": "pˈiw"
+    },
+    "syl:pla": {
+      "text": "pla",
+      "phonemes": "plˈa"
+    },
+    "syl:ple": {
+      "text": "ple",
+      "phonemes": "plˈɛ"
+    },
     "syl:po": {
       "text": "po",
       "phonemes": "pˈɔ"
+    },
+    "syl:pre": {
+      "text": "pre",
+      "phonemes": "prˈɛ"
+    },
+    "syl:pszczo": {
+      "text": "pszczo",
+      "phonemes": "pʃtʃˈɔ"
+    },
+    "syl:pta": {
+      "text": "pta",
+      "phonemes": "ptˈa"
     },
     "syl:pu": {
       "text": "pu",
@@ -377,6 +893,14 @@
       "text": "py",
       "phonemes": "pˈɨ"
     },
+    "syl:pą": {
+      "text": "pą",
+      "phonemes": "pˈɔ̃"
+    },
+    "syl:pę": {
+      "text": "[[pˈɛ̃]]",
+      "phonemes": "pˈɛ̃"
+    },
     "syl:ra": {
       "text": "ra",
       "phonemes": "rˈa"
@@ -384,6 +908,10 @@
     "syl:re": {
       "text": "re",
       "phonemes": "rˈɛ"
+    },
+    "syl:rek": {
+      "text": "rek",
+      "phonemes": "rˈɛk"
     },
     "syl:ro": {
       "text": "ro",
@@ -397,6 +925,26 @@
       "text": "ry",
       "phonemes": "rˈɨ"
     },
+    "syl:ryb": {
+      "text": "ryb",
+      "phonemes": "rˈɨp"
+    },
+    "syl:rzeł": {
+      "text": "rzeł",
+      "phonemes": "ʒˈɛw"
+    },
+    "syl:rzod": {
+      "text": "rzod",
+      "phonemes": "ʒˈɔt"
+    },
+    "syl:rów": {
+      "text": "rów",
+      "phonemes": "rˈuf"
+    },
+    "syl:rę": {
+      "text": "[[rˈɛ̃]]",
+      "phonemes": "rˈɛ̃"
+    },
     "syl:sa": {
       "text": "sa",
       "phonemes": "sˈa"
@@ -409,6 +957,22 @@
       "text": "ser",
       "phonemes": "sˈɛr"
     },
+    "syl:si": {
+      "text": "si",
+      "phonemes": "ɕˈi"
+    },
+    "syl:sie": {
+      "text": "sie",
+      "phonemes": "ɕˈɛ"
+    },
+    "syl:sioł": {
+      "text": "sioł",
+      "phonemes": "ɕˈɔw"
+    },
+    "syl:smo": {
+      "text": "smo",
+      "phonemes": "smˈɔ"
+    },
     "syl:so": {
       "text": "so",
       "phonemes": "sˈɔ"
@@ -416,6 +980,14 @@
     "syl:sok": {
       "text": "sok",
       "phonemes": "sˈɔk"
+    },
+    "syl:sta": {
+      "text": "sta",
+      "phonemes": "stˈa"
+    },
+    "syl:sto": {
+      "text": "sto",
+      "phonemes": "stˈɔ"
     },
     "syl:su": {
       "text": "su",
@@ -425,6 +997,38 @@
       "text": "sy",
       "phonemes": "sˈɨ"
     },
+    "syl:sza": {
+      "text": "sza",
+      "phonemes": "ʃˈa"
+    },
+    "syl:szko": {
+      "text": "szko",
+      "phonemes": "ʃkˈɔ"
+    },
+    "syl:szo": {
+      "text": "szo",
+      "phonemes": "ʃˈɔ"
+    },
+    "syl:szul": {
+      "text": "szul",
+      "phonemes": "ʃˈul"
+    },
+    "syl:szy": {
+      "text": "szy",
+      "phonemes": "ʃˈɨ"
+    },
+    "syl:szyk": {
+      "text": "szyk",
+      "phonemes": "ʃˈɨk"
+    },
+    "syl:sło": {
+      "text": "sło",
+      "phonemes": "swˈɔ"
+    },
+    "syl:słoń": {
+      "text": "słoń",
+      "phonemes": "swˈɔɲ"
+    },
     "syl:ta": {
       "text": "ta",
       "phonemes": "tˈa"
@@ -433,17 +1037,45 @@
       "text": "tam",
       "phonemes": "tˈam"
     },
+    "syl:tar": {
+      "text": "tar",
+      "phonemes": "tˈar"
+    },
     "syl:te": {
       "text": "te",
       "phonemes": "tˈɛ"
+    },
+    "syl:tek": {
+      "text": "tek",
+      "phonemes": "tˈɛk"
     },
     "syl:to": {
       "text": "[[tˈɔ]]",
       "phonemes": "tˈɔ"
     },
+    "syl:tor": {
+      "text": "tor",
+      "phonemes": "tˈɔr"
+    },
+    "syl:trak": {
+      "text": "trak",
+      "phonemes": "trˈak"
+    },
+    "syl:try": {
+      "text": "try",
+      "phonemes": "trˈɨ"
+    },
+    "syl:trąb": {
+      "text": "trąb",
+      "phonemes": "trˈɔmp"
+    },
     "syl:tu": {
       "text": "tu",
       "phonemes": "tˈu"
+    },
+    "syl:tus": {
+      "text": "tus",
+      "phonemes": "tˈus"
     },
     "syl:ty": {
       "text": "ty",
@@ -453,13 +1085,25 @@
       "text": "tyl",
       "phonemes": "tˈɨl"
     },
+    "syl:tę": {
+      "text": "[[tˈɛ̃]]",
+      "phonemes": "tˈɛ̃"
+    },
     "syl:wa": {
       "text": "wa",
       "phonemes": "vˈa"
     },
+    "syl:wan": {
+      "text": "wan",
+      "phonemes": "vˈan"
+    },
     "syl:we": {
       "text": "[[vˈɛ]]",
       "phonemes": "vˈɛ"
+    },
+    "syl:wek": {
+      "text": "wek",
+      "phonemes": "vˈɛk"
     },
     "syl:wer": {
       "text": "wer",
@@ -469,6 +1113,26 @@
       "text": "wi",
       "phonemes": "vˈi"
     },
+    "syl:wie": {
+      "text": "wie",
+      "phonemes": "vʲˈɛ"
+    },
+    "syl:wiec": {
+      "text": "wiec",
+      "phonemes": "vʲˈɛts"
+    },
+    "syl:wil": {
+      "text": "wil",
+      "phonemes": "vˈil"
+    },
+    "syl:wiór": {
+      "text": "wiór",
+      "phonemes": "vʲˈur"
+    },
+    "syl:wiś": {
+      "text": "wiś",
+      "phonemes": "vˈiɕ"
+    },
     "syl:wo": {
       "text": "wo",
       "phonemes": "vˈɔ"
@@ -477,17 +1141,61 @@
       "text": "wu",
       "phonemes": "vˈu"
     },
+    "syl:wul": {
+      "text": "wul",
+      "phonemes": "vˈul"
+    },
     "syl:wy": {
       "text": "wy",
       "phonemes": "vˈɨ"
+    },
+    "syl:wą": {
+      "text": "wą",
+      "phonemes": "vˈɔ̃"
+    },
+    "syl:wę": {
+      "text": "[[vˈɛ̃]]",
+      "phonemes": "vˈɛ̃"
+    },
+    "syl:węd": {
+      "text": "węd",
+      "phonemes": "vˈɛnt"
     },
     "syl:za": {
       "text": "za",
       "phonemes": "zˈa"
     },
+    "syl:zda": {
+      "text": "zda",
+      "phonemes": "zdˈa"
+    },
+    "syl:zdo": {
+      "text": "zdo",
+      "phonemes": "zdˈɔ"
+    },
     "syl:ze": {
       "text": "ze",
       "phonemes": "zˈɛ"
+    },
+    "syl:zent": {
+      "text": "zent",
+      "phonemes": "zˈɛnt"
+    },
+    "syl:zi": {
+      "text": "zi",
+      "phonemes": "ʑˈi"
+    },
+    "syl:zia": {
+      "text": "zia",
+      "phonemes": "ʑˈa"
+    },
+    "syl:zie": {
+      "text": "zie",
+      "phonemes": "ʑˈɛ"
+    },
+    "syl:ziem": {
+      "text": "ziem",
+      "phonemes": "ʑˈɛm"
     },
     "syl:zo": {
       "text": "zo",
@@ -501,6 +1209,98 @@
       "text": "zy",
       "phonemes": "zˈɨ"
     },
+    "syl:zyk": {
+      "text": "zyk",
+      "phonemes": "zˈɨk"
+    },
+    "syl:zą": {
+      "text": "zą",
+      "phonemes": "zˈɔ̃"
+    },
+    "syl:zę": {
+      "text": "[[zˈɛ̃]]",
+      "phonemes": "zˈɛ̃"
+    },
+    "syl:ła": {
+      "text": "ła",
+      "phonemes": "wˈa"
+    },
+    "syl:łaj": {
+      "text": "łaj",
+      "phonemes": "wˈaj"
+    },
+    "syl:ło": {
+      "text": "ło",
+      "phonemes": "wˈɔ"
+    },
+    "syl:łyż": {
+      "text": "łyż",
+      "phonemes": "wˈɨʃ"
+    },
+    "syl:łó": {
+      "text": "łó",
+      "phonemes": "wˈu"
+    },
+    "syl:łód": {
+      "text": "łód",
+      "phonemes": "wˈut"
+    },
+    "syl:łóż": {
+      "text": "łóż",
+      "phonemes": "wˈuʃ"
+    },
+    "syl:śli": {
+      "text": "śli",
+      "phonemes": "ɕlˈi"
+    },
+    "syl:śnie": {
+      "text": "śnie",
+      "phonemes": "ɕɲʲˈɛ"
+    },
+    "syl:śru": {
+      "text": "śru",
+      "phonemes": "ɕrˈu"
+    },
+    "syl:świ": {
+      "text": "świ",
+      "phonemes": "ɕfˈi"
+    },
+    "syl:świecz": {
+      "text": "świecz",
+      "phonemes": "ɕfʲˈɛtʃ"
+    },
+    "syl:źre": {
+      "text": "źre",
+      "phonemes": "ʑrˈɛ"
+    },
+    "syl:ża": {
+      "text": "ża",
+      "phonemes": "ʒˈa"
+    },
+    "syl:że": {
+      "text": "że",
+      "phonemes": "ʒˈɛ"
+    },
+    "syl:żu": {
+      "text": "żu",
+      "phonemes": "ʒˈu"
+    },
+    "syl:ży": {
+      "text": "ży",
+      "phonemes": "ʒˈɨ"
+    },
+    "syl:życ": {
+      "text": "życ",
+      "phonemes": "ʒˈɨts"
+    },
+    "syl:życz": {
+      "text": "życz",
+      "phonemes": "ʒˈɨtʃ"
+    },
+    "syl:żół": {
+      "text": "żół",
+      "phonemes": "ʒˈuw"
+    },
     "word:ananas": {
       "text": "ananas",
       "phonemes": "anˈanas"
@@ -508,6 +1308,10 @@
     "word:ananasy": {
       "text": "ananasy",
       "phonemes": "ˌananˈasɨ"
+    },
+    "word:aniol": {
+      "text": "anioł",
+      "phonemes": "ˈaɲʲɔw"
     },
     "word:arbuz": {
       "text": "arbuz",
@@ -521,6 +1325,10 @@
       "text": "awokado",
       "phonemes": "ˌavɔkˈadɔ"
     },
+    "word:babcia": {
+      "text": "babcia",
+      "phonemes": "bˈaptɕa"
+    },
     "word:balon": {
       "text": "balon",
       "phonemes": "bˈalɔn"
@@ -528,6 +1336,10 @@
     "word:balony": {
       "text": "balony",
       "phonemes": "balˈɔnɨ"
+    },
+    "word:balwan": {
+      "text": "bałwan",
+      "phonemes": "bˈawvan"
     },
     "word:banan": {
       "text": "banan",
@@ -537,6 +1349,26 @@
       "text": "banany",
       "phonemes": "banˈanɨ"
     },
+    "word:banki": {
+      "text": "bańki",
+      "phonemes": "bˈaɲki"
+    },
+    "word:beben": {
+      "text": "bęben",
+      "phonemes": "bˈɛmbɛn"
+    },
+    "word:biedronka": {
+      "text": "biedronka",
+      "phonemes": "bjɛdrˈɔŋka"
+    },
+    "word:budzik": {
+      "text": "budzik",
+      "phonemes": "bˈudʑik"
+    },
+    "word:burza": {
+      "text": "burza",
+      "phonemes": "bˈuʒa"
+    },
     "word:but": {
       "text": "but",
       "phonemes": "bˈut"
@@ -545,13 +1377,61 @@
       "text": "buty",
       "phonemes": "bˈutɨ"
     },
+    "word:buzia": {
+      "text": "buzia",
+      "phonemes": "bˈuʑa"
+    },
+    "word:buzka": {
+      "text": "buźka",
+      "phonemes": "bˈuɕka"
+    },
     "word:cebula": {
       "text": "cebula",
       "phonemes": "tsɛbˈula"
     },
+    "word:chleb": {
+      "text": "chleb",
+      "phonemes": "xlˈɛp"
+    },
+    "word:chmura": {
+      "text": "chmura",
+      "phonemes": "xmˈura"
+    },
+    "word:choinka": {
+      "text": "choinka",
+      "phonemes": "xɔˈiŋka"
+    },
+    "word:chomik": {
+      "text": "chomik",
+      "phonemes": "xˈɔmik"
+    },
+    "word:ciastko": {
+      "text": "ciastko",
+      "phonemes": "tɕˈastkɔ"
+    },
+    "word:ciasto": {
+      "text": "ciasto",
+      "phonemes": "tɕˈastɔ"
+    },
+    "word:ciezarowka": {
+      "text": "ciężarówka",
+      "phonemes": "tɕˌɛ̃ʒarˈufka"
+    },
+    "word:cukierki": {
+      "text": "cukierki",
+      "phonemes": "tsukʲˈɛrki"
+    },
     "word:cytryna": {
       "text": "cytryna",
       "phonemes": "tsɨtrˈɨna"
+    },
+    "word:czapka": {
+      "text": "czapka",
+      "phonemes": "tʃˈapka"
+    },
+    "word:czekolada": {
+      "text": "czekolada",
+      "phonemes": "tʃˌɛkɔlˈada"
     },
     "word:delfin": {
       "text": "delfin",
@@ -564,6 +1444,62 @@
     "word:domy": {
       "text": "domy",
       "phonemes": "dˈɔmɨ"
+    },
+    "word:drabina": {
+      "text": "drabina",
+      "phonemes": "drabʲˈina"
+    },
+    "word:drzewo": {
+      "text": "drzewo",
+      "phonemes": "dʒˈɛvɔ"
+    },
+    "word:duch": {
+      "text": "duch",
+      "phonemes": "dˈux"
+    },
+    "word:dynia": {
+      "text": "dynia",
+      "phonemes": "dˈɨɲʲa"
+    },
+    "word:dzem": {
+      "text": "dżem",
+      "phonemes": "dʒˈɛm"
+    },
+    "word:dziadek": {
+      "text": "dziadek",
+      "phonemes": "dʑˈadɛk"
+    },
+    "word:dzieci": {
+      "text": "dzieci",
+      "phonemes": "dʑˈɛtɕi"
+    },
+    "word:dziecko": {
+      "text": "dziecko",
+      "phonemes": "dʑˈɛtskɔ"
+    },
+    "word:dzik": {
+      "text": "dzik",
+      "phonemes": "dʑˈik"
+    },
+    "word:dzinsy": {
+      "text": "dżinsy",
+      "phonemes": "dʒˈinsɨ"
+    },
+    "word:dzip": {
+      "text": "dżip",
+      "phonemes": "dʒˈip"
+    },
+    "word:dziura": {
+      "text": "dziura",
+      "phonemes": "dʑˈura"
+    },
+    "word:dzwig": {
+      "text": "dźwig",
+      "phonemes": "dʑvˈik"
+    },
+    "word:dzwonek": {
+      "text": "[[dzvˈɔnɛk]]",
+      "phonemes": "dzvˈɔnɛk"
     },
     "word:elf": {
       "text": "elf",
@@ -581,13 +1517,37 @@
       "text": "frytki",
       "phonemes": "frˈɨtki"
     },
+    "word:gabka": {
+      "text": "gąbka",
+      "phonemes": "ɡˈɔmpka"
+    },
+    "word:gasienica": {
+      "text": "gąsienica",
+      "phonemes": "ɡˌɔ̃ɕɛɲˈitsa"
+    },
     "word:gazeta": {
       "text": "gazeta",
       "phonemes": "ɡazˈɛta"
     },
+    "word:ges": {
+      "text": "gęś",
+      "phonemes": "ɡˈɛɲɕ"
+    },
+    "word:gesi": {
+      "text": "gęsi",
+      "phonemes": "ɡˈɛɲɕi"
+    },
     "word:gitara": {
       "text": "gitara",
       "phonemes": "ɡʲitˈara"
+    },
+    "word:gniazdo": {
+      "text": "gniazdo",
+      "phonemes": "ɡɲʲˈazdɔ"
+    },
+    "word:gora": {
+      "text": "góra",
+      "phonemes": "ɡˈura"
     },
     "word:goryl": {
       "text": "goryl",
@@ -596,6 +1556,22 @@
     "word:goryle": {
       "text": "goryle",
       "phonemes": "ɡɔrˈɨlɛ"
+    },
+    "word:gruszka": {
+      "text": "gruszka",
+      "phonemes": "ɡrˈuʃka"
+    },
+    "word:grzyb": {
+      "text": "grzyb",
+      "phonemes": "ɡʒˈɨp"
+    },
+    "word:grzyby": {
+      "text": "grzyby",
+      "phonemes": "ɡʒˈɨbɨ"
+    },
+    "word:gwiazda": {
+      "text": "gwiazda",
+      "phonemes": "ɡvʲˈazda"
     },
     "word:helikopter": {
       "text": "helikopter",
@@ -625,13 +1601,41 @@
       "text": "jajo",
       "phonemes": "jˈajɔ"
     },
+    "word:jelen": {
+      "text": "jeleń",
+      "phonemes": "jˈɛlɛɲ"
+    },
     "word:jez": {
       "text": "jeż",
       "phonemes": "jˈɛʃ"
     },
+    "word:jeze": {
+      "text": "jeże",
+      "phonemes": "jˈɛʒɛ"
+    },
+    "word:jezyk": {
+      "text": "język",
+      "phonemes": "jˈɛ̃zɨk"
+    },
+    "word:kaczka": {
+      "text": "kaczka",
+      "phonemes": "kˈatʃka"
+    },
+    "word:kaktus": {
+      "text": "kaktus",
+      "phonemes": "kˈaktus"
+    },
     "word:kanapa": {
       "text": "kanapa",
       "phonemes": "kanˈapa"
+    },
+    "word:kangur": {
+      "text": "kangur",
+      "phonemes": "kˈaŋɡur"
+    },
+    "word:kapelusz": {
+      "text": "kapelusz",
+      "phonemes": "kapˈɛluʃ"
     },
     "word:kawa": {
       "text": "kawa",
@@ -641,13 +1645,45 @@
       "text": "kiwi",
       "phonemes": "kˈivi"
     },
+    "word:klucz": {
+      "text": "klucz",
+      "phonemes": "klˈutʃ"
+    },
     "word:koala": {
       "text": "koala",
       "phonemes": "kɔˈala"
     },
+    "word:kolo": {
+      "text": "koło",
+      "phonemes": "kˈɔwɔ"
+    },
+    "word:kon": {
+      "text": "koń",
+      "phonemes": "kˈɔɲ"
+    },
+    "word:konie": {
+      "text": "konie",
+      "phonemes": "kˈɔɲʲɛ"
+    },
     "word:korona": {
       "text": "korona",
       "phonemes": "kɔrˈɔna"
+    },
+    "word:kosc": {
+      "text": "kość",
+      "phonemes": "kˈɔɕtɕ"
+    },
+    "word:kosz": {
+      "text": "kosz",
+      "phonemes": "kˈɔʃ"
+    },
+    "word:koszulka": {
+      "text": "koszulka",
+      "phonemes": "kɔʃˈulka"
+    },
+    "word:koszyk": {
+      "text": "koszyk",
+      "phonemes": "kˈɔʃɨk"
     },
     "word:kot": {
       "text": "kot",
@@ -661,9 +1697,57 @@
       "text": "koza",
       "phonemes": "kˈɔza"
     },
+    "word:kregle": {
+      "text": "kręgle",
+      "phonemes": "krˈɛŋɡlɛ"
+    },
+    "word:krokodyl": {
+      "text": "krokodyl",
+      "phonemes": "krɔkˈɔdɨl"
+    },
+    "word:krol": {
+      "text": "król",
+      "phonemes": "krˈul"
+    },
+    "word:krolik": {
+      "text": "królik",
+      "phonemes": "krˈulik"
+    },
+    "word:krowa": {
+      "text": "krowa",
+      "phonemes": "krˈɔva"
+    },
+    "word:krzeslo": {
+      "text": "krzesło",
+      "phonemes": "kʃˈɛswɔ"
+    },
+    "word:ksiazka": {
+      "text": "książka",
+      "phonemes": "kɕˈɔ̃ʃka"
+    },
+    "word:ksiezyc": {
+      "text": "księżyc",
+      "phonemes": "kɕˈɛ̃ʒɨts"
+    },
+    "word:kukurydza": {
+      "text": "[[kˌukurˈɨdza]]",
+      "phonemes": "kˌukurˈɨdza"
+    },
     "word:kura": {
       "text": "kura",
       "phonemes": "kˈura"
+    },
+    "word:kurczak": {
+      "text": "kurczak",
+      "phonemes": "kˈurtʃak"
+    },
+    "word:kwiat": {
+      "text": "kwiat",
+      "phonemes": "kfʲˈat"
+    },
+    "word:labedz": {
+      "text": "łabędź",
+      "phonemes": "wˈabɛɲtɕ"
     },
     "word:lama": {
       "text": "lama",
@@ -673,6 +1757,14 @@
       "text": "lamy",
       "phonemes": "lˈamɨ"
     },
+    "word:latarka": {
+      "text": "latarka",
+      "phonemes": "latˈarka"
+    },
+    "word:latawiec": {
+      "text": "latawiec",
+      "phonemes": "latˈavʲɛts"
+    },
     "word:lew": {
       "text": "lew",
       "phonemes": "lˈɛf"
@@ -681,9 +1773,21 @@
       "text": "lis",
       "phonemes": "lˈis"
     },
+    "word:lisc": {
+      "text": "liść",
+      "phonemes": "lˈiɕtɕ"
+    },
+    "word:liscie": {
+      "text": "liście",
+      "phonemes": "lˈiɕtɕɛ"
+    },
     "word:lisy": {
       "text": "lisy",
       "phonemes": "lˈisɨ"
+    },
+    "word:lodka": {
+      "text": "łódka",
+      "phonemes": "wˈutka"
     },
     "word:lody": {
       "text": "lody",
@@ -693,9 +1797,29 @@
       "text": "lokomotywa",
       "phonemes": "lˌɔkɔmɔtˈɨva"
     },
+    "word:lopata": {
+      "text": "łopata",
+      "phonemes": "wɔpˈata"
+    },
+    "word:los": {
+      "text": "łoś",
+      "phonemes": "wˈɔɕ"
+    },
+    "word:lozko": {
+      "text": "łóżko",
+      "phonemes": "wˈuʃkɔ"
+    },
     "word:lupa": {
       "text": "lupa",
       "phonemes": "lˈupa"
+    },
+    "word:lyzka": {
+      "text": "łyżka",
+      "phonemes": "wˈɨʃka"
+    },
+    "word:malpa": {
+      "text": "małpa",
+      "phonemes": "mˈawpa"
     },
     "word:mama": {
       "text": "mama",
@@ -709,6 +1833,10 @@
       "text": "mapa",
       "phonemes": "mˈapa"
     },
+    "word:marchewka": {
+      "text": "marchewka",
+      "phonemes": "marxˈɛfka"
+    },
     "word:medale": {
       "text": "medale",
       "phonemes": "mɛdˈalɛ"
@@ -717,9 +1845,33 @@
       "text": "meduza",
       "phonemes": "mɛdˈuza"
     },
+    "word:miasto": {
+      "text": "miasto",
+      "phonemes": "mʲˈastɔ"
+    },
+    "word:mikolaj": {
+      "text": "mikołaj",
+      "phonemes": "mikˈɔwaj"
+    },
+    "word:miotla": {
+      "text": "miotła",
+      "phonemes": "mʲˈɔtwa"
+    },
     "word:mis": {
       "text": "miś",
       "phonemes": "mˈiɕ"
+    },
+    "word:misie": {
+      "text": "misie",
+      "phonemes": "mˈiɕɛ"
+    },
+    "word:mlotek": {
+      "text": "młotek",
+      "phonemes": "mwˈɔtɛk"
+    },
+    "word:morze": {
+      "text": "morze",
+      "phonemes": "mˈɔʒɛ"
     },
     "word:motory": {
       "text": "motory",
@@ -733,9 +1885,37 @@
       "text": "motyle",
       "phonemes": "mɔtˈɨlɛ"
     },
+    "word:mrowka": {
+      "text": "mrówka",
+      "phonemes": "mrˈufka"
+    },
+    "word:mucha": {
+      "text": "mucha",
+      "phonemes": "mˈuxa"
+    },
+    "word:mydlo": {
+      "text": "mydło",
+      "phonemes": "mˈɨdwɔ"
+    },
     "word:mysz": {
       "text": "mysz",
       "phonemes": "mˈɨʃ"
+    },
+    "word:namiot": {
+      "text": "namiot",
+      "phonemes": "nˈamjɔt"
+    },
+    "word:nici": {
+      "text": "nici",
+      "phonemes": "ɲˈitɕi"
+    },
+    "word:niedzwiedz": {
+      "text": "niedźwiedź",
+      "phonemes": "ɲʲˈɛdʑvʲɛtɕ"
+    },
+    "word:nietoperz": {
+      "text": "nietoperz",
+      "phonemes": "ɲʲɛtˈɔpɛʃ"
     },
     "word:noga": {
       "text": "noga",
@@ -745,9 +1925,29 @@
       "text": "nos",
       "phonemes": "nˈɔs"
     },
+    "word:nozyczki": {
+      "text": "nożyczki",
+      "phonemes": "nɔʒˈɨtʃki"
+    },
     "word:nuty": {
       "text": "nuty",
       "phonemes": "nˈutɨ"
+    },
+    "word:oczy": {
+      "text": "oczy",
+      "phonemes": "ˈɔtʃɨ"
+    },
+    "word:ogien": {
+      "text": "ogień",
+      "phonemes": "ˈɔɡʲɛɲ"
+    },
+    "word:ogorek": {
+      "text": "ogórek",
+      "phonemes": "ɔɡˈurɛk"
+    },
+    "word:okno": {
+      "text": "okno",
+      "phonemes": "ˈɔknɔ"
     },
     "word:oko": {
       "text": "oko",
@@ -757,13 +1957,37 @@
       "text": "okulary",
       "phonemes": "ˌɔkulˈarɨ"
     },
+    "word:olowek": {
+      "text": "ołówek",
+      "phonemes": "ɔwˈuvɛk"
+    },
+    "word:orzechy": {
+      "text": "orzechy",
+      "phonemes": "ɔʒˈɛxɨ"
+    },
+    "word:orzel": {
+      "text": "orzeł",
+      "phonemes": "ˈɔʒɛw"
+    },
     "word:osiol": {
       "text": "osioł",
       "phonemes": "ˈɔɕɔw"
     },
+    "word:paczek": {
+      "text": "pączek",
+      "phonemes": "pˈɔntʃɛk"
+    },
+    "word:pajak": {
+      "text": "pająk",
+      "phonemes": "pˈajɔŋk"
+    },
     "word:paleta": {
       "text": "paleta",
       "phonemes": "palˈɛta"
+    },
+    "word:palma": {
+      "text": "palma",
+      "phonemes": "pˈalma"
     },
     "word:panda": {
       "text": "panda",
@@ -777,6 +2001,54 @@
       "text": "parasole",
       "phonemes": "pˌarasˈɔlɛ"
     },
+    "word:pedzel": {
+      "text": "[[pˈɛndzɛl]]",
+      "phonemes": "pˈɛndzɛl"
+    },
+    "word:pianino": {
+      "text": "pianino",
+      "phonemes": "pʲaɲˈinɔ"
+    },
+    "word:pieniadze": {
+      "text": "[[pʲɛɲʲˈɔndzɛ]]",
+      "phonemes": "pʲɛɲʲˈɔndzɛ"
+    },
+    "word:pierogi": {
+      "text": "pierogi",
+      "phonemes": "pʲɛrˈɔɡʲi"
+    },
+    "word:pies": {
+      "text": "pies",
+      "phonemes": "pʲˈɛs"
+    },
+    "word:pilka": {
+      "text": "piłka",
+      "phonemes": "pˈiwka"
+    },
+    "word:pingwin": {
+      "text": "pingwin",
+      "phonemes": "pˈiŋɡvin"
+    },
+    "word:pioro": {
+      "text": "pióro",
+      "phonemes": "pʲˈurɔ"
+    },
+    "word:planeta": {
+      "text": "planeta",
+      "phonemes": "planˈɛta"
+    },
+    "word:plaza": {
+      "text": "plaża",
+      "phonemes": "plˈaʒa"
+    },
+    "word:plecak": {
+      "text": "plecak",
+      "phonemes": "plˈɛtsak"
+    },
+    "word:pociag": {
+      "text": "pociąg",
+      "phonemes": "pˈɔtɕɔŋk"
+    },
     "word:pomidor": {
       "text": "pomidor",
       "phonemes": "pɔmˈidɔr"
@@ -785,9 +2057,29 @@
       "text": "pomidory",
       "phonemes": "pˌɔmidˈɔrɨ"
     },
+    "word:prezent": {
+      "text": "prezent",
+      "phonemes": "prˈɛzɛnt"
+    },
+    "word:pszczola": {
+      "text": "pszczoła",
+      "phonemes": "pʃtʃˈɔwa"
+    },
+    "word:ptak": {
+      "text": "ptak",
+      "phonemes": "ptˈak"
+    },
+    "word:pudelko": {
+      "text": "pudełko",
+      "phonemes": "pudˈɛwkɔ"
+    },
     "word:rakieta": {
       "text": "rakieta",
       "phonemes": "rakʲˈɛta"
+    },
+    "word:reka": {
+      "text": "ręka",
+      "phonemes": "rˈɛŋka"
     },
     "word:rekiny": {
       "text": "rekiny",
@@ -813,9 +2105,21 @@
       "text": "rowery",
       "phonemes": "rɔvˈɛrɨ"
     },
+    "word:roza": {
+      "text": "róża",
+      "phonemes": "rˈuʒa"
+    },
     "word:ryba": {
       "text": "[[rˈɨba.]]",
       "phonemes": "rˈɨba."
+    },
+    "word:rzodkiewka": {
+      "text": "rzodkiewka",
+      "phonemes": "ʒɔtkʲˈɛfka"
+    },
+    "word:salata": {
+      "text": "sałata",
+      "phonemes": "sawˈata"
     },
     "word:samolot": {
       "text": "samolot",
@@ -833,6 +2137,34 @@
       "text": "serce",
       "phonemes": "sˈɛrtsɛ"
     },
+    "word:siekiera": {
+      "text": "siekiera",
+      "phonemes": "ɕɛkʲˈɛra"
+    },
+    "word:slimak": {
+      "text": "ślimak",
+      "phonemes": "ɕlˈimak"
+    },
+    "word:slon": {
+      "text": "słoń",
+      "phonemes": "swˈɔɲ"
+    },
+    "word:slonce": {
+      "text": "słońce",
+      "phonemes": "swˈɔɲtsɛ"
+    },
+    "word:slonie": {
+      "text": "słonie",
+      "phonemes": "swˈɔɲʲɛ"
+    },
+    "word:smok": {
+      "text": "smok",
+      "phonemes": "smˈɔk"
+    },
+    "word:snieg": {
+      "text": "śnieg",
+      "phonemes": "ɕɲʲˈɛk"
+    },
     "word:sok": {
       "text": "sok",
       "phonemes": "sˈɔk"
@@ -840,6 +2172,46 @@
     "word:sowa": {
       "text": "sowa",
       "phonemes": "sˈɔva"
+    },
+    "word:sruba": {
+      "text": "śruba",
+      "phonemes": "ɕrˈuba"
+    },
+    "word:statek": {
+      "text": "statek",
+      "phonemes": "stˈatɛk"
+    },
+    "word:stopa": {
+      "text": "stopa",
+      "phonemes": "stˈɔpa"
+    },
+    "word:sukienka": {
+      "text": "sukienka",
+      "phonemes": "sukʲˈɛŋka"
+    },
+    "word:swieczka": {
+      "text": "świeczka",
+      "phonemes": "ɕfʲˈɛtʃka"
+    },
+    "word:swinia": {
+      "text": "świnia",
+      "phonemes": "ɕfˈiɲʲa"
+    },
+    "word:szalik": {
+      "text": "szalik",
+      "phonemes": "ʃˈalik"
+    },
+    "word:szkola": {
+      "text": "szkoła",
+      "phonemes": "ʃkˈɔwa"
+    },
+    "word:szop": {
+      "text": "szop",
+      "phonemes": "ʃˈɔp"
+    },
+    "word:talerz": {
+      "text": "talerz",
+      "phonemes": "tˈalɛʃ"
     },
     "word:tata": {
       "text": "tata",
@@ -857,6 +2229,14 @@
       "text": "tort",
       "phonemes": "tˈɔrt"
     },
+    "word:trabka": {
+      "text": "trąbka",
+      "phonemes": "trˈɔmpka"
+    },
+    "word:traktor": {
+      "text": "traktor",
+      "phonemes": "trˈaktɔr"
+    },
     "word:tulipan": {
       "text": "tulipan",
       "phonemes": "tulˈipan"
@@ -864,6 +2244,10 @@
     "word:tulipany": {
       "text": "tulipany",
       "phonemes": "tˌulipˈanɨ"
+    },
+    "word:tygrys": {
+      "text": "tygrys",
+      "phonemes": "tˈɨɡrɨs"
     },
     "word:ucho": {
       "text": "ucho",
@@ -877,29 +2261,101 @@
       "text": "usta",
       "phonemes": "ˈusta"
     },
+    "word:uszy": {
+      "text": "uszy",
+      "phonemes": "ˈuʃɨ"
+    },
     "word:waz": {
       "text": "wąż.",
       "phonemes": "vˈɔ̃ʃ."
+    },
+    "word:wedka": {
+      "text": "wędka",
+      "phonemes": "vˈɛntka"
+    },
+    "word:weze": {
+      "text": "węże",
+      "phonemes": "vˈɛ̃ʒɛ"
+    },
+    "word:wieloryb": {
+      "text": "wieloryb",
+      "phonemes": "vʲɛlˈɔrɨp"
+    },
+    "word:wiewiorka": {
+      "text": "wiewiórka",
+      "phonemes": "vʲɛvʲˈurka"
+    },
+    "word:wieza": {
+      "text": "wieża",
+      "phonemes": "vʲˈɛʒa"
     },
     "word:wilk": {
       "text": "wilk",
       "phonemes": "vˈilk"
     },
+    "word:wisnie": {
+      "text": "wiśnie",
+      "phonemes": "vˈiɕɲʲɛ"
+    },
     "word:woda": {
       "text": "woda",
       "phonemes": "vˈɔda"
+    },
+    "word:wulkan": {
+      "text": "wulkan",
+      "phonemes": "vˈulkan"
+    },
+    "word:zab": {
+      "text": "ząb",
+      "phonemes": "zˈɔmp"
+    },
+    "word:zaba": {
+      "text": "żaba",
+      "phonemes": "ʒˈaba"
     },
     "word:zamek": {
       "text": "zamek",
       "phonemes": "zˈamɛk"
     },
+    "word:zarowka": {
+      "text": "żarówka",
+      "phonemes": "ʒarˈufka"
+    },
     "word:zebra": {
       "text": "zebra",
       "phonemes": "zˈɛbra"
     },
+    "word:zeby": {
+      "text": "zęby",
+      "phonemes": "zˈɛmbɨ"
+    },
+    "word:ziemia": {
+      "text": "ziemia",
+      "phonemes": "ʑˈɛmʲa"
+    },
+    "word:ziemniak": {
+      "text": "ziemniak",
+      "phonemes": "ʑˈɛmɲʲak"
+    },
+    "word:zolw": {
+      "text": "żółw",
+      "phonemes": "ʒˈuwf"
+    },
+    "word:zrebak": {
+      "text": "źrebak",
+      "phonemes": "ʑrˈɛbak"
+    },
+    "word:zuk": {
+      "text": "żuk",
+      "phonemes": "ʒˈuk"
+    },
     "word:zupa": {
       "text": "zupa",
       "phonemes": "zˈupa"
+    },
+    "word:zyrafa": {
+      "text": "żyrafa",
+      "phonemes": "ʒɨrˈafa"
     }
   }
 }

@@ -1,4 +1,4 @@
-import { addDays } from './dates';
+import { addDays, daysBetween } from './dates';
 import type {
   Box,
   DayLedger,
@@ -21,6 +21,25 @@ function toBox(n: number): Box {
 
 export function intervalDays(box: Box, params: EngineParams): number {
   return params.leitner.intervalDays[box];
+}
+
+/**
+ * Days until the next review of an item that has just risen to `box`. In the last box the breaks
+ * grow with every further correct answer (14, 28, 56, 60 days): a child who still knows M after a
+ * month need not be asked about it every two weeks, and new letters and words get the time.
+ */
+function nextInterval(
+  progress: ItemProgress,
+  startBox: Box,
+  box: Box,
+  today: LocalDate,
+  params: EngineParams,
+): number {
+  const interval = intervalDays(box, params);
+  const last = progress.correctDays.findLast((day) => day < today);
+  if (startBox !== 5 || last === undefined) return interval;
+  const { factor, maxDays } = params.leitner.settled;
+  return Math.max(interval, Math.min(maxDays, factor * daysBetween(last, today)));
 }
 
 /** A new record: box 0 due today, or box known.initialBox for a parent-known letter (Z4). */
@@ -88,7 +107,7 @@ export function applyAnswer(
     dropped = true;
   } else if (grade === 'correct' && first && scheduled) {
     box = toBox(ledger.startBox + params.leitner.up);
-    dueDate = addDays(today, intervalDays(box, params));
+    dueDate = addDays(today, nextInterval(progress, ledger.startBox, box, today, params));
     rose = true;
   } else if (dueDate <= today) {
     dueDate = addDays(today, params.leitner.retryDueDays);

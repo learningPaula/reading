@@ -1,5 +1,6 @@
+import { SOFT_I, softens } from '../content/graphemes';
 import type { StepDef } from '../content/types';
-import { daysBetween } from './dates';
+import { addDays } from './dates';
 import { isLetterId, itemLevel } from './ids';
 import { progressRecords } from './leitner';
 import {
@@ -8,6 +9,7 @@ import {
   itemAudioKey,
   letterIntroNeeds,
   syllableIntroNeeds,
+  wordIntroNeeds,
 } from './prompts';
 import { firstAttemptStats } from './stats';
 import type {
@@ -108,17 +110,22 @@ export function countBrakeItems(progress: ProgressMap, params: EngineParams): nu
 }
 
 /**
- * What the child may see (13.4): the graphemes of introduced letters, and the spelling a step teaches
- * with its syllables (NI, SOFT_I) from the first of them on.
+ * What the child may see (13.4): the graphemes of introduced letters, and each spelling that a step
+ * teaches with its syllables (NI, SOFT_I) once the first syllable written with it is introduced.
  */
 export function introducedGlyphs(index: ContentIndex, progress: ProgressMap): ReadonlySet<string> {
   const glyphs = new Set<string>();
   for (const letter of index.content.letters) {
     if (introduced(progress, letter.id)) glyphs.add(letter.glyph);
   }
-  for (const step of index.content.steps) {
-    if (step.syllables.some((id) => introduced(progress, id))) {
-      for (const spelling of step.teaches) glyphs.add(spelling);
+  for (const { teaches, syllables } of index.content.steps) {
+    for (const spelling of teaches) {
+      const known = syllables.some((id) => {
+        const syllable = introduced(progress, id) ? index.syllables.get(id) : undefined;
+        if (syllable === undefined) return false;
+        return spelling === SOFT_I ? softens(syllable.text) : syllable.graphemes.includes(spelling);
+      });
+      if (known) glyphs.add(spelling);
     }
   }
   return glyphs;
@@ -135,6 +142,7 @@ export function availableWords(
   params: EngineParams,
 ): WordId[] {
   const out: WordId[] = [];
+  const lastDay = addDays(today, -params.words.delayDays);
   for (const [word, needs] of index.wordNeeds) {
     let latest: LocalDate | null = null;
     for (const id of needs) {
@@ -145,12 +153,43 @@ export function availableWords(
       }
       if (latest === null || day > latest) latest = day;
     }
-    if (latest !== null && daysBetween(latest, today) >= params.words.delayDays) out.push(word);
+    if (latest !== null && latest <= lastDay) out.push(word);
   }
   return out;
 }
 
 type SoundCheck = Pick<CheckpointInput, 'index' | 'progress' | 'audio' | 'params'>;
+
+/**
+ * How many words of the step before the next one the child has yet to meet (unlock.wordsOfLastStep).
+ * Only words that a session can bring today count (E6 with every sound): the program never waits for
+ * a word that cannot come.
+ */
+export function wordsToMeet(
+  { index, progress, audio, params }: SoundCheck,
+  today: LocalDate,
+): number {
+  const { nextStep } = programStatus(index, progress);
+  const before =
+    nextStep === null
+      ? undefined
+      : index.content.steps[(index.stepOrder.get(nextStep.step.id) ?? 0) - 1];
+  if (before === undefined) return 0;
+  const words = availableWords(index, progress, today, params).filter((id) => {
+    const [last] = index.wordNeeds.get(id) ?? [];
+    const word = index.words.get(id);
+    return (
+      last !== undefined &&
+      (last === before.letter || before.syllables.some((syllable) => syllable === last)) &&
+      word !== undefined &&
+      word.parts.length >= 2 &&
+      word.parts.length <= params.words.e6MaxTiles &&
+      canPlay(wordIntroNeeds(word, index), audio)
+    );
+  });
+  const met = words.filter((id) => introduced(progress, id)).length;
+  return Math.max(0, Math.min(params.unlock.wordsOfLastStep, words.length) - met);
+}
 
 /**
  * What a step can introduce now: its letter, unless known, and its next syllables (at most
@@ -165,7 +204,7 @@ function playableItems(
   const items: ItemId[] = [];
   if (step.letter !== null && !introduced(progress, step.letter)) {
     const letter = index.letters.get(step.letter);
-    if (letter === undefined || !canPlay(letterIntroNeeds(letter), audio)) return null;
+    if (letter === undefined || !canPlay(letterIntroNeeds(letter, index), audio)) return null;
     items.push(step.letter);
   }
   let syllables = 0;
@@ -205,7 +244,8 @@ export function waitsForRecordings(
 
 /**
  * G6 / D5 checkpoint decision (§6.5). The first refusal wins: extra session, new material already
- * today, end of the adventure, brake, weak day, gate (new steps only), missing audio, no room.
+ * today, end of the adventure, brake, weak day, gate and words (new steps only), missing audio, no
+ * room.
  */
 export function decideNewMaterial(input: CheckpointInput): CheckpointResult {
   const { index, params, progress } = input;
@@ -237,6 +277,7 @@ export function decideNewMaterial(input: CheckpointInput): CheckpointResult {
   if (box0Items > params.brake.maxBox0Items) return none('brake');
   if (weakDay) return none('weakDay');
   if (!status.continuation && !gate.passed) return none('gate');
+  if (!status.continuation && wordsToMeet(input, input.today) > 0) return none('words');
 
   const step = next.step;
   const pacing = params.pacing;
@@ -285,7 +326,7 @@ export function missingAudioForNextSteps(
   for (const { step } of pending) {
     const letter = step.letter === null ? undefined : index.letters.get(step.letter);
     if (letter !== undefined && !introduced(progress, letter.id)) {
-      needs.push(...letterIntroNeeds(letter));
+      needs.push(...letterIntroNeeds(letter, index));
     }
     for (const id of step.syllables) {
       const syllable = index.syllables.get(id);

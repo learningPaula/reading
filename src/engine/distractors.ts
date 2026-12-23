@@ -1,4 +1,4 @@
-import { soundAlike } from '../content/graphemes';
+import { soundAlike, withoutSoftI } from '../content/graphemes';
 import { isLetterId, isPhonemeId, isSyllableId, itemText } from './ids';
 import { itemState } from './leitner';
 import { availableWords } from './program';
@@ -23,17 +23,18 @@ function graphemesOf(view: PlanningView, id: ItemId): readonly string[] {
   return text === null ? [] : [text];
 }
 
-/** G12: letters of a visual pair (C/G, O/Ó) and syllables that differ only by such letters. */
-function lookAlike(view: PlanningView, a: ItemId, b: ItemId): boolean {
-  const [one, other] = [graphemesOf(view, a), graphemesOf(view, b)];
-  return (
-    one.length === other.length &&
-    one.some((grapheme, i) => grapheme !== other[i]) &&
-    one.every((grapheme, i) => {
-      const match = other[i] ?? '';
-      return grapheme === match || view.index.lookAlikes.get(grapheme)?.has(match) === true;
-    })
-  );
+/**
+ * G12: signs easily taken for each other (C/G, O/Ó, Ś/SZ), and syllables that differ only by such
+ * signs or by an I that only softens (PIE/PE). Phonemes (E0) have no sign.
+ */
+function similar(view: PlanningView, a: ItemId, b: ItemId): boolean {
+  const one = withoutSoftI(graphemesOf(view, a));
+  const other = withoutSoftI(graphemesOf(view, b));
+  if (a === b || one.length === 0 || one.length !== other.length) return false;
+  return one.every((grapheme, i) => {
+    const match = other[i] ?? '';
+    return grapheme === match || view.index.similar.get(grapheme)?.has(match) === true;
+  });
 }
 
 /** Two tiles that are said the same (Ó and U, RZA and ŻA): the child cannot tell which is meant. */
@@ -42,9 +43,9 @@ function saidAlike(view: PlanningView, a: ItemId, b: ItemId): boolean {
   return one !== null && other !== null && soundAlike(one, other);
 }
 
-/** Look-alike items never appear together until both are mastered (G12). */
-function visualConflict(view: PlanningView, a: ItemId, b: ItemId): boolean {
-  if (!lookAlike(view, a, b)) return false;
+/** Similar items never appear together until both are mastered (G12). */
+function tooSimilar(view: PlanningView, a: ItemId, b: ItemId): boolean {
+  if (!similar(view, a, b)) return false;
   const mastered = (id: ItemId) => itemState(view.progress[id], view.params) === 'mastered';
   return !(mastered(a) && mastered(b));
 }
@@ -57,10 +58,10 @@ function sharesPart(a: SyllableDef, b: SyllableDef): boolean {
 /**
  * Options for E0 / E2 / E3 / E5 and the E4 question, the target first; null when no valid
  * distractor exists (then the exercise is not planned, G8). Pool: introduced items of the
- * target's kind (E0: every recorded phoneme). Never the same text or sound, never look-alikes
- * unless both are mastered (G12), at most one item introduced today among all options counting the
+ * target's kind (E0: every recorded phoneme). Never the same text or sound, never similar ones
+ * until both are mastered (G12), at most one item introduced today among all options counting the
  * target (§4; E0 exempt: its options are sounds). Ranking: confused partners when preferConfused
- * (§5.3), then syllables sharing a part, then random.
+ * (§5.3), then similar items (now the best exercise), then syllables sharing a part, then random.
  */
 export function chooseDistractors(
   req: OptionRequest,
@@ -89,7 +90,7 @@ export function chooseDistractors(
       !req.exclude.has(id) &&
       !(noNew && view.newToday.has(id)) &&
       !saidAlike(view, target, id) &&
-      !visualConflict(view, target, id),
+      !tooSimilar(view, target, id),
   );
   const confused = req.preferConfused && !noNew ? view.confusions.get(target) : undefined;
   const targetSyllable = isSyllableId(target) ? index.syllables.get(target) : undefined;
@@ -97,6 +98,7 @@ export function chooseDistractors(
     let s = rng.next();
     const count = confused?.get(id);
     if (count !== undefined) s += 10 + count;
+    if (similar(view, target, id)) s += 2;
     const other = isSyllableId(id) ? index.syllables.get(id) : undefined;
     if (targetSyllable !== undefined && other !== undefined && sharesPart(targetSyllable, other)) {
       s += 1;
@@ -160,7 +162,7 @@ export function chooseExtraTile(
       view.progress[s.id] !== undefined &&
       !view.newToday.has(s.id) &&
       !exclude.has(s.id) &&
-      !def.parts.some((part) => saidAlike(view, part, s.id) || visualConflict(view, part, s.id)),
+      !def.parts.some((part) => saidAlike(view, part, s.id) || tooSimilar(view, part, s.id)),
   );
   const similar = pool.filter((s) => partStarts.has(s.graphemes[0]));
   const list = similar.length > 0 ? similar : pool;

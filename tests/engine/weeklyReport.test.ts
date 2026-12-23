@@ -3,8 +3,10 @@ import type { AttemptLog, ProgressMap, SessionRecord } from '../../src/engine/ty
 import { firstWeek, weeklyReport, whatIsNext } from '../../src/engine/weeklyReport';
 import {
   INDEX,
+  M_FAMILY,
   PARAMS,
   VOWEL_IDS,
+  allAudio,
   attempt,
   item,
   masteredItem,
@@ -16,6 +18,7 @@ import {
 
 /** Monday 11 – Sunday 17 January 2027. */
 const MONDAY = '2027-01-11';
+const CTX = { index: INDEX, params: PARAMS, audio: allAudio };
 
 const report = (
   over: { progress?: ProgressMap; attempts?: AttemptLog[]; sessions?: SessionRecord[] } = {},
@@ -149,27 +152,36 @@ describe('whatIsNext', () => {
   const vowels = VOWEL_IDS.map((id) => passingItem(id));
 
   it('names the next letter and what the program waits for before it', () => {
-    expect(whatIsNext(INDEX, progressOf(...vowels), PARAMS)).toEqual({
+    expect(whatIsNext(CTX, progressOf(...vowels), MONDAY)).toEqual({
       letter: 'M',
       syllables: ['MA', 'MO', 'MU', 'MI', 'ME', 'MY'],
       waitsFor: [],
+      words: 0,
     });
     const shaky = passingItem('letter:e', { recent: recentOf('10101') });
-    const next = whatIsNext(INDEX, progressOf(...vowels, shaky), PARAMS);
+    const next = whatIsNext(CTX, progressOf(...vowels, shaky), MONDAY);
     expect(next).toMatchObject({ letter: 'M', waitsFor: ['E'] });
+  });
+
+  it('says how many words of the last step come before the next one', () => {
+    const m = [...vowels, ...M_FAMILY.map((id) => passingItem(id)), passingItem('letter:m')];
+    expect(whatIsNext(CTX, progressOf(...m), MONDAY)).toMatchObject({ letter: 'L', words: 2 });
+    const one = progressOf(...m, passingItem('word:mama'));
+    expect(whatIsNext(CTX, one, MONDAY)).toMatchObject({ letter: 'L', words: 1 });
   });
 
   it('a family that has begun goes on without waiting', () => {
     const progress = progressOf(...vowels, item('letter:m'), item('syl:ma'), item('syl:mo'));
-    expect(whatIsNext(INDEX, progress, PARAMS)).toEqual({
+    expect(whatIsNext(CTX, progress, MONDAY)).toEqual({
       letter: null,
       syllables: ['MU', 'MI', 'ME', 'MY'],
       waitsFor: [],
+      words: 0,
     });
   });
 
   it('is empty at the end of the program', () => {
     const all = [...INDEX.content.letters, ...INDEX.content.syllables].map(({ id }) => item(id));
-    expect(whatIsNext(INDEX, progressOf(...all), PARAMS)).toBeNull();
+    expect(whatIsNext(CTX, progressOf(...all), MONDAY)).toBeNull();
   });
 });

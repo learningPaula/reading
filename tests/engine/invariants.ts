@@ -3,7 +3,7 @@
  * property test. Independent of the planner: it only reads the task, the tasks before it, the
  * session kind and what the child knows.
  */
-import { decodingViolations } from '../../src/content/graphemes';
+import { SOFT_I, decodingViolations, softens, toGraphemes } from '../../src/content/graphemes';
 import { isSyllableId, isWordId } from '../../src/engine/ids';
 import type {
   ContentIndex,
@@ -12,6 +12,7 @@ import type {
   LocalDate,
   ProgressMap,
   SessionKind,
+  SyllableId,
   Task,
 } from '../../src/engine/types';
 
@@ -44,22 +45,31 @@ export function correctPosition(task: Task): number | null {
   return null;
 }
 
-/** Graphemes of the introduced letters, and what the steps already begun teach with syllables. */
+/** The spelling taught by the step of a syllable (NI, SOFT_I), as far as the syllable shows it. */
+function spellingShownBy(index: ContentIndex, id: SyllableId): string[] {
+  const syllable = index.syllables.get(id);
+  if (syllable === undefined) return [];
+  const { text, step } = syllable;
+  return (index.steps.get(step)?.teaches ?? []).filter((spelling) =>
+    spelling === SOFT_I ? softens(text) : toGraphemes(text).includes(spelling),
+  );
+}
+
+/** Graphemes of the introduced letters, and the spelling that introduced syllables have shown. */
 export function glyphsOf(index: ContentIndex, progress: ProgressMap): Set<string> {
-  const { letters, steps } = index.content;
+  const { letters, syllables } = index.content;
   return new Set([
     ...letters.filter((l) => progress[l.id] !== undefined).map((l) => l.glyph),
-    ...steps
-      .filter((s) => s.syllables.some((id) => progress[id] !== undefined))
-      .flatMap((s) => s.teaches),
+    ...syllables
+      .filter((s) => progress[s.id] !== undefined)
+      .flatMap((s) => spellingShownBy(index, s.id)),
   ]);
 }
 
-/** The E4 that introduces the first syllable of a step shows the spelling the step teaches (NI, PIE). */
-export function spellingTaughtBy(index: ContentIndex, task: Task): readonly string[] {
+/** The E4 that introduces NI or PIE is the first to show what its step teaches. */
+export function spellingTaughtBy(index: ContentIndex, task: Task): string[] {
   const id = task.introduces;
-  const step = id !== null && isSyllableId(id) ? index.syllables.get(id)?.step : undefined;
-  return step === undefined ? [] : (index.steps.get(step)?.teaches ?? []);
+  return id !== null && isSyllableId(id) ? spellingShownBy(index, id) : [];
 }
 
 /** Items introduced today by the engine (parent-known letters are never new). */

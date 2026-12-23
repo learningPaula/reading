@@ -4,7 +4,7 @@ import {
   blockTask,
   confusedCandidates,
   consolidateCandidates,
-  dueCandidates,
+  reviewCandidates,
   e0Candidates,
   fillCandidates,
   firstWordCandidates,
@@ -56,7 +56,7 @@ function history(source: TaskSource, ...targets: ItemId[]): SessionTaskEntry[] {
 
 const items = (candidates: readonly Candidate[]): ItemId[] => candidates.map((c) => c.item);
 
-describe('dueCandidates (G15 review mix)', () => {
+describe('reviewCandidates (G15 review mix)', () => {
   it('offers items due at the start, not new today, not yet graded today', () => {
     const progress = progressOf(
       item('letter:a', { box: 1 }),
@@ -71,26 +71,30 @@ describe('dueCandidates (G15 review mix)', () => {
       progress,
       scheduledAtStart: ['letter:a', 'letter:o', 'letter:i'],
     });
-    expect(items(dueCandidates(pl))).toEqual(['letter:a']);
-    expect(dueCandidates(pl).every((c) => c.source === 'review')).toBe(true);
+    const due = reviewCandidates(pl).filter((c) => c.source === 'review');
+    expect(items(due)).toEqual(['letter:a']);
   });
 
-  it('interleaves 2 learning items (lowest box first) with 1 high item (most overdue first)', () => {
+  it('gives turns to due learning items, gate items and due high ones; an empty turn passes on', () => {
     const progress = progressOf(
-      item('letter:a', { box: 2 }),
-      item('letter:o', { box: 0 }),
+      passingItem('letter:a', { box: 2, dueDate: TODAY }),
+      passingItem('letter:o', { box: 0, dueDate: TODAY }),
       masteredItem('letter:u', { dueDate: EARLIER }),
-      item('letter:i', { box: 4, dueDate: YESTERDAY }),
+      passingItem('letter:i', { box: 4, dueDate: YESTERDAY }),
+      item('letter:e', { box: 1, dueDate: TOMORROW, recent: recentOf('1') }),
     );
     const scheduledAtStart: ItemId[] = ['letter:a', 'letter:o', 'letter:u', 'letter:i'];
-    const first = planner({ progress, scheduledAtStart });
-    expect(items(dueCandidates(first))).toEqual(['letter:o', 'letter:a', 'letter:u', 'letter:i']);
-    const third = planner({
-      progress,
-      scheduledAtStart,
-      tasks: history('review', 'letter:e', 'letter:y'),
-    });
-    expect(items(dueCandidates(third))).toEqual(['letter:u', 'letter:i', 'letter:o', 'letter:a']);
+    const after = (...done: ItemId[]) =>
+      items(
+        reviewCandidates(
+          planner({ progress, scheduledAtStart, tasks: history('review', ...done) }),
+        ),
+      );
+    const learning = ['letter:o', 'letter:a'];
+    const high = ['letter:u', 'letter:i'];
+    expect(after()).toEqual([...learning, 'letter:e', ...high]);
+    expect(after('letter:y')).toEqual(['letter:e', ...learning, ...high]);
+    expect(after('letter:y', 'letter:m')).toEqual([...high, ...learning, 'letter:e']);
   });
 });
 

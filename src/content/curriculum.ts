@@ -1,8 +1,9 @@
 /**
- * The MVP curriculum (Etap 2): letters, syllable families, words and the introduction sequence.
- * Data from the R1 content draft, with ids in the shared conventions (`letter:m`, `syl:ma`,
- * `word:mis`, `phon:k`, `step:m`). The rows below are the data; the functions under them only
- * derive the content model. tests/content/curriculum.test.ts checks every rule.
+ * The curriculum: letters, syllables and the introduction sequence (levels 1-5: the MVP, R1 content
+ * draft; levels 6 and 7: docs/superpowers/plans/2026-12-23-poziomy-6-7.md). The words are in
+ * words.ts. Ids follow the shared conventions (`letter:m`, `syl:ma`, `word:mis`, `phon:k`,
+ * `step:m`). The rows below are the data; the functions under them only derive the content model.
+ * tests/content/curriculum.test.ts checks every rule.
  *
  * Owner defaults (easy to change):
  * - D4: uppercase only. Lowercase can come later as new glyph items without renaming these ids.
@@ -10,13 +11,22 @@
  * - Y has no cue word, because no Polish word starts with Y (G3). E1 for Y plays its sound alone.
  * - LALA (R1) is left out: OpenMoji 17.0.0 has no plain doll and every word needs a picture.
  */
-import { VOWELS, asciiSlug, firstSoundOf, phonemeOf, toGraphemes } from './graphemes';
+import {
+  SOFT_I,
+  VOWELS,
+  asciiSlug,
+  firstSoundOf,
+  phonemeOf,
+  softens,
+  toGraphemes,
+} from './graphemes';
 import { LEVEL_ORDER } from './index';
 import type {
   Content,
   LetterDef,
   LetterId,
   LevelId,
+  LooseSyllableDef,
   PhonemeDef,
   StepDef,
   StepId,
@@ -27,10 +37,12 @@ import type {
   WordPart,
   WordPicture,
 } from './types';
+import { CUE_WORDS, LATER_WORDS, PICTURE_CONFLICTS, READING_WORDS } from './words';
+import type { CueWordRow, ReadingWordRow } from './words';
 
 /**
- * One step of the introduction sequence (G7, D5): a vowel, a consonant with its family of open
- * syllables, or a group of closed syllables (letter null).
+ * One step of the introduction sequence (G7, D5): a vowel, a letter or digraph with some syllables,
+ * or only syllables (letter null). The last column: spelling that the syllables teach on top.
  */
 type StepRow = readonly [
   slug: string,
@@ -38,30 +50,10 @@ type StepRow = readonly [
   letter: string | null,
   keyWord: WordId | null,
   syllables: readonly string[],
+  teaches?: readonly string[],
 ];
 /** E0 side path (level 0): a phoneme and its cue words (G8: at least two). */
 type PhonemeRow = readonly [phoneme: string, cueWords: readonly WordId[]];
-/** Heard with a picture, never displayed (G3). Level: where the word is first used. */
-type CueWordRow = readonly [
-  text: string,
-  level: LevelId,
-  number: 'sg' | 'pl',
-  stem: string,
-  hexcode: string,
-  annotation: string,
-];
-/** Displayed word: hand-written parts (G11), first decodable level, picture, E7 flag (G14). */
-type ReadingWordRow = readonly [
-  text: string,
-  level: LevelId,
-  parts: readonly string[],
-  number: 'sg' | 'pl',
-  stem: string,
-  hexcode: string,
-  annotation: string,
-  copies: 1 | 2 | 3,
-  e7Eligible: boolean,
-];
 
 /*
  * Why this order (R1). The tests re-check every rule after a change.
@@ -78,9 +70,21 @@ type ReadingWordRow = readonly [
  *   few reading words use them (H: HIPOPOTAM; F: FASOLA, FOKA, TELEFONY; J and C: two each).
  * - A family leaves out an open syllable only for a reason the tests know: SI, ZI, CI and NI spell
  *   soft sounds (G2), and UNUSUAL_OPEN_SYLLABLES in graphemes.ts lists the rest (KY, LY, TI, ...).
+ *
+ * Levels 6 and 7 (the SPEC lists their letters; order and syllables were chosen here):
+ * - Two consonants side by side come first, without a new letter: most words of these levels have
+ *   them (KRO-KO-DYL, MAŁ-PA). STO opens the step, because S can be stretched: „sss, to, sto”.
+ * - The letters of both levels are mixed, so that signs easily taken for each other never stand in
+ *   steps next to each other nor on one sub-level: Ś Ć Ź, SZ CZ RZ, DZ DŹ DŻ, Ą and Ę, Ś and SZ.
+ * - A soft consonant and its spelling with I are one step, as in primers: Ń and NI, Ś and SI. The
+ *   slide says it all: N + I is NI, NI + A is NIA. The I that only softens (PI + E is PIE) comes
+ *   before them.
+ * - Few syllables are taught, because the parent records each (M4). The others stand only in words.
+ * - No syllable that is a word of refusal: after a right answer the child would hear „nie” or „źle”.
  */
-// [slug, level, new letter, E1 key word, syllables in introduction order]
-// A syllable is written with what slides together in E4: 'MA' = M + A, 'KO+T' = KO + T.
+// [slug, level, new letter, E1 key word, syllables in introduction order, what they teach on top]
+// A syllable is written with what slides together in E4: 'MA' = M + A, 'KO+T' = KO + T. Without "+"
+// its first grapheme slides into the rest: 'KRO' = K + RO, 'NIA' = NI + A.
 // prettier-ignore
 const STEPS: readonly StepRow[] = [
   ['a',        '1',  'A',  'word:auto',       []],
@@ -108,6 +112,24 @@ const STEPS: readonly StepRow[] = [
   ['c',        '5',  'C',  'word:cytryna',    ['CE', 'CA', 'CO', 'CU', 'CY']],
   ['h',        '5',  'H',  'word:helikopter', ['HI', 'HA', 'HO', 'HU', 'HE']],
   ['f',        '5',  'F',  'word:foka',       ['FA', 'FO', 'FU', 'FE', 'FI']],
+  ['clusters', '6',  null, null,              ['STO', 'KRO', 'PLA', 'DRA']],
+  ['l-stroke', '6',  'Ł',  'word:lopata',     ['ŁA', 'ŁO', 'PI+Ł']],
+  ['o-acute',  '6b', 'Ó',  'word:gora',       ['GÓ', 'RÓ']],
+  ['z-dot',    '6b', 'Ż',  'word:zaba',       ['ŻA', 'ŻE', 'ŻY']],
+  ['soft-i',   '6c', null, null,              ['PI+E', 'WI+E', 'MI+A'], [SOFT_I]],
+  ['e-ogonek', '6c', 'Ę',  'word:weze',       ['WĘ', 'RĘ', 'ZĘ']],
+  ['sz',       '6d', 'SZ', 'word:szalik',     ['SZA', 'SZY', 'MY+SZ']],
+  ['n-acute',  '6d', 'Ń',  'word:kon',        ['KO+Ń', 'N+I', 'NIA'], ['NI']],
+  ['a-ogonek', '6e', 'Ą',  'word:waz',        ['WĄ', 'ZĄ', 'GĄ']],
+  ['cz',       '6e', 'CZ', 'word:czapka',     ['CZA', 'CZE', 'CZY']],
+  ['s-acute',  '7',  'Ś',  'word:slimak',     ['MI+Ś', 'ŚLI', 'S+I', 'SIE'], ['SI']],
+  ['rz',       '7',  'RZ', 'word:rzodkiewka', ['RZE', 'RZA']],
+  ['c-acute',  '7b', 'Ć',  'word:lisc',       ['PI+Ć', 'C+I', 'CIA', 'CIE'], ['CI']],
+  ['dz-dot',   '7b', 'DŻ', 'word:dzem',       ['DŻE', 'DŻI']],
+  ['z-acute',  '7c', 'Ź',  'word:zrebak',     ['ŹRE', 'Z+I', 'ZIE', 'ZIA'], ['ZI']],
+  ['dz',       '7c', 'DZ', 'word:dzwonek',    ['DZA', 'DZE']],
+  ['ch',       '7d', 'CH', 'word:chomik',     ['CHA', 'CHO']],
+  ['dz-acute', '7d', 'DŹ', 'word:dzwig',      ['DŹWI', 'DZ+I', 'DZIE', 'DZIA'], ['DZI']],
 ];
 
 // [phoneme, cue words]
@@ -120,141 +142,56 @@ const E0_PHONEMES: readonly PhonemeRow[] = [
   ['d', ['word:dom', 'word:delfin']],
 ];
 
-// To check with the child (R1): does the child know UFO, INDYK, ELF, IGŁA, OSIOŁ and ARBUZ?
-// [text, level of first use, number, stem, OpenMoji hexcode, OpenMoji annotation]
-// prettier-ignore
-const CUE_WORDS: readonly CueWordRow[] = [
-  ['AUTO',       '1',  'sg', 'auto',       '1F697', 'automobile'],
-  ['ANANAS',     '1',  'sg', 'ananas',     '1F34D', 'pineapple'],
-  ['ARBUZ',      '1',  'sg', 'arbuz',      '1F349', 'watermelon'],
-  ['OSIOŁ',      '1',  'sg', 'osiol',      '1FACF', 'donkey'],
-  ['UCHO',       '1',  'sg', 'ucho',       '1F442', 'ear'],
-  ['USTA',       '1',  'pl', 'usta',       '1F444', 'mouth'],
-  ['UFO',        '1',  'sg', 'ufo',        '1F6F8', 'flying saucer'],
-  ['IGŁA',       '1',  'sg', 'igla',       '1FAA1', 'sewing needle'],
-  ['INDYK',      '1',  'sg', 'indyk',      '1F983', 'turkey'],
-  ['ELF',        '1',  'sg', 'elf',        '1F9DD', 'elf'],
-  ['MIŚ',        '0',  'sg', 'mis',        '1F9F8', 'teddy bear'],
-  ['MYSZ',       '0',  'sg', 'mysz',       '1F42D', 'mouse face'],
-  ['LEW',        '0',  'sg', 'lew',        '1F981', 'lion'],
-  ['TĘCZA',      '2b', 'sg', 'tecza',      '1F308', 'rainbow'],
-  ['TORT',       '2b', 'sg', 'tort',       '1F382', 'birthday cake'],
-  ['POMIDOR',    '2b', 'sg', 'pomidor',    '1F345', 'tomato'],
-  ['DELFIN',     '0',  'sg', 'delfin',     '1F42C', 'dolphin'],
-  ['WĄŻ',        '3',  'sg', 'waz',        '1F40D', 'snake'],
-  ['WILK',       '3',  'sg', 'wilk',       '1F43A', 'wolf'],
-  ['RAKIETA',    '4',  'sg', 'rakieta',    '1F680', 'rocket'],
-  ['GORYL',      '5',  'sg', 'goryl',      '1F98D', 'gorilla'],
-  ['ZEBRA',      '5',  'sg', 'zebra',      '1F993', 'zebra'],
-  ['ZAMEK',      '5',  'sg', 'zamek',      '1F3F0', 'castle'],
-  ['JEŻ',        '5',  'sg', 'jez',        '1F994', 'hedgehog'],
-  ['JABŁKO',     '5',  'sg', 'jablko',     '1F34E', 'red apple'],
-  ['CYTRYNA',    '5',  'sg', 'cytryna',    '1F34B', 'lemon'],
-  ['HELIKOPTER', '5',  'sg', 'helikopter', '1F681', 'helicopter'],
-  ['FRYTKI',     '5',  'pl', 'frytki',     '1F35F', 'french fries'],
-];
-
-/*
- * To check with the child (R1):
- * - e7Eligible true (the picture alone must name the word): LUPA, MAMUTY, LOKOMOTYWA, NUTY, SOK,
- *   TULIPANY (the weakest picture), JAJO, MEDUZA, PARASOLE and TELEFONY.
- * - e7Eligible false (could become true): PALETA, AWOKADO, ZUPA and JAGODY.
- * - Does the child know LUPA, MEDUZA, AWOKADO, MAMUTY and KOALA?
+/**
+ * G12, each row: a sign and those that look like it, a digraph and its letters included.
+ * indexContent() adds the ones that only sound alike (SOUND_PAIRS).
  */
-// [text, level, parts, number, stem, OpenMoji hexcode, OpenMoji annotation, copies, e7Eligible]
-// prettier-ignore
-const READING_WORDS: readonly ReadingWordRow[] = [
-  // Level 2
-  ['LAMA',       '2',  ['LA', 'MA'],                   'sg', 'lama',       '1F999',            'llama',                        1, true],
-  ['LAMY',       '2',  ['LA', 'MY'],                   'pl', 'lama',       '1F999',            'llama',                        3, true],
-  ['MAMA',       '2',  ['MA', 'MA'],                   'sg', 'mama',       '1F469-200D-1F467', 'family: woman, girl',          1, false],
-  // Level 2b
-  ['LUPA',       '2b', ['LU', 'PA'],                   'sg', 'lupa',       '1F50D',            'magnifying glass tilted left', 1, true],
-  ['MAMUTY',     '2b', ['MA', 'MU', 'TY'],             'pl', 'mamut',      '1F9A3',            'mammoth',                      3, true],
-  ['MAPA',       '2b', ['MA', 'PA'],                   'sg', 'mapa',       '1F5FA',            'world map',                    1, true],
-  ['MOTYLE',     '2b', ['MO', 'TY', 'LE'],             'pl', 'motyl',      '1F98B',            'butterfly',                    3, true],
-  ['PALETA',     '2b', ['PA', 'LE', 'TA'],             'sg', 'paleta',     '1F3A8',            'artist palette',               1, false],
-  ['TATA',       '2b', ['TA', 'TA'],                   'sg', 'tata',       '1F468-200D-1F467', 'family: man, girl',            1, false],
-  // Level 3
-  ['DOMY',       '3',  ['DO', 'MY'],                   'pl', 'dom',        '1F3D8',            'houses',                       1, true],
-  ['LODY',       '3',  ['LO', 'DY'],                   'pl', 'lody',       '1F366',            'soft ice cream',               1, true],
-  ['MEDALE',     '3',  ['ME', 'DA', 'LE'],             'pl', 'medal',      '1F3C5',            'sports medal',                 3, true],
-  ['WODA',       '3',  ['WO', 'DA'],                   'sg', 'woda',       '1F4A7',            'droplet',                      1, false],
-  // Level 3b
-  ['AWOKADO',    '3b', ['A', 'WO', 'KA', 'DO'],        'sg', 'awokado',    '1F951',            'avocado',                      1, false],
-  ['KAWA',       '3b', ['KA', 'WA'],                   'sg', 'kawa',       '2615',             'hot beverage',                 1, false],
-  ['KIWI',       '3b', ['KI', 'WI'],                   'sg', 'kiwi',       '1F95D',            'kiwi fruit',                   1, true],
-  ['KOALA',      '3b', ['KO', 'A', 'LA'],              'sg', 'koala',      '1F428',            'koala',                        1, true],
-  ['KOTY',       '3b', ['KO', 'TY'],                   'pl', 'kot',        '1F408',            'cat',                          3, true],
-  ['LISY',       '3b', ['LI', 'SY'],                   'pl', 'lis',        '1F98A',            'fox',                          3, true],
-  ['LOKOMOTYWA', '3b', ['LO', 'KO', 'MO', 'TY', 'WA'], 'sg', 'lokomotywa', '1F682',            'locomotive',                   1, true],
-  ['OKO',        '3b', ['O', 'KO'],                    'sg', 'oko',        '1F441',            'eye',                          1, true],
-  ['SAMOLOTY',   '3b', ['SA', 'MO', 'LO', 'TY'],       'pl', 'samolot',    '2708',             'airplane',                     3, true],
-  ['SOWA',       '3b', ['SO', 'WA'],                   'sg', 'sowa',       '1F989',            'owl',                          1, true],
-  // Level 4
-  ['ANANASY',    '4',  ['A', 'NA', 'NA', 'SY'],        'pl', 'ananas',     '1F34D',            'pineapple',                    3, true],
-  ['BALONY',     '4',  ['BA', 'LO', 'NY'],             'pl', 'balon',      '1F388',            'balloon',                      3, true],
-  ['BANANY',     '4',  ['BA', 'NA', 'NY'],             'pl', 'banan',      '1F34C',            'banana',                       3, true],
-  ['BUTY',       '4',  ['BU', 'TY'],                   'pl', 'but',        '1F45F',            'running shoe',                 2, true],
-  ['KANAPA',     '4',  ['KA', 'NA', 'PA'],             'sg', 'kanapa',     '1F6CB',            'couch and lamp',               1, false],
-  ['KORONA',     '4',  ['KO', 'RO', 'NA'],             'sg', 'korona',     '1F451',            'crown',                        1, true],
-  ['KURA',       '4',  ['KU', 'RA'],                   'sg', 'kura',       '1F414',            'chicken',                      1, true],
-  ['MOTORY',     '4',  ['MO', 'TO', 'RY'],             'pl', 'motor',      '1F3CD',            'motorcycle',                   3, true],
-  ['NUTY',       '4',  ['NU', 'TY'],                   'pl', 'nuta',       '1F3B5',            'musical note',                 1, true],
-  ['OKULARY',    '4',  ['O', 'KU', 'LA', 'RY'],        'pl', 'okulary',    '1F453',            'glasses',                      1, true],
-  ['PARASOLE',   '4',  ['PA', 'RA', 'SO', 'LE'],       'pl', 'parasol',    '2602',             'umbrella',                     3, true],
-  ['POMIDORY',   '4',  ['PO', 'MI', 'DO', 'RY'],       'pl', 'pomidor',    '1F345',            'tomato',                       3, true],
-  ['REKINY',     '4',  ['RE', 'KI', 'NY'],             'pl', 'rekin',      '1F988',            'shark',                        3, true],
-  ['ROBAKI',     '4',  ['RO', 'BA', 'KI'],             'pl', 'robak',      '1FAB1',            'worm',                         3, true],
-  ['ROBOTY',     '4',  ['RO', 'BO', 'TY'],             'pl', 'robot',      '1F916',            'robot',                        3, true],
-  ['ROWERY',     '4',  ['RO', 'WE', 'RY'],             'pl', 'rower',      '1F6B2',            'bicycle',                      3, true],
-  ['RYBA',       '4',  ['RY', 'BA'],                   'sg', 'ryba',       '1F41F',            'fish',                         1, true],
-  ['TULIPANY',   '4',  ['TU', 'LI', 'PA', 'NY'],       'pl', 'tulipan',    '1F337',            'tulip',                        3, true],
-  // Level 5
-  ['BALON',      '5',  ['BA', 'LON'],                  'sg', 'balon',      '1F388',            'balloon',                      1, true],
-  ['BANAN',      '5',  ['BA', 'NAN'],                  'sg', 'banan',      '1F34C',            'banana',                       1, true],
-  ['BUT',        '5',  ['BUT'],                        'sg', 'but',        '1F45E',            'man’s shoe',                   1, true],
-  ['CEBULA',     '5',  ['CE', 'BU', 'LA'],             'sg', 'cebula',     '1F9C5',            'onion',                        1, true],
-  ['DOM',        '5',  ['DOM'],                        'sg', 'dom',        '1F3E0',            'house',                        1, true],
-  ['FASOLA',     '5',  ['FA', 'SO', 'LA'],             'sg', 'fasola',     '1FAD8',            'beans',                        1, false],
-  ['FOKA',       '5',  ['FO', 'KA'],                   'sg', 'foka',       '1F9AD',            'seal',                         1, true],
-  ['GAZETA',     '5',  ['GA', 'ZE', 'TA'],             'sg', 'gazeta',     '1F4F0',            'newspaper',                    1, false],
-  ['GITARA',     '5',  ['GI', 'TA', 'RA'],             'sg', 'gitara',     '1F3B8',            'guitar',                       1, true],
-  ['GORYLE',     '5',  ['GO', 'RY', 'LE'],             'pl', 'goryl',      '1F98D',            'gorilla',                      3, true],
-  ['HIPOPOTAM',  '5',  ['HI', 'PO', 'PO', 'TAM'],      'sg', 'hipopotam',  '1F99B',            'hippopotamus',                 1, true],
-  ['JAGODY',     '5',  ['JA', 'GO', 'DY'],             'pl', 'jagoda',     '1FAD0',            'blueberries',                  1, false],
-  ['JAJO',       '5',  ['JA', 'JO'],                   'sg', 'jajo',       '1F95A',            'egg',                          1, true],
-  ['KOT',        '5',  ['KOT'],                        'sg', 'kot',        '1F408',            'cat',                          1, true],
-  ['KOZA',       '5',  ['KO', 'ZA'],                   'sg', 'koza',       '1F410',            'goat',                         1, true],
-  ['LIS',        '5',  ['LIS'],                        'sg', 'lis',        '1F98A',            'fox',                          1, true],
-  ['MEDUZA',     '5',  ['ME', 'DU', 'ZA'],             'sg', 'meduza',     '1FABC',            'jellyfish',                    1, true],
-  ['MOTYL',      '5',  ['MO', 'TYL'],                  'sg', 'motyl',      '1F98B',            'butterfly',                    1, true],
-  ['NOGA',       '5',  ['NO', 'GA'],                   'sg', 'noga',       '1F9B5',            'leg',                          1, true],
-  ['NOS',        '5',  ['NOS'],                        'sg', 'nos',        '1F443',            'nose',                         1, true],
-  ['PANDA',      '5',  ['PAN', 'DA'],                  'sg', 'panda',      '1F43C',            'panda',                        1, true],
-  ['PAPUGA',     '5',  ['PA', 'PU', 'GA'],             'sg', 'papuga',     '1F99C',            'parrot',                       1, true],
-  ['ROBOT',      '5',  ['RO', 'BOT'],                  'sg', 'robot',      '1F916',            'robot',                        1, true],
-  ['ROWER',      '5',  ['RO', 'WER'],                  'sg', 'rower',      '1F6B2',            'bicycle',                      1, true],
-  ['SAMOLOT',    '5',  ['SA', 'MO', 'LOT'],            'sg', 'samolot',    '2708',             'airplane',                     1, true],
-  ['SER',        '5',  ['SER'],                        'sg', 'ser',        '1F9C0',            'cheese wedge',                 1, true],
-  ['SERCE',      '5',  ['SER', 'CE'],                  'sg', 'serce',      '2764',             'red heart',                    1, true],
-  ['SOK',        '5',  ['SOK'],                        'sg', 'sok',        '1F9C3',            'beverage box',                 1, true],
-  ['TELEFONY',   '5',  ['TE', 'LE', 'FO', 'NY'],       'pl', 'telefon',    '1F4F1',            'mobile phone',                 3, true],
-  ['TULIPAN',    '5',  ['TU', 'LI', 'PAN'],            'sg', 'tulipan',    '1F337',            'tulip',                        1, true],
-  ['ZUPA',       '5',  ['ZU', 'PA'],                   'sg', 'zupa',       '1F372',            'pot of food',                  1, false],
+const LOOK_ALIKES: readonly string[] = [
+  'C G Ć CI CZ CH',
+  'L Ł',
+  'O Ó Ą',
+  'A Ą',
+  'E Ę',
+  'N Ń NI',
+  'S Ś SI SZ',
+  'Z Ż Ź ZI SZ CZ RZ DZ DŹ DŻ',
+  'Ż Ź DŻ',
+  'Ź DŹ',
+  'R RZ',
+  'H CH',
+  'D DZ DŹ DŻ',
+  'SZ CZ RZ DZ DŹ DŻ',
+  'CZ CH RZ DZ DŹ DŻ',
+  'RZ DZ DŹ DŻ',
+  'DZ DZI DŹ DŻ',
+  'DŹ DŻ',
+];
+/** Phonemes that only a trained ear tells apart. */
+const SOUND_PAIRS: readonly (readonly [string, string])[] = [
+  ['ś', 'sz'],
+  ['ć', 'cz'],
+  ['ź', 'ż'],
+  ['dź', 'dż'],
+  ['dź', 'dz'],
+  ['dż', 'dz'],
+  ['ą', 'ę'],
 ];
 
-/** G10: sounds that can be stretched ("mmm"): the vowels and M L S W Z F R N J H. */
-const CONTINUANTS: ReadonlySet<string> = new Set('AOUIEYMLSWZFRNJH');
+/**
+ * G10: sounds that can be stretched ("mmm"). Ł is not one of them: held for a second it is „uuu”, the
+ * sound of U and Ó.
+ */
+const CONTINUANTS: ReadonlySet<string> = new Set(
+  'A O U I E Y Ó Ą Ę M L S W Z F R N J H Ż Ń Ś Ź SZ RZ CH'.split(' '),
+);
 
 const letterId = (glyph: string): LetterId => `letter:${glyph.toLowerCase()}`;
 const syllableId = (text: string): SyllableId => `syl:${text.toLowerCase()}`;
 const wordId = (text: string): WordId => `word:${asciiSlug(text)}`;
 const stepId = (slug: string): StepId => `step:${slug}`;
-/** G11: a one-letter part (the O of O-KO) is the vowel's letter item, not a syllable. */
-const partId = (text: string): WordPart =>
-  toGraphemes(text).length === 1 && VOWELS.has(text) ? letterId(text) : syllableId(text);
 const LETTERS: ReadonlySet<string> = new Set(STEPS.flatMap(([, , letter]) => letter ?? []));
+/** G11: a part that is one letter (the O of O-KO, the T of KO + T) is that letter's item. */
+const partId = (text: string): WordPart => (LETTERS.has(text) ? letterId(text) : syllableId(text));
 
 function lettersOf([slug, level, glyph, keyWord]: StepRow): LetterDef[] {
   if (glyph === null) return [];
@@ -279,9 +216,8 @@ function slideOf(row: string): {
 } {
   const text = row.replace('+', '');
   const [start = '', ...rest] = toGraphemes(text);
-  const [first, second] = row.includes('+') ? row.split('+') : [start, rest.join('')];
-  const item = (part = '') => (LETTERS.has(part) ? letterId(part) : syllableId(part));
-  return { text, blend: [item(first), item(second)] };
+  const [first = '', second = ''] = row.includes('+') ? row.split('+') : [start, rest.join('')];
+  return { text, blend: [partId(first), partId(second)] };
 }
 
 function syllablesOf([slug, level, , , rows]: StepRow): SyllableDef[] {
@@ -299,15 +235,53 @@ function syllablesOf([slug, level, , , rows]: StepRow): SyllableDef[] {
   });
 }
 
-function stepOf([slug, level, glyph, , rows]: StepRow): StepDef {
+function stepOf([slug, level, glyph, , rows, teaches = []]: StepRow): StepDef {
   return {
     id: stepId(slug),
     level,
     letter: glyph === null ? null : letterId(glyph),
     syllables: rows.map((row) => syllableId(slideOf(row).text)),
-    teaches: [],
+    teaches,
   };
 }
+
+/** The words of levels 6 and 7 as reading rows: the step they stand under gives the level. */
+const LATER_ROWS: readonly ReadingWordRow[] = STEPS.flatMap(([slug, level]) =>
+  (LATER_WORDS[slug] ?? []).map(([tiles, ...rest]): ReadingWordRow => {
+    const parts = tiles.split(/[-+]/);
+    return [parts.join(''), level, parts, ...rest];
+  }),
+);
+const ALL_READING_WORDS: readonly ReadingWordRow[] = [...READING_WORDS, ...LATER_ROWS];
+
+/**
+ * The syllables that stand only in words. A loose syllable waits for the last step that teaches
+ * something of its spelling, and at least for the first step of level 6: two consonants side by side.
+ */
+function looseSyllablesOf(rows: readonly ReadingWordRow[]): LooseSyllableDef[] {
+  const taught = new Set(
+    STEPS.flatMap(([, , , , syllables]) => syllables.map((s) => slideOf(s).text)),
+  );
+  const stepWith = (spelling: string) =>
+    STEPS.findIndex(([, , letter, , , teaches = []]) => [letter, ...teaches].includes(spelling));
+  const clusters = STEPS.findIndex(([slug]) => slug === 'clusters');
+  const texts = new Set(rows.flatMap(([, , parts]) => parts));
+  return [...texts]
+    .filter((text) => !LETTERS.has(text) && !taught.has(text))
+    .map((text): LooseSyllableDef => {
+      const graphemes = toGraphemes(text);
+      const spelling = softens(text) ? [...graphemes, SOFT_I] : graphemes;
+      const [slug = ''] = STEPS[Math.max(clusters, ...spelling.map(stepWith))] ?? [];
+      return { id: syllableId(text), text, graphemes, after: stepId(slug) };
+    });
+}
+
+/** The first of each row paired with each of the others. */
+const pairsOf = (rows: readonly string[]): [string, string][] =>
+  rows.flatMap((row) => {
+    const [first = '', ...others] = row.split(' ');
+    return others.map((other): [string, string] => [first, other]);
+  });
 
 function cueWordOf([text, level, number, stem, hexcode]: CueWordRow): WordDef {
   return {
@@ -342,22 +316,22 @@ function readingWordOf(row: ReadingWordRow): WordDef {
   };
 }
 
-/** The whole MVP content. The engine reads it through indexContent(curriculum). */
+/** The whole content. The engine reads it through indexContent(curriculum). */
 export const curriculum: Content = {
   levelOrder: LEVEL_ORDER,
   letters: STEPS.flatMap(lettersOf),
   syllables: STEPS.flatMap(syllablesOf),
-  looseSyllables: [],
-  words: [...CUE_WORDS.map(cueWordOf), ...READING_WORDS.map(readingWordOf)],
+  looseSyllables: looseSyllablesOf(ALL_READING_WORDS),
+  words: [...CUE_WORDS.map(cueWordOf), ...ALL_READING_WORDS.map(readingWordOf)],
   phonemes: E0_PHONEMES.map(([phoneme, cueWords]): PhonemeDef => ({
     id: `phon:${phoneme}`,
     phoneme,
     cueWords,
   })),
   steps: STEPS.map(stepOf),
-  visualPairs: [['C', 'G']],
-  // A shark is a fish: REKINY would also answer RYBA (G14). Add any new pair of this kind here.
-  pictureConflicts: [['word:ryba', 'word:rekiny']],
+  visualPairs: pairsOf(LOOK_ALIKES),
+  soundPairs: SOUND_PAIRS,
+  pictureConflicts: pairsOf(PICTURE_CONFLICTS).map(([a, b]) => [wordId(a), wordId(b)]),
 };
 
 /** How the UI draws each word's picture (OpenMoji 17.0.0; plurals may repeat the emoji, G13). */
@@ -366,7 +340,7 @@ export const wordPictures: ReadonlyMap<WordId, WordPicture> = new Map([
     wordId(text),
     { hexcode, annotation, copies: 1 },
   ]),
-  ...READING_WORDS.map(([text, , , , , hexcode, annotation, copies]): [WordId, WordPicture] => [
+  ...ALL_READING_WORDS.map(([text, , , , , hexcode, annotation, copies]): [WordId, WordPicture] => [
     wordId(text),
     { hexcode, annotation, copies },
   ]),

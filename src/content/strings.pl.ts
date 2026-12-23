@@ -117,9 +117,13 @@ export const strings = {
       pair: (a: string, b: string, count: number) => `${a} z ${b} ${String(count)}×`,
       hard: (text: string, correct: number, count: number) =>
         `${text} (${String(correct)} z ${String(count)})`,
-      nextLetter: (letter: string) => `nowa literka ${letter}`,
+      nextLetter: (letter: string) =>
+        `${letter.length === 1 ? 'nowa literka' : 'nowy dwuznak'} ${letter}`,
       nextSyllables: (syllables: string) => `nowe sylaby: ${syllables}`,
-      waitsFor: (items: string) => ` – gdy dziecko utrwali: ${items}`,
+      waitsFor: (conditions: readonly string[]) => ` – gdy dziecko ${conditions.join(' oraz ')}`,
+      toSettle: (items: string) => `utrwali: ${items}`,
+      toRead: (words: number) =>
+        `przeczyta jeszcze ${String(words)} ${words === 1 ? 'słowo' : 'słowa'} z ostatnią nowością`,
       andMore: (count: number) => ` i jeszcze ${String(count)}`,
       tips: {
         confused: (a: string, b: string) =>
@@ -327,6 +331,7 @@ export const strings = {
       'Nagrywaj w cichym miejscu, z tabletem ok. 20–30 cm od ust. Mów normalnym głosem.',
       'Głoski wymawiaj bez dodawania „y”: „m” to „mmm”, nie „my”; „p” krótko i bezdźwięcznie, nie „py”.',
       'Samogłoski i głoski, które da się przeciągać (m, l, s, w, z, f, r, n, j, h), przeciągaj ok. 1 sekundy.',
+      'Głoski b, d i g mów z głosem (gardło drży): lepszy cień „y” niż szept, który brzmi jak p, t i k.',
       'Sylaby wymawiaj wyraźnie, normalnym tempem.',
       'Po dotknięciu „Nagraj” odlicz w myślach 3-2-1 razem z ekranem i mów, gdy pojawi się „Mów teraz”. Nagranie kończy się samo i od razu je usłyszysz.',
     ],
@@ -350,6 +355,26 @@ export const strings = {
       stretch: 'przeciągnij ok. 1 s',
       short: 'krótko, bez „y”',
     },
+    /** The sounds of levels 6 and 7 are easily taken for one another: where to listen for them. */
+    tips: {
+      'ph:ł': 'krótko, bez „y”, jak na początku słowa ŁAPA',
+      'ph:ż': 'przeciągnij ok. 1 s, z głosem (gardło drży), jak na początku słowa ŻABA',
+      'ph:ę': 'przeciągnij ok. 1 s, przez nos, jak w słowie WĘŻE',
+      'ph:sz': 'przeciągnij ok. 1 s, jak na początku słowa SZALIK',
+      'ph:ń': 'przeciągnij ok. 1 s, nie „ni”, jak na końcu słowa KOŃ',
+      'ph:ą': 'przeciągnij ok. 1 s, przez nos, jak w słowie WĄŻ',
+      'ph:cz': 'krótko, bez „y”, jak na początku słowa CZAPKA',
+      'ph:ś': 'przeciągnij ok. 1 s, nie „si”, jak na końcu słowa MIŚ',
+      'ph:ć': 'krótko, nie „ci”, jak na końcu słowa PIĆ',
+      'ph:dż': 'krótko, z głosem (gardło drży), jak na początku słowa DŻEM',
+      'ph:ź': 'przeciągnij ok. 1 s, z głosem (gardło drży), nie „zi”, jak na początku słowa ŹREBAK',
+      'ph:dz': 'krótko, z głosem (gardło drży), jak na początku słowa DZWONEK',
+      'ph:dź': 'krótko, z głosem (gardło drży), nie „dzi”, jak na początku słowa DŹWIG',
+    },
+    inWord: (word: string) => `jak w słowie ${word}`,
+    laterTitle: (letters: string) => `Na później: ${letters}`,
+    laterHint:
+      'Te dźwięki przydadzą się, gdy dziecko pozna wszystkie zwykłe litery, przy codziennej zabawie po mniej więcej trzech miesiącach. Kiedy przyjdzie ich pora, pojawią się na górze tej zakładki. Ó, RZ i CH brzmią jak U, Ż i H, więc nie trzeba ich nagrywać.',
     status: {
       recorded: 'nagrane',
       generated: 'jest plik (głos syntezatora)',

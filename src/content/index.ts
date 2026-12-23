@@ -1,4 +1,4 @@
-import { soundsOf } from './graphemes';
+import { phonemeOf, soundsOf } from './graphemes';
 import type {
   Content,
   ContentIndex,
@@ -16,7 +16,7 @@ import type {
 export const LEVEL_ORDER: readonly LevelId[] = [
   ...(['0', '1', '2', '2b', '3', '3b', '4', '5'] as const),
   ...(['6', '6b', '6c', '6d', '6e'] as const),
-  ...(['7', '7b', '7c', '7d', '7e', '7f', '7g'] as const),
+  ...(['7', '7b', '7c', '7d'] as const),
 ];
 
 /**
@@ -54,8 +54,11 @@ function wordNeeds(content: Content): ReadonlyMap<WordId, readonly Need[]> {
     }
   });
 
+  const syllables = new Map(content.syllables.map(({ text, id }) => [text, id]));
   const needsOf = (word: WordDef): Need[] | null => {
     const needs = new Set<Need>();
+    const whole = syllables.get(word.text);
+    if (whole !== undefined) needs.add(whole);
     for (const grapheme of word.graphemes) {
       const letter = letters.get(grapheme);
       if (letter !== undefined) needs.add(letter);
@@ -73,12 +76,13 @@ function wordNeeds(content: Content): ReadonlyMap<WordId, readonly Need[]> {
     // the latest first: a word that cannot be shown yet is dropped at the first look
     return [...needs].sort((a, b) => (order.get(b) ?? 0) - (order.get(a) ?? 0));
   };
-  return new Map(
-    content.words.flatMap((word): [WordId, readonly Need[]][] => {
-      const needs = word.role === 'reading' ? needsOf(word) : null;
-      return needs === null ? [] : [[word.id, needs]];
-    }),
-  );
+  const entries = content.words.flatMap((word): [WordId, readonly Need[]][] => {
+    const needs = word.role === 'reading' ? needsOf(word) : null;
+    return needs === null ? [] : [[word.id, needs]];
+  });
+  const last = ([, [need]]: (typeof entries)[number]) =>
+    need === undefined ? -1 : (order.get(need) ?? -1);
+  return new Map(entries.sort((a, b) => last(b) - last(a)));
 }
 
 /** See ContentIndex.syllableAudio. */
@@ -94,6 +98,27 @@ function syllableAudio(content: Content): ReadonlyMap<SyllableId, SyllableAudioK
   );
 }
 
+/** See ContentIndex.similar. */
+function similarGraphemes(content: Content): ReadonlyMap<string, ReadonlySet<string>> {
+  const graphemes = [
+    ...content.letters.map((letter) => letter.glyph),
+    ...content.steps.flatMap((step) => step.teaches),
+  ];
+  const spellings = (phoneme: string) => graphemes.filter((g) => phonemeOf(g) === phoneme);
+  const pairs = [
+    ...content.visualPairs,
+    ...content.soundPairs.flatMap(([a, b]) =>
+      spellings(a).flatMap((one) => spellings(b).map((other) => [one, other] as const)),
+    ),
+  ];
+  const similar = new Map<string, Set<string>>();
+  for (const [a, b] of pairs) {
+    similar.set(a, (similar.get(a) ?? new Set()).add(b));
+    similar.set(b, (similar.get(b) ?? new Set()).add(a));
+  }
+  return similar;
+}
+
 /** Lookup tables built once from the content (pure; the content is not copied or changed). */
 export function indexContent(content: Content): ContentIndex {
   const e3CueWords = new Map<LetterId, readonly WordId[]>(
@@ -104,11 +129,6 @@ export function indexContent(content: Content): ContentIndex {
         .map((word) => word.id),
     ]),
   );
-  const lookAlikes = new Map<string, Set<string>>();
-  for (const [a, b] of content.visualPairs) {
-    lookAlikes.set(a, (lookAlikes.get(a) ?? new Set()).add(b));
-    lookAlikes.set(b, (lookAlikes.get(b) ?? new Set()).add(a));
-  }
   return {
     content,
     letters: new Map(content.letters.map((letter) => [letter.id, letter])),
@@ -124,6 +144,6 @@ export function indexContent(content: Content): ContentIndex {
     ),
     syllableAudio: syllableAudio(content),
     wordNeeds: wordNeeds(content),
-    lookAlikes,
+    similar: similarGraphemes(content),
   };
 }

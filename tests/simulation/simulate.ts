@@ -4,9 +4,10 @@
  * and read back the next day. Deterministic: same options, same result.
  */
 import { curriculum } from '../../src/content/curriculum';
-import { indexContent } from '../../src/content/index';
+import { indexContent, itemKindOf, levelIndex } from '../../src/content/index';
 import { adventureMap } from '../../src/engine/adventureMap';
 import { addDays } from '../../src/engine/dates';
+import { progressRecords } from '../../src/engine/leitner';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
 import { createRng } from '../../src/engine/rng';
 import {
@@ -22,6 +23,8 @@ import type {
   EngineContext,
   EngineParams,
   ItemId,
+  ItemProgress,
+  LevelId,
   LocalDate,
   ProgressMap,
   SessionLength,
@@ -64,11 +67,15 @@ export interface SimulationOptions {
   seed: number;
   days?: number;
   params?: EngineParams;
+  /** What the child knows on the first morning; nothing when left out. */
+  known?: ProgressMap;
 }
 
 export interface DayReport {
   day: number;
   date: LocalDate;
+  /** Items due when the session starts. */
+  due: number;
   tasks: number;
   graded: number;
   correct: number;
@@ -104,6 +111,46 @@ function sameProgress(stored: ProgressMap, engine: ProgressMap): boolean {
   return true;
 }
 
+/** Days before the simulation on which a known item was answered right. */
+const KNOWN_DAYS = [60, 55, 50, 45, 40];
+
+/**
+ * The child who has mastered everything before `level`: letters, syllables and the words made of
+ * them, all in the last box, reviews spread evenly over its interval.
+ */
+export function knownBefore(level: LevelId, params: EngineParams): ProgressMap {
+  const { content, wordNeeds, letters, syllables } = simulationIndex;
+  const early = (id: ItemId): boolean => {
+    const item = [...letters.values(), ...syllables.values()].find((def) => def.id === id);
+    return item !== undefined && levelIndex(item.level) < levelIndex(level);
+  };
+  const ids: ItemId[] = [
+    ...content.letters.map((letter) => letter.id),
+    ...content.syllables.map((syllable) => syllable.id),
+  ].filter(early);
+  for (const [word, needs] of wordNeeds) if (needs.every(early)) ids.push(word);
+  const interval = params.leitner.intervalDays[5];
+  const before = (days: number) => addDays(SIMULATION_START, -days);
+  return Object.fromEntries(
+    ids.map((id, i): [ItemId, ItemProgress] => [
+      id,
+      {
+        id,
+        kind: itemKindOf(id),
+        box: 5,
+        dueDate: addDays(SIMULATION_START, i % interval),
+        introducedAt: before(60),
+        introducedBy: 'engine',
+        correctDays: KNOWN_DAYS.map(before),
+        recent: KNOWN_DAYS.map((days) => ({ date: before(days), correct: true })),
+        gradedCount: KNOWN_DAYS.length,
+        day: null,
+        masteredAt: before(50),
+      },
+    ]),
+  );
+}
+
 export async function simulate(options: SimulationOptions): Promise<SimulationResult> {
   const params = options.params ?? DEFAULT_ENGINE_PARAMS;
   const index = simulationIndex;
@@ -111,11 +158,29 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
   const repository = createMemoryRepository();
   const child = createRng(options.seed * 7919 + 13);
   const leitner = createLeitnerWatch(params);
-  const history: AttemptLog[] = [];
+  const history: AttemptLog[] = progressRecords(options.known ?? {}).flatMap((record) =>
+    record.recent.map(({ date, correct }): AttemptLog => ({
+      at: 0,
+      date,
+      sessionId: `${date}#1`,
+      taskIndex: 0,
+      exercise: 'E2_FIND_LETTER',
+      target: record.id,
+      expected: null,
+      chosen: record.id,
+      options: [record.id],
+      correct,
+      attemptNo: 1,
+      hintUsed: false,
+      responseMs: 0,
+      scheduled: true,
+    })),
+  );
   const days: DayReport[] = [];
   const stepDays = new Map<StepId, number>();
   const violations: string[] = [];
   const watch: MapWatch = { land: 0, here: 0, won: new Set() };
+  await repository.commit({ progress: progressRecords(options.known ?? {}) });
 
   for (let day = 1; day <= (options.days ?? SIMULATION_DAYS); day++) {
     const today = addDays(SIMULATION_START, day - 1);
@@ -233,6 +298,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
     days.push({
       day,
       date: today,
+      due: snapshot.progress.filter((record) => record.dueDate <= today).length,
       tasks: record.tasks,
       graded: record.graded,
       correct: record.correct,

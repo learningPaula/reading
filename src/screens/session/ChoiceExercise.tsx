@@ -40,8 +40,6 @@ interface ChoiceExerciseProps {
 /** Pause between the sounds of E0's buttons, played one by one after the prompt (G29). */
 const OPTION_GAP_MS = 350;
 const SHAKE_MS = 500;
-/** Between the soft sound of a wrong tap and the repeated prompt. */
-const AFTER_WRONG_MS = 250;
 
 /** E2, E3, E5, E7, E0 and the E4 question: tap the right option (SPEC §4). */
 export function ChoiceExercise(props: ChoiceExerciseProps) {
@@ -142,9 +140,8 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
         setShaking(index);
         window.setTimeout(() => setShaking(null), SHAKE_MS);
         hush();
-        sfx('soft');
         void (async () => {
-          if (await gap(AFTER_WRONG_MS)) void introRef.current();
+          if (await sfx('soft')) void introRef.current();
         })();
       }
     }

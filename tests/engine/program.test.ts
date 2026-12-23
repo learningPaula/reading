@@ -285,6 +285,38 @@ describe('decideNewMaterial (§6.5)', () => {
     expect(result.gate.items.find((i) => !i.pass)?.id).toBe('letter:y');
   });
 
+  describe('waits for words of the step before (unlock.wordsOfLastStep)', () => {
+    // M is done; EMU and MAMA are its words, L comes next
+    const passing = (id: ItemProgress['id']) => passingItem(id);
+    const afterM = (...more: ItemProgress[]) => withM(...M_FAMILY.map(passing), ...more);
+    const decide = (over: Partial<CheckpointInput>) => decideNewMaterial(input(over)).decision;
+
+    it('refuses a new step until the child has met them all, when there are few', () => {
+      expect(decide({ progress: afterM() })).toEqual({ kind: 'none', reason: 'words' });
+      const one = afterM(passing('word:mama'));
+      expect(decide({ progress: one })).toEqual({ kind: 'none', reason: 'words' });
+      const both = afterM(passing('word:mama'), item('word:emu', { introducedAt: TODAY }));
+      expect(decide({ progress: both })).toMatchObject({ kind: 'newStep', step: 'step:l' });
+    });
+
+    it('waits for no more than the number in the parameters', () => {
+      const params = { ...PARAMS, unlock: { ...PARAMS.unlock, wordsOfLastStep: 1 } };
+      const one = afterM(passing('word:mama'));
+      expect(decide({ progress: one, params })).toMatchObject({ kind: 'newStep' });
+      const none = { ...PARAMS, unlock: { ...PARAMS.unlock, wordsOfLastStep: 0 } };
+      expect(decide({ progress: afterM(), params: none })).toMatchObject({ kind: 'newStep' });
+    });
+
+    it('never waits for a word that cannot come: without a sound, or too long for E6', () => {
+      const one = afterM(passing('word:mama'));
+      expect(decide({ progress: one, audio: audioWithout('word:emu') })).toMatchObject({
+        kind: 'newStep',
+      });
+      const params = { ...PARAMS, words: { ...PARAMS.words, e6MaxTiles: 1 } };
+      expect(decide({ progress: afterM(), params })).toMatchObject({ kind: 'newStep' });
+    });
+  });
+
   it('continues a started family without the gate (3 / 2 syllables)', () => {
     const failing = progressOf(
       ...vowelsPassing,
@@ -589,9 +621,8 @@ describe('levels 6 and 7: steps without a letter, soft groups, loose syllables',
   });
 
   it('teaches a vowel letter together with its syllables (Ó)', () => {
-    const { decision } = decideNewMaterial(
-      input({ index: LATER_INDEX, progress: upTo('step:l-stroke') }),
-    );
+    const met = upTo('step:l-stroke', passingItem('word:maly'));
+    const { decision } = decideNewMaterial(input({ index: LATER_INDEX, progress: met }));
     expect(decision).toEqual({
       kind: 'newStep',
       step: 'step:o-acute',
@@ -606,8 +637,10 @@ describe('levels 6 and 7: steps without a letter, soft groups, loose syllables',
     const glyphs = (progress: ProgressMap) => introducedGlyphs(LATER_INDEX, progress);
     expect(glyphs(upTo('step:cz')).has(SOFT_I)).toBe(false);
     expect(glyphs(upTo('step:cz', item('syl:mia'))).has(SOFT_I)).toBe(true);
-    expect(glyphs(upTo('step:soft-i')).has('CI')).toBe(false);
-    expect(glyphs(upTo('step:soft-i', item('syl:cia'))).has('CI')).toBe(true);
+    // LEĆ opens the step of Ć; only CI shows how the soft sound is written before a vowel
+    const begun = [item('letter:ć'), item('syl:leć')];
+    expect(glyphs(upTo('step:soft-i', ...begun)).has('CI')).toBe(false);
+    expect(glyphs(upTo('step:soft-i', ...begun, item('syl:ci'))).has('CI')).toBe(true);
   });
 
   it('shows a word with a loose syllable when the step it waits for is complete', () => {
@@ -622,23 +655,22 @@ describe('levels 6 and 7: steps without a letter, soft groups, loose syllables',
     expect(available(upTo('step:clusters', letter, open, today))).toEqual([]);
   });
 
-  it('waits for every part and grapheme, whatever the order of the words', () => {
+  it('waits for every part and grapheme, and lists the words of the newest step first', () => {
     const seen = later.map((step) => [step.id, available(upTo(step.id))]);
     expect(Object.fromEntries(seen)).toEqual({
       'step:clusters': [],
       'step:l-stroke': ['word:maly'],
-      'step:o-acute': ['word:maly', 'word:mol'],
-      'step:c-acute': ['word:maly', 'word:mol', 'word:lacma'],
-      'step:cz': ['word:maly', 'word:mol', 'word:lacma'],
-      'step:soft-i': ['word:tlomia', 'word:maly', 'word:mol', 'word:lacma'],
-      'step:ci': ['word:tlomia', 'word:maly', 'word:mol', 'word:ciocia', 'word:lacma'],
+      'step:o-acute': ['word:mol', 'word:maly'],
+      'step:cz': ['word:mol', 'word:maly'],
+      'step:soft-i': ['word:tlomia', 'word:mol', 'word:maly'],
+      'step:c-acute': ['word:ciocia', 'word:lacma', 'word:tlomia', 'word:mol', 'word:maly'],
     });
   });
 
   it('never shows a word with a grapheme that no step teaches', () => {
     const index = indexContent({
       ...LATER_CONTENT,
-      steps: LATER_CONTENT.steps.filter((step) => step.id !== 'step:ci'),
+      steps: LATER_CONTENT.steps.filter((step) => step.id !== 'step:c-acute'),
     });
     expect(index.wordNeeds.has('word:ciocia')).toBe(false);
     expect(index.wordNeeds.has('word:mol')).toBe(true);

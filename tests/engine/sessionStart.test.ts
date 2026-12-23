@@ -17,6 +17,8 @@ import type {
 import {
   CONTENT,
   EARLIER,
+  LATER_CONTENT,
+  LATER_INDEX,
   L_FAMILY,
   M_FAMILY,
   PARAMS,
@@ -163,7 +165,7 @@ describe('canResume: every item a pending task names or shows', () => {
   const view = viewOf(
     progressOf(...learned.map((id) => item(id, { box: 2 })), item('word:lama', { box: 2 })),
   );
-  function built(target: ItemId, exercise: ExerciseId): Task {
+  function built(target: ItemId, exercise: ExerciseId, from = view): Task {
     const task = buildTask(
       {
         item: target,
@@ -179,7 +181,7 @@ describe('canResume: every item a pending task names or shows', () => {
         blockedCorrectIndex: null,
         exclude: new Set(),
       },
-      view,
+      from,
       createRng(1),
     );
     if (task === null) throw new Error(`no ${exercise} for ${target}`);
@@ -207,6 +209,20 @@ describe('canResume: every item a pending task names or shows', () => {
     if (cue === null) throw new Error(`${exercise} without a cue word`);
     expect(canResume(ctx, pendingOne(task), TODAY)).toBe(true);
     expect(canResume(without(cue), pendingOne(task), TODAY)).toBe(false);
+  });
+
+  it('resumes a word built of loose syllables', () => {
+    const later = { ...ctx, index: LATER_INDEX };
+    const loose = new Set<ItemId>(LATER_CONTENT.looseSyllables.map(({ id }) => id));
+    const word = LATER_CONTENT.words.find(
+      ({ role, parts }) => role === 'reading' && parts.some((part) => loose.has(part)),
+    );
+    if (word === undefined) throw new Error('no word with a loose syllable');
+    const ids = [...LATER_CONTENT.letters, ...LATER_CONTENT.syllables, word].map(({ id }) => id);
+    const known = progressOf(...ids.map((id) => item(id, { box: 2 })));
+    const task = built(word.id, 'E6_BUILD_WORD', viewOf(known, { index: LATER_INDEX }));
+    expect(canResume(later, pendingOne(task), TODAY)).toBe(true);
+    expect(canResume(ctx, pendingOne(task), TODAY)).toBe(false);
   });
 
   it('does not resume E6 when its extra tile is gone, or E4 when a question option is gone', () => {

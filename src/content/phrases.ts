@@ -11,28 +11,43 @@ export type EnginePhraseKey =
   | 'phr:posluchaj'
   | 'phr:na_jaka_gloske_zaczyna_sie_to_slowo'
   | 'phr:to_jest_literka'
+  | 'phr:te_dwie_literki_razem_to'
+  | 'phr:to_tez_jest'
+  | 'phr:te_dwie_literki_razem_to_tez'
   | 'phr:jak'
+  | 'phr:jak_w_slowie'
   | 'phr:gdzie_jest'
   | 'phr:to_jest'
   | 'phr:to_sa'
   | 'phr:na_jaka_literke_zaczyna_sie_to_slowo'
+  | 'phr:od_czego_zaczyna_sie_to_slowo'
   | 'phr:polacz_literki'
   | 'phr:uloz_to_slowo'
-  | 'phr:przeczytaj_i_pokaz_obrazek';
+  | 'phr:przeczytaj_i_pokaz_obrazek'
+  | 'phr:znasz_juz_literke'
+  | 'phr:umiesz_juz_czytac';
 
 /** Texts of the engine's phrases, in the order of the R3 phrase table. */
 export const ENGINE_PHRASES: Readonly<Record<EnginePhraseKey, string>> = {
   'phr:posluchaj': 'Posłuchaj.',
   'phr:na_jaka_gloske_zaczyna_sie_to_slowo': 'Na jaką głoskę zaczyna się to słowo?',
   'phr:to_jest_literka': 'To jest literka',
+  'phr:te_dwie_literki_razem_to': 'Te dwie literki razem to',
+  'phr:to_tez_jest': 'To też jest',
+  'phr:te_dwie_literki_razem_to_tez': 'Te dwie literki razem to też',
   'phr:jak': 'jak',
+  'phr:jak_w_slowie': 'jak w słowie',
   'phr:gdzie_jest': 'Gdzie jest',
   'phr:to_jest': 'To jest',
   'phr:to_sa': 'To są',
   'phr:na_jaka_literke_zaczyna_sie_to_slowo': 'Na jaką literkę zaczyna się to słowo?',
+  'phr:od_czego_zaczyna_sie_to_slowo': 'Od czego zaczyna się to słowo?',
   'phr:polacz_literki': 'Połącz literki!',
   'phr:uloz_to_slowo': 'Ułóż to słowo.',
   'phr:przeczytaj_i_pokaz_obrazek': 'Przeczytaj i pokaż obrazek.',
+  // The reward for a letter: the second one for SZ and Ó, which are no new letters to a child.
+  'phr:znasz_juz_literke': 'Znasz już literkę',
+  'phr:umiesz_juz_czytac': 'Umiesz już czytać',
 };
 
 /** Phrases that screens play, not the engine (G9: the session cannot go on without audio). */
@@ -51,8 +66,6 @@ export const SCREEN_PHRASES: Readonly<Record<PhraseKey, string>> = {
   'phr:swietnie': 'Świetnie!',
   // Reward: the sticker of the session (SPEC §3.4).
   'phr:dostajesz_naklejke': 'Dostajesz naklejkę!',
-  // Reward: followed by the letter's sound from the parent's recording (G19).
-  'phr:znasz_juz_literke': 'Znasz już literkę',
 };
 
 /** Praise pool (SPEC §4). */

@@ -66,6 +66,11 @@ export interface EngineParams {
   leitner: {
     /** Days until due per box; index = box. Box 0 = "same session" (stored due = tomorrow). */
     intervalDays: readonly [number, number, number, number, number, number];
+    /**
+     * An item right again in the last box waits `factor` times as long as since its last correct
+     * day, at least the box's interval and at most `maxDays`.
+     */
+    settled: { factor: number; maxDays: number };
     /** Box change of the decisive answer: +up when correct. */
     up: number;
     /** A wrong answer sets box = max(0, dayStartBox - down) (at most one drop per day). */
@@ -83,6 +88,11 @@ export interface EngineParams {
     minFirstAttempts: number;
     minAccuracy: number;
     minCorrectDays: number;
+    /**
+     * A new step also waits until the child has met this many words of the step before it (all of
+     * them when it has fewer): a letter is learned by reading it in words.
+     */
+    wordsOfLastStep: number;
     /** Gate passes while fewer letters than this are introduced (nothing is gradable yet). */
     bootstrapLetters: number;
     /** Re-check a gate-only refusal before later tasks of the same session (late start). */
@@ -132,11 +142,16 @@ export interface EngineParams {
      * and never deferred.
      */
     maxExerciseTypes: number;
-    /** Due reviews: this many learning picks (box <= 2) per high-box pick (box >= 3). */
-    reviewMix: { learning: number; high: number };
+    /**
+     * Turns of the reviews: due items in learning (box <= 2), items the gate still waits for, due
+     * items with a high box (>= 3). An empty turn goes to the others.
+     */
+    reviewMix: { learning: number; gate: number; high: number };
     confusionWindowDays: number;
     /** First appearances of words per session. */
     maxFirstWords: PerLength<number>;
+    /** ...of which this many go before the reviews: late in the program they fill the session. */
+    firstWordsBeforeReviews: PerLength<number>;
   };
   options: { newItem: number; learning: number; high: number; easy: number; e7: number };
   e0: {
@@ -258,6 +273,7 @@ export type NewMaterialRefusal =
   | 'brake'
   | 'weakDay'
   | 'gate'
+  | 'words'
   | 'missingAudio'
   | 'noRoom';
 

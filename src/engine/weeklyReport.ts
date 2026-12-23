@@ -2,11 +2,11 @@ import { finishedSlots } from './album';
 import { addDays, mondayOf } from './dates';
 import { itemKindOf } from '../content/index';
 import { itemText } from './ids';
-import { evaluateGate, programStatus } from './program';
+import { evaluateGate, programStatus, wordsToMeet } from './program';
 import type {
   AttemptLog,
   ContentIndex,
-  EngineParams,
+  EngineContext,
   ItemId,
   ItemProgress,
   LocalDate,
@@ -143,15 +143,17 @@ export interface NextMaterial {
   /** The next new letter; null when only syllables come. */
   letter: string | null;
   syllables: readonly string[];
-  /** Has to settle first (the gate, D5): empty when nothing holds the next step back. */
+  /** Has to settle first (the gate, D5). */
   waitsFor: readonly string[];
+  /** Words with the last new letter still to be met first (unlock.wordsOfLastStep). */
+  words: number;
 }
 
 /** What the program brings next, null at its end (M6). For the parent only. */
 export function whatIsNext(
-  index: ContentIndex,
+  { index, params, audio }: EngineContext,
   progress: ProgressMap,
-  params: EngineParams,
+  today: LocalDate,
 ): NextMaterial | null {
   const { nextStep, continuation, currentLevel } = programStatus(index, progress);
   if (nextStep === null) return null;
@@ -166,5 +168,6 @@ export function whatIsNext(
     letter: letter === null || progress[letter] !== undefined ? null : itemText(index, letter),
     syllables: texts(syllables.filter((id) => progress[id] === undefined)),
     waitsFor: texts(gate.filter((item) => !item.pass).map((item) => item.id)),
+    words: continuation ? 0 : wordsToMeet({ index, progress, audio, params }, today),
   };
 }

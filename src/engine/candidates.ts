@@ -4,7 +4,7 @@ import { appearances, canAppear, settledItems, tryCandidates } from './planner';
 import type { Candidate, Planner } from './planner';
 import { availableWords, evaluateGate, programStatus } from './program';
 import { shuffle } from './rng';
-import type { PhonemeDef, SessionState, Task } from './types';
+import type { ItemProgress, PhonemeDef, SessionState, Task } from './types';
 
 /** Box-0 items answered non-correct earlier in this session ("box 0 = same session"). */
 export function requeueCandidates(pl: Planner): Candidate[] {
@@ -14,11 +14,13 @@ export function requeueCandidates(pl: Planner): Candidate[] {
 }
 
 /**
- * Due reviews: items scheduled at the start that are not new today and have no graded answer
- * today, interleaved reviewMix.learning (box below mastery.minBox, lowest box first) to
- * reviewMix.high (the most overdue first) - the G15 fix of "sort by box".
+ * Reviews, in turns (session.reviewMix): due items in learning (box below mastery.minBox, the lowest
+ * box first), gate items (consolidateCandidates), due items with a high box (the most overdue
+ * first). So no kind waits for the others to run out: late in the program more items are due every
+ * day than a session can hold, and the next step waits for the gate items. An empty turn goes to
+ * the others. Due items: scheduled at the start, not new today, without a graded answer today.
  */
-export function dueCandidates(pl: Planner): Candidate[] {
+export function reviewCandidates(pl: Planner): Candidate[] {
   const { params } = pl.ctx;
   const pending = progressRecords(pl.state.progress).filter(
     (p) =>
@@ -28,19 +30,24 @@ export function dueCandidates(pl: Planner): Candidate[] {
       p.day?.date !== pl.state.date &&
       canAppear(pl, p.id),
   );
+  const review = (p: ItemProgress): Candidate => ({ item: p.id, source: 'review' });
   const learning = pending
     .filter((p) => p.box < params.mastery.minBox)
-    .sort((a, b) => a.box - b.box || a.dueDate.localeCompare(b.dueDate));
+    .sort((a, b) => a.box - b.box || a.dueDate.localeCompare(b.dueDate))
+    .map(review);
   const high = pending
     .filter((p) => p.box >= params.mastery.minBox)
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.box - a.box);
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.box - a.box)
+    .map(review);
+  const gate = consolidateCandidates(pl);
   const mix = params.session.reviewMix;
-  const reviews = pl.state.tasks.filter(({ task }) => task.source === 'review').length;
-  const highTurn = reviews % (mix.learning + mix.high) >= mix.learning;
-  return (highTurn ? [...high, ...learning] : [...learning, ...high]).map((p) => ({
-    item: p.id,
-    source: 'review',
-  }));
+  const reviews = pl.state.tasks.filter(
+    ({ task }) => task.source === 'review' || task.source === 'consolidate',
+  ).length;
+  const turn = reviews % (mix.learning + mix.gate + mix.high);
+  if (turn < mix.learning) return [...learning, ...gate, ...high];
+  if (turn < mix.learning + mix.gate) return [...gate, ...learning, ...high];
+  return [...high, ...learning, ...gate];
 }
 
 /** Gate items of the current level that do not pass yet, the fewest first attempts first. */
@@ -80,9 +87,9 @@ export function e0Candidates(pl: Planner): Candidate[] {
 }
 
 /**
- * First words (G7): available words never seen, up to maxFirstWords. None in extra sessions, and
- * none after a checkpoint that found a weak day or the brake (G6: no new material that day,
- * decision 27).
+ * First words (G7): available words never seen, up to maxFirstWords, those of the newest step first:
+ * the child reads the new letter in words right away. None in extra sessions, and none after a
+ * checkpoint that found a weak day or the brake (G6: no new material that day, decision 27).
  */
 export function firstWordCandidates(pl: Planner): Candidate[] {
   const { index, params } = pl.ctx;

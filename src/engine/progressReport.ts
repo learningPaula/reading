@@ -1,5 +1,6 @@
 import { finishedSlots, slotOf } from './album';
 import { addDays, mondayOf } from './dates';
+import { itemText } from './ids';
 import { itemState } from './leitner';
 import { programStatus } from './program';
 import { confusions } from './stats';
@@ -58,21 +59,19 @@ export function progressReport(
     else list.push(a);
   }
   const pairs = confusions(attempts, today, params);
-  const text = (id: ItemId): string | undefined =>
-    index.letters.get(id as LetterId)?.glyph ?? index.syllables.get(id as SyllableId)?.text;
 
   const report = (id: LetterId | SyllableId): ItemReport => {
     const tries = (first.get(id) ?? []).slice(-LAST_TRIES);
     return {
       id,
-      text: text(id) ?? '',
+      text: itemText(index, id) ?? '',
       state: itemState(progress[id], params),
       byParent: progress[id]?.introducedBy === 'parent',
       tries: { count: tries.length, correct: tries.filter((a) => a.correct && !a.hintUsed).length },
       confused: [...(pairs.get(id) ?? [])]
         .flatMap(([other, count]) => {
-          const label = text(other);
-          return label === undefined ? [] : [{ text: label, count }];
+          const label = itemText(index, other);
+          return label === null ? [] : [{ text: label, count }];
         })
         .sort((a, b) => b.count - a.count || (a.text < b.text ? -1 : 1))
         .slice(0, CONFUSIONS_SHOWN),

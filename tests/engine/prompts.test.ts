@@ -13,6 +13,7 @@ import {
   findPrompt,
   itemAudioKey,
   letterIntroNeeds,
+  letterPrizePrompt,
   phraseTextViolations,
   requiredAudio,
   syllableIntroNeeds,
@@ -25,6 +26,7 @@ import type {
   E7Task,
   ItemId,
   LetterDef,
+  LetterId,
   SyllableDef,
   TaskOption,
   WordDef,
@@ -135,21 +137,20 @@ describe('e4Demo (G10)', () => {
       const def = LATER_INDEX.syllables.get(id);
       return def === undefined ? null : e4Demo(def, LATER_INDEX);
     };
-    // G + LO, MA + Ł: a stop and a glide have no sound of their own; MI + A has both
+    // G + LO, MA + Ł: a stop and a glide have no sound of their own
     expect(demo('syl:glo')).toEqual(['syl:lo', 'syl:glo']);
-    expect(demo('syl:mia')).toEqual(['syl:mi', 'ph:a', 'syl:mia']);
     expect(demo('syl:mał')).toEqual(['syl:ma', 'syl:mał']);
     // M + Ó: Ó is heard as the parent's U, MÓ as MU; CZ + A: only the whole
     expect(demo('syl:mó')).toEqual(['ph:m', 'ph:u', 'syl:mu']);
     expect(demo('syl:cza')).toEqual(['syl:cza']);
   });
 
-  it('lets both parts be heard when they are written in another way: Ć + A is CIA', () => {
-    const cia = LATER_INDEX.syllables.get('syl:cia');
-    const ci = LATER_INDEX.syllables.get('syl:ci');
-    if (cia === undefined || ci === undefined) throw new Error('fixtures');
-    expect(e4Demo(cia, LATER_INDEX)).toEqual(['ph:ć', 'ph:a', 'syl:cia']);
-    expect(e4Demo(ci, LATER_INDEX)).toEqual(['ph:ć', 'ph:i', 'syl:ci']);
+  it('plays only the syllable where an I softens: „ts, i” and „mi, a” are not „ci” and „mia”', () => {
+    for (const id of ['syl:ci', 'syl:cia', 'syl:mia', 'syl:mie'] as const) {
+      const def = LATER_INDEX.syllables.get(id);
+      if (def === undefined) throw new Error('fixtures');
+      expect(e4Demo(def, LATER_INDEX)).toEqual([id]);
+    }
   });
 });
 
@@ -160,22 +161,71 @@ describe('prompts (G19: sequences of audio keys)', () => {
       'word:kot',
       'phr:na_jaka_gloske_zaczyna_sie_to_slowo',
     ]);
-    expect(e3Prompt(word('word:mis'))).toEqual([
+    expect(e3Prompt(word('word:mis'), false)).toEqual([
       'phr:to_jest',
       'word:mis',
       'phr:na_jaka_literke_zaczyna_sie_to_slowo',
     ]);
-    expect(e3Prompt(word('word:lamy'))[0]).toBe('phr:to_sa');
+    expect(e3Prompt(word('word:lamy'), false)[0]).toBe('phr:to_sa');
+  });
+
+  it('E3 asks what the word begins with, once a sound may be two letters', () => {
+    expect(e3Prompt(word('word:mis'), true)).toEqual([
+      'phr:to_jest',
+      'word:mis',
+      'phr:od_czego_zaczyna_sie_to_slowo',
+    ]);
   });
 
   it('E1 says the letter with or without its cue word', () => {
-    expect(e1Prompt(letter('letter:m'), word('word:mis'))).toEqual([
+    expect(e1Prompt(letter('letter:m'), word('word:mis'), INDEX)).toEqual([
       'phr:to_jest_literka',
       'ph:m',
       'phr:jak',
       'word:mis',
     ]);
-    expect(e1Prompt(letter('letter:y'), null)).toEqual(['phr:to_jest_literka', 'ph:y']);
+    expect(e1Prompt(letter('letter:y'), null, INDEX)).toEqual(['phr:to_jest_literka', 'ph:y']);
+  });
+
+  it('E1 says when two letters are one sound, when a sound is known, and when it is inside the word', () => {
+    const later = (id: LetterId): LetterDef => {
+      const def = LATER_INDEX.letters.get(id);
+      if (def === undefined) throw new Error(id);
+      return def;
+    };
+    const say = (id: LetterId, firstSound: string) =>
+      e1Prompt(later(id), { ...word('word:mis'), firstSound }, LATER_INDEX);
+    expect(say('letter:cz', 'cz').slice(0, 3)).toEqual([
+      'phr:te_dwie_literki_razem_to',
+      'ph:cz',
+      'phr:jak',
+    ]);
+    expect(say('letter:ó', 'g').slice(0, 3)).toEqual([
+      'phr:to_tez_jest',
+      'ph:u',
+      'phr:jak_w_slowie',
+    ]);
+    expect(say('letter:ć', 'l').slice(0, 3)).toEqual([
+      'phr:to_jest_literka',
+      'ph:ć',
+      'phr:jak_w_slowie',
+    ]);
+    // U is the first letter for the sound, so it stays a letter
+    expect(say('letter:u', 'u')[0]).toBe('phr:to_jest_literka');
+    // CH: two letters for a sound the child has from another letter
+    const ch: LetterDef = { ...later('letter:cz'), id: 'letter:ch', glyph: 'CH', phoneme: 'm' };
+    expect(e1Prompt(ch, null, LATER_INDEX)).toEqual(['phr:te_dwie_literki_razem_to_tez', 'ph:m']);
+  });
+
+  it('the reward names a letter, or a sound the child can read now (CZ, Ó)', () => {
+    const prize = (id: LetterId) => {
+      const def = LATER_INDEX.letters.get(id);
+      return def === undefined ? null : letterPrizePrompt(def, LATER_INDEX);
+    };
+    expect(prize('letter:m')).toEqual(['phr:znasz_juz_literke', 'ph:m']);
+    expect(prize('letter:u')).toEqual(['phr:znasz_juz_literke', 'ph:u']);
+    expect(prize('letter:ó')).toEqual(['phr:umiesz_juz_czytac', 'ph:u']);
+    expect(prize('letter:cz')).toEqual(['phr:umiesz_juz_czytac', 'ph:cz']);
   });
 
   it('E2/E5, E4, E6 and E7 prompts', () => {
@@ -208,7 +258,7 @@ describe('requiredAudio (13.7)', () => {
       exercise: 'E3_FIRST_LETTER' as const,
       cueWord: 'word:mis' as const,
       image: 'IMG_MIS',
-      prompt: e3Prompt(word('word:mis')),
+      prompt: e3Prompt(word('word:mis'), false),
     };
     expect(requiredAudio(task, INDEX, PARAMS)).toEqual([
       g('phr:to_jest'),
@@ -292,7 +342,10 @@ describe('requiredAudio (13.7)', () => {
   });
 
   it('intro needs: E1 of a letter and E4 of a syllable', () => {
-    expect(letterIntroNeeds(letter('letter:m'))).toEqual([g('phr:to_jest_literka'), r('ph:m')]);
+    expect(letterIntroNeeds(letter('letter:m'), INDEX)).toEqual([
+      g('phr:to_jest_literka'),
+      r('ph:m'),
+    ]);
     expect(syllableIntroNeeds(syllable('syl:tam'), INDEX, PARAMS)).toEqual([
       g('phr:polacz_literki'),
       r('syl:ta'),
@@ -324,15 +377,21 @@ describe('phrases (G19)', () => {
   it('puts only phrase keys that have a text in ENGINE_PHRASES into prompts', () => {
     const mis = INDEX.words.get('word:mis');
     const lamy = INDEX.words.get('word:lamy');
-    const letterM = INDEX.letters.get('letter:m');
-    if (mis === undefined || lamy === undefined || letterM === undefined)
-      throw new Error('fixture');
+    if (mis === undefined || lamy === undefined) throw new Error('fixture');
     const keys = [
       ...e0Prompt(mis),
-      ...e1Prompt(letterM, mis),
+      ...['letter:m', 'letter:ó', 'letter:cz'].flatMap((id) => {
+        const def = LATER_INDEX.letters.get(id as LetterId);
+        if (def === undefined) throw new Error(id);
+        const lets = [mis, { ...mis, firstSound: def.phoneme }];
+        return [
+          ...lets.flatMap((cue) => e1Prompt(def, cue, LATER_INDEX)),
+          ...letterPrizePrompt(def, LATER_INDEX),
+        ];
+      }),
       ...findPrompt('ph:m'),
-      ...e3Prompt(mis),
-      ...e3Prompt(lamy),
+      ...e3Prompt(mis, false),
+      ...e3Prompt(lamy, true),
       ...E4_PROMPT,
       ...e6Prompt(lamy),
       ...E7_PROMPT,

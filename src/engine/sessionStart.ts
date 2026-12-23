@@ -1,4 +1,4 @@
-import { itemExists } from './ids';
+import { isSyllableId, itemExists } from './ids';
 import { isDue, progressRecords } from './leitner';
 import { createRng } from './rng';
 import type {
@@ -61,8 +61,12 @@ const ITEM_ID = /^(?:letter|syl|word|phon):/;
  */
 export function canResume(ctx: EngineContext, state: SessionState, today: LocalDate): boolean {
   if (state.version !== 1 || state.date !== today || state.end !== null) return false;
+  const { index } = ctx;
+  // a loose syllable is no item, but words are built of it
+  const known = (id: ItemId): boolean =>
+    itemExists(index, id) || (isSyllableId(id) && index.tiles.has(id));
   return state.tasks.every(({ task }) =>
-    taskItems(task).every((id) => ITEM_ID.test(id) && itemExists(ctx.index, id)),
+    taskItems(task).every((id) => ITEM_ID.test(id) && known(id)),
   );
 }
 

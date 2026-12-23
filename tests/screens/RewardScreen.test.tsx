@@ -28,7 +28,8 @@ describe('RewardScreen', () => {
     if (letter === undefined) throw new Error('content');
     const finish = vi.fn(() => Promise.reject(new Error('full')));
     const onClose = vi.fn();
-    const handle = { sticker: () => 4, newLetters: () => [letter], finish };
+    const prompt = ['phr:znasz_juz_literke', 'ph:m'];
+    const handle = { sticker: () => 4, newLetters: () => [{ letter, prompt }], finish };
     render(
       <AudioServicesContext.Provider value={{ player } as unknown as AudioServices}>
         <RewardScreen handle={handle as unknown as SessionHandle} onClose={onClose} />

@@ -145,8 +145,15 @@ describe('applyAnswer (G5 day ledger)', () => {
     expect(day2.day?.startBox).toBe(2);
   });
 
-  it('box 5 stays 5', () => {
-    expect(answer(item('letter:m', { box: 5 }), ['correct']).box).toBe(5);
+  it('box 5 stays 5, and the breaks double with every further correct answer, up to 60 days', () => {
+    const dueAfter = (days: number) => {
+      const p = answer(item('letter:m', { box: 5, correctDays: [addDays(D, -days)] }), ['correct']);
+      expect(p.box).toBe(5);
+      return p.dueDate;
+    };
+    expect(answer(item('letter:m', { box: 5 }), ['correct']).dueDate).toBe(addDays(D, 14));
+    // an answer outside the plan a few days ago never shortens the break
+    expect([3, 14, 28, 56].map(dueAfter)).toEqual([14, 28, 56, 60].map((n) => addDays(D, n)));
   });
 
   it('a never-graded intro stays due; box 0 is never due again the same day', () => {

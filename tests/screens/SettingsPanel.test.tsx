@@ -205,7 +205,7 @@ describe('ProgressPanel', () => {
     // the weekly report comes first once there is something to report
     expect(screen.getByTestId('week-panel')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Literki' }));
-    expect(screen.getAllByTestId(/^progress-letter:/)).toHaveLength(23);
+    expect(screen.getAllByTestId(/^progress-letter:/)).toHaveLength(39);
     expect(screen.getByTestId('progress-letter:a')).toHaveAttribute('data-state', 'learning');
     expect(screen.getByTestId('progress-letter:a')).toHaveTextContent('75% (3 z 4)U 1×');
     expect(screen.getByTestId('progress-letter:m')).toHaveTextContent('zaznaczona jako znana');
@@ -219,7 +219,7 @@ describe('ProgressPanel', () => {
 
   it('before the first session shows the letters, and a week without anything', async () => {
     await setup('progress');
-    expect(screen.getAllByTestId(/^progress-letter:/)).toHaveLength(23);
+    expect(screen.getAllByTestId(/^progress-letter:/)).toHaveLength(39);
     fireEvent.click(screen.getByRole('button', { name: 'Tydzień' }));
     expect(screen.getByTestId('week-panel')).toHaveTextContent('nie było ukończonej sesji');
     expect(screen.getByTestId('week-panel')).toHaveTextContent('nowa literka A');

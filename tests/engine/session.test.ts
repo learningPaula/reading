@@ -447,7 +447,9 @@ describe('nextTask: first words (G7) and the checkpoint (G6)', () => {
     const last = played.state.checkpoint;
     expect(last?.decision).toEqual({ kind: 'none', reason: 'weakDay' });
     expect(last?.atTaskIndex).toBeGreaterThan(first?.atTaskIndex ?? Infinity);
-    expect(firstWords(played)).toEqual([]);
+    // before the re-check nothing was wrong yet, so one word may have come
+    const words = played.tasks.filter((t) => t.source === 'firstWord').map((t) => t.index);
+    expect(words.filter((at) => at >= (last?.atTaskIndex ?? 0))).toEqual([]);
   });
 
   it('keeps the first checkpoint while late re-checks refuse by the gate alone', () => {

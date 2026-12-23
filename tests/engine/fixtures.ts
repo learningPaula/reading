@@ -153,8 +153,7 @@ const STEPS: readonly StepDef[] = [
 ];
 
 function partOf(text: string): WordPart {
-  if ((VOWELS as readonly string[]).includes(text)) return `letter:${lower(text)}`;
-  return `syl:${lower(text)}`;
+  return toGraphemes(text).length === 1 ? `letter:${lower(text)}` : `syl:${lower(text)}`;
 }
 
 function reading(
@@ -237,6 +236,7 @@ export const CONTENT: Content = {
   looseSyllables: [],
   steps: STEPS,
   visualPairs: [['C', 'G']],
+  soundPairs: [],
   pictureConflicts: [],
 };
 
@@ -259,10 +259,9 @@ const LATER_STEPS: readonly LaterStep[] = [
   ['clusters', '6',  null,              [],       [['GLO', 'letter:g', 'syl:lo'], ['TLE', 'letter:t', 'syl:le']]],
   ['l-stroke', '6',  ['Ł', 'ł', false], [],       [['ŁA', 'letter:ł', 'letter:a'], ['MAŁ', 'syl:ma', 'letter:ł']]],
   ['o-acute',  '6b', ['Ó', 'u', true],  [],       [['MÓ', 'letter:m', 'letter:ó'], ['LÓ', 'letter:l', 'letter:ó']]],
-  ['c-acute',  '6c', ['Ć', 'ć', false], [],       [['LEĆ', 'syl:le', 'letter:ć']]],
   ['cz',       '7',  ['CZ', 'cz', false], [],     [['CZA', 'letter:cz', 'letter:a']]],
   ['soft-i',   '7',  null,              [SOFT_I], [['MIA', 'syl:mi', 'letter:a'], ['MIE', 'syl:mi', 'letter:e']]],
-  ['ci',       '7b', null,              ['CI'],   [['CIA', 'letter:ć', 'letter:a'], ['CI', 'letter:ć', 'letter:i']]],
+  ['c-acute',  '7b', ['Ć', 'ć', false], ['CI'],   [['LEĆ', 'syl:le', 'letter:ć'], ['CI', 'letter:c', 'letter:i'], ['CIA', 'syl:ci', 'letter:a']]],
 ];
 
 /** [text, parts, loose parts with the step they wait for] */
@@ -270,8 +269,8 @@ const LATER_STEPS: readonly LaterStep[] = [
 const LATER_WORDS: readonly (readonly [string, readonly string[], Readonly<Record<string, StepId>>])[] = [
   ['TŁOMIA', ['TŁO', 'MIA'], { TŁO: 'step:l-stroke' }],
   ['MAŁY',   ['MA', 'ŁY'],   { ŁY: 'step:l-stroke' }],
-  ['MÓL',    ['MÓL'],        { MÓL: 'step:o-acute' }],
-  ['CIOCIA', ['CIO', 'CIA'], { CIO: 'step:ci' }],
+  ['MÓL',    ['MÓ', 'L'],    {}],
+  ['CIOCIA', ['CIO', 'CIA'], { CIO: 'step:c-acute' }],
   ['LAĆMA',  ['LAĆ', 'MA'],  { LAĆ: 'step:c-acute' }],
 ];
 
@@ -332,6 +331,7 @@ export const LATER_CONTENT: Content = {
     ['O', 'Ó'],
     ['C', 'CZ'],
   ],
+  soundPairs: [['ć', 'cz']],
 };
 
 export const LATER_INDEX: ContentIndex = indexContent(LATER_CONTENT);

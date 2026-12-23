@@ -1,3 +1,4 @@
+import { soundsOf } from '../content/graphemes';
 import type { EnginePhraseKey } from '../content/phrases';
 import { isLetterId, isPhonemeId, isSyllableId, itemText } from './ids';
 import type {
@@ -42,15 +43,15 @@ export function itemAudioKey(item: ItemId, index: ContentIndex): AudioKey {
  * E4 demo (G10): the parts that have a sound of their own, left to right, then the syllable. A stop
  * (P T K B D G C CZ…) has none: „p” alone would be heard as „py”. Two letters sound both or not at
  * all (MA: m, a, ma; TA: ta); next to a syllable the letter that can sound does (KO + T: ko, kot;
- * TA + M: ta, m, tam; K + RO: ro, kro). Parts that are written in another way inside the syllable
- * (Ć + A is CIA) always sound, also a short one: only the ear tells what CI stands for.
+ * TA + M: ta, m, tam; K + RO: ro, kro). Where an I softens (S + I is SI, PI + E is PIE) the parts do
+ * not add up to what the syllable says, so only the syllable is heard.
  */
 export function e4Demo(syllable: SyllableDef, index: ContentIndex): AudioKey[] {
   const { blend } = syllable;
   const all = blend.map((part) => itemAudioKey(part, index));
   const whole = itemAudioKey(syllable.id, index);
-  const respelled = blend.map((part) => itemText(index, part)).join('') !== syllable.text;
-  if (respelled) return [...all, whole];
+  const apart = blend.map((part) => soundsOf(itemText(index, part) ?? '')).join(' ');
+  if (apart !== soundsOf(syllable.text)) return [whole];
   const heard = all.filter((_, i) => {
     const part = blend[i];
     return part === undefined || !isLetterId(part) || index.letters.get(part)?.continuant === true;
@@ -66,10 +67,46 @@ export function e0Prompt(cue: WordDef): AudioKey[] {
   return ['phr:posluchaj', cue.id, 'phr:na_jaka_gloske_zaczyna_sie_to_slowo'];
 }
 
-/** E1: "To jest literka" + ph:x, then "jak" + the cue word when a cue is given. */
-export function e1Prompt(letter: LetterDef, cue: WordDef | null): AudioKey[] {
-  const intro: AudioKey[] = ['phr:to_jest_literka', `ph:${letter.phoneme}`];
-  return cue === null ? intro : [...intro, 'phr:jak', cue.id];
+/** SZ, CZ…: one sound written with two letters. */
+export function isDigraph(letter: LetterDef): boolean {
+  return letter.glyph.length > 1;
+}
+
+/** Ó, CH, RZ: the child already knows the sound from another letter of the program. */
+function isSecondSpelling(letter: LetterDef, index: ContentIndex): boolean {
+  return index.content.letters.find((l) => l.phoneme === letter.phoneme)?.id !== letter.id;
+}
+
+/**
+ * E1: "To jest literka" + ph:m; "Te dwie literki razem to" + ph:sz for a digraph; "To też jest" +
+ * ph:u (Ó) or "Te dwie literki razem to też" + ph:h (CH) for another way to write a known sound.
+ * Then "jak" + the cue word, when one is given, or "jak w słowie" + a word that has the sound inside
+ * (KOŃ for Ń).
+ */
+export function e1Prompt(letter: LetterDef, cue: WordDef | null, index: ContentIndex): AudioKey[] {
+  const again = isSecondSpelling(letter, index);
+  const thisIsLetter: EnginePhraseKey = isDigraph(letter)
+    ? again
+      ? 'phr:te_dwie_literki_razem_to_tez'
+      : 'phr:te_dwie_literki_razem_to'
+    : again
+      ? 'phr:to_tez_jest'
+      : 'phr:to_jest_literka';
+  const intro: AudioKey[] = [thisIsLetter, `ph:${letter.phoneme}`];
+  if (cue === null) return intro;
+  return [...intro, cue.firstSound === letter.phoneme ? 'phr:jak' : 'phr:jak_w_slowie', cue.id];
+}
+
+/**
+ * The reward for a mastered letter: "Znasz już literkę" + ph:m, or "Umiesz już czytać" + ph:sz for a
+ * digraph and for another way to write a known sound (the U of Ó is no new letter to the ear).
+ */
+export function letterPrizePrompt(letter: LetterDef, index: ContentIndex): AudioKey[] {
+  const now: EnginePhraseKey =
+    isDigraph(letter) || isSecondSpelling(letter, index)
+      ? 'phr:umiesz_juz_czytac'
+      : 'phr:znasz_juz_literke';
+  return [now, `ph:${letter.phoneme}`];
 }
 
 /** E2, E5 and the E4 question: "Gdzie jest" + the target's sound. */
@@ -77,9 +114,15 @@ export function findPrompt(target: AudioKey): AudioKey[] {
   return ['phr:gdzie_jest', target];
 }
 
-/** E3: "To jest / To są" + the cue word + "Na jaką literkę zaczyna się to słowo?" */
-export function e3Prompt(cue: WordDef): AudioKey[] {
-  return [thisIs(cue), cue.id, 'phr:na_jaka_literke_zaczyna_sie_to_slowo'];
+/**
+ * E3: "To jest / To są" + the cue word + "Na jaką literkę zaczyna się to słowo?". A child who knows a
+ * digraph hears "Od czego zaczyna się to słowo?": SZALIK begins with two letters.
+ */
+export function e3Prompt(cue: WordDef, knowsDigraph: boolean): AudioKey[] {
+  const question: EnginePhraseKey = knowsDigraph
+    ? 'phr:od_czego_zaczyna_sie_to_slowo'
+    : 'phr:na_jaka_literke_zaczyna_sie_to_slowo';
+  return [thisIs(cue), cue.id, question];
 }
 
 export const E4_PROMPT: readonly AudioKey[] = ['phr:polacz_literki'];
@@ -144,9 +187,14 @@ export function requiredAudio(task: Task, index: ContentIndex, params: EnginePar
   return dedupeNeeds(needs);
 }
 
+/** Audio the E6 needs that introduces a word: its prompt and every tile. */
+export function wordIntroNeeds(word: WordDef, index: ContentIndex): AudioNeed[] {
+  return [...e6Prompt(word), ...word.parts.map((part) => itemAudioKey(part, index))].map(need);
+}
+
 /** Audio the E1 intro of a letter needs (§6.5: a step never selects a letter it cannot introduce). */
-export function letterIntroNeeds(letter: LetterDef): AudioNeed[] {
-  return e1Prompt(letter, null).map(need);
+export function letterIntroNeeds(letter: LetterDef, index: ContentIndex): AudioNeed[] {
+  return e1Prompt(letter, null, index).map(need);
 }
 
 /** Audio the E4 intro of a syllable needs: the prompt and the demo (§6.5, M4). */

@@ -92,13 +92,14 @@ const tiny: Content = {
     { id: 'step:c', level: '5', letter: 'letter:c', syllables: [], teaches: [] },
   ],
   visualPairs: [],
+  soundPairs: [],
   pictureConflicts: [],
 };
 
 describe('levels', () => {
   it('orders the program levels with 2b and 3b in between', () => {
     expect(LEVEL_ORDER.slice(0, 8)).toEqual(['0', '1', '2', '2b', '3', '3b', '4', '5']);
-    expect(LEVEL_ORDER.slice(8).join(' ')).toBe('6 6b 6c 6d 6e 7 7b 7c 7d 7e 7f 7g');
+    expect(LEVEL_ORDER.slice(8).join(' ')).toBe('6 6b 6c 6d 6e 7 7b 7c 7d');
     expect(levelIndex('2b')).toBeGreaterThan(levelIndex('2'));
     expect(levelIndex('2b')).toBeLessThan(levelIndex('3'));
     expect(levelIndex('5')).toBe(7);
@@ -189,5 +190,54 @@ describe('indexContent', () => {
   it('never offers a word without a first sound (CHOMIK, SIANO) as an E3 cue', () => {
     expect(index.e3CueWords.get('letter:c')).toEqual([]);
     expect(index.e3CueWords.get('letter:s')).toEqual([]);
+  });
+
+  it('pairs the signs that look alike, and every spelling of two sounds that sound alike', () => {
+    const letter = (glyph: string, phoneme: string) => ({
+      ...tiny.letters[2]!,
+      id: `letter:${glyph.toLowerCase()}` as const,
+      glyph,
+      phoneme,
+    });
+    const { similar } = indexContent({
+      ...tiny,
+      letters: [...tiny.letters, letter('CZ', 'cz'), letter('Ć', 'ć')],
+      steps: tiny.steps.map((step) => (step.id === 'step:c' ? { ...step, teaches: ['CI'] } : step)),
+      visualPairs: [['C', 'CZ']],
+      soundPairs: [['ć', 'cz']],
+    });
+    const partners = Object.fromEntries([...similar].map(([a, set]) => [a, [...set].sort()]));
+    // Ć and CI are one sound, so both sound like CZ
+    expect(partners).toEqual({ C: ['CZ'], CZ: ['C', 'CI', 'Ć'], CI: ['CZ'], Ć: ['CZ'] });
+  });
+
+  it('lets a word wait for a syllable of the program that is the whole word (LAL from LA + L)', () => {
+    const lal: SyllableDef = {
+      id: 'syl:lal',
+      text: 'LAL',
+      graphemes: ['L', 'A', 'L'],
+      kind: 'closed',
+      blend: ['syl:la', 'letter:l'],
+      level: '5',
+      step: 'step:c',
+    };
+    const reading: WordDef = {
+      ...word('LAL', 'lal', 'l', '5'),
+      role: 'reading',
+      parts: ['syl:la', 'letter:l'],
+      graphemes: ['L', 'A', 'L'],
+    };
+    const { wordNeeds } = indexContent({
+      ...tiny,
+      syllables: [...tiny.syllables, lal],
+      words: [...tiny.words, reading],
+      steps: tiny.steps.map((step) =>
+        step.id === 'step:c' ? { ...step, syllables: ['syl:lal'] } : step,
+      ),
+    });
+    expect(wordNeeds.get('word:lal')?.[0]).toBe('syl:lal');
+    expect([...(wordNeeds.get('word:lal') ?? [])].sort()).toEqual(
+      ['letter:a', 'letter:l', 'syl:la', 'syl:lal'].sort(),
+    );
   });
 });

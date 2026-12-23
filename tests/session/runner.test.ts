@@ -162,7 +162,8 @@ describe('session runner', () => {
   it('the sticker number stays the same in a repeated reward and matches the album', async () => {
     const { deps, tick, repository, nextDay } = setup();
     await repository.open();
-    expect(await loadAlbum(deps)).toMatchObject({ stickers: 0, letters: [], totalLetters: 23 });
+    const totalLetters = curriculum.letters.length;
+    expect(await loadAlbum(deps)).toMatchObject({ stickers: 0, letters: [], totalLetters });
     const first = await playWhole(deps, tick);
     expect(first.handle.sticker()).toBe(0);
     expect((await loadAlbum(deps)).stickers).toBe(1);
@@ -234,10 +235,10 @@ describe('session runner', () => {
         // an update of the app made the stored session unusable
         await repository.commit({ sessionState: null });
         const next = await playWhole(deps, tick);
-        named.push(...next.handle.newLetters().map((l) => l.id));
+        named.push(...next.handle.newLetters().map(({ letter }) => letter.id));
         continue;
       }
-      named.push(...handle.newLetters().map((l) => l.id));
+      named.push(...handle.newLetters().map(({ letter }) => letter.id));
       await handle.finish();
     }
     const album = (await loadAlbum(deps)).letters.map((l) => l.id);
@@ -249,7 +250,10 @@ describe('session runner', () => {
     const { deps, repository } = setup();
     await repository.open();
     const handle = await openSession(deps);
-    expect(handle?.map?.islands).toHaveLength(curriculum.steps.length);
+    // the first land: levels 1-5
+    expect(handle?.map?.islands).toHaveLength(
+      curriculum.steps.findIndex((step) => step.level === '6'),
+    );
     const { settings } = await repository.loadSnapshot('2026-01-01');
     await repository.commit({ settings: { ...settings, showMap: false } });
     expect((await openSession(deps))?.map).toBeNull();

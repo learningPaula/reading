@@ -1,9 +1,9 @@
 /*
- * --n (tiles in the row), --em (width of the longest text) and --letters come from fit.ts.
+ * --n (tiles in the row) and --em (width of the longest text) come from fit.ts.
  * --tile-w: the row fits the screen; --tile-font: the longest text fits its tile.
  */
 .exercise {
-  --tile-cap: 200px;
+  --tile-cap: max(200px, calc(20px + var(--em, 1.04) * 105px)); /* wider for longer texts */
   --font-cap: 170px; /* one letter: capitals about 120 px high (SPEC §9) */
   --tile-gap: 24px;
   --tile-w: min(
@@ -41,10 +41,6 @@
   border-radius: 28px;
   background: var(--color-surface);
   box-shadow: 0 6px 0 rgb(0 0 0 / 0.08);
-}
-
-.exercise[style*='--letters: 3'] {
-  --tile-cap: 268px;
 }
 
 .options {

@@ -25,8 +25,6 @@ interface BuildWordProps {
 }
 
 const SHAKE_MS = 500;
-/** Between the soft sound of a wrong tile and the tile's own sound. */
-const AFTER_WRONG_MS = 250;
 /** A tap on the same wrong tile this soon is the second tap of a double tap, not a new answer. */
 const SAME_TILE_MS = 800;
 
@@ -36,7 +34,7 @@ const SAME_TILE_MS = 800;
  */
 export function BuildWord({ task, onDone }: BuildWordProps) {
   const ui = useSessionUi();
-  const { say, gap, hush, armIdle, stopIdle, finish, skip, tooSoon, sfx } = useTaskRuntime(onDone);
+  const { say, hush, armIdle, stopIdle, finish, skip, tooSoon, sfx } = useTaskRuntime(onDone);
   const promptEnded = useAnswerClock();
   const [state, setState] = useState<BuildState>(() =>
     createBuild(
@@ -102,8 +100,8 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
         ui.setMood('happy');
         // SPEC §4: the last syllable is read like the others, then the whole word
         finish(taskResult(task.id, r.state, ui.now()), {
-          lead: tileSound,
           effect: 'success',
+          lead: tileSound,
           keys: [word],
           praise: ui.nextPraise(),
         });
@@ -111,15 +109,16 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
       }
       case 'forcedRight':
         finish(taskResult(task.id, r.state, ui.now()), {
+          effect: 'placed',
           lead: tileSound,
-          effect: null,
           keys: [word],
         });
         return true;
       case 'placed':
-        stopIdle();
+        hush();
+        // The effect comes first: the tile NIE alone would say "no" to a right move.
         void (async () => {
-          if (await say(tileSound)) armIdle(onIdle);
+          if ((await sfx('placed')) && (await say(tileSound))) armIdle(onIdle);
         })();
         return true;
       default: {
@@ -131,9 +130,8 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
         setShaking(index);
         window.setTimeout(() => setShaking(null), SHAKE_MS);
         hush();
-        sfx('soft');
         void (async () => {
-          if ((await gap(AFTER_WRONG_MS)) && (await say([...tileSound, word]))) armIdle(onIdle);
+          if ((await sfx('soft')) && (await say([...tileSound, word]))) armIdle(onIdle);
         })();
       }
     }

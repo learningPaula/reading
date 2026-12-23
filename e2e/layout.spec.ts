@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { curriculum } from '../src/content/curriculum';
+import { indexContent } from '../src/content/index';
+import { widthEm } from '../src/screens/session/fit';
 import { openTask, type SeededTask } from './seed';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -103,6 +106,23 @@ const CASES: readonly (SeededTask & { name: string })[] = [
   { name: 'reading a long word', exercise: 'E7_READ_MATCH', target: 'word:lokomotywa' },
   { name: 'joining two letters', exercise: 'E4_BLEND', target: 'syl:wo' },
   { name: 'joining a syllable and a letter', exercise: 'E4_BLEND', target: 'syl:dom' },
+  {
+    name: 'digraphs',
+    exercise: 'E3_FIRST_LETTER',
+    target: 'letter:sz',
+    options: ['letter:dż', 'letter:sz', 'letter:m', 'letter:cz'],
+  },
+  {
+    name: 'syllables of four letters',
+    exercise: 'E5_FIND_SYLLABLE',
+    target: 'syl:dźwi',
+    options: ['syl:dźwi', 'syl:mysz', 'syl:dzie', 'syl:dzia'],
+  },
+  { name: 'joining two consonants', exercise: 'E4_BLEND', target: 'syl:dźwi' },
+  { name: 'a syllable and one letter', exercise: 'E6_BUILD_WORD', target: 'word:snieg' },
+  { name: 'the longest tile', exercise: 'E6_BUILD_WORD', target: 'word:niedzwiedz' },
+  { name: 'four long tiles', exercise: 'E6_BUILD_WORD', target: 'word:nozyczki' },
+  { name: 'reading the longest word', exercise: 'E7_READ_MATCH', target: 'word:rzodkiewka' },
 ];
 
 for (const { name, ...seeded } of CASES) {
@@ -119,3 +139,24 @@ for (const { name, ...seeded } of CASES) {
     }
   });
 }
+
+test('the table of widths (fit.ts) has room for every tile of the program', async ({ page }) => {
+  const index = indexContent(curriculum);
+  const texts = [
+    ...curriculum.letters.map((letter) => letter.glyph),
+    ...[...index.tiles.values()].map((tile) => tile.text),
+  ];
+  await page.goto('./');
+  const measured = await page.evaluate(async (all) => {
+    const span = document.createElement('span');
+    span.style.cssText = 'position:absolute;white-space:nowrap;font:700 100px Andika';
+    document.body.append(span);
+    await document.fonts.load('700 100px Andika', 'AĄ');
+    return all.map((text) => {
+      span.textContent = text;
+      return span.getBoundingClientRect().width / 100;
+    });
+  }, texts);
+  const wide = texts.filter((text, i) => (measured[i] ?? 9) > widthEm(text) + 0.005);
+  expect(wide).toEqual([]);
+});

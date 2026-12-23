@@ -3,8 +3,7 @@ import { useAudioServices } from '../../audio/audioServices';
 import type { PlayableKey } from '../../audio/player';
 import { playSfx } from '../../audio/sfx';
 import { strings } from '../../content/strings.pl';
-import type { LetterDef } from '../../content/types';
-import type { SessionHandle } from '../../session/runner';
+import type { LetterPrize, SessionHandle } from '../../session/runner';
 import { withLimit } from '../../storage/withLimit';
 import { Mascot } from '../../ui/Mascot';
 import { MoonIcon } from '../../ui/icons';
@@ -23,7 +22,7 @@ const PRIZE_MS = 1700;
 /** The flight into the album; the same duration is in the CSS. */
 export const FLY_MS = 700;
 
-type Prize = { kind: 'session'; n: number } | { kind: 'letter'; letter: LetterDef };
+type Prize = { kind: 'session'; n: number } | ({ kind: 'letter' } & LetterPrize);
 
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
@@ -37,7 +36,7 @@ function PrizeSticker({ prize, className }: { prize: Prize; className?: string }
 
 /**
  * The reward (SPEC §3.4): the mascot hands over the sticker of this session, which flies into the
- * album, then one for every letter mastered („Znasz już literkę M!” with the letter's sound), then
+ * album, then one for every letter mastered („Znasz już literkę” with the letter's sound), then
  * „Do jutra!”. Showing it closes the session: from now on it counts for today (G25). Hiding the
  * app stops the show; it starts again when the child is back, so the reward never passes unseen.
  */
@@ -46,7 +45,7 @@ export function RewardScreen({ handle, onClose }: RewardScreenProps) {
   const [canClose, setCanClose] = useState(false);
   const [prizes] = useState<readonly Prize[]>(() => [
     { kind: 'session', n: handle.sticker() },
-    ...handle.newLetters().map((letter): Prize => ({ kind: 'letter', letter })),
+    ...handle.newLetters().map((prize): Prize => ({ kind: 'letter', ...prize })),
   ]);
   /** The prize in front of the child; those before it are in the album. */
   const [at, setAt] = useState(-1);
@@ -93,10 +92,8 @@ export function RewardScreen({ handle, onClose }: RewardScreenProps) {
         setAt(i);
         setFlight(null);
         playSfx('success');
-        const keys: PlayableKey[] =
-          prize.kind === 'session'
-            ? ['phr:dostajesz_naklejke']
-            : ['phr:znasz_juz_literke', `ph:${prize.letter.phoneme}`];
+        const keys: readonly PlayableKey[] =
+          prize.kind === 'session' ? ['phr:dostajesz_naklejke'] : prize.prompt;
         await Promise.all([player.playSequence(keys, 200), sleep(PRIZE_MS)]);
         if (gone()) return;
         setFlight(flightPath());

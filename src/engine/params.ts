@@ -9,6 +9,7 @@ import type { EngineParams } from './types';
 export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   leitner: {
     intervalDays: [0, 1, 2, 4, 7, 14],
+    settled: { factor: 2, maxDays: 60 }, // 470 items by level 7: every 14 days would be 33 a day
     up: 1,
     down: 2,
     afterWrongDueDays: 1,
@@ -20,6 +21,7 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
     minFirstAttempts: 5,
     minAccuracy: 0.8,
     minCorrectDays: 2,
+    wordsOfLastStep: 4,
     bootstrapLetters: 3, // R3: no gate before the 3rd letter, so A, U, I start freely (decision 34)
     lateStart: true, // R3: re-check a gate-only refusal later in the same session
     lateStartMinSlots: { short: 5, normal: 7 },
@@ -48,9 +50,10 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
     maxSamePositionInRow: 2, // decision 33: G13 literally (1) makes 2-option tasks alternate
     maxNewInRow: 2,
     maxExerciseTypes: 4,
-    reviewMix: { learning: 2, high: 1 },
+    reviewMix: { learning: 1, gate: 1, high: 1 },
     confusionWindowDays: 14,
     maxFirstWords: { short: 1, normal: 2 },
+    firstWordsBeforeReviews: { short: 1, normal: 1 },
   },
   options: { newItem: 2, learning: 3, high: 4, easy: 2, e7: 3 },
   e0: {
@@ -83,6 +86,9 @@ export function paramsProblems(p: EngineParams): string[] {
   const days = p.leitner.intervalDays;
   if (days[0] !== 0 || days.some((d, i) => i > 0 && d < (days[i - 1] ?? 0))) {
     problems.push('leitner.intervalDays must start at 0 and never decrease');
+  }
+  if (p.leitner.settled.factor < 1 || p.leitner.settled.maxDays < days[5]) {
+    problems.push('leitner.settled must not bring an item of the last box back sooner');
   }
   const o = p.options;
   if (!(2 <= o.newItem && o.newItem <= o.learning && o.learning <= o.high && o.high <= 4)) {
@@ -123,6 +129,14 @@ export function paramsProblems(p: EngineParams): string[] {
   }
   if (p.session.warmupTasks + p.weakDay.reviewsBeforeCheckpoint < p.weakDay.minAnswers) {
     problems.push('the weak-day rule can never apply: too few answers before the checkpoint');
+  }
+  for (const length of ['short', 'normal'] as const) {
+    const ahead = p.session.firstWordsBeforeReviews[length];
+    if (ahead < 1 || ahead > p.session.maxFirstWords[length]) {
+      problems.push(
+        `session.firstWordsBeforeReviews.${length} must lie between 1 and maxFirstWords: a new step waits for words`,
+      );
+    }
   }
   if (p.unlock.bootstrapLetters < 2) {
     problems.push('unlock.bootstrapLetters below 2 deadlocks the program after the first letter');
