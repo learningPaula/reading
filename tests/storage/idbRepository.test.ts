@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createIdbRepository } from '../../src/storage/idbRepository';
+import { SCHEMA_VERSION } from '../../src/storage/migrations';
 import { DEFAULT_SETTINGS, type DbStatus, type Repository } from '../../src/storage/types';
 import {
   attemptRecord,
@@ -31,9 +32,13 @@ describe('open and status', () => {
     const seen: DbStatus[] = [];
     repo.subscribe(() => seen.push(repo.getStatus()));
     expect(repo.getStatus()).toEqual({ kind: 'opening' });
-    await expect(repo.open()).resolves.toEqual({ kind: 'open', version: 1 });
-    expect(seen).toEqual([{ kind: 'open', version: 1 }]);
-    expect(await repo.getMeta()).toEqual({ schemaVersion: 1, createdAt: NOW, migratedAt: NOW });
+    await expect(repo.open()).resolves.toEqual({ kind: 'open', version: SCHEMA_VERSION });
+    expect(seen).toEqual([{ kind: 'open', version: SCHEMA_VERSION }]);
+    expect(await repo.getMeta()).toEqual({
+      schemaVersion: SCHEMA_VERSION,
+      createdAt: NOW,
+      migratedAt: NOW,
+    });
     repo.close();
   });
 
@@ -118,7 +123,7 @@ describe('progress, attempts, sessions, settings', () => {
     expect(error).toMatchObject({ name: 'DataError' });
     expect((await repo.loadSnapshot('2026-01-01')).progress).toEqual([]);
     // the record was wrong, not the database
-    expect(repo.getStatus()).toEqual({ kind: 'open', version: 1 });
+    expect(repo.getStatus()).toEqual({ kind: 'open', version: SCHEMA_VERSION });
     repo.close();
   });
 
@@ -151,6 +156,7 @@ describe('progress, attempts, sessions, settings', () => {
       settings: settingsRecord,
       sessionState: null,
       recordings: [],
+      personalWords: [],
     };
 
     for (const [what, change, left] of [
@@ -174,12 +180,15 @@ describe('progress, attempts, sessions, settings', () => {
         const after = await parent.loadSnapshot('2026-01-01');
         expect(after).toMatchObject({ ...left, attempts: [], sessionState: null });
         // the database is fine; a session opened from the new progress goes on
-        expect(child.getStatus()).toEqual({ kind: 'open', version: 1 });
+        expect(child.getStatus()).toEqual({ kind: 'open', version: SCHEMA_VERSION });
         const next = await child.loadSnapshot(DAY);
         await child.commit(answer(next.generation));
         expect((await parent.loadSnapshot(DAY)).sessionState).not.toBeNull();
         // the database is still the one this page opened (StorageLostError)
-        expect(await child.getMeta()).toMatchObject({ schemaVersion: 1, createdAt: NOW });
+        expect(await child.getMeta()).toMatchObject({
+          schemaVersion: SCHEMA_VERSION,
+          createdAt: NOW,
+        });
         child.close();
         parent.close();
       });

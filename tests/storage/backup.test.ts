@@ -17,6 +17,7 @@ import {
   sessionRecord,
   sessionStateRecord,
   settingsRecord,
+  wordRecord,
 } from './fixtures';
 
 const META = { appVersion: '0.1.0', exportedAt: '2026-12-18T10:00:00.000Z', schemaVersion: 1 };
@@ -29,6 +30,7 @@ function dump(): StoredDump {
     settings: settingsRecord,
     sessionState: sessionStateRecord('s2', '2026-12-03'),
     recordings: [recordingRecord([0, 1, 254, 255])],
+    personalWords: [wordRecord('ZOSIA', [0, 9, 255]), wordRecord('AZOR')],
   };
 }
 
@@ -56,17 +58,32 @@ describe('backup file', () => {
     expect(parsed.dump.sessionState).toEqual(dump().sessionState);
     expect(bytesOf(parsed.dump.recordings[0]?.bytes)).toEqual([0, 1, 254, 255]);
     expect(parsed.dump.recordings[0]?.mimeType).toBe('audio/mp4');
+    const [zosia, azor] = parsed.dump.personalWords;
+    expect(azor).toEqual(wordRecord('AZOR'));
+    expect(zosia).toMatchObject({ text: 'ZOSIA', parts: ['ZO', 'SIA'], name: true });
+    const photo = zosia?.picture;
+    expect(photo?.kind === 'photo' ? [photo.mimeType, bytesOf(photo.bytes)] : null).toEqual([
+      'image/jpeg',
+      [0, 9, 255],
+    ]);
   });
 
   it('is refused by the versions that do not know its items, and reads the files they made', () => {
-    // small letters came with 2, sentences with 3, writing with 4; an older version reads up to its own
-    // number and would stop at every ▶ with „Unknown item id: sent:kot_spi”, or show an empty screen
-    // for a waiting E9
-    const json = JSON.parse(createBackupJson(dump(), META)) as { formatVersion: number };
-    expect(json.formatVersion).toBe(4);
-    for (const older of [1, 2, 3]) {
+    // small letters came with 2, sentences with 3, writing with 4, words of the parent with 5; an older
+    // version reads up to its own number and would stop at every ▶ with „Unknown item id: sent:kot_spi”,
+    // show an empty screen for a waiting E9, or lose the photos
+    const json = JSON.parse(createBackupJson(dump(), META)) as {
+      formatVersion: number;
+      data: { personalWords?: unknown };
+    };
+    expect(json.formatVersion).toBe(5);
+    delete json.data.personalWords;
+    for (const older of [1, 2, 3, 4]) {
       json.formatVersion = older;
-      expect(parseBackupJson(JSON.stringify(json), 1)).toMatchObject({ ok: true });
+      expect(parseBackupJson(JSON.stringify(json), 1)).toMatchObject({
+        ok: true,
+        dump: { personalWords: [] },
+      });
     }
   });
 
@@ -91,7 +108,7 @@ describe('backup file', () => {
     };
     expect(parseBackupJson('not json', 1)).toEqual({ ok: false, error: 'notJson' });
     expect(parseBackupJson('{"format":"other"}', 1)).toEqual({ ok: false, error: 'notBackup' });
-    expect(variant((c) => (c.formatVersion = 5))).toEqual({ ok: false, error: 'newerFormat' });
+    expect(variant((c) => (c.formatVersion = 6))).toEqual({ ok: false, error: 'newerFormat' });
     expect(variant((c) => (c.schemaVersion = 2))).toEqual({ ok: false, error: 'newerSchema' });
     expect(variant((c) => (c.data.progress = [{ box: 1 }]))).toEqual({
       ok: false,
@@ -118,6 +135,26 @@ describe('backup file', () => {
       }),
     ).toEqual({ ok: false, error: 'invalid' });
     expect(variant((c) => (c.data.sessionState = 'x'))).toEqual({ ok: false, error: 'invalid' });
+    // a word of the parent is read by every ▶ and by the panel
+    for (const damage of [
+      { id: 7 },
+      { text: undefined },
+      { parts: 'ZO SIA' },
+      { parts: ['ZO', 5] },
+      { number: 'dual' },
+      { name: 'yes' },
+      { createdAt: null },
+      { picture: undefined },
+      { picture: { kind: 'drawing' } },
+      { picture: { kind: 'photo', mimeType: 'image/jpeg', base64: '!!!' } },
+      { picture: { kind: 'film' } },
+    ]) {
+      const copy = variant((c) => {
+        Object.assign((c.data.personalWords as object[])[0]!, damage);
+      });
+      expect(copy, JSON.stringify(damage)).toEqual({ ok: false, error: 'invalid' });
+    }
+    expect(variant((c) => (c.data.personalWords = {}))).toEqual({ ok: false, error: 'invalid' });
   });
 
   it('summarises a dump and names the file by date', () => {
@@ -127,6 +164,7 @@ describe('backup file', () => {
       lastDate: '2026-12-03',
       items: 1,
       recordings: 1,
+      words: 2,
     });
     expect(backupFileName('2026-12-18')).toBe('czytam-z-kotkiem-kopia-2026-12-18.json');
   });

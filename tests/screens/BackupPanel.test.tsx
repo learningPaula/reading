@@ -41,6 +41,7 @@ function chooseCopy(recordings = [recordingRecord([7])], exportedAt = '2026-12-0
       settings: settingsRecord,
       sessionState: null,
       recordings,
+      personalWords: [],
     },
     { appVersion: '0.1.0', exportedAt, schemaVersion: 1 },
   );
@@ -80,7 +81,7 @@ describe('BackupPanel', () => {
     const review = await screen.findByTestId('import-review');
     expect(review).toHaveTextContent('Kopia z 2026-12-02, wersja aplikacji 0.1.0.');
     expect(await t.repository.listRecordingKeys()).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Zastąp postęp i dołącz nagrania' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zastąp postęp, dołącz nagrania i słowa' }));
     expect(await screen.findByText('Kopia wczytana.')).toBeInTheDocument();
     expect((await t.repository.exportAll()).progress.map((p) => p.id)).toEqual(['syl:ma']);
     expect([...t.services.recordings.getKeys()]).toEqual(['ph:m']);
@@ -129,7 +130,9 @@ describe('BackupPanel', () => {
     const t = setup();
     const forget = vi.spyOn(t.services.player, 'forget');
     chooseCopy([recordingRecord([7]), { ...recordingRecord([8]), key: 'syl:ma' }]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Zastąp postęp i dołącz nagrania' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Zastąp postęp, dołącz nagrania i słowa' }),
+    );
     expect(await screen.findByText('Kopia wczytana.')).toBeInTheDocument();
     expect(forget.mock.calls.flat().sort()).toEqual(['ph:m', 'syl:ma']);
   });

@@ -9,7 +9,8 @@ import {
   type StoreNames,
 } from 'idb';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ItemId, LocalDate, SessionId } from '../../src/content/types';
+import type { PersonalWord } from '../../src/content/personalWords';
+import type { ItemId, LocalDate, SessionId, WordId } from '../../src/content/types';
 import type { AttemptLog, ItemProgress, SessionRecord, SessionState } from '../../src/engine/types';
 import { openAppDb, StorageIncompleteError } from '../../src/storage/db';
 import {
@@ -18,7 +19,7 @@ import {
   SCHEMA_VERSION,
   type Migration,
 } from '../../src/storage/migrations';
-import type { AppDbV1, AttemptKey } from '../../src/storage/schema';
+import type { AppDbV1, AppDbV2, AttemptKey } from '../../src/storage/schema';
 import type { MetaRecord, RecordingKey, RecordingRecord, Settings } from '../../src/storage/types';
 import {
   attemptRecord,
@@ -30,9 +31,12 @@ import {
   sessionRecord,
   sessionStateRecord,
   settingsRecord,
+  wordRecord,
 } from './fixtures';
 
 const NAME = 'migrations-test';
+/** The version of a future release. */
+const NEXT = SCHEMA_VERSION + 1;
 const OLD_NOW = NOW - 7 * DAY_MS;
 
 beforeEach(() => {
@@ -75,15 +79,21 @@ function createAtVersion(version: number, steps: readonly Migration[] = migratio
 }
 
 /** Data an older release wrote, per version, with that version's frozen schema type. */
+const writeV1 = async (anyDb: IDBPDatabase<unknown>) => {
+  const db = anyDb as unknown as IDBPDatabase<AppDbV1>;
+  await db.put('progress', progressRecord('letter:m', 2));
+  await db.put('attempts', attemptRecord('2026-12-09', '2026-12-09#1', 4));
+  await db.put('sessions', sessionRecord('2026-12-09#1', '2026-12-09'));
+  await db.put('settings', { ...settingsRecord, volume: 1.5 }, 'settings');
+  await db.put('sessionState', sessionStateRecord('2026-12-09#1', '2026-12-09'), 'current');
+  await db.put('recordings', recordingRecord([0, 1, 2, 253, 254, 255]));
+};
 const fixtures: Partial<Record<number, (db: IDBPDatabase<unknown>) => Promise<void>>> = {
-  1: async (anyDb) => {
-    const db = anyDb as unknown as IDBPDatabase<AppDbV1>;
-    await db.put('progress', progressRecord('letter:m', 2));
-    await db.put('attempts', attemptRecord('2026-12-09', '2026-12-09#1', 4));
-    await db.put('sessions', sessionRecord('2026-12-09#1', '2026-12-09'));
-    await db.put('settings', { ...settingsRecord, volume: 1.5 }, 'settings');
-    await db.put('sessionState', sessionStateRecord('2026-12-09#1', '2026-12-09'), 'current');
-    await db.put('recordings', recordingRecord([0, 1, 2, 253, 254, 255]));
+  1: writeV1,
+  2: async (anyDb) => {
+    await writeV1(anyDb);
+    const db = anyDb as unknown as IDBPDatabase<AppDbV2>;
+    await db.put('personalWords', wordRecord('ZOSIA', [1, 2, 3]));
   },
 };
 
@@ -96,8 +106,8 @@ async function freshSchema() {
   return schema;
 }
 
-/** TEST ONLY: what a future version 2 could look like. Written out in full, like a real one. */
-interface AppDbV2 extends DBSchema {
+/** TEST ONLY: what a future version could look like. Written out in full, like a real one. */
+interface AppDbNext extends DBSchema {
   progress: { key: ItemId; value: ItemProgress };
   attempts: {
     key: AttemptKey;
@@ -109,14 +119,19 @@ interface AppDbV2 extends DBSchema {
   sessionState: { key: 'current'; value: SessionState };
   recordings: { key: RecordingKey; value: RecordingRecord };
   meta: { key: 'meta'; value: MetaRecord };
+  personalWords: { key: WordId; value: PersonalWord };
 }
 
 /** TEST ONLY: a schema change and a data change in one step, awaiting only requests on `tx`. */
-const syntheticV2: Migration = {
-  version: 2,
+const synthetic: Migration = {
+  version: NEXT,
   description: 'TEST ONLY: attempts.byTarget index; settings.volume clamped to 0..1',
   async run(_db, anyTx) {
-    const tx = anyTx as unknown as IDBPTransaction<AppDbV2, StoreNames<AppDbV2>[], 'versionchange'>;
+    const tx = anyTx as unknown as IDBPTransaction<
+      AppDbNext,
+      StoreNames<AppDbNext>[],
+      'versionchange'
+    >;
     tx.objectStore('attempts').createIndex('byTarget', 'target');
     const old = await tx.objectStore('settings').get('settings');
     if (old) {
@@ -136,18 +151,12 @@ const syntheticV2: Migration = {
   },
 };
 
-function firstStep(): Migration {
-  const [v1] = migrations;
-  if (!v1) throw new Error('migration v1 missing');
-  return v1;
-}
-
 describe('migrations', () => {
   it('lists the steps as 1..N without gaps, and the schema version is N', () => {
     expect(migrations.map((m) => m.version)).toEqual(
       Array.from({ length: SCHEMA_VERSION }, (_, i) => i + 1),
     );
-    expect(SCHEMA_VERSION).toBe(1);
+    expect(SCHEMA_VERSION).toBe(2);
   });
 
   it('opens an empty database at the newest version with the committed schema and meta', async () => {
@@ -158,7 +167,7 @@ describe('migrations', () => {
       createdAt: NOW,
       migratedAt: NOW,
     });
-    // Changing this expectation means a new migration step, never an edit of v1.
+    // Changing this expectation means a new migration step, never an edit of a released one.
     expect(describeSchema(db as unknown as IDBPDatabase<unknown>)).toEqual([
       {
         name: 'attempts',
@@ -170,6 +179,7 @@ describe('migrations', () => {
         ],
       },
       { name: 'meta', keyPath: null, autoIncrement: false, indexes: [] },
+      { name: 'personalWords', keyPath: 'id', autoIncrement: false, indexes: [] },
       { name: 'progress', keyPath: 'id', autoIncrement: false, indexes: [] },
       { name: 'recordings', keyPath: 'key', autoIncrement: false, indexes: [] },
       { name: 'sessionState', keyPath: null, autoIncrement: false, indexes: [] },
@@ -199,23 +209,44 @@ describe('migrations', () => {
     });
   }
 
-  it('a future v1 -> v2 upgrade keeps every record and runs its data change', async () => {
+  it('v1 -> v2 (words of the parent): every record stays, the new store is empty', async () => {
     const old = await createAtVersion(1);
-    await fixtures[1]?.(old);
+    await writeV1(old);
+    old.close();
+
+    const db = await openAppDb({ name: NAME, now: () => NOW });
+
+    expect(await db.get('meta', 'meta')).toMatchObject({ createdAt: OLD_NOW, migratedAt: NOW });
+    expect(await db.getAll('personalWords')).toEqual([]);
+    expect(await db.getAll('progress')).toEqual([progressRecord('letter:m', 2)]);
+    expect(await db.getAll('attempts')).toEqual([attemptRecord('2026-12-09', '2026-12-09#1', 4)]);
+    expect(await db.getAll('sessions')).toEqual([sessionRecord('2026-12-09#1', '2026-12-09')]);
+    expect(await db.get('settings', 'settings')).toEqual({ ...settingsRecord, volume: 1.5 });
+    expect(await db.get('sessionState', 'current')).toEqual(
+      sessionStateRecord('2026-12-09#1', '2026-12-09'),
+    );
+    expect(bytesOf((await db.get('recordings', 'ph:m'))?.bytes)).toEqual([0, 1, 2, 253, 254, 255]);
+    db.close();
+  });
+
+  it('a future upgrade keeps every record and runs its data change', async () => {
+    const old = await createAtVersion(SCHEMA_VERSION);
+    await fixtures[SCHEMA_VERSION]?.(old);
     old.close();
 
     const db = (await openAppDb({
       name: NAME,
-      migrations: [firstStep(), syntheticV2],
+      migrations: [...migrations, synthetic],
       now: () => NOW,
-    })) as unknown as IDBPDatabase<AppDbV2>;
+    })) as unknown as IDBPDatabase<AppDbNext>;
 
-    expect(db.version).toBe(2);
+    expect(db.version).toBe(NEXT);
     expect(await db.get('meta', 'meta')).toEqual({
-      schemaVersion: 2,
+      schemaVersion: NEXT,
       createdAt: OLD_NOW,
       migratedAt: NOW,
     });
+    expect((await db.getAll('personalWords')).map(({ text }) => text)).toEqual(['ZOSIA']);
     expect(await db.getAll('progress')).toEqual([progressRecord('letter:m', 2)]);
     expect(await db.getAll('sessions')).toEqual([sessionRecord('2026-12-09#1', '2026-12-09')]);
     expect(await db.getAllFromIndex('attempts', 'byTarget', 'letter:m')).toEqual([
@@ -232,11 +263,11 @@ describe('migrations', () => {
   });
 
   it('a failing step aborts the upgrade: the old version and the old data stay', async () => {
-    const old = await createAtVersion(1);
-    await fixtures[1]?.(old);
+    const old = await createAtVersion(SCHEMA_VERSION);
+    await writeV1(old);
     old.close();
-    const failingV2: Migration = {
-      version: 2,
+    const failing: Migration = {
+      version: NEXT,
       description: 'TEST ONLY: writes, then fails',
       async run(_db, anyTx) {
         const tx = anyTx as unknown as IDBPTransaction<
@@ -250,11 +281,11 @@ describe('migrations', () => {
     };
 
     await expect(
-      openAppDb({ name: NAME, migrations: [firstStep(), failingV2], now: () => NOW }),
+      openAppDb({ name: NAME, migrations: [...migrations, failing], now: () => NOW }),
     ).rejects.toThrow('step failed');
 
     const after = await openDB<AppDbV1>(NAME);
-    expect(after.version).toBe(1);
+    expect(after.version).toBe(SCHEMA_VERSION);
     expect(await after.get('settings', 'settings')).toEqual({ ...settingsRecord, volume: 1.5 });
     after.close();
   });
@@ -263,10 +294,10 @@ describe('migrations', () => {
     // A request the step does not wait for fails, so the upgrade transaction aborts with its error,
     // as a full disk aborts it with QuotaExceededError when it commits. The open request then fails
     // with AbortError, which hides the cause.
-    const old = await createAtVersion(1);
+    const old = await createAtVersion(SCHEMA_VERSION);
     old.close();
-    const abortingV2: Migration = {
-      version: 2,
+    const aborting: Migration = {
+      version: NEXT,
       description: 'TEST ONLY: a request fails',
       run(_db, tx) {
         const meta = tx.objectStore('meta');
@@ -276,28 +307,28 @@ describe('migrations', () => {
     };
 
     await expect(
-      openAppDb({ name: NAME, migrations: [firstStep(), abortingV2], now: () => NOW }),
+      openAppDb({ name: NAME, migrations: [...migrations, aborting], now: () => NOW }),
     ).rejects.toMatchObject({ name: 'ConstraintError' });
     const after = await openDB(NAME);
-    expect(after.version).toBe(1);
+    expect(after.version).toBe(SCHEMA_VERSION);
     after.close();
   });
 
   it('a step that fails after the upgrade committed is reported now and on every later open', async () => {
     // Awaiting tx.done guarantees the commit happens before the step fails: no timers involved.
-    const lateV2: Migration = {
-      version: 2,
+    const late: Migration = {
+      version: NEXT,
       description: 'TEST ONLY: fails after the upgrade transaction committed',
       async run(_db, tx) {
         await tx.done;
         throw new Error('late failure');
       },
     };
-    const steps = [firstStep(), lateV2];
+    const steps = [...migrations, late];
 
     await expect(openAppDb({ name: NAME, migrations: steps })).rejects.toThrow('late failure');
     const after = await openDB(NAME);
-    expect(after.version).toBe(2);
+    expect(after.version).toBe(NEXT);
     after.close();
     const again: unknown = await openAppDb({ name: NAME, migrations: steps }).catch(
       (error: unknown) => error,
@@ -307,7 +338,7 @@ describe('migrations', () => {
   });
 
   it('an older build cannot open a newer database (VersionError)', async () => {
-    const newer = await openAppDb({ name: NAME, migrations: [firstStep(), syntheticV2] });
+    const newer = await openAppDb({ name: NAME, migrations: [...migrations, synthetic] });
     newer.close();
     await expect(openAppDb({ name: NAME })).rejects.toMatchObject({ name: 'VersionError' });
   });

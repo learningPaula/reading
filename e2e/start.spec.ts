@@ -132,7 +132,7 @@ test('parent screen needs a 3 s hold, and "Wróć" returns to Start', async ({ p
   await passGate(page);
   await page.getByRole('button', { name: 'O aplikacji' }).tap();
   // Real IndexedDB, idb and migration v1 in this engine (the row waits while "otwieranie…").
-  await expect(page.getByTestId('db-status')).toHaveText('działa (wersja 1)');
+  await expect(page.getByTestId('db-status')).toHaveText('działa (wersja 2)');
   const back = page.getByRole('button', { name: 'Wróć' });
   const backBox = await back.boundingBox();
   if (!lockBox || !backBox) throw new Error('parent lock or "Wróć" not visible');

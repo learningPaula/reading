@@ -180,7 +180,7 @@ export const strings = {
     resetTitle: 'Zacznij od nowa',
     reset: 'Usuń postęp…',
     resetWarning:
-      'Znikną: postęp wszystkich liter, historia sesji, album z naklejkami i mapa. Zostaną: nagrania, ustawienia i zaznaczone znane litery. Tego nie da się cofnąć bez kopii zapasowej.',
+      'Znikną: postęp wszystkich liter, historia sesji, album z naklejkami i mapa. Zostaną: nagrania, dodane słowa, ustawienia i zaznaczone znane litery. Tego nie da się cofnąć bez kopii zapasowej.',
     resetBackup: 'Najpierw zrób kopię',
     resetConfirm: 'Usuń postęp na zawsze',
     resetCancel: 'Anuluj',
@@ -304,9 +304,9 @@ export const strings = {
   backup: {
     title: 'Kopia zapasowa',
     intro:
-      'Kopia to jeden plik z postępem, ustawieniami i wszystkimi nagraniami. To jedyny sposób, żeby przenieść dane na inny tablet albo pod inny adres aplikacji. Rób ją regularnie, na iPadzie zawsze w aplikacji uruchomionej z ikony.',
+      'Kopia to jeden plik z postępem, ustawieniami, nagraniami i słowami, które dodajesz. To jedyny sposób, żeby przenieść dane na inny tablet albo pod inny adres aplikacji. Rób ją regularnie, na iPadzie zawsze w aplikacji uruchomionej z ikony.',
     privacy:
-      'Plik zawiera imię dziecka i nagrania głosu – przechowuj go prywatnie i nie publikuj go w internecie.',
+      'Plik zawiera imię dziecka, nagrania głosu i zdjęcia dodanych słów – przechowuj go prywatnie i nie publikuj go w internecie.',
     exportTitle: 'Zapisz kopię',
     prepare: 'Przygotuj kopię',
     preparing: 'Przygotowuję…',
@@ -318,9 +318,9 @@ export const strings = {
     importTitle: 'Wczytaj kopię',
     chooseFile: 'Wybierz plik kopii',
     reading: 'Czytam plik…',
-    confirmImport: 'Zastąp postęp i dołącz nagrania',
+    confirmImport: 'Zastąp postęp, dołącz nagrania i słowa',
     importWarning:
-      'Postęp, historia sesji i ustawienia z tego tabletu zostaną zastąpione danymi z kopii. Nagrania z kopii zostaną dołączone (te same głoski i sylaby – zastąpione).',
+      'Postęp, historia sesji i ustawienia z tego tabletu zostaną zastąpione danymi z kopii. Nagrania i dodane słowa z kopii zostaną dołączone (takie same – zastąpione).',
     cancel: 'Anuluj',
     importing: 'Wczytuję…',
     imported: 'Kopia wczytana.',
@@ -330,8 +330,9 @@ export const strings = {
       to: string | null,
       items: number,
       recordings: number,
+      words: number,
     ) =>
-      `Sesje: ${String(sessions)}${from === null || to === null ? '' : ` (od ${from} do ${to})`}; poznane elementy: ${String(items)}; nagrania: ${String(recordings)}.`,
+      `Sesje: ${String(sessions)}${from === null || to === null ? '' : ` (od ${from} do ${to})`}; poznane elementy: ${String(items)}; nagrania: ${String(recordings)}${words === 0 ? '' : `; dodane słowa: ${String(words)}`}.`,
     fileInfo: (name: string, sizeMb: string) => `Plik: ${name} (${sizeMb})`,
     exportedAt: (date: string, version: string) => `Kopia z ${date}, wersja aplikacji ${version}.`,
     errors: {

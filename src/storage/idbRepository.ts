@@ -1,5 +1,6 @@
 import type { IDBPDatabase, IDBPObjectStore, StoreNames } from 'idb';
-import type { EpochMs, LocalDate } from '../content/types';
+import type { PersonalWord } from '../content/personalWords';
+import type { EpochMs, LocalDate, WordId } from '../content/types';
 import {
   isConnectionError,
   openAppDbWithMeta,
@@ -9,7 +10,10 @@ import {
 } from './db';
 import type { AppDb } from './schema';
 import {
+  compareWords,
   errorName,
+  hasBytes,
+  holdsBytes,
   isArrayBuffer,
   normalizeSettings,
   StorageReplacedError,
@@ -38,6 +42,9 @@ const SNAPSHOT_STORES = [
   'sessionState',
   'meta',
 ] as const;
+
+/** What the parent made: a reset leaves it, an import adds to it. */
+const KEPT_STORES = ['recordings', 'personalWords'] as const;
 
 /** Refused changes (a record that cannot be stored, an old progress): the database is fine. */
 const REFUSALS: ReadonlySet<string> = new Set([
@@ -313,6 +320,32 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
       return enqueue((db) => db.getAllKeys('recordings'));
     },
 
+    listWords() {
+      return enqueue(async (db) => (await db.getAll('personalWords')).sort(compareWords));
+    },
+
+    putWord(word: PersonalWord) {
+      if (!hasBytes(word)) {
+        return Promise.reject(new TypeError('Photo bytes must be an ArrayBuffer (never a Blob)'));
+      }
+      const copy = copyNow(word);
+      return enqueue(async (db) => {
+        await db.put('personalWords', copy());
+      }, true);
+    },
+
+    deleteWord(id: WordId, recordings: readonly RecordingKey[]) {
+      const keys = [...recordings];
+      return enqueue(async (db) => {
+        const tx = db.transaction(['personalWords', 'recordings'], 'readwrite');
+        await Promise.all([
+          tx.objectStore('personalWords').delete(id),
+          ...keys.map((key) => tx.objectStore('recordings').delete(key)),
+          tx.done,
+        ]);
+      }, true);
+    },
+
     getMeta() {
       return enqueue((db) => db.get('meta', 'meta'));
     },
@@ -336,8 +369,8 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
 
     exportAll() {
       return enqueue(async (db): Promise<StoredDump> => {
-        const tx = db.transaction([...SNAPSHOT_STORES, 'recordings'], 'readonly');
-        const [progress, attempts, sessions, settings, sessionState, recordings] =
+        const tx = db.transaction([...SNAPSHOT_STORES, ...KEPT_STORES], 'readonly');
+        const [progress, attempts, sessions, settings, sessionState, recordings, words] =
           await Promise.all([
             tx.objectStore('progress').getAll(),
             tx.objectStore('attempts').index('byDate').getAll(),
@@ -345,6 +378,7 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
             tx.objectStore('settings').get('settings'),
             tx.objectStore('sessionState').get('current'),
             tx.objectStore('recordings').getAll(),
+            tx.objectStore('personalWords').getAll(),
             tx.done,
           ]);
         return {
@@ -354,18 +388,19 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
           settings: normalizeSettings(settings),
           sessionState: sessionState ?? null,
           recordings,
+          personalWords: words.sort(compareWords),
         };
       });
     },
 
     importAll(dumpNow: StoredDump) {
-      if (!dumpNow.recordings.every((r) => isArrayBuffer(r.bytes))) {
+      if (!holdsBytes(dumpNow)) {
         return Promise.reject(new TypeError('Recording bytes must be an ArrayBuffer'));
       }
       const copy = copyNow(dumpNow);
       return enqueue(async (db) => {
         const dump = copy();
-        const tx = db.transaction([...SNAPSHOT_STORES, 'recordings'], 'readwrite');
+        const tx = db.transaction([...SNAPSHOT_STORES, ...KEPT_STORES], 'readwrite');
         const writes: Promise<unknown>[] = [];
         try {
           // Every request before the first await (CLAUDE.md: transactions); requests on one
@@ -382,6 +417,7 @@ export function createIdbRepository(options: IdbRepositoryOptions = {}): Reposit
             writes.push(tx.objectStore('sessionState').put(dump.sessionState, 'current'));
           }
           for (const r of dump.recordings) writes.push(tx.objectStore('recordings').put(r));
+          for (const w of dump.personalWords) writes.push(tx.objectStore('personalWords').put(w));
         } catch (error) {
           tx.abort();
           await Promise.allSettled([...writes, tx.done]);

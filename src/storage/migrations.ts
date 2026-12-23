@@ -1,6 +1,6 @@
 import type { IDBPDatabase, IDBPTransaction, StoreNames } from 'idb';
 import type { EpochMs } from '../content/types';
-import type { AppDb, AppDbV1 } from './schema';
+import type { AppDb, AppDbV1, AppDbV2 } from './schema';
 import type { MetaRecord } from './types';
 
 /** Untyped handles: each step casts them to the frozen schema of the version it produces. */
@@ -43,8 +43,17 @@ const v1: Migration = {
   },
 };
 
+const v2: Migration = {
+  version: 2,
+  description: 'personalWords: words the parent adds, with their photos (G30)',
+  run(anyDb) {
+    const db = anyDb as unknown as IDBPDatabase<AppDbV2>;
+    db.createObjectStore('personalWords', { keyPath: 'id' });
+  },
+};
+
 /** Append only. A released step is never edited: a fix is a new step. */
-export const migrations: readonly Migration[] = [v1];
+export const migrations: readonly Migration[] = [v1, v2];
 export const SCHEMA_VERSION = migrations.length;
 
 /** Runs the steps in (oldVersion, newVersion], then records the version in `meta` (last). */

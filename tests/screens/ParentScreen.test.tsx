@@ -159,7 +159,7 @@ describe('ParentScreen', () => {
 
     it('shows the open database with its schema version', async () => {
       await renderWith({}, vi.fn(), createMemoryRepository());
-      expect(screen.getByTestId('db-status')).toHaveTextContent('działa (wersja 1)');
+      expect(screen.getByTestId('db-status')).toHaveTextContent('działa (wersja 2)');
     });
 
     it('follows the status: blocked by another window, then open', async () => {

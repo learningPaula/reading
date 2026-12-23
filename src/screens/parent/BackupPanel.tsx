@@ -31,7 +31,8 @@ const megabytes = new Intl.NumberFormat('pl-PL', {
 
 function summaryText(dump: StoredDump): string {
   const sum = backupSummary(dump);
-  return s.summary(sum.sessions, sum.firstDate, sum.lastDate, sum.items, sum.recordings);
+  const { sessions, firstDate, lastDate, items, recordings, words } = sum;
+  return s.summary(sessions, firstDate, lastDate, items, recordings, words);
 }
 
 /** The day of the copy as in its file name: the local one. A damaged date is shown as it is. */

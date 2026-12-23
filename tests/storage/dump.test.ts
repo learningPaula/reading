@@ -14,6 +14,7 @@ import {
   sessionRecord,
   sessionStateRecord,
   settingsRecord,
+  wordRecord,
 } from './fixtures';
 
 beforeEach(() => {
@@ -33,6 +34,7 @@ function backupDump(): StoredDump {
     settings: settingsRecord,
     sessionState: sessionStateRecord('s2', '2026-12-02'),
     recordings: [{ ...recordingRecord([1, 2, 3]), key: 'ph:a' }],
+    personalWords: [wordRecord('ZOSIA', [4, 5]), wordRecord('AZOR')],
   };
 }
 
@@ -47,6 +49,7 @@ describe.each(factories)('%s repository: exportAll and importAll', (_name, creat
       settings: DEFAULT_SETTINGS,
       sessionState: null,
       recordings: [],
+      personalWords: [],
     });
     repo.close();
   });
@@ -62,6 +65,9 @@ describe.each(factories)('%s repository: exportAll and importAll', (_name, creat
     expect(dump.settings).toEqual(settingsRecord);
     expect(dump.sessionState?.id).toBe('s2');
     expect(bytesOf(dump.recordings[0]?.bytes)).toEqual([1, 2, 3]);
+    expect(dump.personalWords.map((w) => w.text).sort()).toEqual(['AZOR', 'ZOSIA']);
+    const photo = dump.personalWords.find((w) => w.text === 'ZOSIA')?.picture;
+    expect(photo?.kind === 'photo' ? bytesOf(photo.bytes) : null).toEqual([4, 5]);
     repo.close();
   });
 
@@ -88,6 +94,17 @@ describe.each(factories)('%s repository: exportAll and importAll', (_name, creat
     repo.close();
   });
 
+  it('adds the words of the backup to those on the tablet, replacing the same word', async () => {
+    const repo = create();
+    await repo.putWord({ ...wordRecord('BABUNIA'), createdAt: 1 });
+    await repo.putWord({ ...wordRecord('AZOR'), number: 'pl' });
+    await repo.importAll(backupDump());
+    const words = await repo.listWords();
+    expect(words.map((w) => w.text).sort()).toEqual(['AZOR', 'BABUNIA', 'ZOSIA']);
+    expect(words.find((w) => w.text === 'AZOR')?.number).toBe('sg');
+    repo.close();
+  });
+
   it('refuses recording bytes that are not an ArrayBuffer, changing nothing', async () => {
     const repo = create();
     await repo.open();
@@ -99,6 +116,12 @@ describe.each(factories)('%s repository: exportAll and importAll', (_name, creat
       ],
     };
     await expect(repo.importAll(bad)).rejects.toThrow(TypeError);
+    const photo = { kind: 'photo' as const, bytes: 'x' as unknown as ArrayBuffer, mimeType: '' };
+    const badPhoto = {
+      ...backupDump(),
+      personalWords: [{ ...wordRecord('ZOSIA'), picture: photo }],
+    };
+    await expect(repo.importAll(badPhoto)).rejects.toThrow(TypeError);
     expect((await repo.exportAll()).progress.map((p) => p.id)).toEqual(['letter:m']);
     repo.close();
   });

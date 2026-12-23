@@ -1,4 +1,5 @@
 import { appConfig } from '../config/app.config';
+import type { PersonalPicture, PersonalWord } from '../content/personalWords';
 import { isValidLocalDate } from '../engine/dates';
 import type { AttemptLog, ItemProgress, SessionRecord, SessionState } from '../engine/types';
 import { base64ToBytes, bytesToBase64 } from './base64';
@@ -14,9 +15,10 @@ export const BACKUP_FORMAT = 'czytam-z-sowka-backup';
 /**
  * One more whenever the data gets a new kind of item or of task: a version that does not know it would
  * load the file and then stop at every ▶, or at the task that waits in an interrupted session.
- * 2: small letters, 3: sentences, 4: writing (E9). Older files are always read.
+ * 2: small letters, 3: sentences, 4: writing (E9), 5: words of the parent (G30). Older files are always
+ * read.
  */
-export const BACKUP_FORMAT_VERSION = 4;
+export const BACKUP_FORMAT_VERSION = 5;
 
 export interface BackupMeta {
   appVersion: string;
@@ -34,10 +36,20 @@ interface RecordingJson {
   base64: string;
 }
 
+/** A word with its photo as base64; a drawing of the app is only named. */
+interface WordJson extends Omit<PersonalWord, 'picture'> {
+  picture:
+    | Extract<PersonalPicture, { kind: 'drawing' }>
+    | { kind: 'photo'; mimeType: string; base64: string };
+}
+
 interface BackupJson extends BackupMeta {
   format: typeof BACKUP_FORMAT;
   formatVersion: number;
-  data: Omit<StoredDump, 'recordings'> & { recordings: RecordingJson[] };
+  data: Omit<StoredDump, 'recordings' | 'personalWords'> & {
+    recordings: RecordingJson[];
+    personalWords: WordJson[];
+  };
 }
 
 export type BackupError = 'notJson' | 'notBackup' | 'newerFormat' | 'newerSchema' | 'invalid';
@@ -60,9 +72,22 @@ export function createBackupJson(dump: StoredDump, meta: BackupMeta): string {
         recordedAt: r.recordedAt,
         base64: bytesToBase64(r.bytes),
       })),
+      personalWords: dump.personalWords.map(wordToJson),
     },
   };
   return JSON.stringify(file);
+}
+
+function wordToJson({ picture, ...word }: PersonalWord): WordJson {
+  if (picture.kind === 'drawing') return { ...word, picture };
+  const { bytes, kind, mimeType } = picture;
+  return { ...word, picture: { kind, mimeType, base64: bytesToBase64(bytes) } };
+}
+
+function wordFromJson({ picture, ...word }: WordJson): PersonalWord {
+  if (picture.kind === 'drawing') return { ...word, picture };
+  const { base64, kind, mimeType } = picture;
+  return { ...word, picture: { kind, mimeType, bytes: base64ToBytes(base64) } };
 }
 
 /** `czytam-z-kotkiem-kopia-2026-12-18.json` (local date of the export). */
@@ -78,6 +103,23 @@ const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.is
 function arrayOf<T>(value: unknown, check: (item: Record<string, unknown>) => boolean): T[] | null {
   if (!Array.isArray(value)) return null;
   return value.every((item) => isObject(item) && check(item)) ? (value as T[]) : null;
+}
+
+/** The fields of a word that the tasks and the panel read; what it is made of, withPersonalWords() checks. */
+function isWord({ id, text, parts, name, number, picture, createdAt }: Record<string, unknown>) {
+  return (
+    isString(id) &&
+    isString(text) &&
+    Array.isArray(parts) &&
+    parts.every(isString) &&
+    typeof name === 'boolean' &&
+    (number === 'sg' || number === 'pl') &&
+    isNumber(createdAt) &&
+    isObject(picture) &&
+    (picture.kind === 'drawing'
+      ? isString(picture.hexcode)
+      : picture.kind === 'photo' && isString(picture.mimeType) && isString(picture.base64))
+  );
 }
 
 /**
@@ -125,19 +167,23 @@ export function parseBackupJson(text: string, currentSchemaVersion: number): Par
       isNumber(r.recordedAt) &&
       isString(r.base64),
   );
+  const wordsJson = arrayOf<WordJson>(data.personalWords ?? [], isWord);
   const sessionState = data.sessionState;
   if (
     progress === null ||
     attempts === null ||
     sessions === null ||
     recordingsJson === null ||
+    wordsJson === null ||
     !isObject(data.settings) ||
     !(sessionState === null || isObject(sessionState))
   ) {
     return { ok: false, error: 'invalid' };
   }
   let recordings: RecordingRecord[];
+  let personalWords: PersonalWord[];
   try {
+    personalWords = wordsJson.map(wordFromJson);
     recordings = recordingsJson.map((r) => ({
       key: r.key,
       bytes: base64ToBytes(r.base64),
@@ -162,6 +208,7 @@ export function parseBackupJson(text: string, currentSchemaVersion: number): Par
       settings: normalizeSettings(data.settings),
       sessionState: sessionState as SessionState | null,
       recordings,
+      personalWords,
     },
   };
 }
@@ -172,6 +219,7 @@ export interface BackupSummary {
   lastDate: string | null;
   items: number;
   recordings: number;
+  words: number;
 }
 
 /** What the parent sees before exporting or importing. */
@@ -183,5 +231,6 @@ export function backupSummary(dump: StoredDump): BackupSummary {
     lastDate: dates.at(-1) ?? null,
     items: dump.progress.length,
     recordings: dump.recordings.length,
+    words: dump.personalWords.length,
   };
 }

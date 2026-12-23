@@ -1,4 +1,5 @@
-import type { AudioKey, EpochMs, ItemId, LocalDate } from '../content/types';
+import type { PersonalWord } from '../content/personalWords';
+import type { AudioKey, EpochMs, ItemId, LocalDate, WordId } from '../content/types';
 import type {
   AttemptLog,
   EngineSettings,
@@ -110,6 +111,8 @@ export interface StoredDump {
   settings: Settings;
   sessionState: SessionState | null;
   recordings: RecordingRecord[];
+  /** Words the parent added (G30), in the order they were added. */
+  personalWords: PersonalWord[];
 }
 
 export type DbStatus =
@@ -148,15 +151,21 @@ export interface Repository extends DbStatusSource {
   putRecording(record: RecordingRecord): Promise<void>;
   deleteRecording(key: RecordingKey): Promise<void>;
   listRecordingKeys(): Promise<RecordingKey[]>;
+  /** Words the parent added (G30), in the order they were added. */
+  listWords(): Promise<PersonalWord[]>;
+  /** Rejects with a TypeError when the bytes of a photo are not an ArrayBuffer. */
+  putWord(word: PersonalWord): Promise<void>;
+  /** Removes the word and these recordings, all or nothing. Its progress stays, so it can come back. */
+  deleteWord(id: WordId, recordings: readonly RecordingKey[]): Promise<void>;
   getMeta(): Promise<MetaRecord | undefined>;
-  /** Clears progress, attempts, sessions and the running session; keeps settings and recordings (G22). */
+  /** Clears progress, attempts, sessions and the running session; keeps settings, recordings and words. */
   resetProgress(): Promise<void>;
   /** Every record of every data store, read in one transaction (backup export). */
   exportAll(): Promise<StoredDump>;
   /**
    * Restores a backup in one transaction: progress, attempts, sessions, the running session and
-   * settings are replaced; recordings are merged (an imported key replaces the stored one, other
-   * stored recordings stay). Rejects like putRecording for bytes that are not an ArrayBuffer.
+   * settings are replaced; recordings and words are merged (an imported one replaces the stored one
+   * with its key, the others stay). Rejects like putRecording for bytes that are not an ArrayBuffer.
    */
   importAll(dump: StoredDump): Promise<void>;
   close(): void;
@@ -183,6 +192,20 @@ export function progressMapOf(progress: readonly ItemProgress[]): ProgressMap {
 /** Realm-safe: in jsdom tests ArrayBuffer is jsdom's, so `instanceof` gives wrong answers. */
 export function isArrayBuffer(value: unknown): value is ArrayBuffer {
   return Object.prototype.toString.call(value) === '[object ArrayBuffer]';
+}
+
+/** Every recording and photo is an ArrayBuffer. */
+export function holdsBytes({ recordings, personalWords }: StoredDump): boolean {
+  return recordings.every((r) => isArrayBuffer(r.bytes)) && personalWords.every(hasBytes);
+}
+
+export function hasBytes({ picture }: PersonalWord): boolean {
+  return picture.kind !== 'photo' || isArrayBuffer(picture.bytes);
+}
+
+/** The order in which the parent added them. */
+export function compareWords(a: PersonalWord, b: PersonalWord): number {
+  return a.createdAt - b.createdAt || compareStrings(a.id, b.id);
 }
 
 /** The error's name (DOMException or Error). Storage never classifies errors with instanceof. */

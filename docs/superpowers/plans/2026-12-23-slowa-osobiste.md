@@ -60,7 +60,7 @@ da się jeszcze przeczytać – „dostępne od poziomu X”.
 - [x] Podział na sylaby i reguły słów, test na słowach programu.
 - [x] Silnik: dostępność, kolejność nowych słów, E3, E6, E7, imiona małymi literami; test 13.4 z losowymi
       słowami rodzica, symulacja.
-- [ ] Baza w wersji 2, repozytorium, kopia zapasowa.
+- [x] Baza w wersji 2, repozytorium, kopia zapasowa.
 - [ ] Słowa w aplikacji: magazyn słów, runner, obrazki.
 - [ ] Panel: zakładka „Słowa” z formularzem, zdjęciem, nagrywaniem i stanem każdego słowa.
 - [ ] E2e na obu urządzeniach, układ, aktualizacja z poprzedniej wersji (baza 1 → 2).

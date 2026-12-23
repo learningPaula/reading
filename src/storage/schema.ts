@@ -1,5 +1,6 @@
 import type { DBSchema } from 'idb';
-import type { ItemId, LocalDate, SessionId } from '../content/types';
+import type { PersonalWord } from '../content/personalWords';
+import type { ItemId, LocalDate, SessionId, WordId } from '../content/types';
 import type { AttemptLog, ItemProgress, SessionRecord, SessionState } from '../engine/types';
 import type { MetaRecord, RecordingKey, RecordingRecord, Settings } from './types';
 
@@ -31,5 +32,21 @@ export interface AppDbV1 extends DBSchema {
   meta: { key: 'meta'; value: MetaRecord };
 }
 
+/** Schema version 2: words the parent adds (G30). FROZEN once released, like version 1. */
+export interface AppDbV2 extends DBSchema {
+  progress: { key: ItemId; value: ItemProgress };
+  attempts: {
+    key: AttemptKey;
+    value: AttemptLog;
+    indexes: { byDate: LocalDate; bySession: SessionId };
+  };
+  sessions: { key: SessionId; value: SessionRecord; indexes: { byDate: LocalDate } };
+  settings: { key: 'settings'; value: Settings };
+  sessionState: { key: 'current'; value: SessionState };
+  recordings: { key: RecordingKey; value: RecordingRecord };
+  meta: { key: 'meta'; value: MetaRecord };
+  personalWords: { key: WordId; value: PersonalWord };
+}
+
 /** The newest schema: what the app reads and writes. */
-export type AppDb = AppDbV1;
+export type AppDb = AppDbV2;

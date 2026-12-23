@@ -1,9 +1,13 @@
-import type { ItemId, LocalDate, SessionId } from '../content/types';
+import type { PersonalWord } from '../content/personalWords';
+import type { ItemId, LocalDate, SessionId, WordId } from '../content/types';
 import type { AttemptLog, ItemProgress, SessionRecord, SessionState } from '../engine/types';
 import { SCHEMA_VERSION } from './migrations';
 import {
   compareAttempts,
   compareStrings,
+  compareWords,
+  hasBytes,
+  holdsBytes,
   isArrayBuffer,
   normalizeSettings,
   StorageReplacedError,
@@ -101,6 +105,7 @@ const OPEN: DbStatus = { kind: 'open', version: SCHEMA_VERSION };
 export function createMemoryRepository(): Repository {
   const state = emptyStoredState();
   const recordings = new Map<RecordingKey, RecordingRecord>();
+  const words = new Map<WordId, PersonalWord>();
   const meta: MetaRecord = { schemaVersion: SCHEMA_VERSION, createdAt: 0, migratedAt: 0 };
   return {
     getStatus: () => OPEN,
@@ -136,6 +141,23 @@ export function createMemoryRepository(): Repository {
       return Promise.resolve();
     },
     listRecordingKeys: () => Promise.resolve([...recordings.keys()].sort(compareStrings)),
+    listWords: () => Promise.resolve(structuredClone([...words.values()].sort(compareWords))),
+    putWord(word) {
+      if (!hasBytes(word)) {
+        return Promise.reject(new TypeError('Photo bytes must be an ArrayBuffer'));
+      }
+      return new Promise<void>((resolve) => {
+        const copy = structuredClone(word);
+        refuseInvalidKeys([copy.id]);
+        words.set(copy.id, copy);
+        resolve();
+      });
+    },
+    deleteWord(id, keys) {
+      words.delete(id);
+      for (const key of keys) recordings.delete(key);
+      return Promise.resolve();
+    },
     getMeta: () => Promise.resolve({ ...meta }),
     resetProgress() {
       state.progress.clear();
@@ -155,11 +177,12 @@ export function createMemoryRepository(): Repository {
           settings,
           sessionState,
           recordings: [...recordings.values()].sort((a, b) => compareStrings(a.key, b.key)),
+          personalWords: [...words.values()].sort(compareWords),
         }),
       );
     },
     importAll(dump: StoredDump) {
-      if (!dump.recordings.every((r) => isArrayBuffer(r.bytes))) {
+      if (!holdsBytes(dump)) {
         return Promise.reject(new TypeError('Recording bytes must be an ArrayBuffer'));
       }
       return new Promise<void>((resolve) => {
@@ -168,6 +191,7 @@ export function createMemoryRepository(): Repository {
           ...keysOf({ progress: copy.progress, attempts: copy.attempts }),
           ...copy.sessions.map((s) => s.id),
           ...copy.recordings.map((r) => r.key),
+          ...copy.personalWords.map((w) => w.id),
         ]);
         state.progress.clear();
         state.attempts.clear();
@@ -180,6 +204,7 @@ export function createMemoryRepository(): Repository {
         });
         for (const session of copy.sessions) state.sessions.set(session.id, session);
         for (const r of copy.recordings) recordings.set(r.key, r);
+        for (const w of copy.personalWords) words.set(w.id, w);
         state.generation += 1;
         resolve();
       });

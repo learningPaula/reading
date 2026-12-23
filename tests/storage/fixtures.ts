@@ -1,3 +1,5 @@
+import { personalWordId, type PersonalWord } from '../../src/content/personalWords';
+import { splitWord } from '../../src/content/syllables';
 import type { Box, ItemId, LocalDate } from '../../src/content/types';
 import type { AttemptLog, ItemProgress, SessionRecord, SessionState } from '../../src/engine/types';
 import type { RecordingRecord, Settings } from '../../src/storage/types';
@@ -117,6 +119,22 @@ export function recordingRecord(bytes: number[]): RecordingRecord {
     mimeType: 'audio/mp4',
     durationMs: 900,
     recordedAt: NOW,
+  };
+}
+
+/** A word the parent added (G30): with a photo of these bytes, or with a drawing of the app. */
+export function wordRecord(text: string, photo?: number[]): PersonalWord {
+  return {
+    id: personalWordId(text),
+    text,
+    parts: splitWord(text),
+    name: photo !== undefined,
+    number: 'sg',
+    picture:
+      photo === undefined
+        ? { kind: 'drawing', hexcode: '1F436' }
+        : { kind: 'photo', bytes: new Uint8Array(photo).buffer, mimeType: 'image/jpeg' },
+    createdAt: NOW,
   };
 }
 

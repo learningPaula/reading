@@ -5,7 +5,7 @@ import { deleteDB, openDB } from 'idb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openAppDb } from '../../src/storage/db';
 import { createIdbRepository } from '../../src/storage/idbRepository';
-import { migrations, type Migration } from '../../src/storage/migrations';
+import { migrations, SCHEMA_VERSION, type Migration } from '../../src/storage/migrations';
 import { NOW, progressRecord } from './fixtures';
 
 const NAME = 'reconnect-test';
@@ -18,27 +18,24 @@ function repository(extra: { migrations?: readonly Migration[] } = {}) {
   return createIdbRepository({ name: NAME, now: () => NOW, ...extra });
 }
 
-/** TEST ONLY: version 2 without changes, to have a newer schema around. */
-const emptyV2: Migration = {
-  version: 2,
+/** The version of a future release. */
+const NEXT = SCHEMA_VERSION + 1;
+/** TEST ONLY: a version without changes, to have a newer schema around. */
+const emptyStep: Migration = {
+  version: NEXT,
   description: 'TEST ONLY: no changes',
   run: () => undefined,
 };
-
-function v1(): Migration {
-  const [step] = migrations;
-  if (!step) throw new Error('migration v1 missing');
-  return step;
-}
+const OPEN = { kind: 'open', version: SCHEMA_VERSION };
 
 function domException(name: string): DOMException {
   return new DOMException(`simulated ${name}`, name);
 }
 
-/** Another window opens version 2: "blocked" while a connection of this window stays open. */
+/** Another window opens a newer version: "blocked" while a connection of this window stays open. */
 function openNewerWindow(): Promise<'opened' | 'blocked'> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(NAME, 2);
+    const request = indexedDB.open(NAME, NEXT);
     request.onblocked = () => {
       resolve('blocked');
     };
@@ -193,7 +190,7 @@ describe('lost connections', () => {
     await repo.loadSnapshot('2026-01-01');
     expect(repo.getStatus()).toEqual({ kind: 'unavailable', error: 'QuotaExceededError' });
     await repo.commit({ progress: [progressRecord('letter:m', 2)] });
-    expect(repo.getStatus()).toEqual({ kind: 'open', version: 1 });
+    expect(repo.getStatus()).toEqual(OPEN);
     repo.close();
   });
 
@@ -204,7 +201,7 @@ describe('lost connections', () => {
     await expect(repo.loadSnapshot('2026-01-01')).rejects.toMatchObject({ name: 'TimeoutError' });
     expect(repo.getStatus()).toEqual({ kind: 'unavailable', error: 'TimeoutError' });
     await repo.loadSnapshot('2026-01-01');
-    expect(repo.getStatus()).toEqual({ kind: 'open', version: 1 });
+    expect(repo.getStatus()).toEqual(OPEN);
     repo.close();
   });
 
@@ -224,8 +221,8 @@ describe('other windows and versions', () => {
   it('a newer version elsewhere (versionchange): closes, reports "outdated", refuses calls', async () => {
     const repo = repository();
     await repo.open();
-    const newer = await openDB(NAME, 2);
-    expect(newer.version).toBe(2);
+    const newer = await openDB(NAME, NEXT);
+    expect(newer.version).toBe(NEXT);
     expect(repo.getStatus()).toEqual({ kind: 'outdated' });
     await expect(repo.loadSnapshot('2026-01-01')).rejects.toMatchObject({
       name: 'StorageOutdatedError',
@@ -239,7 +236,10 @@ describe('other windows and versions', () => {
     onMetaCheck((db, create) => {
       const tx = create();
       db.dispatchEvent(
-        new IDBVersionChangeEvent('versionchange', { oldVersion: 1, newVersion: 2 }),
+        new IDBVersionChangeEvent('versionchange', {
+          oldVersion: SCHEMA_VERSION,
+          newVersion: NEXT,
+        }),
       );
       return tx;
     });
@@ -255,26 +255,26 @@ describe('other windows and versions', () => {
     });
     const repo = repository();
     await expect(repo.open()).resolves.toEqual({ kind: 'unavailable', error: 'UnknownError' });
-    await expect(repo.open()).resolves.toEqual({ kind: 'open', version: 1 });
+    await expect(repo.open()).resolves.toEqual(OPEN);
     await expect(openNewerWindow()).resolves.toBe('opened');
     expect(repo.getStatus()).toEqual({ kind: 'outdated' });
   });
 
   it('an older window that keeps its connection: "blocked" until it closes, then "open"', async () => {
-    const old = await openAppDb({ name: NAME, migrations: [v1()] });
+    const old = await openAppDb({ name: NAME });
     old.addEventListener('versionchange', () => undefined); // ignores the request, stays open
-    const repo = repository({ migrations: [v1(), emptyV2] });
+    const repo = repository({ migrations: [...migrations, emptyStep] });
     const opened = repo.open();
     await vi.waitFor(() => {
       expect(repo.getStatus()).toEqual({ kind: 'blocked' });
     });
     old.close();
-    await expect(opened).resolves.toEqual({ kind: 'open', version: 2 });
+    await expect(opened).resolves.toEqual({ kind: 'open', version: NEXT });
     repo.close();
   });
 
   it('an older build than the database (VersionError): "outdated"', async () => {
-    const newer = await openAppDb({ name: NAME, migrations: [v1(), emptyV2] });
+    const newer = await openAppDb({ name: NAME, migrations: [...migrations, emptyStep] });
     newer.close();
     const repo = repository();
     await expect(repo.open()).resolves.toEqual({ kind: 'outdated' });
@@ -282,19 +282,19 @@ describe('other windows and versions', () => {
   });
 
   it('a failing migration: "unavailable" with the error name, data untouched', async () => {
-    const old = await openAppDb({ name: NAME, migrations: [v1()] });
+    const old = await openAppDb({ name: NAME });
     old.close();
     const failing: Migration = {
-      version: 2,
+      version: NEXT,
       description: 'TEST ONLY: fails',
       run: () => {
         throw new RangeError('broken step');
       },
     };
-    const repo = repository({ migrations: [v1(), failing] });
+    const repo = repository({ migrations: [...migrations, failing] });
     await expect(repo.open()).resolves.toEqual({ kind: 'unavailable', error: 'RangeError' });
     const after = await openDB(NAME);
-    expect(after.version).toBe(1);
+    expect(after.version).toBe(SCHEMA_VERSION);
     after.close();
   });
 });
