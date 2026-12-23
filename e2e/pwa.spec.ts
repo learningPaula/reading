@@ -66,8 +66,8 @@ test('the service worker precaches the app shell and only the Polish font subset
   for (const font of [
     'andika-latin-400',
     'andika-latin-700',
-    'andika-latin-ext-400',
-    'andika-latin-ext-700',
+    'andika-polish-400',
+    'andika-polish-700',
   ]) {
     expect(urls.some((url) => url.includes(font))).toBe(true);
   }

@@ -17,7 +17,8 @@ dźwięki) nie pochodzą z syntezatora: nagrywa je rodzic w aplikacji i zostają
 ## Czcionka
 
 [Andika](https://software.sil.org/andika/) (SIL International), SIL Open Font License 1.1,
-z pakietu `@fontsource/andika`.
+z pakietu `@fontsource/andika`. Z podzbioru latin-ext zostały tylko polskie litery
+(`npm run font`); samych kształtów nie zmieniono.
 
 ## Biblioteki
 

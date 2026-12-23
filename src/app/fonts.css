@@ -1,20 +1,18 @@
 /*
- * Andika (SIL, OFL-1.1): a literacy font with single-storey a and g. Self-hosted from
- * @fontsource/andika, latin + latin-ext subsets only: Polish needs both (Ó/ó are in latin,
- * Ą–Ż in latin-ext). The package's 400.css/700.css would also pull cyrillic and vietnamese
- * files into the service-worker precache. Curriculum strings must be NFC (precomposed ą, ę, ż):
- * no subset contains the combining ogonek or dot above.
+ * Andika (SIL, OFL-1.1): a literacy font with single-storey a and g. Self-hosted: the latin subset
+ * from @fontsource/andika (Ó/ó are there) and, from its latin-ext, only the other Polish letters
+ * (scripts/subset-font.sh): that whole subset is 160 KB of characters no text here has. The
+ * package's 400.css/700.css would pull all of it, cyrillic and vietnamese into the service-worker
+ * precache. Curriculum strings must be NFC (precomposed ą, ę, ż): no file has the combining ogonek
+ * or dot above. tests/app/fonts.test.ts checks that every letter of the program is in the files.
  */
 @font-face {
   font-family: 'Andika';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url('@fontsource/andika/files/andika-latin-ext-400-normal.woff2') format('woff2');
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-    U+A720-A7FF;
+  src: url('./fonts/andika-polish-400.woff2') format('woff2');
+  unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C;
 }
 
 @font-face {
@@ -33,11 +31,8 @@
   font-style: normal;
   font-display: swap;
   font-weight: 700;
-  src: url('@fontsource/andika/files/andika-latin-ext-700-normal.woff2') format('woff2');
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-    U+A720-A7FF;
+  src: url('./fonts/andika-polish-700.woff2') format('woff2');
+  unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C;
 }
 
 @font-face {

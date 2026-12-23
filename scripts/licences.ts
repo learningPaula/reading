@@ -11,7 +11,7 @@ export const LICENCES_FILE = 'licencje.txt';
  * app's own dependencies, e2e/pwa.spec.ts what the build adds.
  */
 const PACKAGES: ReadonlyArray<{ name: string; use: string }> = [
-  { name: '@fontsource/andika', use: 'czcionka Andika (SIL International)' },
+  { name: '@fontsource/andika', use: 'czcionka Andika (SIL International), tylko potrzebne znaki' },
   { name: 'react', use: 'interfejs' },
   { name: 'react-dom', use: 'interfejs' },
   { name: 'scheduler', use: 'interfejs (część React)' },
