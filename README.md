@@ -10,15 +10,15 @@ Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady
 
 Stan: MVP (SPEC §11, etapy 1–8) jest gotowe i działa pod stałym adresem; zostaje
 [odbiór na tablecie z dzieckiem](#odbiór-test-na-tablecie-z-dzieckiem). Po MVP doszły raport
-tygodniowy dla rodzica oraz poziomy 6 i 7: polskie znaki, dwuznaki i miękkie „i”. Co dalej:
-[docs/superpowers/plans/2026-12-23-po-mvp.md](docs/superpowers/plans/2026-12-23-po-mvp.md).
+tygodniowy dla rodzica, małe litery oraz poziomy 6 i 7: polskie znaki, dwuznaki i miękkie „i”.
+Co dalej: [docs/superpowers/plans/2026-12-23-po-mvp.md](docs/superpowers/plans/2026-12-23-po-mvp.md).
 
 Co jest w aplikacji:
 
 - codzienna sesja: powitanie, mapa przygody, zadania ośmiu typów (E0–E7), podpowiedzi, naklejka
   i „Do jutra”; jedna dziennie, przerwana wraca tego samego dnia;
-- program od samogłosek do słów w rodzaju NIEDŹWIEDŹ (43 kroki, 39 liter i dwuznaków, 252 słowa),
-  z powtórkami Leitnera;
+- program od samogłosek do słów w rodzaju NIEDŹWIEDŹ (51 kroków, 39 liter i dwuznaków, 252 słowa),
+  z powtórkami Leitnera; najpierw wielkimi literami, po poziomie 5 także małymi;
 - panel rodzica: postęp i raport tygodniowy, nagrania głosek i sylab, ustawienia, kopia zapasowa;
 - praca bez internetu, bez kont, reklam i zbierania danych.
 
@@ -100,7 +100,9 @@ hamulec…) są w `DEFAULT_ENGINE_PARAMS` (`src/engine/params.ts`).
 
 Poziomy 6 i 7 sprawdza osobny test (`tests/simulation/later.test.ts`): dziecko, które opanowało
 poziomy 1–5, przez 100 dni odpowiada poprawnie w 90%. Każdy z 18 kroków musi się w tym czasie zacząć,
-a dziecko musi poznać co najmniej 4 słowa z nowością w ciągu 10 dni.
+a dziecko musi poznać co najmniej 4 słowa z nowością w ciągu 10 dni. Małe litery sprawdza
+`tests/simulation/smallLetters.test.ts`: wszystkie osiem kroków zaczyna się w ciągu 21 dni (w krótkich
+sesjach: 30).
 
 ## Generowanie dźwięków
 
@@ -347,6 +349,17 @@ Zapisz przed nimi kopię zapasową, a potem ją wczytaj.
 - [ ] „Poznaj literkę” dla SZ: „Te dwie literki razem to”, Twoje „szszsz”, „jak w słowie”, szalik.
 - [ ] „Ułóż słowo” z długimi kafelkami (NIEDŹWIEDŹ, NOŻYCZKI): kafelki się mieszczą i dają się
       przeciągać palcem dziecka.
+
+## Jak sprawdzić małe litery na tablecie
+
+Dziecko dojdzie do nich po poziomie 5. Żeby zobaczyć je od razu, zapisz kopię zapasową, zrób próby
+i wczytaj ją z powrotem.
+
+- [ ] „Ustawienia” → „Litery, które dziecko już zna”: zaznacz A, M, T i ich małe litery (głoski muszą
+      być nagrane). W następnej nowej sesji jest „Gdzie jest…?” z kafelkami „a”, „m”, „t”.
+- [ ] Czy dziecko widzi, że „A” i „a” to ta sama literka? Litera, którą opanuje w obu kształtach, ma
+      w albumie naklejkę „A a”.
+- [ ] „Ustawienia” → „Wielkie i małe litery” → „Tylko wielkie”: w następnej nowej sesji nie ma małych liter.
 
 ## Jak sprawdzić Etap 7 na tablecie
 
