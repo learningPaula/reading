@@ -187,6 +187,18 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
               {s.showMap}
             </label>
           </section>
+          <section>
+            <h2>{s.tracingTitle}</h2>
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={settings.tracing}
+                onChange={(event) => change({ tracing: event.target.checked })}
+              />
+              {s.tracing}
+            </label>
+            <p className={styles.hint}>{s.tracingHint}</p>
+          </section>
         </div>
       </div>
       <section>

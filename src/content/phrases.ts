@@ -25,6 +25,8 @@ export type EnginePhraseKey =
   | 'phr:polacz_literki'
   | 'phr:uloz_to_slowo'
   | 'phr:przeczytaj_i_pokaz_obrazek'
+  | 'phr:popatrz_jak_sie_pisze'
+  | 'phr:teraz_ty'
   | 'phr:znasz_juz_literke'
   | 'phr:umiesz_juz_czytac'
   | 'phr:znasz_juz_mala_literke';
@@ -48,6 +50,8 @@ export const ENGINE_PHRASES: Readonly<Record<EnginePhraseKey, string>> = {
   'phr:polacz_literki': 'Połącz literki!',
   'phr:uloz_to_slowo': 'Ułóż to słowo.',
   'phr:przeczytaj_i_pokaz_obrazek': 'Przeczytaj i pokaż obrazek.',
+  'phr:popatrz_jak_sie_pisze': 'Popatrz, jak się pisze',
+  'phr:teraz_ty': 'Teraz ty! Prowadź kłębek palcem.',
   // The reward for a letter: the second one for SZ and Ó, which are no new letters to a child.
   'phr:znasz_juz_literke': 'Znasz już literkę',
   'phr:umiesz_juz_czytac': 'Umiesz już czytać',

@@ -12,10 +12,11 @@ import {
 /** Written into every backup: never changes, whatever the app is called. */
 export const BACKUP_FORMAT = 'czytam-z-sowka-backup';
 /**
- * One more whenever the data gets a new kind of item: a version that does not know the kind would
- * load the file and then stop at every ▶. 2: small letters, 3: sentences. Older files are always read.
+ * One more whenever the data gets a new kind of item or of task: a version that does not know it would
+ * load the file and then stop at every ▶, or at the task that waits in an interrupted session.
+ * 2: small letters, 3: sentences, 4: writing (E9). Older files are always read.
  */
-export const BACKUP_FORMAT_VERSION = 3;
+export const BACKUP_FORMAT_VERSION = 4;
 
 export interface BackupMeta {
   appVersion: string;

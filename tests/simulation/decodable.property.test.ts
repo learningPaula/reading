@@ -33,11 +33,12 @@ import { answerAsChild } from './childModel';
 import { displayViolations } from './checks';
 
 const index = indexContent(curriculum);
-const contextOf = (letterCase: LetterCase): EngineContext => ({
+const contextOf = ({ letterCase, tracing }: StateShape): EngineContext => ({
   index: letterCase === 'upper' ? capitalsOnly(index) : index,
   params,
   audio: { has: () => true, isRecorded: () => true },
   letterCase,
+  tracing,
 });
 const TODAY: LocalDate = '2027-03-01';
 const NOW = Date.parse(`${TODAY}T09:00:00Z`);
@@ -57,6 +58,7 @@ interface StateShape {
   /** The child was past level 5 before the app had small letters: their steps are still ahead. */
   updated: boolean;
   letterCase: LetterCase;
+  tracing: boolean;
   /** Percent of the available reading words already introduced. */
   wordPercent: number;
   /** E0 phonemes already introduced. */
@@ -100,6 +102,7 @@ const shapes: fc.Arbitrary<StateShape> = fc.record({
     { weight: 3, arbitrary: fc.constant<LetterCase>('lower') },
     { weight: 1, arbitrary: fc.constantFrom<LetterCase>('both', 'upper') },
   ),
+  tracing: fc.boolean(),
   // Integers, not fc.double: fast-check biases doubles towards extreme values such as 1e-300.
   wordPercent: fc.integer({ min: 0, max: 100 }),
   phonemes: fc.nat({ max: index.content.phonemes.length }),
@@ -229,7 +232,7 @@ function buildState(shape: StateShape): { progress: ProgressMap; attempts: Attem
 
 /** Plays one whole session on the state: every 13.4 violation of its tasks, and the tasks. */
 function play(shape: StateShape): { violations: string[]; tasks: Task[] } {
-  const ctx = contextOf(shape.letterCase);
+  const ctx = contextOf(shape);
   const { progress, attempts } = buildState(shape);
   const sessionId = `${TODAY}#1`;
   let state = startSession(ctx, {

@@ -41,6 +41,7 @@ const settings = (extraSessionDate: LocalDate | null): EngineSettings => ({
   sessionLength: 'normal',
   knownLetters: [],
   letterCase: 'lower',
+  tracing: true,
   extraSessionDate,
 });
 

@@ -1,3 +1,4 @@
+import { canBeWritten } from './eligibility';
 import { isLetterId, isSmallId } from './ids';
 import type {
   BlockEntry,
@@ -13,13 +14,15 @@ import type {
  * The new-material block of a checkpoint decision (§6.6): one intro per selected item, in order;
  * after intro k one practice of item k-1, then one of the last item, then round-robin until each
  * item has its practice count (pacing.practice by kind, capped so that intro + practice stay within
- * maxAppearancesNew); cut to pacing.blockMaxTasks.
+ * maxAppearancesNew); cut to pacing.blockMaxTasks. With `tracing` the child writes the first letters
+ * right after their intros (tracing.newLetters), on top of these tasks.
  */
 export function makeBlock(
   index: ContentIndex,
   params: EngineParams,
   decision: StartDecision,
   length: SessionLength,
+  tracing: boolean,
 ): NewBlock {
   const { practice } = params.pacing;
   const practiceOf = (id: ItemId): number => {
@@ -44,5 +47,14 @@ export function makeBlock(
   while ([...left.values()].some((n) => n > 0)) {
     for (const id of decision.items) practiceEntry(id);
   }
-  return { decision, queue: queue.slice(0, params.pacing.blockMaxTasks[length]) };
+  let traces = tracing ? params.tracing.newLetters[length] : 0;
+  return {
+    decision,
+    queue: queue.slice(0, params.pacing.blockMaxTasks[length]).flatMap((entry): BlockEntry[] => {
+      const { item, intro } = entry;
+      if (!intro || traces === 0 || !canBeWritten(index, item)) return [entry];
+      traces -= 1;
+      return [entry, { item, intro: false, trace: true }];
+    }),
+  };
 }

@@ -161,6 +161,10 @@ export const strings = {
     listen: 'Posłuchaj',
     mapTitle: 'Mapa przygody',
     showMap: 'Pokazuj mapę na początku sesji',
+    tracingTitle: 'Pisanie liter palcem',
+    tracing: 'Pokazuj zadania z pisaniem',
+    tracingHint:
+      'Dziecko prowadzi kłębek włóczki po nowej literze, a w sesji bez nowej litery po jednej, którą już zna. Ruch ręki pomaga zapamiętać kształt. To nie jest nauka pisania: litery są drukowane, takie jak w zadaniach z czytaniem, a pisane pozna w szkole. Pisanie nie ma ocen i nie wlicza się do liczby zadań w sesji.',
     caseTitle: 'Wielkie i małe litery',
     cases: {
       lower: 'Najpierw wielkie, potem małe',

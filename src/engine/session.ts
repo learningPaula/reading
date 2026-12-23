@@ -9,9 +9,17 @@ import {
   requeueCandidates,
   reviewCandidates,
   sentenceCandidates,
+  traceCandidates,
   wordsBeforeReviews,
 } from './candidates';
-import { makePlanner, planEasy, planEnding, planWarmup, tryCandidates } from './planner';
+import {
+  makePlanner,
+  planEasy,
+  planEnding,
+  planWarmup,
+  sessionTasks,
+  tryCandidates,
+} from './planner';
 import type { Planner } from './planner';
 import { decideNewMaterial } from './program';
 import { createRng } from './rng';
@@ -25,6 +33,7 @@ import type {
   Task,
 } from './types';
 
+export { sessionTasks } from './planner';
 export { answerTask, hintGiven, sessionRecordOf } from './sessionAnswer';
 export { canResume, sessionForToday, startSession } from './sessionStart';
 export type { TodaySession } from './sessionStart';
@@ -50,7 +59,7 @@ function runCheckpoint(pl: Planner): void {
     todaySessions: state.sessions.filter((s) => s.date === state.date),
     answers,
     correct,
-    slotsLeft: ctx.params.session.length[state.length] - pl.i,
+    slotsLeft: sessionTasks(ctx.params, state) - pl.i,
     atTaskIndex: pl.i,
   });
   const decision = result.decision;
@@ -66,7 +75,7 @@ function runCheckpoint(pl: Planner): void {
   pl.state = {
     ...state,
     checkpoint: result,
-    block: makeBlock(ctx.index, ctx.params, decision, state.length),
+    block: makeBlock(ctx.index, ctx.params, decision, state.length, ctx.tracing),
     lateStartPending: false,
   };
 }
@@ -74,8 +83,8 @@ function runCheckpoint(pl: Planner): void {
 /**
  * Main planning (§11.3 step 9): up to weakDay.reviewsBeforeCheckpoint reviews, then the checkpoint
  * (and late-start re-checks while enough slots are left); then a block task, unless maxNewInRow
- * block tasks just ran; otherwise the first buildable of requeue, E0 (spaced by minGap), first words
- * (firstWordsBeforeReviews), the sentence, reviews, more first words, the sentence that had to wait for
+ * block tasks just ran; otherwise the first buildable of requeue, a letter to write (E9), E0 (spaced by
+ * minGap), first words (firstWordsBeforeReviews), the sentence, reviews, more first words, the sentence that had to wait for
  * the reviews, confusions, fill and E0 as a last resort; finally a block task even after maxNewInRow in
  * a row.
  */
@@ -90,7 +99,7 @@ function planMain(pl: Planner): Task | null {
     }
     runCheckpoint(pl);
   } else if (state.lateStartPending) {
-    const slotsLeft = params.session.length[state.length] - pl.i;
+    const slotsLeft = sessionTasks(params, state) - pl.i;
     if (slotsLeft >= params.unlock.lateStartMinSlots[state.length]) runCheckpoint(pl);
     else pl.state = { ...state, lateStartPending: false };
   }
@@ -103,6 +112,7 @@ function planMain(pl: Planner): Task | null {
   const sentences = sentenceCandidates(pl);
   const other = tryCandidates(pl, [
     ...requeueCandidates(pl),
+    ...traceCandidates(pl),
     ...(e0Spaced ? e0 : []),
     ...(wordsBeforeReviews(pl) ? firstWords : []),
     ...(readingBeforeReviews(pl) ? sentences : []),
@@ -133,7 +143,7 @@ export function nextTask(
   if (last !== undefined && last.result === null) return { state, kind: 'task', task: last.task };
   const { session } = ctx.params;
   const i = state.tasks.length;
-  const length = session.length[state.length];
+  const length = sessionTasks(ctx.params, state);
   const limit = session.timeLimitMs[state.length];
   // G25: a clock that starts again after a reload never takes the session back in time
   const activeMs = Math.max(state.activeMs, clock.activeMs);

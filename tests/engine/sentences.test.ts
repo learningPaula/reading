@@ -317,6 +317,7 @@ describe('the sentence of a session', () => {
     params: PARAMS,
     audio: allAudio,
     letterCase: 'lower',
+    tracing: false,
     ...overrides,
   });
   const started = (

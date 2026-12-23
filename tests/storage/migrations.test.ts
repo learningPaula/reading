@@ -125,6 +125,7 @@ const syntheticV2: Migration = {
         sessionLength: old.sessionLength,
         knownLetters: old.knownLetters,
         letterCase: old.letterCase,
+        tracing: old.tracing,
         extraSessionDate: old.extraSessionDate,
         childName: old.childName,
         showMap: old.showMap,

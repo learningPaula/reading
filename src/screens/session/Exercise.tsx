@@ -9,6 +9,7 @@ import styles from './exercises.module.css';
 import { IntroLetter } from './IntroLetter';
 import { fitSentence } from './fit';
 import { useSessionUi } from './sessionUi';
+import { TraceLetter } from './TraceLetter';
 
 interface ExerciseProps {
   task: Task;
@@ -27,6 +28,8 @@ export function Exercise({ task, onDone }: ExerciseProps) {
   switch (task.exercise) {
     case 'E1_INTRO_LETTER':
       return <IntroLetter task={task} onDone={onDone} />;
+    case 'E9_TRACE_LETTER':
+      return <TraceLetter task={task} onDone={onDone} />;
     case 'E4_BLEND':
       return <Blend task={task} onDone={onDone} />;
     case 'E6_BUILD_WORD':

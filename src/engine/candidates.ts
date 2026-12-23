@@ -1,6 +1,14 @@
+import { canBeWritten } from './eligibility';
 import { isPhonemeId } from './ids';
 import { itemState, progressRecords } from './leitner';
-import { appearances, canAppear, isReviewed, settledItems, tryCandidates } from './planner';
+import {
+  appearances,
+  canAppear,
+  isReviewed,
+  sessionTasks,
+  settledItems,
+  tryCandidates,
+} from './planner';
 import type { Candidate, Planner } from './planner';
 import {
   availableSentences,
@@ -140,7 +148,7 @@ export function firstWordCandidates(pl: Planner): Candidate[] {
  * the session has tasks left: they would wait longer still, in short sessions for weeks.
  */
 export function readingBeforeReviews(pl: Planner): boolean {
-  return dueItems(pl).learning.length <= pl.ctx.params.session.length[pl.state.length] - pl.i;
+  return dueItems(pl).learning.length <= sessionTasks(pl.ctx.params, pl.state) - pl.i;
 }
 
 /** Whether a new word comes before the reviews (session.firstWordsBeforeReviews). */
@@ -181,6 +189,31 @@ export function sentenceCandidates(pl: Planner): Candidate[] {
   return [...new Set([...missed, ...unseen, ...due])].map((item) => ({ item, source: 'sentence' }));
 }
 
+/**
+ * A known letter to write (E9), from task tracing.reviewFromTask on, when the session has no new one to
+ * write: first those confused lately (the hand feels what tells b from d), then those in learning.
+ */
+export function traceCandidates(pl: Planner): Candidate[] {
+  const { ctx, state } = pl;
+  const { index, params, tracing } = ctx;
+  if (!tracing || pl.i < params.tracing.reviewFromTask[state.length]) return [];
+  const written = state.tasks.some(({ task }) => task.source === 'trace');
+  if (written || state.block?.queue.some(({ trace }) => trace)) return [];
+  const confused = new Set(
+    [...pl.view.confusions].flatMap(([id, partners]) => [id, ...partners.keys()]),
+  );
+  const rank = (p: ItemProgress): number => {
+    if (confused.has(p.id)) return 0;
+    return itemState(p, params) === 'mastered' ? 2 : 1;
+  };
+  const letters = progressRecords(state.progress).filter(
+    ({ id }) => canBeWritten(index, id) && canAppear(pl, id, Infinity),
+  );
+  return shuffle(letters, pl.rng)
+    .sort((a, b) => rank(a) - rank(b))
+    .map(({ id }) => ({ item: id, source: 'trace' }));
+}
+
 /** Confusion pairs of the last confusionWindowDays days, the most confused item first (§5.3). */
 export function confusedCandidates(pl: Planner): Candidate[] {
   return [...pl.view.confusions.entries()]
@@ -207,35 +240,39 @@ export function fillCandidates(pl: Planner): Candidate[] {
   return [...shuffle(mastered, pl.rng), ...others].map((p) => ({ item: p.id, source: 'fill' }));
 }
 
-/** New-material tasks at the end of the session so far. */
+/** New-material tasks at the end of the session so far; writing one of them is no task to read. */
 function blockRun(state: SessionState): number {
-  let n = 0;
-  for (let k = state.tasks.length - 1; k >= 0 && state.tasks[k]?.task.source === 'new'; k--) {
-    n += 1;
-  }
-  return n;
+  const read = state.tasks.filter(({ task }) => task.source !== 'trace');
+  const before = read.findLastIndex(({ task }) => task.source !== 'new');
+  return read.length - 1 - before;
 }
 
 /**
  * The next task of the new-material block (§6.6), consuming its queue: intros in order (an intro
- * that cannot be built is dropped), practice entries once their item is introduced and may
- * appear (dropped when no task can be built). At most session.maxNewInRow block tasks in a row,
- * unless `ignoreRun` (nothing else can be planned).
+ * that cannot be built is dropped, and with it the writing of its letter), practice entries once their
+ * item is introduced and may appear (dropped when no task can be built). At most session.maxNewInRow
+ * block tasks in a row, unless `ignoreRun` (nothing else can be planned); but the child always writes a
+ * letter right after its intro.
  */
 export function blockTask(pl: Planner, ignoreRun: boolean): Task | null {
   const block = pl.state.block;
   if (block === null) return null;
-  if (!ignoreRun && blockRun(pl.state) >= pl.ctx.params.session.maxNewInRow) return null;
   const queue = [...block.queue];
+  const enough = !ignoreRun && blockRun(pl.state) >= pl.ctx.params.session.maxNewInRow;
+  if (enough && !queue[0]?.trace) return null;
   const step = block.decision.step;
   let task: Task | null = null;
   for (let q = 0; q < queue.length && task === null; q++) {
     const entry = queue[q];
     if (entry === undefined) continue;
-    if (!entry.intro) {
-      if (pl.state.progress[entry.item] === undefined || !canAppear(pl, entry.item)) continue;
+    const { item, intro, trace } = entry;
+    const met = pl.state.progress[item] !== undefined;
+    if (trace) {
+      if (met) task = tryCandidates(pl, [{ item, source: 'trace', step }]);
+    } else {
+      if (!intro && (!met || !canAppear(pl, item))) continue;
+      task = tryCandidates(pl, [{ item, source: 'new', introduces: intro, step }]);
     }
-    task = tryCandidates(pl, [{ item: entry.item, source: 'new', introduces: entry.intro, step }]);
     queue.splice(q, 1);
     q -= 1;
   }

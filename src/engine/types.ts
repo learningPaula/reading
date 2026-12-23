@@ -206,6 +206,13 @@ export interface EngineParams {
   };
   /** E1: the child touches the letter this many times (SPEC §4). */
   exercises: { e1Touches: number };
+  /** E9: writing a letter with a finger. */
+  tracing: {
+    /** New letters of a session that the child writes right after their intro. */
+    newLetters: PerLength<number>;
+    /** A session without one has a known letter to write, from this task on. */
+    reviewFromTask: PerLength<number>;
+  };
   known: { initialBox: Box };
   audio: { e4NeedsRecordedSyllable: boolean };
 }
@@ -260,7 +267,8 @@ export type ExerciseId =
   | 'E5_FIND_SYLLABLE'
   | 'E6_BUILD_WORD'
   | 'E7_READ_MATCH'
-  | 'E8_READ_SENTENCE';
+  | 'E8_READ_SENTENCE'
+  | 'E9_TRACE_LETTER';
 
 /**
  * One attempt of the child (SPEC §8 AttemptLog, amended): at most one entry per task and
@@ -366,6 +374,8 @@ export interface EngineSettings {
   /** Letters and small letters the child knew before the program came to them (Z4). */
   knownLetters: readonly (LetterId | SmallId)[];
   letterCase: LetterCase;
+  /** The child writes letters with a finger (E9). */
+  tracing: boolean;
   /** G16: replaces extraSessionToday; an extra session is allowed only when this equals today. */
   extraSessionDate: LocalDate | null;
 }
@@ -405,6 +415,7 @@ export type TaskSource =
   | 'consolidate'
   | 'firstWord'
   | 'sentence'
+  | 'trace'
   | 'confused'
   | 'fill'
   | 'easy'
@@ -417,7 +428,7 @@ export interface TaskBase {
   exercise: ExerciseId;
   /** Item whose progress the answer updates (G16 table); E1: the letter being introduced. */
   target: ItemId;
-  /** false for E1 and for an E4 without a question; such tasks never change a box. */
+  /** false for E1, E9 and for an E4 without a question; such tasks never change a box. */
   graded: boolean;
   /** Target introduced today (this task or earlier today). */
   isNew: boolean;
@@ -526,15 +537,22 @@ export interface E8Task extends TaskBase, ChoiceFields {
   reward: readonly AudioKey[];
 }
 
+export interface E9Task extends TaskBase {
+  exercise: 'E9_TRACE_LETTER';
+  /** The letter as the child reads it, "A" or "a"; its strokes are in src/content/strokes.ts. */
+  glyph: string;
+}
+
 export type Task =
-  (E0Task | E1Task | E2Task | E3Task | E4Task) | (E5Task | E6Task | E7Task | E8Task);
+  (E0Task | E1Task | E2Task | E3Task | E4Task) | (E5Task | E6Task | E7Task | E8Task | E9Task);
 
 /* ---------------------------------------------------------------- 6. Answers, session state, I/O */
 
 /**
  * Task-level outcome the UI reports (one per task):
  * correct = first attempt right, no hint; hinted = right after a hint (E7 button or idle highlight);
- * secondTry = first attempt wrong, second right; wrong = both attempts wrong; ungraded = E1 / demo-only E4.
+ * secondTry = first attempt wrong, second right; wrong = both attempts wrong; ungraded = E1 / E9 /
+ * demo-only E4.
  */
 export type TaskGrade = 'correct' | 'hinted' | 'secondTry' | 'wrong';
 export type TaskAnswer = TaskGrade | 'ungraded';
@@ -563,6 +581,7 @@ export interface EngineContext {
   audio: AudioAvailability;
   /** Z5; with 'upper' the index has no small letters (capitalsOnly). */
   letterCase: LetterCase;
+  tracing: boolean;
 }
 
 export interface SessionStartInput {
@@ -589,6 +608,8 @@ export interface SessionTaskEntry {
 export interface BlockEntry {
   item: ItemId;
   intro: boolean;
+  /** The child writes the letter it has just met (E9). */
+  trace?: true;
 }
 
 /** New-step block planned at the checkpoint. */

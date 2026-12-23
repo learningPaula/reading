@@ -31,6 +31,7 @@ import { RepositoryContext } from '../../src/storage/repositoryContext';
 import { answerLikeScreen } from '../session/answerTask.helper';
 import { passGate } from '../gate.helper';
 import { createTimedPlayer } from '../session/timedPlayer';
+import { writeLetter } from './writeLetter.helper';
 
 const PLAY = { name: 'Zaczynamy!' };
 const DONE_PHRASE = 'phr:dzis_juz_cwiczylismy';
@@ -297,17 +298,17 @@ describe('the session while the app is hidden, left or open overnight', () => {
     await run(1200);
     await run(450); // taps in the first 400 ms do not count
     const letter = screen.getByTestId('intro-letter');
-    const target = screen.getByTestId('exercise').dataset.target;
+    const { exercise, target } = screen.getByTestId('exercise').dataset;
     for (let i = 0; i < 3; i++) fireEvent.click(letter);
     setVisible('hidden');
     await run(10_000);
     const { progress } = await repository.loadSnapshot('2026-01-01');
     expect(progress.map((p) => p.id)).toContain(target);
-    expect(screen.getByTestId('exercise').dataset.target).toBe(target);
+    expect(screen.getByTestId('exercise').dataset).toMatchObject({ exercise, target });
     setVisible('visible');
     fireEvent.click(screen.getByTestId('resume-session'));
     await run(100);
-    expect(screen.getByTestId('exercise').dataset.target).not.toBe(target);
+    expect(screen.getByTestId('exercise').dataset.exercise).not.toBe(exercise);
   });
 
   it('hidden between two sounds of the feedback: the phrase of the pause is not cut', async () => {
@@ -492,6 +493,8 @@ describe('the session while the app is hidden, left or open overnight', () => {
       const exercise = screen.queryByTestId('exercise');
       if (exercise?.dataset.exercise === 'E1_INTRO_LETTER') {
         for (let t = 0; t < 3; t++) fireEvent.click(screen.getByTestId('intro-letter'));
+      } else if (exercise?.dataset.exercise === 'E9_TRACE_LETTER') {
+        await writeLetter(exercise);
       } else if (exercise?.dataset.ready === 'true') {
         const right = exercise.querySelector(`[data-item="${exercise.dataset.target ?? ''}"]`);
         if (right) fireEvent.click(right);

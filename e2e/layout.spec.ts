@@ -27,10 +27,14 @@ async function layoutProblems(page: Page): Promise<string[]> {
         '[data-testid^="option-"], [data-testid^="tile-"], [data-testid="hint-button"], [data-testid="blend-arrow"]',
       ),
     ];
-    const boxes = [...touch, ...document.querySelectorAll('[data-testid^="slot-"]')];
+    const boxes = [
+      ...touch,
+      ...document.querySelectorAll('[data-testid^="slot-"], [data-testid="trace-card"]'),
+    ];
     const repeat = document.querySelector('[data-testid="repeat-prompt"]');
+    const lock = document.querySelector('[data-testid="parent-lock"]');
     const dots = document.querySelector('[data-testid="session-progress"]');
-    if (!repeat || !dots) return ['no session screen'];
+    if (!repeat || !dots || !lock) return ['no session screen'];
     const gap = (a: DOMRect, b: DOMRect) =>
       Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
 
@@ -48,6 +52,7 @@ async function layoutProblems(page: Page): Promise<string[]> {
       }
       const free = gap(r, repeat.getBoundingClientRect());
       if (free < 24) problems.push(`${name(el)}: ${round(free)} px from 🔊`);
+      if (gap(r, lock.getBoundingClientRect()) < 24) problems.push(`${name(el)} next to the lock`);
     }
     // SPEC §9: single letters of at least 120 px (Andika's capitals are 0.713 em high). Next to a
     // syllable a letter is smaller: all tiles of a task are equal. Small letters have the size of
@@ -140,6 +145,8 @@ const CAPITALS: readonly Case[] = [
   },
   { name: 'a sentence with plurals', exercise: 'E8_READ_SENTENCE', target: 'sent:kon_wozi_misie' },
   { name: 'a sentence with one picture', exercise: 'E8_READ_SENTENCE', target: 'sent:to_jest_kot' },
+  { name: 'writing the widest letter', exercise: 'E9_TRACE_LETTER', target: 'letter:w' },
+  { name: 'writing a letter with a tail', exercise: 'E9_TRACE_LETTER', target: 'letter:ą' },
 ];
 
 /** The child knows the small letters too (Z5). */
@@ -182,6 +189,8 @@ const SMALL: readonly Case[] = [
     exercise: 'E8_READ_SENTENCE',
     target: 'sent:swinia_je_wisnie',
   },
+  { name: 'writing a low letter', exercise: 'E9_TRACE_LETTER', target: 'small:a' },
+  { name: 'writing below the line', exercise: 'E9_TRACE_LETTER', target: 'small:j' },
 ];
 
 for (const { name, ...seeded } of [
@@ -197,7 +206,11 @@ for (const { name, ...seeded } of [
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
       const label = `${String(viewport.width)}x${String(viewport.height)}`;
-      const cramped = await inkProblems(page, '[data-testid="exercise"]', 8);
+      // the letter to write is drawn in units of its own: strokes.spec.ts
+      const cramped =
+        seeded.exercise === 'E9_TRACE_LETTER'
+          ? []
+          : await inkProblems(page, '[data-testid="exercise"]', 8);
       expect([...(await layoutProblems(page)), ...cramped], label).toEqual([]);
     }
   });

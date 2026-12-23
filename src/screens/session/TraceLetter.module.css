@@ -1,0 +1,116 @@
+/* E9: the card fills the height between the dots and the bottom strip; 0.75 px for a unit at most. */
+.stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding-top: 14px; /* between the dots of the session and the card */
+  /* or Chromium takes the finger away for scrolling */
+  touch-action: none;
+}
+
+.card {
+  height: min(100%, calc(var(--h) * 0.75px));
+  max-width: 100%;
+  aspect-ratio: var(--w) / var(--h);
+  overflow: hidden;
+  border-radius: 48px;
+  background: var(--color-surface);
+  box-shadow: 0 10px 0 rgb(0 0 0 / 0.12);
+}
+
+.card svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* the stage gets every touch: see TraceLetter.tsx */
+.card * {
+  pointer-events: none;
+}
+
+.line {
+  fill: none;
+  stroke: #cfe0f2;
+  stroke-width: 6;
+}
+
+.letter {
+  fill: #d7dfea;
+  font-weight: 700;
+  transition: fill 250ms ease;
+}
+.letter[data-written] {
+  fill: var(--color-ink);
+}
+
+.dot {
+  fill: #ffffff;
+}
+.arrow {
+  fill: none;
+  stroke: var(--color-focus);
+  stroke-width: 18;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.thread {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 62;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.thread[data-dot] {
+  stroke-width: 110;
+}
+
+.yarn {
+  fill: var(--color-primary);
+  stroke: var(--color-primary-dark);
+  stroke-width: 8;
+}
+.winding {
+  fill: none;
+  stroke: var(--color-primary-dark);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.ring {
+  fill: rgb(255 138 61 / 0.25);
+  stroke: rgb(255 138 61 / 0.6);
+  stroke-width: 10;
+  animation: ring 1200ms ease-in-out infinite;
+}
+
+/* A touch beside the ball: here I am. */
+.ball {
+  animation: hop 420ms ease;
+}
+
+@keyframes ring {
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes hop {
+  35% {
+    transform: translateY(-46px);
+  }
+  70% {
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring,
+  .ball {
+    animation: none;
+  }
+  .letter {
+    transition: none;
+  }
+}

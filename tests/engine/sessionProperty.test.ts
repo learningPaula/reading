@@ -112,7 +112,12 @@ function violationsOfRun(
   const progress = randomProgress(index, rng);
   const kind: SessionKind = rng.next() < 0.2 ? 'extra' : 'regular';
   const mixed = index.content.smallLetters.length > 0 && rng.next() < 0.3;
-  const ctx: EngineContext = { ...ctxOf(), index, letterCase: mixed ? 'both' : 'lower' };
+  const ctx: EngineContext = {
+    ...ctxOf(),
+    index,
+    letterCase: mixed ? 'both' : 'lower',
+    tracing: stateSeed % 4 !== 0,
+  };
   let state = startSession(ctx, {
     id: `p${stateSeed}`,
     kind,

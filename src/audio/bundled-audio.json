@@ -237,6 +237,10 @@
       "text": "Połącz literki!",
       "phonemes": "pˈɔwɔntʃ litˈɛrki!"
     },
+    "phr:popatrz_jak_sie_pisze": {
+      "text": "Popatrz, jak się pisze",
+      "phonemes": "pˈɔpatʃ, jˈak ɕɛ pˈiʃɛ"
+    },
     "phr:popros_rodzica": {
       "text": "Poproś rodzica o pomoc.",
       "phonemes": "pˈɔprɔɕ rɔdʑˈitsa ɔ pˈɔmɔts."
@@ -264,6 +268,10 @@
     "phr:te_dwie_literki_razem_to_tez": {
       "text": "Te dwie literki razem to też",
       "phonemes": "tɛ dvʲˈɛ litˈɛrki rˈazɛm tɔ tˈɛʃ"
+    },
+    "phr:teraz_ty": {
+      "text": "Teraz ty! Prowadź kłębek palcem.",
+      "phonemes": "tˈɛras tˈɨ! prˈɔvatɕ kwˈɛmbɛk pˈaltsɛm."
     },
     "phr:to_jest": {
       "text": "To jest",

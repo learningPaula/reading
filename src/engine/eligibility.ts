@@ -1,4 +1,5 @@
-import { isLetterId, isPhonemeId, isSentenceId, isSmallId, isSyllableId } from './ids';
+import { strokesOf } from '../content/strokes';
+import { isLetterId, isPhonemeId, isSentenceId, isSmallId, isSyllableId, itemText } from './ids';
 import { availableWords } from './program';
 import type {
   ContentIndex,
@@ -30,6 +31,11 @@ export function cueWordsOf(index: ContentIndex, id: LetterId | SmallId): readonl
   return letter === undefined ? [] : (index.e3CueWords.get(letter) ?? []);
 }
 
+/** E9: a single letter, capital or small. SZ is written as S and Z, which the child knows. */
+export function canBeWritten(index: ContentIndex, id: ItemId): boolean {
+  return (isLetterId(id) || isSmallId(id)) && strokesOf(itemText(index, id) ?? '') !== null;
+}
+
 /**
  * G4 / G8 / G16: exercises that can target an introduced item now, best first. Intros do not
  * come through here (E1 for a letter, E4 for a syllable). Whether a task can really be built
@@ -38,6 +44,7 @@ export function cueWordsOf(index: ContentIndex, id: LetterId | SmallId): readonl
 export function exercisesFor(item: ItemId, view: PlanningView, purpose: TaskSource): ExerciseId[] {
   const progress = view.progress[item];
   const easy = EASY_SOURCES.has(purpose);
+  if (purpose === 'trace') return canBeWritten(view.index, item) ? ['E9_TRACE_LETTER'] : [];
   if (isPhonemeId(item)) return view.e0Done ? [] : ['E0_FIRST_SOUND_PIC'];
   if (isLetterId(item) || isSmallId(item)) {
     const e3 = !easy && cueWordsOf(view.index, item).some((cue) => view.audio.has(cue));

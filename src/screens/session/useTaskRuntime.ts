@@ -48,6 +48,7 @@ export interface Feedback {
 export function useTaskRuntime(onDone: () => void) {
   const { player, paused, saveAnswer, now, rest } = useSessionUi();
   const generation = useRef(0);
+  const animation = useRef(0);
   const mounted = useRef(true);
   const finished = useRef(false);
   const pausedRef = useRef(paused);
@@ -113,6 +114,30 @@ export function useTaskRuntime(onDone: () => void) {
     },
     [live, wait],
   );
+
+  /**
+   * A picture that moves by itself, beside the voice: `draw` gets the time since the beginning, once a
+   * frame, until it returns false. Resolves true at its end; false when the pause, the end of the task,
+   * stillness() or a newer one stopped it.
+   */
+  const animate = useCallback(
+    (draw: (ms: number) => boolean) =>
+      new Promise<boolean>((resolve) => {
+        const mine = ++animation.current;
+        let start: number | null = null;
+        const frame = (at: number) => {
+          start ??= at;
+          if (!live() || mine !== animation.current) resolve(false);
+          else if (draw(at - start)) window.requestAnimationFrame(frame);
+          else resolve(true);
+        };
+        window.requestAnimationFrame(frame);
+      }),
+    [live],
+  );
+  const stillness = useCallback(() => {
+    animation.current += 1;
+  }, []);
 
   /** Stops the voice and every running chain, e.g. before the effect of a wrong answer. */
   const hush = useCallback(() => {
@@ -230,5 +255,18 @@ export function useTaskRuntime(onDone: () => void) {
   /** True once finish() was called: the picture must not change any more. */
   const isFinished = useCallback(() => finished.current, []);
 
-  return { say, gap, hush, sfx, armIdle, stopIdle, finish, isFinished, skip, tooSoon };
+  return {
+    say,
+    gap,
+    hush,
+    sfx,
+    animate,
+    stillness,
+    armIdle,
+    stopIdle,
+    finish,
+    isFinished,
+    skip,
+    tooSoon,
+  };
 }

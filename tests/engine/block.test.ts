@@ -21,6 +21,7 @@ describe('makeBlock (§6.6)', () => {
       PARAMS,
       decision('letter:m', 'syl:ma', 'syl:mo', 'syl:mu'),
       'normal',
+      false,
     );
     expect(show(block.queue)).toEqual([
       '+m',
@@ -38,12 +39,18 @@ describe('makeBlock (§6.6)', () => {
   });
 
   it('cuts the block at 6 tasks in a short session', () => {
-    const block = makeBlock(INDEX, PARAMS, decision('letter:m', 'syl:ma', 'syl:mo'), 'short');
+    const block = makeBlock(
+      INDEX,
+      PARAMS,
+      decision('letter:m', 'syl:ma', 'syl:mo'),
+      'short',
+      false,
+    );
     expect(show(block.queue)).toEqual(['+m', '+ma', 'm', '+mo', 'ma', 'mo']);
   });
 
   it('practises a vowel 3 times', () => {
-    expect(show(makeBlock(INDEX, PARAMS, decision('letter:a'), 'normal').queue)).toEqual([
+    expect(show(makeBlock(INDEX, PARAMS, decision('letter:a'), 'normal', false).queue)).toEqual([
       '+a',
       'a',
       'a',
@@ -52,13 +59,13 @@ describe('makeBlock (§6.6)', () => {
   });
 
   it('continues a family with 2 practice tasks per syllable', () => {
-    const block = makeBlock(INDEX, PARAMS, decision('syl:mi', 'syl:me', 'syl:my'), 'normal');
+    const block = makeBlock(INDEX, PARAMS, decision('syl:mi', 'syl:me', 'syl:my'), 'normal', false);
     expect(show(block.queue)).toEqual(['+mi', '+me', 'mi', '+my', 'me', 'my', 'mi', 'me', 'my']);
   });
 
   it('keeps intro + practice within maxAppearancesNew', () => {
     const params = { ...PARAMS, session: { ...PARAMS.session, maxAppearancesNew: 2 } };
-    expect(show(makeBlock(INDEX, params, decision('letter:a'), 'normal').queue)).toEqual([
+    expect(show(makeBlock(INDEX, params, decision('letter:a'), 'normal', false).queue)).toEqual([
       '+a',
       'a',
     ]);

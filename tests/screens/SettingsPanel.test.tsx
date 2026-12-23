@@ -75,6 +75,8 @@ describe('SettingsPanel', () => {
     fireEvent.change(screen.getByLabelText('Imię dziecka'), { target: { value: 'Ola' } });
     fireEvent.click(screen.getByRole('button', { name: /Krótka/ }));
     fireEvent.click(screen.getByLabelText(/Pokazuj mapę/));
+    expect(screen.getByLabelText(/z pisaniem/)).toBeChecked();
+    fireEvent.click(screen.getByLabelText(/z pisaniem/));
     fireEvent.change(screen.getByRole('slider'), { target: { value: '0.5' } });
     expect(setVolume).toHaveBeenLastCalledWith(0.5);
     fireEvent.click(screen.getByTestId('known-letter:m'));
@@ -83,6 +85,7 @@ describe('SettingsPanel', () => {
         childName: 'Ola',
         sessionLength: 'short',
         showMap: false,
+        tracing: false,
         volume: 0.5,
         knownLetters: ['letter:m'],
         letterCase: 'lower',
@@ -440,6 +443,7 @@ describe('settings store', () => {
       knownLetters: null,
       childName: null,
       showMap: null,
+      tracing: null,
       extraSessionDate: 5,
     } as unknown;
     expect(normalizeSettings(damaged as Parameters<typeof normalizeSettings>[0])).toMatchObject({
@@ -448,6 +452,7 @@ describe('settings store', () => {
       knownLetters: [],
       childName: '',
       showMap: true,
+      tracing: true,
       extraSessionDate: null,
     });
     expect(normalizeSettings({ volume: 7 }).volume).toBe(1);

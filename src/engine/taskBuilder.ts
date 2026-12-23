@@ -1,4 +1,5 @@
 import { asciiSlug, inSentenceCase, inSmall } from '../content/graphemes';
+import { strokesOf } from '../content/strokes';
 import {
   chooseDistractors,
   chooseE7Distractors,
@@ -31,6 +32,7 @@ import {
   e3Prompt,
   e4Demo,
   e6Prompt,
+  e9Prompt,
   findPrompt,
   isDigraph,
   itemAudioKey,
@@ -383,6 +385,20 @@ function buildIn(textCase: TextCase, req: BuildRequest, view: PlanningView, rng:
         reward: [sentence.id],
         prompt: [...E7_PROMPT],
         display: [text],
+      };
+      break;
+    }
+    case 'E9_TRACE_LETTER': {
+      if (!isLetterId(item) && !isSmallId(item)) return null;
+      const glyph = written(itemText(index, item) ?? '', textCase);
+      if (strokesOf(glyph) === null) return null;
+      task = {
+        ...base,
+        exercise: 'E9_TRACE_LETTER',
+        graded: false,
+        glyph,
+        prompt: e9Prompt(itemAudioKey(item, index)),
+        display: [glyph],
       };
       break;
     }

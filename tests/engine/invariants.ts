@@ -45,7 +45,7 @@ export function optionItems(task: Task): ItemId[] {
   return [];
 }
 
-/** Correct position of a choice task or E4 question; null for E1, E6 and demo-only E4. */
+/** Correct position of a choice task or E4 question; null for E1, E6, E9 and demo-only E4. */
 export function correctPosition(task: Task): number | null {
   if ('correctIndex' in task) return task.correctIndex;
   if (task.exercise === 'E4_BLEND' && task.question !== null) return task.question.correctIndex;
@@ -130,15 +130,26 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
     out.push(`capitals next to small letters ${at}: ${task.display.join(',')}`);
   }
   // G15: appearances and spacing; the ending task may be one appearance over the cap and needs
-  // only 1 task between (decision 37)
+  // only 1 task between (decision 37); writing a letter (E9) takes no practice away from it
   const ending = task.source === 'ending';
   const same = ctx.previous.filter((t) => t.target === task.target);
+  const read = same.filter((t) => t.source !== 'trace');
+  const writes = task.source === 'trace';
   const isNew = ctx.newToday.has(task.target) || task.introduces !== null;
   const max = (isNew ? s.maxAppearancesNew : s.maxAppearances) + (ending ? 1 : 0);
-  if (same.length + 1 > max) out.push(`appearances ${at}: ${same.length + 1} > ${max}`);
+  if (!writes && read.length + 1 > max) {
+    out.push(`appearances ${at}: ${read.length + 1} > ${max}`);
+  }
   const last = same.at(-1);
+  // a new letter is written right after its intro
+  const justMet = writes && last !== undefined && last === ctx.previous.at(-1) && last.introduces;
   const gap = ending ? 1 : s.minGap;
-  if (last !== undefined && task.index - last.index - 1 < gap) out.push(`spacing ${at}`);
+  if (last !== undefined && !justMet && task.index - last.index - 1 < gap) {
+    out.push(`spacing ${at}`);
+  }
+  const written = ctx.previous.filter((t) => t.source === 'trace').length;
+  if (writes && written >= ctx.params.tracing.newLetters.normal) out.push(`too much writing ${at}`);
+  if (writes !== (task.exercise === 'E9_TRACE_LETTER')) out.push(`source ${task.source} ${at}`);
   // §4: at most one new item among the options (E0 options are sounds)
   const options = optionItems(task);
   const fresh = options.filter((o) => ctx.newToday.has(o) || o === task.introduces);

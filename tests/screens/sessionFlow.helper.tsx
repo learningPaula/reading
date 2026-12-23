@@ -15,6 +15,7 @@ import { answerLikeScreen } from '../session/answerTask.helper';
 import { RunnerDepsContext } from '../../src/session/runnerDeps';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { RepositoryContext } from '../../src/storage/repositoryContext';
+import { writeLetter } from './writeLetter.helper';
 
 export const SLOW = { timeout: 8000 };
 export const allAudio: AudioAvailability = { has: () => true, isRecorded: () => true };
@@ -95,6 +96,9 @@ export async function answerShownTask(): Promise<string> {
       }
       break;
     }
+    case 'E9_TRACE_LETTER':
+      await writeLetter(exercise);
+      break;
     case 'E6_BUILD_WORD': {
       const used = new Set<Element>();
       for (const part of (exercise.dataset.parts ?? '').split(' ')) {

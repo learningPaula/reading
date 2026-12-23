@@ -404,7 +404,8 @@ export function ctxOf(
   audio: AudioAvailability = allAudio,
   params: EngineParams = PARAMS,
 ): EngineContext {
-  return { index: INDEX, params, audio, letterCase: 'lower' };
+  // E9 has tests of its own (tracing.test.ts); without it the other orders stay easy to read
+  return { index: INDEX, params, audio, letterCase: 'lower', tracing: false };
 }
 
 /** A planning view over `progress` with all audio, nothing new today and no confusions. */

@@ -74,6 +74,8 @@ export interface SimulationOptions {
   letterCase?: LetterCase;
   /** How often the child takes the hint of the light bulb (E7, E8); never when left out. */
   bulb?: number;
+  /** The child writes with a finger (E9); true when left out, as in the app. */
+  tracing?: boolean;
 }
 
 export interface DayReport {
@@ -174,7 +176,8 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
   const letterCase = options.letterCase ?? 'lower';
   const index = letterCase === 'upper' ? capitalsOnly(simulationIndex) : simulationIndex;
   const audio = { has: () => true, isRecorded: () => true };
-  const ctx: EngineContext = { index, params, audio, letterCase };
+  const { tracing = true } = options;
+  const ctx: EngineContext = { index, params, audio, letterCase, tracing };
   const repository = createMemoryRepository();
   const child = createRng(options.seed * 7919 + 13);
   const leitner = createLeitnerWatch(params);

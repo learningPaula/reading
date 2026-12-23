@@ -1,7 +1,21 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { fingerWay } from '../tests/session/fingerWay';
 
 /** Taps in the first 400 ms of a task are ignored (they were meant for the one before). */
 export const SETTLE_MS = 450;
+
+/** Writes the letter of the E9 task on screen: one press of the mouse for each stroke. */
+export async function writeLetter(page: Page, glyph: string): Promise<void> {
+  const card = await page.getByTestId('trace-card').boundingBox();
+  if (card === null) throw new Error('no card');
+  for (const stroke of fingerWay(glyph)) {
+    for (const [i, { x, y }] of stroke.entries()) {
+      await page.mouse.move(card.x + x * card.width, card.y + y * card.height);
+      if (i === 0) await page.mouse.down();
+    }
+    await page.mouse.up();
+  }
+}
 
 /** Answers the task on screen right, like the component test of the session flow. */
 export async function answerTask(page: Page): Promise<string> {
@@ -17,6 +31,9 @@ export async function answerTask(page: Page): Promise<string> {
     const touches = Number(await exercise.getAttribute('data-touches'));
     await page.waitForTimeout(SETTLE_MS);
     for (let i = 0; i < touches; i++) await page.getByTestId('intro-letter').click();
+  } else if (kind === 'E9_TRACE_LETTER') {
+    await page.waitForTimeout(SETTLE_MS);
+    await writeLetter(page, (await exercise.getAttribute('data-glyph')) ?? '');
   } else if (kind === 'E6_BUILD_WORD') {
     await page.waitForTimeout(SETTLE_MS);
     const parts = ((await exercise.getAttribute('data-parts')) ?? '').split(' ');

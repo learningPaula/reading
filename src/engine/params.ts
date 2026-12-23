@@ -76,6 +76,7 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   both: { capitals: 0.5 },
   sentences: { perSession: { short: 1, normal: 1 }, options: 3, easyStart: 3 },
   exercises: { e1Touches: 3 },
+  tracing: { newLetters: { short: 1, normal: 2 }, reviewFromTask: { short: 5, normal: 8 } },
   known: { initialBox: 3 },
   audio: { e4NeedsRecordedSyllable: true },
 };
@@ -136,6 +137,11 @@ export function paramsProblems(p: EngineParams): string[] {
       problems.push(
         `session.firstWordsBeforeReviews.${length} must lie between 1 and maxFirstWords: a new step waits for words`,
       );
+    }
+  }
+  for (const length of ['short', 'normal'] as const) {
+    if (p.tracing.reviewFromTask[length] >= p.session.length[length] - 1) {
+      problems.push(`tracing.reviewFromTask.${length} leaves no place before the ending task`);
     }
   }
   if (p.unlock.bootstrapLetters < 2) {

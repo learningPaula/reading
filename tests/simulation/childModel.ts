@@ -18,10 +18,11 @@ export function isWordId(id: ItemId): id is WordId {
   return id.startsWith('word:');
 }
 
-/** Items of the task's single-choice question, in screen order ([] for E1, E6, demo-only E4). */
+/** Items of the task's single-choice question, in screen order ([] for E1, E6, E9, demo-only E4). */
 export function choiceItems(task: Task): ItemId[] {
   switch (task.exercise) {
     case 'E1_INTRO_LETTER':
+    case 'E9_TRACE_LETTER':
     case 'E6_BUILD_WORD':
       return [];
     case 'E4_BLEND':
@@ -35,6 +36,7 @@ export function choiceItems(task: Task): ItemId[] {
 export function correctChoiceIndex(task: Task): number | null {
   switch (task.exercise) {
     case 'E1_INTRO_LETTER':
+    case 'E9_TRACE_LETTER':
     case 'E6_BUILD_WORD':
       return null;
     case 'E4_BLEND':

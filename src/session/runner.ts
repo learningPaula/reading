@@ -15,6 +15,7 @@ import {
   nextTask,
   sessionForToday,
   sessionRecordOf,
+  sessionTasks,
   startSession,
   type TodaySession,
 } from '../engine/session';
@@ -49,7 +50,7 @@ import {
 } from '../storage/types';
 
 /** What the app gives the engine; the rest of its context is the parent's choice (contextFor). */
-export type AppContext = Omit<EngineContext, 'letterCase'>;
+export type AppContext = Omit<EngineContext, 'letterCase' | 'tracing'>;
 
 type CaseSetting = Pick<EngineSettings, 'letterCase'>;
 
@@ -59,9 +60,12 @@ export function programFor(index: ContentIndex, { letterCase }: CaseSetting): Co
 }
 
 /** The engine's context for these settings. */
-export function contextFor(ctx: AppContext, settings: CaseSetting): EngineContext {
-  const { letterCase } = settings;
-  return { ...ctx, index: programFor(ctx.index, settings), letterCase };
+export function contextFor(
+  ctx: AppContext,
+  settings: Pick<EngineSettings, 'letterCase' | 'tracing'>,
+): EngineContext {
+  const { letterCase, tracing } = settings;
+  return { ...ctx, index: programFor(ctx.index, settings), letterCase, tracing };
 }
 
 export interface RunnerDeps {
@@ -320,7 +324,6 @@ function createHandle(
 ) {
   let state = initial;
   let stored = initiallyStored;
-  const total = ctx.params.session.length[state.length];
 
   /** Stores the session as it is now; the first time with what its opening changed (`first`). */
   const store = async () => {
@@ -355,6 +358,7 @@ function createHandle(
       const { task } = result;
       const attempts = prior.filter((a) => a.taskIndex === task.index);
       const hinted = state.tasks.at(-1)?.hinted === true;
+      const total = sessionTasks(ctx.params, state);
       return { kind: 'task', task, index: task.index, total, attempts, hinted };
     },
     logAttempt: (attempt) => commit({ attempts: [attempt] }),

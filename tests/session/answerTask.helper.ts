@@ -25,7 +25,9 @@ export function answerLikeScreen(
     target: task.target,
     scheduled: task.scheduled,
   };
-  if (task.exercise === 'E1_INTRO_LETTER') return ungradedResult(task.id, at);
+  if (task.exercise === 'E1_INTRO_LETTER' || task.exercise === 'E9_TRACE_LETTER') {
+    return ungradedResult(task.id, at);
+  }
   if (task.exercise === 'E6_BUILD_WORD') {
     let s = createBuild(
       meta,

@@ -27,8 +27,11 @@ test('a whole session from the middle of the program ends by itself with a stick
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('adventure-map')).toBeVisible();
 
-  const kinds = await playToReward(page);
+  const played = await playToReward(page);
+  // writing comes on top of the twenty tasks for reading
+  const kinds = played.filter((kind) => kind !== 'E9_TRACE_LETTER');
   expect(kinds).toHaveLength(20);
+  expect(played.length - kinds.length).toBeLessThanOrEqual(2);
   expect(new Set(kinds).size).toBeGreaterThanOrEqual(4);
   for (let i = 3; i < kinds.length; i++) {
     expect(new Set(kinds.slice(i - 3, i + 1)).size, `${String(i)}: ${kinds.join(' ')}`).not.toBe(1);

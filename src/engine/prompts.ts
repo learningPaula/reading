@@ -158,6 +158,13 @@ export function e6Prompt(word: WordDef): AudioKey[] {
 /** E7 and E8: no audio of the word or the sentence before the answer (SPEC §4). */
 export const E7_PROMPT: readonly AudioKey[] = ['phr:przeczytaj_i_pokaz_obrazek'];
 
+/** E9: "Popatrz, jak się pisze" + the letter's sound, while a paw shows it... */
+export function e9Prompt(letter: AudioKey): AudioKey[] {
+  return ['phr:popatrz_jak_sie_pisze', letter];
+}
+/** ...then "Teraz ty! Prowadź kłębek palcem." */
+export const E9_TURN: readonly AudioKey[] = ['phr:teraz_ty'];
+
 /** Every ph:* key needs a parent recording (G9); everything else may be a generated file. */
 function need(key: AudioKey): AudioNeed {
   return { key, recordedOnly: key.startsWith('ph:') };
@@ -202,6 +209,9 @@ export function requiredAudio(task: Task, index: ContentIndex, params: EnginePar
     case 'E7_READ_MATCH':
     case 'E8_READ_SENTENCE':
       needs.push(...task.hint.map(need), ...task.reward.map(need));
+      break;
+    case 'E9_TRACE_LETTER':
+      needs.push(...E9_TURN.map(need));
       break;
     case 'E1_INTRO_LETTER':
     case 'E2_FIND_LETTER':

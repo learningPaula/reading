@@ -113,6 +113,8 @@ export function shownTexts(task: Task): string[] {
   switch (task.exercise) {
     case 'E1_INTRO_LETTER':
       return [task.glyph, ...(task.small == null ? [] : [task.small])];
+    case 'E9_TRACE_LETTER':
+      return [task.glyph];
     case 'E4_BLEND':
       return [
         ...textsOf(task.parts),
@@ -248,19 +250,24 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
   };
 
   const same = previous.filter((other) => other.target === task.target);
+  // writing a letter (E9) takes no practice away from it
+  const writes = task.exercise === 'E9_TRACE_LETTER';
+  const read = same.filter((other) => other.exercise !== 'E9_TRACE_LETTER');
   // the ending task may be one appearance over the cap and needs only 1 task between (decision 37)
   const ending = task.source === 'ending';
   const max =
     (newToday(task.target) || task.introduces !== null
       ? params.session.maxAppearancesNew
       : params.session.maxAppearances) + (ending ? 1 : 0);
-  if (same.length + 1 > max) {
+  if (!writes && read.length + 1 > max) {
     violations.push(
-      `G15 ${task.target}: appearance ${String(same.length + 1)} (max ${String(max)})`,
+      `G15 ${task.target}: appearance ${String(read.length + 1)} (max ${String(max)})`,
     );
   }
   const last = same.at(-1);
-  if (last && task.index - last.index - 1 < (ending ? 1 : params.session.minGap)) {
+  // a new letter is written right after its intro
+  const justMet = writes && last?.introduces === task.target && last === previous.at(-1);
+  if (last && !justMet && task.index - last.index - 1 < (ending ? 1 : params.session.minGap)) {
     violations.push(
       `G15 ${task.target}: only ${String(task.index - last.index - 1)} tasks between`,
     );
@@ -283,7 +290,9 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
       `correct answer at position ${String(position)} ${String(run.length + 1)} times in a row`,
     );
   }
-  if (previous.at(-1)?.target === task.target) violations.push(`${task.target} twice in a row`);
+  if (previous.at(-1)?.target === task.target && !justMet) {
+    violations.push(`${task.target} twice in a row`);
+  }
   if (
     (task.source === 'warmup' || task.source === 'easy' || task.source === 'ending') &&
     (items.length > params.options.easy ||

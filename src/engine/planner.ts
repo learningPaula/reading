@@ -75,9 +75,14 @@ export function makePlanner(ctx: EngineContext, state: SessionState, rng: Rng): 
   };
 }
 
-/** Tasks of this session that target the item. */
+/** Tasks of the session in all: those to read, and on top of them the letters written so far (E9). */
+export function sessionTasks({ session }: EngineParams, { length, tasks }: SessionState): number {
+  return session.length[length] + tasks.filter(({ task }) => task.source === 'trace').length;
+}
+
+/** Tasks of this session that target the item; writing it (E9) takes no practice away from it. */
 export function appearances(state: SessionState, id: ItemId): number {
-  return state.tasks.filter(({ task }) => task.target === id).length;
+  return state.tasks.filter(({ task }) => task.target === id && task.source !== 'trace').length;
 }
 
 /**
@@ -100,7 +105,7 @@ export function canAppear(
   return last < 0 || pl.i - last - 1 >= minGap;
 }
 
-/** Correct position of a choice task or E4 question; null for E1, E6 and a demo-only E4. */
+/** Correct position of a choice task or E4 question; null for E1, E6, E9 and a demo-only E4. */
 function correctIndexOf(task: Task): number | null {
   if ('correctIndex' in task) return task.correctIndex;
   if (task.exercise === 'E4_BLEND' && task.question !== null) return task.question.correctIndex;
@@ -131,12 +136,13 @@ function exerciseRun(state: SessionState): { exercise: ExerciseId | null; count:
   return { exercise, count };
 }
 
-/** Intros (E1), the E0 side path and reading (E7, E8) do not count against the type cap (G27). */
+/** Intros (E1), the E0 side path, reading (E7, E8) and writing (E9) do not count for the type cap (G27). */
 const UNCAPPED: ReadonlySet<ExerciseId> = new Set<ExerciseId>([
   'E0_FIRST_SOUND_PIC',
   'E1_INTRO_LETTER',
   'E7_READ_MATCH',
   'E8_READ_SENTENCE',
+  'E9_TRACE_LETTER',
 ]);
 
 function buildCandidate(pl: Planner, candidate: Candidate, exercise: ExerciseId): Task | null {

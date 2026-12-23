@@ -106,6 +106,7 @@ export const settingsRecord: Settings = {
   extraSessionDate: '2026-12-10',
   childName: '',
   showMap: false,
+  tracing: false,
   volume: 0.5,
 };
 

@@ -27,6 +27,8 @@ describe('phrases (G19)', () => {
       'phr:polacz_literki',
       'phr:uloz_to_slowo',
       'phr:przeczytaj_i_pokaz_obrazek',
+      'phr:popatrz_jak_sie_pisze',
+      'phr:teraz_ty',
       'phr:znasz_juz_literke',
       'phr:umiesz_juz_czytac',
       'phr:znasz_juz_mala_literke',

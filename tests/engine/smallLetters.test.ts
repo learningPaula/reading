@@ -35,6 +35,7 @@ import {
   YESTERDAY,
   allAudio,
   audioWithout,
+  ctxOf,
   item,
   masteredItem,
   passingItem,
@@ -421,8 +422,7 @@ describe('what the child and the parent see of them', () => {
     expect(report.letters.map(({ text }) => text)).not.toContain('m');
     const week = weeklyReport(index, { progress: introduced, attempts: [], sessions: [] }, TODAY);
     expect(week.introduced).toMatchObject({ letters: [], small: ['m'] });
-    const ctx = { index, params: PARAMS, audio: allAudio, letterCase: 'lower' as const };
-    expect(whatIsNext(ctx, introduced, TODAY)).toMatchObject({
+    expect(whatIsNext({ ...ctxOf(), index }, introduced, TODAY)).toMatchObject({
       letter: null,
       small: ['a', 't'],
       syllables: [],

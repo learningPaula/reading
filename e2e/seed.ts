@@ -20,6 +20,7 @@ const ctx: EngineContext = {
   params: DEFAULT_ENGINE_PARAMS,
   audio: { has: () => true, isRecorded: () => true },
   letterCase: 'lower',
+  tracing: true,
 };
 
 export interface SeededTask {
@@ -66,7 +67,7 @@ function recordsFor({ exercise, target, box = 3, options, small = false }: Seede
     {
       item: target,
       exercise,
-      source: 'review',
+      source: exercise === 'E9_TRACE_LETTER' ? 'trace' : 'review',
       sessionId: state.id,
       index: 0,
       isNew: false,

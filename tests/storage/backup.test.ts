@@ -59,11 +59,12 @@ describe('backup file', () => {
   });
 
   it('is refused by the versions that do not know its items, and reads the files they made', () => {
-    // small letters came with 2, sentences with 3; an older version reads up to its own number and
-    // would stop at every ▶ with „Unknown item id: sent:kot_spi”
+    // small letters came with 2, sentences with 3, writing with 4; an older version reads up to its own
+    // number and would stop at every ▶ with „Unknown item id: sent:kot_spi”, or show an empty screen
+    // for a waiting E9
     const json = JSON.parse(createBackupJson(dump(), META)) as { formatVersion: number };
-    expect(json.formatVersion).toBe(3);
-    for (const older of [1, 2]) {
+    expect(json.formatVersion).toBe(4);
+    for (const older of [1, 2, 3]) {
       json.formatVersion = older;
       expect(parseBackupJson(JSON.stringify(json), 1)).toMatchObject({ ok: true });
     }
@@ -90,7 +91,7 @@ describe('backup file', () => {
     };
     expect(parseBackupJson('not json', 1)).toEqual({ ok: false, error: 'notJson' });
     expect(parseBackupJson('{"format":"other"}', 1)).toEqual({ ok: false, error: 'notBackup' });
-    expect(variant((c) => (c.formatVersion = 4))).toEqual({ ok: false, error: 'newerFormat' });
+    expect(variant((c) => (c.formatVersion = 5))).toEqual({ ok: false, error: 'newerFormat' });
     expect(variant((c) => (c.schemaVersion = 2))).toEqual({ ok: false, error: 'newerSchema' });
     expect(variant((c) => (c.data.progress = [{ box: 1 }]))).toEqual({
       ok: false,
