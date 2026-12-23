@@ -142,8 +142,7 @@
   padding-top: 2px;
 }
 .exercise[data-small] .sentence {
-  padding-top: 0.18em; /* the stroke of Ś, the dot of Ż */
-  padding-bottom: 0.34em;
+  padding-top: 0.22em; /* as much room above the stroke of Ś as below j */
 }
 
 /* E0 sound buttons differ by colour (G29) */
