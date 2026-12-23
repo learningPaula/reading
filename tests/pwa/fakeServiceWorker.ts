@@ -5,7 +5,7 @@ const absolute = (url: string) => new URL(url, 'https://example.org').href;
 /**
  * One origin's service workers, after the Install, Try Activate and Activate steps of the Service
  * Worker specification, as far as the app sees them. The worker claims the page when it becomes
- * active (`clientsClaim` in vite.config.ts) and skips waiting only when told to (sw.js, "prompt").
+ * active (`clientsClaim` in src/pwa/sw.ts) and skips waiting only when told to (sw.js, "prompt").
  */
 export class FakeWorker extends EventTarget {
   state: ServiceWorkerState = 'installing';

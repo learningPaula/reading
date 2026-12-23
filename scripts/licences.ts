@@ -20,7 +20,6 @@ const PACKAGES: ReadonlyArray<{ name: string; use: string }> = [
   { name: 'workbox-precaching', use: 'działanie bez internetu' },
   { name: 'workbox-routing', use: 'działanie bez internetu' },
   { name: 'workbox-strategies', use: 'działanie bez internetu' },
-  { name: '@trickfilm400/rollup-plugin-off-main-thread', use: 'początek pliku sw.js' },
   { name: 'vite', use: 'początek głównego skryptu' },
 ];
 

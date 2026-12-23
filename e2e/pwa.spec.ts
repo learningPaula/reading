@@ -58,8 +58,8 @@ test('the service worker precaches the app shell and only the Polish font subset
   const response = await request.get(new URL('sw.js', baseURL).toString());
   expect(response.ok()).toBe(true);
   const sw = await response.text();
-  // Workbox inlines the precache manifest as [{url:"…",revision:…}, …].
-  const urls = [...sw.matchAll(/url:\s*"([^"]+)"/g)].map((match) => match[1] ?? '');
+  // The build puts the list of files there as [{"revision":…,"url":"…"}, …].
+  const urls = [...sw.matchAll(/"url":"([^"]+)"/g)].map((match) => match[1] ?? '');
   expect(urls).toContain('index.html');
   expect(urls).toContain('manifest.webmanifest');
   expect(new Set(urls).size).toBe(urls.length);
@@ -87,15 +87,11 @@ test('the licences of everything shipped are next to the app, and stored with it
   const licences = await get('licencje.txt');
   expect(licences).toContain('SIL OPEN FONT LICENSE');
   const sw = await get('sw.js');
-  expect(sw).toContain('url:"licencje.txt"');
-  const workbox = /"\.\/(workbox-[0-9a-f]+)"/.exec(sw)?.[1];
-  const modules = new Set(
-    [...(await get(`${String(workbox)}.js`)).matchAll(/workbox:([a-z-]+):/g)].map((m) => m[1]),
-  );
+  expect(sw).toContain('"url":"licencje.txt"');
+  const modules = new Set([...sw.matchAll(/workbox:([a-z-]+):/g)].map((match) => match[1]));
   expect(modules.size).toBeGreaterThan(2);
   for (const module of modules) expect(licences).toContain(`workbox-${String(module)} `);
-  // what the build itself adds: the loader of sw.js and the start of the main script
-  if (sw.includes('self.define')) expect(licences).toContain('rollup-plugin-off-main-thread ');
+  // what the build itself adds: the start of the main script
   const script = /src="[^"]*(assets\/[^"]+\.js)"/.exec(await get('index.html'))?.[1];
   if ((await get(String(script))).includes('modulepreload')) {
     expect(licences).toContain('VoidZero Inc. and Vite contributors');

@@ -98,13 +98,18 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: false, // src/pwa/updates.ts registers it
+      // src/pwa/sw.ts becomes sw.js
+      strategies: 'injectManifest',
+      srcDir: 'src/pwa',
+      filename: 'sw.ts',
       manifest: createManifest(base),
       // globPatterns below is the single source of the precache list. includeAssets /
       // includeManifestIcons would add the same icons a second time (the plugin does not
       // de-duplicate them against globPatterns).
       includeManifestIcons: false,
-      workbox: {
-        // Workbox's default is only js/wasm/css/html. The plugin itself adds manifest.webmanifest,
+      injectManifest: {
+        rollupFormat: 'iife', // a classic script: no browser reads it as a module
+        // Workbox's default is only js/css/html. The plugin itself adds manifest.webmanifest,
         // so "webmanifest" is deliberately not listed here.
         // mp3: the generated phrases, syllables and words (each a few KB; a file above 2 MiB would
         // need maximumFileSizeToCacheInBytes).
@@ -120,14 +125,6 @@ export default defineConfig({
               : files,
           }),
         ],
-        // The app is opened at the address of its folder. NavigationRoute answers it, and when the
-        // stored page is gone, it takes the one that the server has now. The precache route would
-        // take only the page of its own version (`integrity`), and after a release there is none.
-        directoryIndex: null,
-        cleanupOutdatedCaches: true,
-        // The first installed version takes over the page it was installed from: the app works
-        // offline at once, without being reopened. An update still waits (registerType 'prompt').
-        clientsClaim: true,
       },
       devOptions: { enabled: false },
     }),

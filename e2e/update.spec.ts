@@ -11,7 +11,7 @@ import { BuildServer } from './server';
 const NEXT_TITLE = 'Nowa wersja';
 const LATEST_TITLE = 'Jeszcze nowsza wersja';
 
-// Every test downloads the whole app (over 800 files, one after another), some of them three times.
+// Every test downloads the whole app (over 800 files), some of them three times.
 test.describe.configure({ timeout: 120_000 });
 const DOWNLOAD = { timeout: 60_000 };
 
@@ -40,6 +40,21 @@ async function openAbout(page: Page) {
   await openParentPanel(page);
   await page.getByRole('button', { name: 'O aplikacji' }).tap();
 }
+
+/** One after another they would take minutes (src/config/precache.ts). */
+test('a slow file does not hold up the others, but a version ends only with all of them', async ({
+  page,
+}) => {
+  server.held = 'audio/words/sowa.mp3';
+  await page.goto(server.url);
+  const isSound = (path: string) => path.endsWith('.mp3');
+  await expect.poll(() => server.asked.filter(isSound).length, DOWNLOAD).toBeGreaterThan(400);
+  expect(server.asked.lastIndexOf('index.html')).toBeLessThan(server.asked.findIndex(isSound));
+  expect(server.asked).not.toContain('version.txt');
+  server.held = null;
+  await untilStored(page);
+  expect(server.asked.indexOf('version.txt')).toBeGreaterThan(server.asked.findLastIndex(isSound));
+});
 
 test('after the first visit the app needs no network, without being reopened', async ({ page }) => {
   await page.goto(server.url);
@@ -321,7 +336,7 @@ test('the bundle, the styles and the page are stored first, and what names the v
 }) => {
   const read = async (path: string) => (await request.get(`${server.url}${path}`)).text();
   const list = await read('sw.js');
-  const files = [...list.matchAll(/\burl:"([^"]+)",revision:/g)].map(([, url]) => url);
+  const files = [...list.matchAll(/"url":"([^"]+)"/g)].map(([, url]) => url);
   expect(files.length).toBeGreaterThan(300);
   const [bundle, styles] = files;
   const page = await read('index.html');
@@ -330,13 +345,13 @@ test('the bundle, the styles and the page are stored first, and what names the v
   expect(files[2]).toBe('index.html');
   expect(files.filter((path) => /\.(?:js|css)$/.test(String(path)))).toEqual([bundle, styles]);
   expect(files.slice(-2)).toEqual(['version.txt', 'manifest.webmanifest']);
-  const revision = /url:"version\.txt",revision:"([^"]+)"/.exec(list)?.[1] ?? '';
+  const revision = /"revision":"([^"]+)","url":"version\.txt"/.exec(list)?.[1] ?? '';
   const [time = '', path] = revision.split(' ');
   expect(time).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
   expect(path).toBe(bundle);
   // The page compares it with its own time, which must be the same one (src/pwa/stored.ts).
   expect((await read(String(bundle))).includes(time)).toBe(true);
-  // A new version waits until it is told to take over (no `skipWaiting` in vite.config.ts).
+  // A new version waits until it is told to take over (src/pwa/sw.ts).
   expect(list).toContain('SKIP_WAITING');
 });
 

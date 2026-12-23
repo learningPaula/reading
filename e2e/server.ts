@@ -31,6 +31,8 @@ export class BuildServer {
   stale: string | null = null;
   /** The answer for this file waits until it is another one, so the download does not end. */
   held: string | null = null;
+  /** The files in the order in which they were asked for. */
+  readonly asked: string[] = [];
   /** Changes a text file of the build on its way out. */
   change: (path: string, text: string) => string = (_, text) => text;
   #release: { version: number; title: string } | null = null;
@@ -44,6 +46,7 @@ export class BuildServer {
       }
       const { pathname } = new URL(request.url ?? '/', 'http://localhost');
       const path = decodeURIComponent(pathname).slice(BASE.length) || 'index.html';
+      this.asked.push(path);
       this.#read(pathname, path).then(
         (body) =>
           response
@@ -99,8 +102,11 @@ export class BuildServer {
     const page = await readFile(new URL('index.html', DIST), 'utf8');
     const checksum = createHash('sha256').update(await this.#released('index.html', page));
     return later
-      .replace(/(url:"(?:index\.html|icon\.svg)",revision:")/g, `$1v${String(version)}-`)
-      .replace(/integrity:"[^"]+"/, `integrity:"sha256-${checksum.digest('base64')}"`);
+      .replace(
+        /"revision":"([^"]+","url":"(?:index\.html|icon\.svg)")/g,
+        `"revision":"v${String(version)}-$1`,
+      )
+      .replace(/"integrity":"[^"]+"/, `"integrity":"sha256-${checksum.digest('base64')}"`);
   }
 
   close(): void {

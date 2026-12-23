@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { precacheList } from '../../src/config/precache';
+import { AT_ONCE, inStages, precacheList } from '../../src/config/precache';
 
 const BUILD = { time: '2026-12-22T18:16:20.123Z', pageIntegrity: 'sha256-of-the-page' };
 const list = (...urls: string[]) =>
@@ -40,5 +40,29 @@ describe('precacheList', () => {
   it('stops a build with several bundles: which one is stored first would be a guess', () => {
     expect(() => list('index.html', 'version.txt')).toThrow(/one bundle/);
     expect(() => list('assets/a.js', 'assets/b.js', 'version.txt')).toThrow(/one bundle/);
+  });
+});
+
+describe('inStages', () => {
+  const sounds = Array.from({ length: 20 }, (_, i) => `audio/words/${String(i)}.mp3`);
+  // as in sw.js: the plugin adds the manifest at the very end
+  const files = [
+    ...list('index.html', 'version.txt', 'assets/a.css', ...sounds, 'assets/a.js'),
+    { url: 'manifest.webmanifest', revision: 'md5' },
+  ];
+  const [first, between, last] = inStages(files).map((stage) =>
+    stage.map((part) => part.map(({ url }) => url)),
+  );
+
+  it('stores what begins a version before everything else, and what ends it after that', () => {
+    expect(first).toEqual([['assets/a.js', 'assets/a.css', 'index.html']]);
+    expect(last).toEqual([['version.txt', 'manifest.webmanifest']]);
+  });
+
+  it('asks for the other files side by side, for each of them once', () => {
+    expect(between).toHaveLength(AT_ONCE);
+    expect(between?.flat().sort()).toEqual([...sounds].sort());
+    const lengths = between?.map((part) => part.length) ?? [];
+    expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThanOrEqual(1);
   });
 });
