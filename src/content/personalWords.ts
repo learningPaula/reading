@@ -1,0 +1,198 @@
+/**
+ * Words the parent adds: the child's name, a grandparent, the dog (SPEC §6, G30). They join the
+ * content after the program's own words, so the engine treats them as words to read. Pure functions;
+ * docs/superpowers/plans/2026-12-23-slowa-osobiste.md has the reasons.
+ */
+import { wordPictures } from './curriculum';
+import {
+  SOFT_I,
+  VOWELS,
+  asciiSlug,
+  firstSoundOf,
+  hasCluster,
+  inSmall,
+  softens,
+  toGraphemes,
+} from './graphemes';
+import type {
+  Content,
+  EpochMs,
+  ImageId,
+  LetterDef,
+  LooseSyllableDef,
+  StepDef,
+  StepId,
+  WordDef,
+  WordId,
+  WordPart,
+} from './types';
+
+export type PersonalPicture =
+  | { kind: 'drawing'; hexcode: ImageId }
+  /** Bytes, not a Blob: WebKit loses Blobs in IndexedDB. */
+  | { kind: 'photo'; bytes: ArrayBuffer; mimeType: string };
+
+export interface PersonalWord {
+  id: WordId;
+  /** Uppercase NFC, like the content. */
+  text: string;
+  /** The tiles, left to right; they join to the text. */
+  parts: readonly string[];
+  /** Written with a capital among small letters. */
+  name: boolean;
+  /** "To jest" or "To są". */
+  number: 'sg' | 'pl';
+  picture: PersonalPicture;
+  createdAt: EpochMs;
+}
+
+export const MAX_LETTERS = 12;
+/** As many as E6 shows (words.e6MaxTiles). */
+export const MAX_PARTS = 4;
+/** The longest syllable of the program: DŹWIEDŹ. */
+const MAX_PART_LETTERS = 7;
+
+export type TextProblem =
+  'empty' | 'foreign' | 'letters' | 'length' | 'noVowel' | 'inProgram' | 'twice';
+export type PartsProblem = 'tooFew' | 'tooMany' | 'noVowel' | 'tooLong';
+
+/** The typed text as the content writes it. */
+export function cleanWord(typed: string): string {
+  return typed.trim().normalize('NFC').toLocaleUpperCase('pl-PL');
+}
+
+/** Polish letters stay in the id: a recording belongs to one word only. */
+export function personalWordId(text: string): WordId {
+  return `word:my-${inSmall(text)}`;
+}
+
+export function isPersonalWord(id: string): id is WordId {
+  return id.startsWith('word:my-');
+}
+
+/** Why the parent cannot add this word, or null. */
+export function textProblem(
+  text: string,
+  content: Content,
+  others: readonly PersonalWord[],
+): TextProblem | null {
+  if (text === '') return 'empty';
+  if (/^[A-ZĄĆĘŁŃÓŚŹŻ]*[QVX][A-ZĄĆĘŁŃÓŚŹŻ]*$/u.test(text)) return 'foreign';
+  if (!/^[A-ZĄĆĘŁŃÓŚŹŻ]+$/u.test(text)) return 'letters';
+  if (text.length < 2 || text.length > MAX_LETTERS) return 'length';
+  if (!hasVowel(text)) return 'noVowel';
+  if (content.words.some((w) => w.role === 'reading' && w.own === undefined && w.text === text)) {
+    return 'inProgram';
+  }
+  return others.some((word) => word.text === text) ? 'twice' : null;
+}
+
+/** Why these tiles cannot make a task, or null. */
+export function partsProblem(parts: readonly string[]): PartsProblem | null {
+  if (parts.length < 2) return 'tooFew';
+  if (parts.length > MAX_PARTS) return 'tooMany';
+  // the T of KO + T is a tile, KRZ is not
+  if (parts.some((part) => toGraphemes(part).length > 1 && !hasVowel(part))) return 'noVowel';
+  return parts.some((part) => part.length > MAX_PART_LETTERS) ? 'tooLong' : null;
+}
+
+const hasVowel = (text: string): boolean => [...text].some((letter) => VOWELS.has(letter));
+
+/** Damaged or no longer allowed (the program has got the word since): it is left out of the tasks. */
+function isUsable(word: PersonalWord, content: Content, others: readonly PersonalWord[]): boolean {
+  const { id, text, parts, picture } = word;
+  return (
+    textProblem(text, content, others) === null &&
+    partsProblem(parts) === null &&
+    parts.join('') === text &&
+    parts.flatMap((part) => toGraphemes(part)).join(' ') === toGraphemes(text).join(' ') &&
+    id === personalWordId(text) &&
+    (picture.kind === 'photo' || DRAWINGS.has(picture.hexcode))
+  );
+}
+
+const DRAWINGS: ReadonlySet<ImageId> = new Set([...wordPictures.values()].map((p) => p.hexcode));
+
+const CLOSED: StepId = 'step:closed-1';
+const CLUSTERS: StepId = 'step:clusters';
+
+/** The program with the parent's words and with the syllables that only they have. */
+export function withPersonalWords(content: Content, words: readonly PersonalWord[]): Content {
+  const added = words.filter((word, i) => isUsable(word, content, words.slice(0, i)));
+  if (added.length === 0) return content;
+
+  const letters = new Map(content.letters.map((letter) => [letter.glyph, letter]));
+  const order = new Map(content.steps.map((step, position) => [step.id, position]));
+  const taught = new Map(content.syllables.map((syllable) => [syllable.text, syllable.step]));
+  const loose = new Map(content.looseSyllables.map((syllable) => [syllable.text, syllable]));
+
+  const last = (steps: readonly StepId[]): StepDef | undefined =>
+    content.steps[Math.max(...steps.map((step) => order.get(step) ?? -1))];
+  const stepWith = (spelling: string): StepId[] => {
+    const letter = letters.get(spelling)?.step;
+    if (letter !== undefined) return [letter];
+    const step = content.steps.find(({ teaches }) => teaches.includes(spelling));
+    return step === undefined ? [] : [step.id];
+  };
+  const stepsOf = (text: string): StepId[] => [
+    ...toGraphemes(text).flatMap(stepWith),
+    ...(softens(text) ? stepWith(SOFT_I) : []),
+  ];
+  /**
+   * The step after which a child reads a syllable that no step teaches. The program's own ones wait at
+   * least for level 6; a name comes as soon as the child can read it: DAM after the first closed
+   * syllables, BRU after the first ones with two consonants side by side.
+   */
+  const waitsFor = (text: string): StepId[] => {
+    const steps = stepsOf(text);
+    if (hasCluster(text)) steps.push(CLUSTERS);
+    else if (!/[AĄEĘIOÓUY]$/u.test(text)) steps.push(CLOSED);
+    const step = last(steps);
+    return step === undefined ? [] : [step.id];
+  };
+
+  const isLetter = (part: string): LetterDef | undefined => letters.get(part);
+  const defOf = (word: PersonalWord): WordDef => {
+    const { id, text, name, number, picture } = word;
+    const untaught = word.parts.filter((part) => !isLetter(part) && !taught.has(part));
+    // MA-RI-A: no tile shows it, but the whole word has the I that only softens
+    const softI = softens(text) ? stepWith(SOFT_I) : [];
+    const waits = [...new Set([...untaught.flatMap(waitsFor), ...softI])];
+    const parts = word.parts.flatMap((part) => taught.get(part) ?? []);
+    const photo = picture.kind === 'photo';
+    return {
+      id,
+      text,
+      role: 'reading',
+      parts: word.parts.map(
+        (part): WordPart => isLetter(part)?.id ?? (`syl:${inSmall(part)}` as const),
+      ),
+      graphemes: toGraphemes(text),
+      number,
+      image: photo ? id : picture.hexcode,
+      firstSound: firstSoundOf(text),
+      level: last([...stepsOf(text), ...parts, ...waits])?.level ?? '7d',
+      // a drawing the parent picks can fit other words too: a dog is AZOR and PIES
+      e7Eligible: photo,
+      stem: asciiSlug(text),
+      own: { name, waitsFor: waits },
+    };
+  };
+
+  for (const part of added.flatMap((word) => word.parts)) {
+    if (isLetter(part) || taught.has(part) || loose.has(part)) continue;
+    const [after = CLOSED] = waitsFor(part);
+    const def: LooseSyllableDef = {
+      id: `syl:${inSmall(part)}`,
+      text: part,
+      graphemes: toGraphemes(part),
+      after,
+    };
+    loose.set(part, def);
+  }
+  return {
+    ...content,
+    looseSyllables: [...loose.values()],
+    words: [...content.words, ...added.map(defOf)],
+  };
+}

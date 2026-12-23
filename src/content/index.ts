@@ -73,14 +73,17 @@ function wordNeeds(content: Content): ReadonlyMap<WordId, readonly Need[]> {
       if (letter !== undefined) needs.add(letter);
       else if (!taught.has(grapheme)) return null;
     }
+    const waitsFor = new Set(word.own?.waitsFor);
     for (const part of word.parts) {
-      const after = loose.get(part)?.after;
-      const step = after === undefined ? undefined : steps.get(after);
-      if (step === undefined) needs.add(part);
-      else {
-        if (step.letter !== null) needs.add(step.letter);
-        for (const id of step.syllables) needs.add(id);
-      }
+      const untaught = loose.get(part);
+      if (untaught === undefined) needs.add(part);
+      else if (word.own === undefined) waitsFor.add(untaught.after);
+    }
+    for (const id of waitsFor) {
+      const step = steps.get(id);
+      if (step === undefined) return null;
+      if (step.letter !== null) needs.add(step.letter);
+      for (const syllable of step.syllables) needs.add(syllable);
     }
     // the latest first: a word that cannot be shown yet is dropped at the first look
     return [...needs].sort((a, b) => (order.get(b) ?? 0) - (order.get(a) ?? 0));

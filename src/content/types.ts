@@ -29,7 +29,7 @@ export type LetterId = `letter:${string}`;
 export type SmallId = `small:${string}`;
 /** `syl:<lower>`, e.g. `syl:ma`; closed syllables too, e.g. `syl:kot`. */
 export type SyllableId = `syl:${string}`;
-/** `word:<ascii slug>`, e.g. `word:lody`, `word:mis` for MIŚ. */
+/** `word:<ascii slug>`, e.g. `word:lody`, `word:mis` for MIŚ; a word of the parent: `word:my-zosia`. */
 export type WordId = `word:${string}`;
 /** `sent:<ascii slug>`, e.g. `sent:kot_je_rybe`: a sentence to read (SPEC §6, level 8). */
 export type SentenceId = `sent:${string}`;
@@ -168,6 +168,16 @@ export interface WordDef {
   e7Eligible: boolean;
   /** G13 stem group: KOT and KOTY share "kot"; never two options of one stem in E7. */
   stem: string;
+  /** Set on a word the parent added (G30), see personalWords.ts. */
+  own?: OwnWord;
+}
+
+/** What a word of the parent has that the program's words do not. */
+export interface OwnWord {
+  /** A name keeps its capital among small letters: „Zosia”. */
+  name: boolean;
+  /** The steps after which the child can read its syllables that no step teaches. */
+  waitsFor: readonly StepId[];
 }
 
 /** A word as it stands in a sentence: RYBA is RYBĘ in KOT JE RYBĘ. */
@@ -271,8 +281,8 @@ export interface ContentIndex {
   /**
    * G7, 13.4: everything the child must have met before a reading word is shown, the latest first: its
    * letters, its taught parts, the taught syllable that is the whole word (KOT), and for a loose part
-   * the whole step it waits for. The words that wait for the latest step come first. No entry: some
-   * grapheme is never taught.
+   * the whole step it waits for. The words that wait for the latest step come first. No entry: something
+   * in it is never taught.
    */
   wordNeeds: ReadonlyMap<WordId, readonly (LetterId | SyllableId)[]>;
   /** The letters and syllables of SentenceDef.steps, the latest first; its words are mastered apart. */
