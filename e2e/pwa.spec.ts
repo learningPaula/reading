@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { audioFilePath } from '../src/audio/audioFiles';
 import bundled from '../src/audio/bundled-audio.json' with { type: 'json' };
 import { appConfig } from '../src/config/app.config';
+import type { AudioKey } from '../src/content/types';
 
 test('manifest and icons are valid for installation under the base path', async ({
   page,
@@ -73,10 +75,9 @@ test('the service worker precaches the app shell and only the Polish font subset
   }
   expect(urls.filter((url) => /\.woff2?$/.test(url))).toHaveLength(4);
   expect(sw).not.toMatch(/cyrillic|vietnamese/);
-  // Every generated phrase, syllable and word (G21).
-  expect(
-    urls.filter((url) => /^audio\/(phrases|syllables|words)\/[a-z0-9_]+\.mp3$/.test(url)),
-  ).toHaveLength(Object.keys(bundled.files).length);
+  // Every generated phrase, syllable, word and sentence (G21).
+  const sounds = Object.keys(bundled.files).map((key) => audioFilePath(key as AudioKey));
+  expect(urls.filter((url) => url.startsWith('audio/')).sort()).toEqual(sounds.sort());
 });
 
 test('the licences of everything shipped are next to the app, and stored with it', async ({
