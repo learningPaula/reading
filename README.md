@@ -337,7 +337,7 @@ w czasie testu, zostałyby w albumie dziecka.
 
 ## Jak sprawdzić poziomy 6 i 7 na tablecie
 
-Dziecko dojdzie do nich po ok. trzech miesiącach, więc od razu sprawdzisz tylko dwa pierwsze punkty.
+Dziecko dojdzie do nich po ok. czterech miesiącach, więc od razu sprawdzisz tylko dwa pierwsze punkty.
 Zapisz przed nimi kopię zapasową, a potem ją wczytaj.
 
 - [ ] Panel rodzica → „Nagrania”: na dole są dwie zwinięte części „Na później”. Nagraj SZ, CZ, Ś i Ć
@@ -346,7 +346,7 @@ Zapisz przed nimi kopię zapasową, a potem ją wczytaj.
       z kafelkiem SZ.
 - [ ] Gdy program dojdzie do Ł: część „Na później” z jej dźwiękami otwiera się sama, a na mapie jest
       nowa kraina.
-- [ ] „Poznaj literkę” dla SZ: „Te dwie literki razem to”, Twoje „szszsz”, „jak w słowie”, szalik.
+- [ ] „Poznaj literkę” dla SZ: „Te dwie literki razem to”, Twoje „szszsz”, „jak”, „szalik”.
 - [ ] „Ułóż słowo” z długimi kafelkami (NIEDŹWIEDŹ, NOŻYCZKI): kafelki się mieszczą i dają się
       przeciągać palcem dziecka.
 

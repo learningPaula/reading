@@ -13,9 +13,11 @@ obie”. ANALIZA §2.1: po poziomie 5 pary „A a”, potem stopniowe przejście
 3. **Cztery krótkie poziomy między 5 a 6** (`5b`–`5e`), osiem kroków, po trzy litery (ostatni dwie).
    Najpierw kształty takie same jak wielkie (o, k, s, w, y, p), potem nowe. Kolejność dobrana tak, by jak
    najwcześniej dało się czytać małymi całe słowa: po 3 krokach 10, po 5 krokach 31 z 72 słów poziomów 1–5.
-4. **Litery łatwe do pomylenia** (a/o/d/g, b/d/p, n/u/h/m/r, i/j/l, t/f, c/e/o, u/y, m/w) nigdy nie są
-   w sąsiednich krokach ani na jednym poziomie. W zadaniach nie stoją obok siebie, dopóki dziecko nie
-   opanuje obu; dotyczy to też sylab: MA i MO tak, „ma” i „mo” jeszcze nie.
+4. **Litery łatwe do pomylenia** (a/o/d/g, b/d/p/h, n/u/h, i/j, i/l, t/l, t/f, c/e/o, u/y, m/w) nigdy
+   nie są w sąsiednich krokach ani na jednym poziomie. Wyjątki: m, u i r są razem na 5d (n, u, h, m i r
+   to za dużo na cztery poziomy), a j i l w sąsiednich krokach. Żadnych podobnych liter, także tych,
+   zadanie nie stawia obok siebie, dopóki dziecko nie opanuje obu. Dotyczy to też sylab: MA i MO tak,
+   „ma” i „mo” jeszcze nie. Słowo z dwiema takimi sylabami (JAJO) układa się do tego czasu z wielkich.
 5. **Jedno zadanie – jedna wielkość liter.** Małymi, gdy dziecko zna wszystkie małe litery napisu i są
    inne odpowiedzi, które też da się tak zapisać; inaczej wielkimi. Przejście jest więc stopniowe, słowo
    po słowie, a zasada 13.4 obowiązuje osobno dla obu kształtów.
