@@ -31,14 +31,14 @@ const MANIFEST = join(ROOT, 'src/audio/bundled-audio.json');
 const REVIEW = join(ROOT, 'audio-review.local/index.html');
 const VOICE = 'pl_PL-gosia-medium';
 
-/** Trim silence at both ends, EBU R128 loudness, mono 22.05 kHz MP3 (speech needs no more). */
-const FFMPEG_FILTER = [
-  'silenceremove=start_periods=1:start_threshold=-45dB',
-  'areverse',
-  'silenceremove=start_periods=1:start_threshold=-45dB',
-  'areverse',
-  'loudnorm=I=-16:TP=-1.5:LRA=11',
-].join(',');
+/**
+ * Trim silence at both ends (50 ms stay: a quiet H or the end of a Ń is not silence), EBU R128
+ * loudness, mono 22.05 kHz MP3 (speech needs no more).
+ */
+const TRIM = 'silenceremove=start_periods=1:start_silence=0.05:start_threshold=-45dB';
+const FFMPEG_FILTER = [TRIM, 'areverse', TRIM, 'areverse', 'loudnorm=I=-16:TP=-1.5:LRA=11'].join(
+  ',',
+);
 
 function existingAudioPaths(): Set<string> {
   const dir = join(PUBLIC, 'audio');
@@ -94,7 +94,7 @@ export function main(args: readonly string[]): void {
     try {
       const wavs = plan.generate.map((_, i) => join(work, `${String(i)}.wav`));
       const input = plan.generate
-        .map((job, i) => JSON.stringify({ text: job.text, wav: wavs[i] }))
+        .map((job, i) => JSON.stringify({ text: job.text, wav: wavs[i], steady: job.steady }))
         .join('\n');
       const output = run(python, [join(ROOT, 'scripts/audio/piper_batch.py'), voice], input)
         .trim()

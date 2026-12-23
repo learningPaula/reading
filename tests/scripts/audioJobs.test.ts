@@ -7,6 +7,7 @@ import {
   ttsText,
   type Manifest,
 } from '../../scripts/audio/jobs';
+import { TTS_OVERRIDES } from '../../scripts/audio/overrides';
 import { curriculum } from '../../src/content/curriculum';
 import { indexContent } from '../../src/content/index';
 import { PHRASES } from '../../src/content/phrases';
@@ -24,21 +25,32 @@ describe('audioJobs', () => {
     expect(new Set(jobs.map((j) => j.path)).size).toBe(jobs.length);
   });
 
-  it('reads syllables and words in lowercase, phrases as written', () => {
+  it('reads syllables and words evenly, in lowercase and to the end, phrases as written', () => {
     expect(jobs.find((j) => j.key === 'syl:ma')).toEqual({
       key: 'syl:ma',
-      text: 'ma',
+      text: 'ma.',
       path: 'audio/syllables/ma.mp3',
+      steady: true,
     });
-    expect(jobs.find((j) => j.key === 'word:mis')?.text).toBe('miś');
-    expect(jobs.find((j) => j.key === 'phr:gdzie_jest')?.text).toBe('Gdzie jest');
-    expect(ttsText('ŻABA')).toBe('żaba');
+    expect(jobs.find((j) => j.key === 'word:mis')?.text).toBe('miś.');
+    expect(jobs.find((j) => j.key === 'phr:gdzie_jest')).toMatchObject({
+      text: 'Gdzie jest',
+      steady: false,
+    });
+    expect(ttsText('ŻABA')).toBe('żaba.');
+  });
+
+  it('lets the voice finish every syllable and word, also with an override', () => {
+    const cut = audioJobs(curriculum, PHRASES, TTS_OVERRIDES).filter(
+      ({ steady, text }) => steady && !/[.!]\]{0,2}$/u.test(text),
+    );
+    expect(cut).toEqual([]);
   });
 
   it('applies overrides and refuses unknown keys', () => {
     expect(
-      audioJobs(curriculum, PHRASES, { 'syl:ma': 'ma.' }).find((j) => j.key === 'syl:ma')?.text,
-    ).toBe('ma.');
+      audioJobs(curriculum, PHRASES, { 'syl:ma': 'ma!' }).find((j) => j.key === 'syl:ma')?.text,
+    ).toBe('ma!');
     expect(() => audioJobs(curriculum, PHRASES, { 'syl:xx': 'x' })).toThrow('syl:xx');
   });
 
@@ -49,9 +61,9 @@ describe('audioJobs', () => {
 
 describe('planGeneration', () => {
   const jobs = [
-    { key: 'syl:ma' as const, text: 'ma', path: 'audio/syllables/ma.mp3' },
-    { key: 'syl:lo' as const, text: 'lo', path: 'audio/syllables/lo.mp3' },
-    { key: 'syl:tu' as const, text: 'tu', path: 'audio/syllables/tu.mp3' },
+    { key: 'syl:ma' as const, text: 'ma', path: 'audio/syllables/ma.mp3', steady: true },
+    { key: 'syl:lo' as const, text: 'lo', path: 'audio/syllables/lo.mp3', steady: true },
+    { key: 'syl:tu' as const, text: 'tu', path: 'audio/syllables/tu.mp3', steady: true },
   ];
   const manifest: Manifest = {
     voice: 'v',

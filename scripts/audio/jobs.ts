@@ -14,6 +14,8 @@ export interface AudioJob {
   text: string;
   /** Relative to public/, e.g. `audio/syllables/ma.mp3`. */
   path: string;
+  /** A single syllable or word: said evenly, always the same. Phrases sound livelier. */
+  steady: boolean;
 }
 
 export interface ManifestEntry {
@@ -26,15 +28,18 @@ export interface Manifest {
   files: Record<string, ManifestEntry>;
 }
 
-/** Lowercase NFC: TTS may read an all-uppercase word as an abbreviation. */
+/**
+ * Lowercase NFC: TTS may read an all-uppercase word as an abbreviation. The full stop lets the
+ * voice finish: without it the last vowel is cut off.
+ */
 export function ttsText(displayed: string): string {
-  return displayed.normalize('NFC').toLocaleLowerCase('pl-PL');
+  return `${displayed.normalize('NFC').toLocaleLowerCase('pl-PL')}.`;
 }
 
 function job(key: AudioKey, text: string): AudioJob {
   const path = audioFilePath(key);
   if (path === null) throw new Error(`No file path for ${key}`);
-  return { key, text, path };
+  return { key, text, path, steady: !key.startsWith('phr:') };
 }
 
 /** Phrases, then syllables, then words. Throws on a G19 violation or an unknown override key. */

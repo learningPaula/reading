@@ -32,6 +32,7 @@ describe('pronunciationOf: how a Polish word is said', () => {
     expect(plainPhonemes('ɡvʲˈazda')).toBe('ɡvazda');
     expect(plainPhonemes('bjɛdrˈɔŋka')).toBe('bɛdrɔnka');
     expect(plainPhonemes('[[rˈɨba.]]')).toBe('rɨba');
+    expect(plainPhonemes('bˈɛmbɛn!')).toBe('bɛmbɛn');
   });
 });
 

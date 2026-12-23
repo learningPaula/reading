@@ -90,11 +90,11 @@ export function pronunciationOf(text: string): string {
     .join('');
 }
 
-/** The voice's phonemes in the same notation: no stress, softness, pauses or other variants. */
+/** The voice's phonemes in the same notation: no stress, length, softness, pauses or variants. */
 export function plainPhonemes(phonemes: string): string {
   return phonemes
     .normalize('NFD')
-    .replace(/[[\]ˈˌʲ.\s]/g, '')
+    .replace(/[[\]ˈˌːʲ.!\s]/g, '')
     .replace(/c\u0327/g, 'x') // the h of HIPOPOTAM
     .replace(/ŋ/g, 'n')
     .replace(/([ɛɔ])ɲ(?=[ɕʑ])/g, '$1\u0303') // GĘŚ with "ń" or a nasal vowel: both are right
