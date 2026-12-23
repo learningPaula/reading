@@ -7,10 +7,12 @@ import {
 } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { inStages } from '../config/precache';
+import { deleteOthers } from './stored';
 
 /**
  * The service worker: sw.js, a name that never changes (CLAUDE.md). It is what the plugin would
- * generate with Workbox, except that it asks for many files at the same time.
+ * generate with Workbox, except that it asks for many files at the same time and never deletes the
+ * files of a newer version.
  */
 declare const self: ServiceWorkerGlobalScope & {
   /** The build puts the list of files here (vite.config.ts). */
@@ -34,6 +36,12 @@ async function store(event: ExtendableEvent): Promise<void> {
 
 const app = precache(files);
 
+async function cleanUp({ registration }: ServiceWorkerGlobalScope): Promise<void> {
+  const cache = await caches.open(app.strategy.cacheName);
+  const own = new Set(app.getURLsToCacheKeys().values());
+  await deleteOthers(cache, own, () => Boolean(registration.installing ?? registration.waiting));
+}
+
 // "prompt" mode: a new version waits until it is told not to (src/pwa/updates.ts)
 self.addEventListener('message', ({ data }: { data?: { type?: string } }) => {
   if (data?.type === 'SKIP_WAITING') void self.skipWaiting();
@@ -42,8 +50,7 @@ self.addEventListener('message', ({ data }: { data?: { type?: string } }) => {
 // once, without being reopened.
 clientsClaim();
 self.addEventListener('install', (event) => event.waitUntil(store(event)));
-// deletes what is not on the list
-self.addEventListener('activate', (event) => void app.activate(event));
+self.addEventListener('activate', (event) => event.waitUntil(cleanUp(self)));
 cleanupOutdatedCaches();
 
 // The app is opened at the address of its folder. NavigationRoute answers it, and when the stored

@@ -309,6 +309,26 @@ test.describe('another page of the address', () => {
     await expectOffline(page, NEXT_TITLE);
   });
 
+  test('a version released while the files are stored again keeps its own files', async ({
+    page,
+  }) => {
+    await deleteFiles(page);
+    server.held = 'audio/words/sowa.mp3'; // the download goes on until the release is out
+    await openAbout(page);
+    await expect.poll(() => server.asked.includes('audio/words/sowa.mp3')).toBe(true);
+    await comeBack(page); // the second check waits for the end of that download
+    server.release(NEXT_TITLE);
+    server.held = null;
+    // Chromium: the new version is stored before the worker that brought the files back begins to
+    // delete what is not on its list
+    await expect(status(page)).toHaveText('dostępna nowa wersja', DOWNLOAD);
+    await page.waitForTimeout(2000);
+    server.online = false;
+    await installButton(page).tap();
+    await expect(page).toHaveTitle(NEXT_TITLE);
+    await expect(page.getByTestId('play-button')).toBeVisible();
+  });
+
   test('a version released after the files are back is offered like any other', async ({
     page,
   }) => {

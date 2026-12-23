@@ -38,6 +38,23 @@ export async function whatIsStored(
 }
 
 /**
+ * What the worker of a version does when it becomes active. `own`: the files of that version. The
+ * others are no longer needed, unless `newerComes`: a newer version is being stored or waits. Its
+ * files are not on the list either. It would be installed without them, and the app would not open
+ * offline. (What is left behind goes when that version becomes active.)
+ */
+export async function deleteOthers(
+  cache: Cache,
+  own: ReadonlySet<string>,
+  newerComes: () => boolean,
+): Promise<void> {
+  for (const file of await cache.keys()) {
+    if (newerComes()) return;
+    if (!own.has(file.url)) await cache.delete(file);
+  }
+}
+
+/**
  * Before lost files are stored again: the last file of a version may be left, and with the first
  * ones of the new download it would pass for all of them.
  */

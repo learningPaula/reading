@@ -785,6 +785,23 @@ describe('files that another page of the address deleted', () => {
     expect(app.snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
   });
 
+  /** WebKit refuses this question: it was asked about a worker that is not the newest one any more. */
+  it('a check that asks a moment before the page knows of that download is no failure', async () => {
+    const container = FakeContainer.installed('v1');
+    const app = await launch(container);
+    container.files.clear();
+    await app.updates.check();
+    const { registration } = container;
+    const { installing } = registration;
+    registration.installing = null;
+    await ask(app);
+    registration.installing = installing;
+    await download(container);
+    expect(app.snapshot()).toEqual({ offlineReady: true, update: 'upToDate' });
+    expect(app.seen).not.toContain('failed');
+    expect(addresses(container)).toEqual(['/reading/sw.js', '/reading/sw.js?again']);
+  });
+
   /** Chromium answers this check at once, and the download seemed to be a dead one. */
   it.each([true, false])(
     'a check during an update does not store them once more either (Chromium: %o)',

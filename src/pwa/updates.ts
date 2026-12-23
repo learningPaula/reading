@@ -52,6 +52,20 @@ const isAgain = (worker: ServiceWorker | null | undefined) =>
 const newestOf = (registration: ServiceWorkerRegistration | undefined) =>
   registration?.installing ?? registration?.waiting ?? registration?.active;
 
+/**
+ * Is there a new version? WebKit refuses the question when a worker from the other address became the
+ * newest one before the answer: another check has just begun to store lost files again.
+ */
+async function lookForUpdate(registration: ServiceWorkerRegistration): Promise<void> {
+  const asked = newestOf(registration)?.scriptURL;
+  try {
+    await registration.update();
+  } catch (error) {
+    if (newestOf(registration)?.scriptURL === asked) throw error;
+    await registration.update();
+  }
+}
+
 /** Tells a stored worker not to wait. The open pages stay as they are, only their worker changes. */
 const takeOver = (worker: ServiceWorker) => worker.postMessage({ type: 'SKIP_WAITING' });
 
@@ -206,9 +220,9 @@ export function createUpdates(
       if (!online) return await looked;
       let dead = false;
       // One new version at a time. When the one that waits takes over (`applying`), its worker
-      // deletes every file that is not its own, also those of a still newer version that is just
-      // being stored. That one would be installed without its files, and the app would not open
-      // offline.
+      // deletes the files that are not its own. A still newer version that is being stored at that
+      // moment would be installed without its files, and the app would not open offline. (The worker
+      // looks out for that too: `deleteOthers`.)
       await tookOver(found.active);
       // (A waiting worker alone can have the version of this page, and newer files alone can be what
       // a download left that broke off at its very last file.)
@@ -216,7 +230,7 @@ export function createUpdates(
         const running = found.installing;
         // The answer comes when the running download is over, and before the one that it starts can
         // break off: it is always the newest news.
-        await found.update();
+        await lookForUpdate(found);
         // But Chromium answers at once when the running download is an update as well. A registration
         // of the same address changes nothing, and it is answered only after that download.
         if (running && found.installing === running) {
@@ -225,7 +239,9 @@ export function createUpdates(
           if (running.state === 'redundant') await found.update();
         }
         // Still the same one: it is dead. WebKit ended it together with the process of a page
-        // (little memory, a closed tab), and it would "install" until the app is ended too.
+        // (little memory, a closed tab), and it would "install" until the app is ended too. (That is
+        // a download which a page has started. After one that the browser started itself, WebKit
+        // answers nothing at all until the app is closed: "checking" stays.)
         dead = running !== null && found.installing === running;
       }
       checked = 'upToDate';

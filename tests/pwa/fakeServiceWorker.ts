@@ -57,9 +57,14 @@ export class FakeRegistration extends EventTarget {
     this.updates++;
     // Chromium takes this check for the one that found the running download: it has its answer.
     if (this.container.isChromium && this.installing && this.isUpdate) return;
+    const known = this.newest?.scriptURL;
     await this.running;
     if (this.container.registration !== this || !this.newest) {
       throw new DOMException('newestWorker is null', 'InvalidStateError');
+    }
+    // WebKit remembers the address that was the newest one when the page asked.
+    if (!this.container.isChromium && this.newest.scriptURL !== known) {
+      throw new TypeError('the newest worker has a different script URL');
     }
     await this.look(this.newest.scriptURL);
     this.isUpdate = true;
@@ -131,7 +136,10 @@ export class FakeRegistration extends EventTarget {
     if (!this.container.isChromium) this.finishActivation();
   }
 
-  /** The files of other versions go after the change of the worker, in Chromium a second later. */
+  /**
+   * The files of other versions go after the change of the worker, in Chromium a second later. (Our
+   * worker spares those of a newer version: `deleteOthers` in src/pwa/stored.ts. This one does not.)
+   */
   finishActivation(): void {
     const { files } = this.container;
     for (const version of files) if (version !== this.active?.version) files.delete(version);
