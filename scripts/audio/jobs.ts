@@ -1,9 +1,11 @@
 /**
  * Pure planning for `npm run audio` (no Node APIs here, so Vitest runs it like app code).
- * Generated: every phrase, every syllable (the loose ones inside words too) and every word of the
- * content. Never phonemes: a single sound always comes from the parent's recording (CLAUDE.md, G19).
+ * Generated: every phrase, every syllable (the loose ones inside words too), every word of the
+ * content, every sentence and the forms that stand only in sentences (RYBĘ, JEST). Never phonemes: a
+ * single sound always comes from the parent's recording (CLAUDE.md, G19).
  */
 import { audioFilePath } from '../../src/audio/audioFiles';
+import { inSentenceCase } from '../../src/content/graphemes';
 import { indexContent } from '../../src/content/index';
 import { phraseTextViolations } from '../../src/content/phrases';
 import type { AudioKey, Content, PhraseKey } from '../../src/content/types';
@@ -14,8 +16,10 @@ export interface AudioJob {
   text: string;
   /** Relative to public/, e.g. `audio/syllables/ma.mp3`. */
   path: string;
-  /** A single syllable or word: said evenly, always the same. Phrases sound livelier. */
+  /** What the child learns to read is said evenly, always the same. Phrases are livelier. */
   steady: boolean;
+  /** So many times slower than the voice speaks by itself. */
+  slower: number;
 }
 
 export interface ManifestEntry {
@@ -36,13 +40,23 @@ export function ttsText(displayed: string): string {
   return `${displayed.normalize('NFC').toLocaleLowerCase('pl-PL')}.`;
 }
 
+/**
+ * In a sentence said slower the words run together less, and its forms (GRA, KAWĘ) are clearer on
+ * their own (measured with a speech recogniser).
+ */
+const SENTENCE_SLOWER = 1.2;
+
 function job(key: AudioKey, text: string): AudioJob {
   const path = audioFilePath(key);
   if (path === null) throw new Error(`No file path for ${key}`);
-  return { key, text, path, steady: !key.startsWith('phr:') };
+  const slower = /^(?:sent|form):/.test(key) ? SENTENCE_SLOWER : 1;
+  return { key, text, path, steady: !key.startsWith('phr:'), slower };
 }
 
-/** Phrases, then syllables, then words. Throws on a G19 violation or an unknown override key. */
+/**
+ * Phrases, syllables, words, then the forms and the sentences themselves. Throws on a G19 violation or
+ * an unknown override key.
+ */
 export function audioJobs(
   content: Content,
   phrases: Readonly<Record<PhraseKey, string>>,
@@ -56,6 +70,12 @@ export function audioJobs(
   if (problems.length > 0) throw new Error(`Phrases break the G19 rule:\n${problems.join('\n')}`);
 
   const { syllableAudio } = indexContent(content);
+  const forms = new Map(
+    content.sentences
+      .flatMap(({ words }) => words)
+      .filter(({ audio }) => audio.startsWith('form:'))
+      .map(({ audio, text }) => [audio, text]),
+  );
   const jobs: AudioJob[] = [
     ...Object.entries(phrases).map(([key, text]) => job(key as PhraseKey, text)),
     // syllables that sound the same share one file (GÓ is heard as GU)
@@ -63,6 +83,9 @@ export function audioJobs(
       .filter((s) => syllableAudio.get(s.id) === s.id)
       .map((s) => job(s.id, ttsText(s.text))),
     ...content.words.map((w) => job(w.id, ttsText(w.text))),
+    // with a "!" more of them are understood
+    ...[...forms].map(([key, text]) => job(key, ttsText(text).replace('.', '!'))),
+    ...content.sentences.map((s) => job(s.id, inSentenceCase(s.text))),
   ];
   const keys = new Set<string>(jobs.map((j) => j.key));
   const unknown = Object.keys(overrides).filter((key) => !keys.has(key));

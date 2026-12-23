@@ -25,11 +25,12 @@ describe('bundled audio manifest', () => {
     expect(fromManifest).toEqual(filesOnDisk());
   });
 
-  it('has a file for every phrase, syllable and word of the content (G21, 13.7)', () => {
+  it('has a file for every phrase, syllable, word and sentence of the content (G21, 13.7)', () => {
     const keys: AudioKey[] = [
       ...(Object.keys(PHRASES) as AudioKey[]),
       ...indexContent(curriculum).syllableAudio.values(),
       ...curriculum.words.map((w) => w.id),
+      ...curriculum.sentences.flatMap(({ id, words }) => [id, ...words.map((w) => w.audio)]),
     ];
     expect(keys.filter((key) => !BUNDLED_AUDIO.has(key))).toEqual([]);
   });

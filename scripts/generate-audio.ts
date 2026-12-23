@@ -1,6 +1,6 @@
 /**
- * `npm run audio`: generates the MP3s of every phrase, syllable and word (SPEC §7.3) with Piper and
- * ffmpeg, writes src/audio/bundled-audio.json and a local review page (G20). Runs on the
+ * `npm run audio`: generates the MP3s of every phrase, syllable, word and sentence (SPEC §7.3) with
+ * Piper and ffmpeg, writes src/audio/bundled-audio.json and a local review page (G20). Runs on the
  * developer's machine only; the app never calls TTS. Flags: --force (regenerate all), --dry-run.
  * Env: PIPER_PYTHON (default .piper.local/venv/bin/python), PIPER_VOICE (default
  * .piper.local/voices/pl_PL-gosia-medium.onnx). Setup: README "Generowanie dźwięków".
@@ -94,7 +94,9 @@ export function main(args: readonly string[]): void {
     try {
       const wavs = plan.generate.map((_, i) => join(work, `${String(i)}.wav`));
       const input = plan.generate
-        .map((job, i) => JSON.stringify({ text: job.text, wav: wavs[i], steady: job.steady }))
+        .map(({ text, steady, slower }, i) =>
+          JSON.stringify({ text, wav: wavs[i], steady, slower }),
+        )
         .join('\n');
       const output = run(python, [join(ROOT, 'scripts/audio/piper_batch.py'), voice], input)
         .trim()

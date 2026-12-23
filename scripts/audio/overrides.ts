@@ -68,4 +68,17 @@ export const TTS_OVERRIDES: Readonly<Partial<Record<AudioKey, string>>> = {
   'word:reka': 'ręka!',
   'word:ucho': '[[ˈuxˌɔ.]]',
   'word:zuk': 'żuk!',
+  // The same in sentences: DZ is no DŹ, and forms that stand alone are made clear.
+  'form:miotłę': '[[mʲˈɔtwˌɛ!]]',
+  'form:muchę': '[[mˈuxxɛ.]]',
+  'form:myje': '[[mˈɨjˌɛ!]]',
+  'form:pije': '[[pˈijˌɛ!]]',
+  'form:rybę': '[[rˈɨbˌɛ!]]',
+  'form:traktorem': 'traktorem.',
+  'form:widzi': '[[vʲˈiidʑi!]]',
+  'form:kukurydzę': '[[kˌukurˈɨdzɛ.]]',
+  'sent:kura_je_kukurydze': '[[kˈura jˈɛ kˌukurˈɨdzɛ.]]',
+  'sent:dzik_je_kukurydze': '[[dʑˈik jˈɛ kˌukurˈɨdzɛ.]]',
+  'sent:krowa_ma_dzwonek': '[[krˈɔva mˈa dzvˈɔnɛk.]]',
+  'sent:malpa_ma_pedzel': '[[mˈawpa mˈa pˈɛndzɛl.]]',
 };

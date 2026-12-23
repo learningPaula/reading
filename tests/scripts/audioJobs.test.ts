@@ -15,11 +15,17 @@ import { PHRASES } from '../../src/content/phrases';
 describe('audioJobs', () => {
   const jobs = audioJobs(curriculum, PHRASES, {});
 
-  it('has every phrase, syllable and word, and never a phoneme', () => {
+  it('has every phrase, syllable, word, sentence and form, and never a phoneme', () => {
     // syllables that sound the same (GU, GÓ) share one file
     const syllables = new Set(indexContent(curriculum).syllableAudio.values());
+    const inSentences = curriculum.sentences.flatMap(({ words }) => words.map((w) => w.audio));
+    const forms = new Set(inSentences.filter((key) => key.startsWith('form:')));
     expect(jobs).toHaveLength(
-      Object.keys(PHRASES).length + syllables.size + curriculum.words.length,
+      Object.keys(PHRASES).length +
+        syllables.size +
+        curriculum.words.length +
+        curriculum.sentences.length +
+        forms.size,
     );
     expect(jobs.some((j) => j.key.startsWith('ph:'))).toBe(false);
     expect(new Set(jobs.map((j) => j.path)).size).toBe(jobs.length);
@@ -31,16 +37,37 @@ describe('audioJobs', () => {
       text: 'ma.',
       path: 'audio/syllables/ma.mp3',
       steady: true,
+      slower: 1,
     });
     expect(jobs.find((j) => j.key === 'word:mis')?.text).toBe('miś.');
     expect(jobs.find((j) => j.key === 'phr:gdzie_jest')).toMatchObject({
       text: 'Gdzie jest',
       steady: false,
+      slower: 1,
     });
     expect(ttsText('ŻABA')).toBe('żaba.');
   });
 
-  it('lets the voice finish every syllable and word, also with an override', () => {
+  it('reads a sentence evenly too, but slower, and its forms one by one', () => {
+    expect(jobs.find((j) => j.key === 'sent:kot_je_rybe')).toEqual({
+      key: 'sent:kot_je_rybe',
+      text: 'Kot je rybę.',
+      path: 'audio/sentences/kot_je_rybe.mp3',
+      steady: true,
+      slower: 1.2,
+    });
+    expect(jobs.find((j) => j.key === 'form:rybę')).toEqual({
+      key: 'form:rybę',
+      text: 'rybę!',
+      path: 'audio/forms/rybe1.mp3',
+      steady: true,
+      slower: 1.2,
+    });
+    // KOT is a word of the program and MA a syllable: they have files already
+    expect(jobs.filter((j) => j.key === 'form:kot' || j.key === 'form:ma')).toEqual([]);
+  });
+
+  it('lets the voice finish every syllable, word and sentence, also with an override', () => {
     const cut = audioJobs(curriculum, PHRASES, TTS_OVERRIDES).filter(
       ({ steady, text }) => steady && !/[.!]\]{0,2}$/u.test(text),
     );
@@ -60,10 +87,11 @@ describe('audioJobs', () => {
 });
 
 describe('planGeneration', () => {
+  const evenly = { steady: true, slower: 1 };
   const jobs = [
-    { key: 'syl:ma' as const, text: 'ma', path: 'audio/syllables/ma.mp3', steady: true },
-    { key: 'syl:lo' as const, text: 'lo', path: 'audio/syllables/lo.mp3', steady: true },
-    { key: 'syl:tu' as const, text: 'tu', path: 'audio/syllables/tu.mp3', steady: true },
+    { key: 'syl:ma' as const, text: 'ma', path: 'audio/syllables/ma.mp3', ...evenly },
+    { key: 'syl:lo' as const, text: 'lo', path: 'audio/syllables/lo.mp3', ...evenly },
+    { key: 'syl:tu' as const, text: 'tu', path: 'audio/syllables/tu.mp3', ...evenly },
   ];
   const manifest: Manifest = {
     voice: 'v',

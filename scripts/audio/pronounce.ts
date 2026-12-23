@@ -90,6 +90,27 @@ export function pronunciationOf(text: string): string {
     .join('');
 }
 
+/**
+ * A sentence, or a form that stands only in sentences, word by word as people say it: Ę at the end is an
+ * E (KOT JE RYBĘ: "rybe"), and before a voiced consonant a word ends voiced too (KOT GONI: "kod goni").
+ */
+export function sentencePronunciationOf(text: string): string {
+  const words = text
+    .replace(/\.$/, '')
+    .split(' ')
+    .map((word) => pronunciationOf(word).replace(/ɛ\u0303$/, 'ɛ'));
+  return words
+    .map((word, i) => {
+      const next = words[i + 1] ?? '';
+      const last = [...VOICED.keys()].filter((sound) => word.endsWith(sound)).at(-1);
+      const joined = Object.keys(VOICELESS).some((sound) => next.startsWith(sound));
+      return last !== undefined && joined
+        ? word.slice(0, -last.length) + (VOICED.get(last) ?? last)
+        : word;
+    })
+    .join(' ');
+}
+
 /** The voice's phonemes in the same notation: no stress, length, softness, pauses or variants. */
 export function plainPhonemes(phonemes: string): string {
   return phonemes

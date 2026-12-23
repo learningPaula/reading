@@ -1,6 +1,186 @@
 {
   "voice": "pl_PL-gosia-medium",
   "files": {
+    "form:czapkę": {
+      "text": "czapkę!",
+      "phonemes": "tʃˈapkɛ!"
+    },
+    "form:czekoladę": {
+      "text": "czekoladę!",
+      "phonemes": "tʃˌɛkɔlˈadɛ!"
+    },
+    "form:czyta": {
+      "text": "czyta!",
+      "phonemes": "tʃˈɨta!"
+    },
+    "form:drzewie": {
+      "text": "drzewie!",
+      "phonemes": "dʒˈɛvʲɛ!"
+    },
+    "form:gazetę": {
+      "text": "gazetę!",
+      "phonemes": "ɡazˈɛtɛ!"
+    },
+    "form:gitarę": {
+      "text": "gitarę!",
+      "phonemes": "ɡʲitˈarɛ!"
+    },
+    "form:goni": {
+      "text": "goni!",
+      "phonemes": "ɡˈɔɲi!"
+    },
+    "form:gra": {
+      "text": "gra!",
+      "phonemes": "ɡrˈa!"
+    },
+    "form:gruszkę": {
+      "text": "gruszkę!",
+      "phonemes": "ɡrˈuʃkɛ!"
+    },
+    "form:jedzie": {
+      "text": "jedzie!",
+      "phonemes": "jˈɛdʑɛ!"
+    },
+    "form:jest": {
+      "text": "jest!",
+      "phonemes": "jˈɛst!"
+    },
+    "form:kanapie": {
+      "text": "kanapie!",
+      "phonemes": "kanˈapʲɛ!"
+    },
+    "form:kawę": {
+      "text": "kawę!",
+      "phonemes": "kˈavɛ!"
+    },
+    "form:koronę": {
+      "text": "koronę!",
+      "phonemes": "kɔrˈɔnɛ!"
+    },
+    "form:kota": {
+      "text": "kota!",
+      "phonemes": "kˈɔta!"
+    },
+    "form:książkę": {
+      "text": "książkę!",
+      "phonemes": "kɕˈɔ̃ʃkɛ!"
+    },
+    "form:kukurydzę": {
+      "text": "[[kˌukurˈɨdzɛ.]]",
+      "phonemes": "kˌukurˈɨdzɛ."
+    },
+    "form:kupuje": {
+      "text": "kupuje!",
+      "phonemes": "kupˈujɛ!"
+    },
+    "form:latarkę": {
+      "text": "latarkę!",
+      "phonemes": "latˈarkɛ!"
+    },
+    "form:lubi": {
+      "text": "lubi!",
+      "phonemes": "lˈubʲi!"
+    },
+    "form:maluje": {
+      "text": "maluje!",
+      "phonemes": "malˈujɛ!"
+    },
+    "form:marchewkę": {
+      "text": "marchewkę!",
+      "phonemes": "marxˈɛfkɛ!"
+    },
+    "form:miotłę": {
+      "text": "[[mʲˈɔtwˌɛ!]]",
+      "phonemes": "mʲˈɔtwˌɛ!"
+    },
+    "form:muchę": {
+      "text": "[[mˈuxxɛ.]]",
+      "phonemes": "mˈuxxɛ."
+    },
+    "form:myje": {
+      "text": "[[mˈɨjˌɛ!]]",
+      "phonemes": "mˈɨjˌɛ!"
+    },
+    "form:niesie": {
+      "text": "niesie!",
+      "phonemes": "ɲʲˈɛɕɛ!"
+    },
+    "form:nosi": {
+      "text": "nosi!",
+      "phonemes": "nˈɔɕi!"
+    },
+    "form:pianinie": {
+      "text": "pianinie!",
+      "phonemes": "pʲaɲˈiɲʲɛ!"
+    },
+    "form:pije": {
+      "text": "[[pˈijˌɛ!]]",
+      "phonemes": "pˈijˌɛ!"
+    },
+    "form:piłkę": {
+      "text": "piłkę!",
+      "phonemes": "pˈiwkɛ!"
+    },
+    "form:pociągiem": {
+      "text": "pociągiem!",
+      "phonemes": "pɔtɕˈɔŋɡʲɛm!"
+    },
+    "form:psa": {
+      "text": "psa!",
+      "phonemes": "psˈa!"
+    },
+    "form:ptaka": {
+      "text": "ptaka!",
+      "phonemes": "ptˈaka!"
+    },
+    "form:rakietę": {
+      "text": "rakietę!",
+      "phonemes": "rakʲˈɛtɛ!"
+    },
+    "form:rybę": {
+      "text": "[[rˈɨbˌɛ!]]",
+      "phonemes": "rˈɨbˌɛ!"
+    },
+    "form:siedzi": {
+      "text": "siedzi!",
+      "phonemes": "ɕˈɛdʑi!"
+    },
+    "form:smoka": {
+      "text": "smoka!",
+      "phonemes": "smˈɔka!"
+    },
+    "form:traktorem": {
+      "text": "traktorem.",
+      "phonemes": "traktˈɔrɛm."
+    },
+    "form:trąbkę": {
+      "text": "trąbkę!",
+      "phonemes": "trˈɔmpkɛ!"
+    },
+    "form:widzi": {
+      "text": "[[vʲˈiidʑi!]]",
+      "phonemes": "vʲˈiidʑi!"
+    },
+    "form:wozi": {
+      "text": "wozi!",
+      "phonemes": "vˈɔʑi!"
+    },
+    "form:wędkę": {
+      "text": "wędkę!",
+      "phonemes": "vˈɛntkɛ!"
+    },
+    "form:zupę": {
+      "text": "zupę!",
+      "phonemes": "zˈupɛ!"
+    },
+    "form:łóżku": {
+      "text": "łóżku!",
+      "phonemes": "wˈuʃku!"
+    },
+    "form:śpi": {
+      "text": "śpi!",
+      "phonemes": "ɕpˈi!"
+    },
     "phr:brawo": {
       "text": "Brawo!",
       "phonemes": "brˈavɔ!"
@@ -120,6 +300,510 @@
     "phr:znasz_juz_mala_literke": {
       "text": "Znasz już małą literkę",
       "phonemes": "znˈaʃ jˈuʃ mˈawɔ̃ litˈɛrkɛ"
+    },
+    "sent:babcia_czyta_ksiazke": {
+      "text": "Babcia czyta książkę.",
+      "phonemes": "bˈaptɕa tʃˈɨta kɕˈɔ̃ʃkɛ."
+    },
+    "sent:babcia_jedzie_traktorem": {
+      "text": "Babcia jedzie traktorem.",
+      "phonemes": "bˈaptɕa jˈɛdʑɛ traktˈɔrɛm."
+    },
+    "sent:babcia_kupuje_chleb": {
+      "text": "Babcia kupuje chleb.",
+      "phonemes": "bˈaptɕa kupˈujɛ xlˈɛp."
+    },
+    "sent:babcia_ma_kwiat": {
+      "text": "Babcia ma kwiat.",
+      "phonemes": "bˈaptɕa mˈa kfʲˈat."
+    },
+    "sent:balwan_ma_miotle": {
+      "text": "Bałwan ma miotłę.",
+      "phonemes": "bˈawvan mˈa mʲˈɔtwɛ."
+    },
+    "sent:balwan_ma_plecak": {
+      "text": "Bałwan ma plecak.",
+      "phonemes": "bˈawvan mˈa plˈɛtsak."
+    },
+    "sent:chomik_je_ogorek": {
+      "text": "Chomik je ogórek.",
+      "phonemes": "xˈɔmik jˈɛ ɔɡˈurɛk."
+    },
+    "sent:duch_ma_klucz": {
+      "text": "Duch ma klucz.",
+      "phonemes": "dˈux mˈa klˈutʃ."
+    },
+    "sent:dziadek_czyta_gazete": {
+      "text": "Dziadek czyta gazetę.",
+      "phonemes": "dʑˈadɛk tʃˈɨta ɡazˈɛtɛ."
+    },
+    "sent:dziadek_ma_wedke": {
+      "text": "Dziadek ma wędkę.",
+      "phonemes": "dʑˈadɛk mˈa vˈɛntkɛ."
+    },
+    "sent:dziecko_jedzie_pociagiem": {
+      "text": "Dziecko jedzie pociągiem.",
+      "phonemes": "dʑˈɛtskɔ jˈɛdʑɛ pɔtɕˈɔŋɡʲɛm."
+    },
+    "sent:dziecko_ma_latawiec": {
+      "text": "Dziecko ma latawiec.",
+      "phonemes": "dʑˈɛtskɔ mˈa latˈavʲɛts."
+    },
+    "sent:dzik_je_kukurydze": {
+      "text": "[[dʑˈik jˈɛ kˌukurˈɨdzɛ.]]",
+      "phonemes": "dʑˈik jˈɛ kˌukurˈɨdzɛ."
+    },
+    "sent:foka_ma_balon": {
+      "text": "Foka ma balon.",
+      "phonemes": "fˈɔka mˈa bˈalɔn."
+    },
+    "sent:foka_pije_sok": {
+      "text": "Foka pije sok.",
+      "phonemes": "fˈɔka pˈijɛ sˈɔk."
+    },
+    "sent:ges_nosi_okulary": {
+      "text": "Gęś nosi okulary.",
+      "phonemes": "ɡˈɛɲɕ nˈɔɕiʲ ˌɔkulˈarɨ."
+    },
+    "sent:hipopotam_je_banany": {
+      "text": "Hipopotam je banany.",
+      "phonemes": "çˌipɔpˈɔtam jˈɛ banˈanɨ."
+    },
+    "sent:hipopotam_ma_rower": {
+      "text": "Hipopotam ma rower.",
+      "phonemes": "çˌipɔpˈɔtam mˈa rˈɔvɛr."
+    },
+    "sent:jez_je_gruszke": {
+      "text": "Jeż je gruszkę.",
+      "phonemes": "jˈɛʃ jˈɛ ɡrˈuʃkɛ."
+    },
+    "sent:jez_niesie_grzyby": {
+      "text": "Jeż niesie grzyby.",
+      "phonemes": "jˈɛʃ ɲʲˈɛɕɛ ɡʒˈɨbɨ."
+    },
+    "sent:kaczka_ma_czapke": {
+      "text": "Kaczka ma czapkę.",
+      "phonemes": "kˈatʃka mˈa tʃˈapkɛ."
+    },
+    "sent:kangur_pije_sok": {
+      "text": "Kangur pije sok.",
+      "phonemes": "kˈaŋɡur pˈijɛ sˈɔk."
+    },
+    "sent:koala_lubi_ananasy": {
+      "text": "Koala lubi ananasy.",
+      "phonemes": "kɔˈala lˈubʲiʲ ˌananˈasɨ."
+    },
+    "sent:koala_lubi_kiwi": {
+      "text": "Koala lubi kiwi.",
+      "phonemes": "kɔˈala lˈubʲi kˈivi."
+    },
+    "sent:koala_ma_medale": {
+      "text": "Koala ma medale.",
+      "phonemes": "kɔˈala mˈa mɛdˈalɛ."
+    },
+    "sent:kon_ma_kapelusz": {
+      "text": "Koń ma kapelusz.",
+      "phonemes": "kˈɔɲ mˈa kapˈɛluʃ."
+    },
+    "sent:kon_wozi_misie": {
+      "text": "Koń wozi misie.",
+      "phonemes": "kˈɔɲ vˈɔʑi mˈiɕɛ."
+    },
+    "sent:kot_goni_mysz": {
+      "text": "Kot goni mysz.",
+      "phonemes": "kˈɔd ɡˈɔɲi mˈɨʃ."
+    },
+    "sent:kot_je_rybe": {
+      "text": "Kot je rybę.",
+      "phonemes": "kˈɔt jˈɛ rˈɨbɛ."
+    },
+    "sent:kot_jest_na_kanapie": {
+      "text": "Kot jest na kanapie.",
+      "phonemes": "kˈɔt jɛst na kanˈapʲɛ."
+    },
+    "sent:kot_ma_okulary": {
+      "text": "Kot ma okulary.",
+      "phonemes": "kˈɔt mˈa ˌɔkulˈarɨ."
+    },
+    "sent:kot_ma_pudelko": {
+      "text": "Kot ma pudełko.",
+      "phonemes": "kˈɔt mˈa pudˈɛwkɔ."
+    },
+    "sent:kot_ma_samolot": {
+      "text": "Kot ma samolot.",
+      "phonemes": "kˈɔt mˈa samˈɔlɔt."
+    },
+    "sent:kot_spi_na_lozku": {
+      "text": "Kot śpi na łóżku.",
+      "phonemes": "kˈɔt ɕpˈi na wˈuʃku."
+    },
+    "sent:kot_widzi_ptaka": {
+      "text": "Kot widzi ptaka.",
+      "phonemes": "kˈɔd vˈidʑi ptˈaka."
+    },
+    "sent:koza_je_kapelusz": {
+      "text": "Koza je kapelusz.",
+      "phonemes": "kˈɔza jˈɛ kapˈɛluʃ."
+    },
+    "sent:koza_je_pomidory": {
+      "text": "Koza je pomidory.",
+      "phonemes": "kˈɔza jˈɛ pˌɔmidˈɔrɨ."
+    },
+    "sent:koza_ma_buty": {
+      "text": "Koza ma buty.",
+      "phonemes": "kˈɔza mˈa bˈutɨ."
+    },
+    "sent:krokodyl_myje_zeby": {
+      "text": "Krokodyl myje zęby.",
+      "phonemes": "krɔkˈɔdɨl mˈɨjɛ zˈɛmbɨ."
+    },
+    "sent:krol_ma_korone": {
+      "text": "Król ma koronę.",
+      "phonemes": "krˈul mˈa kɔrˈɔnɛ."
+    },
+    "sent:krol_ma_smoka": {
+      "text": "Król ma smoka.",
+      "phonemes": "krˈul mˈa smˈɔka."
+    },
+    "sent:krol_ma_zamek": {
+      "text": "Król ma zamek.",
+      "phonemes": "krˈul mˈa zˈamɛk."
+    },
+    "sent:krolik_je_czekolade": {
+      "text": "Królik je czekoladę.",
+      "phonemes": "krˈulik jˈɛ tʃˌɛkɔlˈadɛ."
+    },
+    "sent:krolik_je_marchewke": {
+      "text": "Królik je marchewkę.",
+      "phonemes": "krˈulik jˈɛ marxˈɛfkɛ."
+    },
+    "sent:krolik_ma_olowek": {
+      "text": "Królik ma ołówek.",
+      "phonemes": "krˈulik mˈa ɔwˈuvɛk."
+    },
+    "sent:krolik_ma_rakiete": {
+      "text": "Królik ma rakietę.",
+      "phonemes": "krˈulik mˈa rakʲˈɛtɛ."
+    },
+    "sent:krowa_ma_dzwonek": {
+      "text": "[[krˈɔva mˈa dzvˈɔnɛk.]]",
+      "phonemes": "krˈɔva mˈa dzvˈɔnɛk."
+    },
+    "sent:krowa_ma_koszyk": {
+      "text": "Krowa ma koszyk.",
+      "phonemes": "krˈɔva mˈa kˈɔʃɨk."
+    },
+    "sent:krowa_ma_plecak": {
+      "text": "Krowa ma plecak.",
+      "phonemes": "krˈɔva mˈa plˈɛtsak."
+    },
+    "sent:kura_je_kukurydze": {
+      "text": "[[kˈura jˈɛ kˌukurˈɨdzɛ.]]",
+      "phonemes": "kˈura jˈɛ kˌukurˈɨdzɛ."
+    },
+    "sent:kura_lubi_pomidory": {
+      "text": "Kura lubi pomidory.",
+      "phonemes": "kˈura lˈubʲi pˌɔmidˈɔrɨ."
+    },
+    "sent:kura_ma_buty": {
+      "text": "Kura ma buty.",
+      "phonemes": "kˈura mˈa bˈutɨ."
+    },
+    "sent:kura_ma_dom": {
+      "text": "Kura ma dom.",
+      "phonemes": "kˈura mˈa dˈɔm."
+    },
+    "sent:kura_ma_jajo": {
+      "text": "Kura ma jajo.",
+      "phonemes": "kˈura mˈa jˈajɔ."
+    },
+    "sent:lama_lubi_banany": {
+      "text": "Lama lubi banany.",
+      "phonemes": "lˈama lˈubʲi banˈanɨ."
+    },
+    "sent:lama_ma_buty": {
+      "text": "Lama ma buty.",
+      "phonemes": "lˈama mˈa bˈutɨ."
+    },
+    "sent:lama_ma_lody": {
+      "text": "Lama ma lody.",
+      "phonemes": "lˈama mˈa lˈɔdɨ."
+    },
+    "sent:lis_lubi_ser": {
+      "text": "Lis lubi ser.",
+      "phonemes": "lˈis lˈubʲi sˈɛr."
+    },
+    "sent:lis_ma_balony": {
+      "text": "Lis ma balony.",
+      "phonemes": "lˈis mˈa balˈɔnɨ."
+    },
+    "sent:lis_ma_gitare": {
+      "text": "Lis ma gitarę.",
+      "phonemes": "lˈis mˈa ɡʲitˈarɛ."
+    },
+    "sent:malpa_je_banany": {
+      "text": "Małpa je banany.",
+      "phonemes": "mˈawpa jˈɛ banˈanɨ."
+    },
+    "sent:malpa_ma_pedzel": {
+      "text": "[[mˈawpa mˈa pˈɛndzɛl.]]",
+      "phonemes": "mˈawpa mˈa pˈɛndzɛl."
+    },
+    "sent:malpa_siedzi_na_drzewie": {
+      "text": "Małpa siedzi na drzewie.",
+      "phonemes": "mˈawpa ɕˈɛdʑi na dʒˈɛvʲɛ."
+    },
+    "sent:mama_kupuje_buty": {
+      "text": "Mama kupuje buty.",
+      "phonemes": "mˈama kupˈujɛ bˈutɨ."
+    },
+    "sent:mama_lubi_tulipany": {
+      "text": "Mama lubi tulipany.",
+      "phonemes": "mˈama lˈubʲi tˌulipˈanɨ."
+    },
+    "sent:mama_ma_balony": {
+      "text": "Mama ma balony.",
+      "phonemes": "mˈama mˈa balˈɔnɨ."
+    },
+    "sent:mama_ma_kiwi": {
+      "text": "Mama ma kiwi.",
+      "phonemes": "mˈama mˈa kˈivi."
+    },
+    "sent:mama_ma_kota": {
+      "text": "Mama ma kota.",
+      "phonemes": "mˈama mˈa kˈɔta."
+    },
+    "sent:mama_ma_lody": {
+      "text": "Mama ma lody.",
+      "phonemes": "mˈama mˈa lˈɔdɨ."
+    },
+    "sent:mama_ma_psa": {
+      "text": "Mama ma psa.",
+      "phonemes": "mˈama mˈa psˈa."
+    },
+    "sent:mama_maluje_serce": {
+      "text": "Mama maluje serce.",
+      "phonemes": "mˈama malˈujɛ sˈɛrtsɛ."
+    },
+    "sent:mama_myje_okno": {
+      "text": "Mama myje okno.",
+      "phonemes": "mˈama mˈɨjɛ ˈɔknɔ."
+    },
+    "sent:mama_pije_kawe": {
+      "text": "Mama pije kawę.",
+      "phonemes": "mˈama pˈijɛ kˈavɛ."
+    },
+    "sent:mikolaj_ma_prezent": {
+      "text": "Mikołaj ma prezent.",
+      "phonemes": "mikˈɔwaj mˈa prˈɛzɛnt."
+    },
+    "sent:mis_czyta_ksiazke": {
+      "text": "Miś czyta książkę.",
+      "phonemes": "mˈiɕ tʃˈɨta kɕˈɔ̃ʃkɛ."
+    },
+    "sent:mis_je_dzem": {
+      "text": "Miś je dżem.",
+      "phonemes": "mˈiɕ jˈɛ dʒˈɛm."
+    },
+    "sent:mrowka_niesie_lisc": {
+      "text": "Mrówka niesie liść.",
+      "phonemes": "mrˈufka ɲʲˈɛɕɛ lˈiɕtɕ."
+    },
+    "sent:mysz_je_ciastko": {
+      "text": "Mysz je ciastko.",
+      "phonemes": "mˈɨʃ jˈɛ tɕˈastkɔ."
+    },
+    "sent:mysz_je_ser": {
+      "text": "Mysz je ser.",
+      "phonemes": "mˈɨʃ jˈɛ sˈɛr."
+    },
+    "sent:mysz_ma_klucz": {
+      "text": "Mysz ma klucz.",
+      "phonemes": "mˈɨʃ mˈa klˈutʃ."
+    },
+    "sent:nietoperz_ma_latarke": {
+      "text": "Nietoperz ma latarkę.",
+      "phonemes": "ɲʲɛtˈɔpɛʃ mˈa latˈarkɛ."
+    },
+    "sent:orzel_ma_gniazdo": {
+      "text": "Orzeł ma gniazdo.",
+      "phonemes": "ˈɔʒɛw mˈa ɡɲʲˈazdɔ."
+    },
+    "sent:osiol_ma_dzinsy": {
+      "text": "Osioł ma dżinsy.",
+      "phonemes": "ˈɔɕɔw mˈa dʒˈinsɨ."
+    },
+    "sent:osiol_niesie_koszyk": {
+      "text": "Osioł niesie koszyk.",
+      "phonemes": "ˈɔɕɔw ɲʲˈɛɕɛ kˈɔʃɨk."
+    },
+    "sent:pajak_ma_gitare": {
+      "text": "Pająk ma gitarę.",
+      "phonemes": "pˈajɔŋk mˈa ɡʲitˈarɛ."
+    },
+    "sent:panda_je_lody": {
+      "text": "Panda je lody.",
+      "phonemes": "pˈanda jˈɛ lˈɔdɨ."
+    },
+    "sent:panda_ma_balon": {
+      "text": "Panda ma balon.",
+      "phonemes": "pˈanda mˈa bˈalɔn."
+    },
+    "sent:papuga_lubi_banany": {
+      "text": "Papuga lubi banany.",
+      "phonemes": "papˈuɡa lˈubʲi banˈanɨ."
+    },
+    "sent:pies_goni_kota": {
+      "text": "Pies goni kota.",
+      "phonemes": "pʲˈɛz ɡˈɔɲi kˈɔta."
+    },
+    "sent:pies_ma_kosc": {
+      "text": "Pies ma kość.",
+      "phonemes": "pʲˈɛs mˈa kˈɔɕtɕ."
+    },
+    "sent:pies_ma_namiot": {
+      "text": "Pies ma namiot.",
+      "phonemes": "pʲˈɛs mˈa nˈamjɔt."
+    },
+    "sent:pies_ma_pilke": {
+      "text": "Pies ma piłkę.",
+      "phonemes": "pʲˈɛs mˈa pˈiwkɛ."
+    },
+    "sent:pingwin_ma_szalik": {
+      "text": "Pingwin ma szalik.",
+      "phonemes": "pˈiŋɡvin mˈa ʃˈalik."
+    },
+    "sent:ptak_ma_gniazdo": {
+      "text": "Ptak ma gniazdo.",
+      "phonemes": "ptˈak mˈa ɡɲʲˈazdɔ."
+    },
+    "sent:robot_ma_rower": {
+      "text": "Robot ma rower.",
+      "phonemes": "rˈɔbɔt mˈa rˈɔvɛr."
+    },
+    "sent:robot_maluje_dom": {
+      "text": "Robot maluje dom.",
+      "phonemes": "rˈɔbɔt malˈujɛ dˈɔm."
+    },
+    "sent:slimak_ma_dom": {
+      "text": "Ślimak ma dom.",
+      "phonemes": "ɕlˈimak mˈa dˈɔm."
+    },
+    "sent:slon_gra_na_pianinie": {
+      "text": "Słoń gra na pianinie.",
+      "phonemes": "swˈɔɲ ɡrˈa na pʲaɲˈiɲʲɛ."
+    },
+    "sent:slon_ma_trabke": {
+      "text": "Słoń ma trąbkę.",
+      "phonemes": "swˈɔɲ mˈa trˈɔmpkɛ."
+    },
+    "sent:smok_ma_zamek": {
+      "text": "Smok ma zamek.",
+      "phonemes": "smˈɔk mˈa zˈamɛk."
+    },
+    "sent:sowa_ma_lody": {
+      "text": "Sowa ma lody.",
+      "phonemes": "sˈɔva mˈa lˈɔdɨ."
+    },
+    "sent:sowa_ma_okulary": {
+      "text": "Sowa ma okulary.",
+      "phonemes": "sˈɔva mˈa ˌɔkulˈarɨ."
+    },
+    "sent:sowa_spi_na_drzewie": {
+      "text": "Sowa śpi na drzewie.",
+      "phonemes": "sˈɔva ɕpˈi na dʒˈɛvʲɛ."
+    },
+    "sent:swinia_je_wisnie": {
+      "text": "Świnia je wiśnie.",
+      "phonemes": "ɕfˈiɲʲa jˈɛ vˈiɕɲʲɛ."
+    },
+    "sent:tata_czyta_gazete": {
+      "text": "Tata czyta gazetę.",
+      "phonemes": "tˈata tʃˈɨta ɡazˈɛtɛ."
+    },
+    "sent:tata_je_pierogi": {
+      "text": "Tata je pierogi.",
+      "phonemes": "tˈata jˈɛ pʲɛrˈɔɡʲi."
+    },
+    "sent:tata_je_zupe": {
+      "text": "Tata je zupę.",
+      "phonemes": "tˈata jˈɛ zˈupɛ."
+    },
+    "sent:tata_lubi_lody": {
+      "text": "Tata lubi lody.",
+      "phonemes": "tˈata lˈubʲi lˈɔdɨ."
+    },
+    "sent:tata_lubi_motory": {
+      "text": "Tata lubi motory.",
+      "phonemes": "tˈata lˈubʲi mɔtˈɔrɨ."
+    },
+    "sent:tata_ma_medale": {
+      "text": "Tata ma medale.",
+      "phonemes": "tˈata mˈa mɛdˈalɛ."
+    },
+    "sent:tata_ma_samoloty": {
+      "text": "Tata ma samoloty.",
+      "phonemes": "tˈata mˈa sˌamɔlˈɔtɨ."
+    },
+    "sent:tata_maluje_smoka": {
+      "text": "Tata maluje smoka.",
+      "phonemes": "tˈata malˈujɛ smˈɔka."
+    },
+    "sent:tata_myje_rower": {
+      "text": "Tata myje rower.",
+      "phonemes": "tˈata mˈɨjɛ rˈɔvɛr."
+    },
+    "sent:tata_pije_sok": {
+      "text": "Tata pije sok.",
+      "phonemes": "tˈata pˈijɛ sˈɔk."
+    },
+    "sent:to_jest_kot": {
+      "text": "To jest kot.",
+      "phonemes": "tɔ jɛst kˈɔt."
+    },
+    "sent:to_jest_krokodyl": {
+      "text": "To jest krokodyl.",
+      "phonemes": "tɔ jɛst krɔkˈɔdɨl."
+    },
+    "sent:to_jest_smok": {
+      "text": "To jest smok.",
+      "phonemes": "tɔ jɛst smˈɔk."
+    },
+    "sent:tygrys_lubi_frytki": {
+      "text": "Tygrys lubi frytki.",
+      "phonemes": "tˈɨɡrɨs lˈubʲi frˈɨtki."
+    },
+    "sent:waz_ma_szalik": {
+      "text": "Wąż ma szalik.",
+      "phonemes": "vˈɔ̃ʃ mˈa ʃˈalik."
+    },
+    "sent:wiewiorka_ma_latawiec": {
+      "text": "Wiewiórka ma latawiec.",
+      "phonemes": "vʲɛvʲˈurka mˈa latˈavʲɛts."
+    },
+    "sent:wilk_ma_prezent": {
+      "text": "Wilk ma prezent.",
+      "phonemes": "vˈilk mˈa prˈɛzɛnt."
+    },
+    "sent:zaba_goni_muche": {
+      "text": "Żaba goni muchę.",
+      "phonemes": "ʒˈaba ɡˈɔɲi mˈuxɛ."
+    },
+    "sent:zaba_ma_lozko": {
+      "text": "Żaba ma łóżko.",
+      "phonemes": "ʒˈaba mˈa wˈuʃkɔ."
+    },
+    "sent:zebra_je_tort": {
+      "text": "Zebra je tort.",
+      "phonemes": "zˈɛbra jˈɛ tˈɔrt."
+    },
+    "sent:zolw_ma_rower": {
+      "text": "Żółw ma rower.",
+      "phonemes": "ʒˈuwf mˈa rˈɔvɛr."
+    },
+    "sent:zyrafa_je_tort": {
+      "text": "Żyrafa je tort.",
+      "phonemes": "ʒɨrˈafa jˈɛ tˈɔrt."
     },
     "syl:ba": {
       "text": "ba.",

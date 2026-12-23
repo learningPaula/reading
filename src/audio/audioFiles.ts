@@ -5,6 +5,8 @@ const DIRECTORIES: Readonly<Record<string, string>> = {
   phr: 'phrases',
   syl: 'syllables',
   word: 'words',
+  form: 'forms',
+  sent: 'sentences',
 };
 
 const SLUG = /^[a-z0-9_]+$/;
