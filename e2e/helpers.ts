@@ -58,13 +58,20 @@ export async function openParentPanel(page: Page): Promise<void> {
  */
 export async function inkProblems(page: Page, selector: string, free: number): Promise<string[]> {
   return page.evaluate(
-    ({ selector, free }) => {
+    async ({ selector, free }) => {
       const canvas = document.createElement('canvas').getContext('2d');
       if (canvas === null) return ['no canvas'];
       const texts = [...document.querySelectorAll(`${selector} *`)].filter(
         (el) => el.children.length === 0 && (el.textContent ?? '') !== '',
       );
       if (texts.length === 0) return [`no text in ${selector}`];
+      // on a busy computer the first text is on the screen before its font
+      await Promise.all(
+        texts.map((el) => {
+          const { fontSize, fontWeight } = getComputedStyle(el);
+          return document.fonts.load(`${fontWeight} ${fontSize} Andika`, el.textContent ?? '');
+        }),
+      );
       return texts.flatMap((el): string[] => {
         const text = el.textContent ?? '';
         const { fontSize, fontWeight } = getComputedStyle(el);
