@@ -23,6 +23,28 @@ export function fitTiles(texts: readonly (string | null)[], count = texts.length
   return { '--n': count, '--em': em } as CSSProperties;
 }
 
+/** A letter of a sentence in bold Andika, in em: a little more than it takes. */
+function letterEm(letter: string): number {
+  if ('MWmw'.includes(letter)) return 1.04;
+  if ('fijlrt.'.includes(letter)) return 0.5;
+  const wide = letter !== letter.toLowerCase() && !'EĘFIJLŁPSŚTZŹŻ'.includes(letter);
+  return wide ? 0.76 : 0.62;
+}
+
+/** Between two words of a sentence: more than a space, so that a child sees where a word ends. */
+const WORD_GAP_EM = 0.5;
+
+/** Room for the letters of these words side by side (e2e/layout.spec.ts measures every sentence). */
+export function lettersEm(words: readonly string[]): number {
+  return [...words.join('')].reduce((sum, letter) => sum + letterEm(letter), 0);
+}
+
+/** The size of a sentence (E8): it stands on one line, as big as the screen allows. */
+export function fitSentence(words: readonly string[]): CSSProperties {
+  const em = lettersEm(words) + (words.length - 1) * WORD_GAP_EM;
+  return { '--em': em.toFixed(2), columnGap: `${String(WORD_GAP_EM)}em` } as CSSProperties;
+}
+
 /** For data-small: the task is written in small letters, which stand higher on their tiles. */
 export function inSmallLetters({ display }: Pick<Task, 'display'>): true | undefined {
   return display.some((text) => text !== text.toUpperCase()) || undefined;

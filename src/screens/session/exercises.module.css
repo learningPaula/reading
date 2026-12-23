@@ -43,6 +43,27 @@
   box-shadow: 0 6px 0 rgb(0 0 0 / 0.08);
 }
 
+/* E8: the whole sentence on one line; --em (its width) and the gaps come from fitSentence(). */
+.sentence {
+  --side: 40px;
+  display: flex;
+  margin: 0;
+  padding: 0.22em var(--side) 0.3em;
+  border-radius: 28px;
+  background: var(--color-surface);
+  box-shadow: 0 6px 0 rgb(0 0 0 / 0.08);
+  font-size: min(100px, 13vh, calc((100vw - 2 * var(--gap) - 2 * var(--side)) / var(--em)));
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+/* The word that the hint reads now; nothing moves. */
+.sentence [data-now] {
+  border-radius: 0.1em;
+  background: #ffe9a8;
+  box-shadow: 0 0.08em 0 0.08em #ffe9a8; /* lower than the line: j, y and Ę hang below it */
+}
+
 .options {
   display: flex;
   justify-content: center;
@@ -85,6 +106,21 @@
   padding: 16px;
 }
 
+/* E8: who and what side by side on one tile, in two equal squares */
+.options[data-variant='scene'] .option {
+  --free: calc(100vw - 2 * var(--gap) - (var(--n) - 1) * var(--tile-gap));
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 12px;
+  width: min(380px, calc(var(--free) / var(--n)));
+  height: auto;
+  padding: 24px 16px;
+}
+.options[data-variant='scene'] .option > * {
+  height: auto;
+  aspect-ratio: 1;
+}
+
 .optionText {
   font-size: var(--tile-font);
   font-weight: 700;
@@ -104,6 +140,10 @@
 }
 .exercise[data-small] .readWord {
   padding-top: 2px;
+}
+.exercise[data-small] .sentence {
+  padding-top: 0.1em;
+  padding-bottom: 0.34em;
 }
 
 /* E0 sound buttons differ by colour (G29) */

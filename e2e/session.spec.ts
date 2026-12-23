@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { answerTask, playToReward, SETTLE_MS } from './play';
-import { seedApp } from './seed';
+import { openTask, seedApp, storedAttempts } from './seed';
 
 // The tile the child should touch pulses forever, so Playwright would never see it "stable";
 // with reduced motion the pulse becomes a still outline (exercises.module.css).
@@ -68,4 +68,37 @@ test('the repeat button sits bottom-left and the progress dots at the top', asyn
   expect(repeat.y).toBeGreaterThan(viewport.height / 2);
   expect(dots.y).toBeGreaterThanOrEqual(24);
   expect(dots.x).toBeGreaterThan(120);
+});
+
+test('a sentence: the light bulb reads it word by word, then the right picture ends it', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await openTask(page, { exercise: 'E8_READ_SENTENCE', target: 'sent:kot_je_rybe', small: true });
+  const sentence = page.getByTestId('read-sentence');
+  const options = page.getByTestId('exercise').locator('[data-item]');
+  await expect(sentence.locator('span')).toHaveText(['Kot', 'je', 'rybę.']);
+  await expect(options).toHaveCount(3);
+
+  // every word lights up while its file sounds
+  await sentence.evaluate((card) => {
+    const seen: string[] = [];
+    new MutationObserver(() => {
+      const now = card.querySelector('[data-now="true"]')?.textContent ?? '-';
+      if (seen.at(-1) !== now) seen.push(now);
+      card.dataset.seen = seen.join(' ');
+    }).observe(card, { attributes: true, subtree: true, attributeFilter: ['data-now'] });
+  });
+  await page.waitForTimeout(SETTLE_MS);
+  await page.getByTestId('hint-button').click();
+  await expect(sentence).toHaveAttribute('data-seen', 'Kot je rybę. -', { timeout: 15_000 });
+
+  const wrong = options.and(page.locator(':not([data-item="sent:kot_je_rybe"])')).first();
+  await wrong.click();
+  await expect(wrong).toHaveAttribute('data-off', 'true');
+  expect(await answerTask(page)).toBe('E8_READ_SENTENCE');
+  expect(await storedAttempts(page)).toMatchObject([
+    { exercise: 'E8_READ_SENTENCE', correct: false, attemptNo: 1, hintUsed: true },
+    { exercise: 'E8_READ_SENTENCE', correct: true, attemptNo: 2 },
+  ]);
 });

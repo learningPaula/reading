@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { PlayableKey } from '../../audio/player';
 import type { AudioKey } from '../../content/types';
+import { isWordId } from '../../engine/ids';
 import type { Task, TaskOption } from '../../engine/types';
 import {
   applyHint,
@@ -20,7 +21,8 @@ import { useSessionUi } from './sessionUi';
 import { useAnswerClock } from './useAnswerClock';
 import { useTaskRuntime } from './useTaskRuntime';
 
-export type ChoiceVariant = 'text' | 'picture' | 'sound';
+/** scene: two pictures on every tile (E8). */
+export type ChoiceVariant = 'text' | 'picture' | 'scene' | 'sound';
 
 interface ChoiceExerciseProps {
   task: Task;
@@ -28,20 +30,25 @@ interface ChoiceExerciseProps {
   options: readonly TaskOption[];
   correctIndex: number;
   variant: ChoiceVariant;
-  /** Above the options: the picture (E3), the word to read (E7). */
-  header?: ReactNode;
-  /** E7 hint button: the word's parts one by one. */
+  /**
+   * Above the options: the picture (E3), the word (E7) or the sentence (E8) to read. A function gets
+   * the number of the sound that the hint button plays now.
+   */
+  header?: ReactNode | ((sounding: number | null) => ReactNode);
+  /** Hint button: the word's parts (E7) or the words of the sentence (E8), one by one. */
   hint?: readonly AudioKey[];
-  /** Spoken after the right answer (the target's sound; E7: the word as a reward). */
+  /** Spoken after the right answer (the target's sound; E7, E8: what the child has read). */
   rightKeys: readonly PlayableKey[];
   onDone: () => void;
 }
 
 /** Pause between the sounds of E0's buttons, played one by one after the prompt (G29). */
 const OPTION_GAP_MS = 350;
+/** Between the sounds of the hint. */
+const HINT_GAP_MS = 200;
 const SHAKE_MS = 500;
 
-/** E2, E3, E5, E7, E0 and the E4 question: tap the right option (SPEC §4). */
+/** E2, E3, E5, E7, E8, E0 and the E4 question: tap the right option (SPEC §4). */
 export function ChoiceExercise(props: ChoiceExerciseProps) {
   const { task, prompt, options, correctIndex, variant, header, hint, rightKeys, onDone } = props;
   const ui = useSessionUi();
@@ -74,6 +81,8 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
   const [ready, setReady] = useState(variant !== 'sound');
   const [playing, setPlaying] = useState<number | null>(null);
   const [shaking, setShaking] = useState<number | null>(null);
+  const [sounding, setSounding] = useState<number | null>(null);
+  const hintRun = useRef(0);
 
   // intro and onIdle call each other; the effects reach intro through a ref.
   const introRef = useRef<() => Promise<void>>(() => Promise.resolve());
@@ -114,6 +123,10 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
     void introRef.current();
   }, [ui.replay]);
 
+  /** A sentence takes longer than all feedback may: the time counts from its end (G28). */
+  const spoken =
+    task.exercise === 'E8_READ_SENTENCE' ? { lead: rightKeys, keys: [] } : { keys: rightKeys };
+
   const tap = (index: number) => {
     if (skip()) return;
     if (!ready || tooSoon()) return;
@@ -125,13 +138,13 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
         ui.setMood('happy');
         finish(taskResult(task.id, r.state, ui.now()), {
           effect: 'success',
-          keys: rightKeys,
+          ...spoken,
           praise: ui.nextPraise(),
         });
         return;
       }
       case 'forcedRight':
-        finish(taskResult(task.id, r.state, ui.now()), { effect: null, keys: rightKeys });
+        finish(taskResult(task.id, r.state, ui.now()), { effect: null, ...spoken });
         return;
       default: {
         const error = r.state.attempts.at(-1);
@@ -147,15 +160,27 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
     }
   };
 
+  /** Every sound of the hint on its own, so that the header can show which one it is. */
+  const sayHint = async (keys: readonly AudioKey[]) => {
+    const mine = ++hintRun.current;
+    let more = true;
+    for (const [i, key] of keys.entries()) {
+      setSounding(i);
+      more = (await say([key])) && (i === keys.length - 1 || (await gap(HINT_GAP_MS)));
+      if (hintRun.current !== mine) return; // tapped again: the newer hint shows its own sounds
+      if (!more) break;
+    }
+    setSounding(null);
+    if (more) armIdle(onIdle);
+  };
+
   const onHint = () => {
     if (skip() || tooSoon()) return;
     update(applyHint(stateRef.current));
     ui.saveHint();
     ui.setMood('thinking');
     stopIdle();
-    void (async () => {
-      if (hint && (await say(hint))) armIdle(onIdle);
-    })();
+    if (hint) void sayHint(hint);
   };
 
   const pulse = highlighted(state);
@@ -173,7 +198,11 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
         skip();
       }}
     >
-      {header !== undefined && <div className={styles.header}>{header}</div>}
+      {header !== undefined && (
+        <div className={styles.header}>
+          {typeof header === 'function' ? header(sounding) : header}
+        </div>
+      )}
       <div className={styles.options} data-variant={variant} data-count={options.length}>
         {options.map((option, i) => (
           <button
@@ -195,9 +224,10 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
             }}
           >
             {variant === 'text' && <span className={styles.optionText}>{option.text}</span>}
-            {variant === 'picture' && option.item.startsWith('word:') && (
-              <Picture word={option.item as `word:${string}`} />
-            )}
+            {(variant === 'picture' || variant === 'scene') &&
+              (option.scene ?? [option.item])
+                .filter(isWordId)
+                .map((word) => <Picture key={word} word={word} />)}
             {variant === 'sound' && <SpeakerIcon />}
           </button>
         ))}

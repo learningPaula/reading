@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { curriculum } from '../src/content/curriculum';
-import { inSmall } from '../src/content/graphemes';
+import { inSentenceCase, inSmall } from '../src/content/graphemes';
 import { indexContent } from '../src/content/index';
-import { widthEm } from '../src/screens/session/fit';
+import { lettersEm, widthEm } from '../src/screens/session/fit';
 import { inkProblems } from './helpers';
 import { openTask, type SeededTask } from './seed';
 
@@ -128,6 +128,18 @@ const CAPITALS: readonly Case[] = [
   { name: 'the longest tile', exercise: 'E6_BUILD_WORD', target: 'word:niedzwiedz' },
   { name: 'four long tiles', exercise: 'E6_BUILD_WORD', target: 'word:nozyczki' },
   { name: 'reading the longest word', exercise: 'E7_READ_MATCH', target: 'word:rzodkiewka' },
+  {
+    name: 'the longest sentence',
+    exercise: 'E8_READ_SENTENCE',
+    target: 'sent:dziecko_jedzie_pociagiem',
+  },
+  {
+    name: 'a sentence of four words',
+    exercise: 'E8_READ_SENTENCE',
+    target: 'sent:malpa_siedzi_na_drzewie',
+  },
+  { name: 'a sentence with plurals', exercise: 'E8_READ_SENTENCE', target: 'sent:kon_wozi_misie' },
+  { name: 'a sentence with one picture', exercise: 'E8_READ_SENTENCE', target: 'sent:to_jest_kot' },
 ];
 
 /** The child knows the small letters too (Z5). */
@@ -155,6 +167,16 @@ const SMALL: readonly Case[] = [
   },
   { name: 'building a word of small letters', exercise: 'E6_BUILD_WORD', target: 'word:pajak' },
   { name: 'reading a word of small letters', exercise: 'E7_READ_MATCH', target: 'word:jezyk' },
+  {
+    name: 'the longest sentence in small letters',
+    exercise: 'E8_READ_SENTENCE',
+    target: 'sent:dziecko_jedzie_pociagiem',
+  },
+  {
+    name: 'a sentence with letters below the line',
+    exercise: 'E8_READ_SENTENCE',
+    target: 'sent:kot_je_rybe',
+  },
 ];
 
 for (const { name, ...seeded } of [
@@ -176,15 +198,10 @@ for (const { name, ...seeded } of [
   });
 }
 
-test('the table of widths (fit.ts) has room for every tile of the program', async ({ page }) => {
-  const index = indexContent(curriculum);
-  const capitals = [
-    ...curriculum.letters.map((letter) => letter.glyph),
-    ...[...index.tiles.values()].map((tile) => tile.text),
-  ];
-  const texts = [...capitals, ...capitals.map(inSmall)];
+/** Widths of texts in bold Andika, in em. */
+async function widthsOf(page: Page, texts: readonly string[]): Promise<number[]> {
   await page.goto('./');
-  const measured = await page.evaluate(async (all) => {
+  return page.evaluate(async (all) => {
     const span = document.createElement('span');
     span.style.cssText = 'position:absolute;white-space:nowrap;font:700 100px Andika';
     document.body.append(span);
@@ -194,6 +211,29 @@ test('the table of widths (fit.ts) has room for every tile of the program', asyn
       return span.getBoundingClientRect().width / 100;
     });
   }, texts);
+}
+
+test('a sentence has room on its line, and is not much smaller than it could be', async ({
+  page,
+}) => {
+  const texts = curriculum.sentences.flatMap(({ text }) => [text, inSentenceCase(text)]);
+  const letters = texts.map((text) => text.replaceAll(' ', ''));
+  const measured = await widthsOf(page, letters);
+  const wrong = texts.filter((text, i) => {
+    const [room, needed] = [lettersEm(text.split(' ')), measured[i] ?? 99];
+    return room < needed || room > needed * 1.3;
+  });
+  expect(wrong).toEqual([]);
+});
+
+test('the table of widths (fit.ts) has room for every tile of the program', async ({ page }) => {
+  const index = indexContent(curriculum);
+  const capitals = [
+    ...curriculum.letters.map((letter) => letter.glyph),
+    ...[...index.tiles.values()].map((tile) => tile.text),
+  ];
+  const texts = [...capitals, ...capitals.map(inSmall)];
+  const measured = await widthsOf(page, texts);
   const wide = texts.filter((text, i) => (measured[i] ?? 9) > widthEm(text) + 0.005);
   expect(wide).toEqual([]);
 });

@@ -29,7 +29,7 @@ export const IDLE_REPEATS_BEFORE_REST = 12;
 
 export interface Feedback {
   effect: SfxKind | null;
-  /** The last tile's own sound (E6). MAX_FEEDBACK_MS counts from its end. */
+  /** The last tile's own sound (E6), the sentence (E8). MAX_FEEDBACK_MS counts from its end. */
   lead?: readonly PlayableKey[];
   keys: readonly PlayableKey[];
   praise?: PlayableKey | null;
@@ -171,7 +171,9 @@ export function useTaskRuntime(onDone: () => void) {
       /** Plays keys; false when the feedback is over or was interrupted (then it completes). */
       const play = async (part: readonly PlayableKey[]): Promise<boolean> => {
         if (over()) return false;
-        if (pausedRef.current || (await player.playSequence(part)) === 'stopped') {
+        const stopped = async () =>
+          part.length > 0 && (await player.playSequence(part)) === 'stopped';
+        if (pausedRef.current || (await stopped())) {
           complete();
           return false;
         }

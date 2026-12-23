@@ -7,6 +7,7 @@ import { BuildWord } from './BuildWord';
 import { ChoiceExercise } from './ChoiceExercise';
 import styles from './exercises.module.css';
 import { IntroLetter } from './IntroLetter';
+import { fitSentence } from './fit';
 import { useSessionUi } from './sessionUi';
 
 interface ExerciseProps {
@@ -77,6 +78,32 @@ export function Exercise({ task, onDone }: ExerciseProps) {
               {task.text}
             </span>
           }
+          hint={task.hint}
+          rightKeys={task.reward}
+          onDone={onDone}
+        />
+      );
+    case 'E8_READ_SENTENCE':
+      return (
+        <ChoiceExercise
+          task={task}
+          prompt={task.prompt}
+          options={task.options}
+          correctIndex={task.correctIndex}
+          variant={task.options.some(({ scene = [] }) => scene.length > 1) ? 'scene' : 'picture'}
+          header={(sounding) => (
+            <p
+              className={styles.sentence}
+              style={fitSentence(task.words)}
+              data-testid="read-sentence"
+            >
+              {task.words.map((word, i) => (
+                <span key={i} data-now={sounding === i || undefined}>
+                  {word}
+                </span>
+              ))}
+            </p>
+          )}
           hint={task.hint}
           rightKeys={task.reward}
           onDone={onDone}

@@ -42,6 +42,8 @@ function recordsFor({ exercise, target, box = 3, options, small = false }: Seede
     ...curriculum.syllables.map((s) => s.id),
     ...curriculum.words.filter((w) => w.role === 'reading').map((w) => w.id),
     ...(small ? curriculum.smallLetters.map((s) => s.id) : []),
+    // no beginner: three pictures to choose from (sentences.easyStart)
+    ...(exercise === 'E8_READ_SENTENCE' ? curriculum.sentences.map((s) => s.id) : []),
   ];
   const progress = items.map((id) => ({
     ...newProgress(id, itemKindOf(id), yesterday, 'engine', ctx.params),
