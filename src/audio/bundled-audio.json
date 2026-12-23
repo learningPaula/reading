@@ -349,9 +349,9 @@
       "text": "Dziecko ma latawiec.",
       "phonemes": "dʑˈɛtskɔ mˈa latˈavʲɛts."
     },
-    "sent:dzik_je_kukurydze": {
-      "text": "[[dʑˈik jˈɛ kˌukurˈɨdzɛ.]]",
-      "phonemes": "dʑˈik jˈɛ kˌukurˈɨdzɛ."
+    "sent:dzik_lubi_kukurydze": {
+      "text": "[[dʑˈik lˈubʲi kˌukurˈɨdzɛ.]]",
+      "phonemes": "dʑˈik lˈubʲi kˌukurˈɨdzɛ."
     },
     "sent:foka_ma_balon": {
       "text": "Foka ma balon.",
@@ -457,10 +457,6 @@
       "text": "Krokodyl myje zęby.",
       "phonemes": "krɔkˈɔdɨl mˈɨjɛ zˈɛmbɨ."
     },
-    "sent:krol_ma_korone": {
-      "text": "Król ma koronę.",
-      "phonemes": "krˈul mˈa kɔrˈɔnɛ."
-    },
     "sent:krol_ma_smoka": {
       "text": "Król ma smoka.",
       "phonemes": "krˈul mˈa smˈɔka."
@@ -468,10 +464,6 @@
     "sent:krol_ma_zamek": {
       "text": "Król ma zamek.",
       "phonemes": "krˈul mˈa zˈamɛk."
-    },
-    "sent:krolik_je_czekolade": {
-      "text": "Królik je czekoladę.",
-      "phonemes": "krˈulik jˈɛ tʃˌɛkɔlˈadɛ."
     },
     "sent:krolik_je_marchewke": {
       "text": "Królik je marchewkę.",
@@ -561,10 +553,6 @@
       "text": "Mama lubi tulipany.",
       "phonemes": "mˈama lˈubʲi tˌulipˈanɨ."
     },
-    "sent:mama_ma_balony": {
-      "text": "Mama ma balony.",
-      "phonemes": "mˈama mˈa balˈɔnɨ."
-    },
     "sent:mama_ma_kiwi": {
       "text": "Mama ma kiwi.",
       "phonemes": "mˈama mˈa kˈivi."
@@ -601,6 +589,10 @@
       "text": "Miś czyta książkę.",
       "phonemes": "mˈiɕ tʃˈɨta kɕˈɔ̃ʃkɛ."
     },
+    "sent:mis_je_czekolade": {
+      "text": "Miś je czekoladę.",
+      "phonemes": "mˈiɕ jˈɛ tʃˌɛkɔlˈadɛ."
+    },
     "sent:mis_je_dzem": {
       "text": "Miś je dżem.",
       "phonemes": "mˈiɕ jˈɛ dʒˈɛm."
@@ -620,6 +612,10 @@
     "sent:mysz_ma_klucz": {
       "text": "Mysz ma klucz.",
       "phonemes": "mˈɨʃ mˈa klˈutʃ."
+    },
+    "sent:mysz_ma_trabke": {
+      "text": "Mysz ma trąbkę.",
+      "phonemes": "mˈɨʃ mˈa trˈɔmpkɛ."
     },
     "sent:nietoperz_ma_latarke": {
       "text": "Nietoperz ma latarkę.",
@@ -641,9 +637,9 @@
       "text": "Pająk ma gitarę.",
       "phonemes": "pˈajɔŋk mˈa ɡʲitˈarɛ."
     },
-    "sent:panda_je_lody": {
-      "text": "Panda je lody.",
-      "phonemes": "pˈanda jˈɛ lˈɔdɨ."
+    "sent:panda_lubi_lody": {
+      "text": "Panda lubi lody.",
+      "phonemes": "pˈanda lˈubʲi lˈɔdɨ."
     },
     "sent:panda_ma_balon": {
       "text": "Panda ma balon.",
@@ -685,21 +681,21 @@
       "text": "Robot maluje dom.",
       "phonemes": "rˈɔbɔt malˈujɛ dˈɔm."
     },
-    "sent:slimak_ma_dom": {
-      "text": "Ślimak ma dom.",
-      "phonemes": "ɕlˈimak mˈa dˈɔm."
+    "sent:slimak_ma_czapke": {
+      "text": "Ślimak ma czapkę.",
+      "phonemes": "ɕlˈimak mˈa tʃˈapkɛ."
     },
     "sent:slon_gra_na_pianinie": {
       "text": "Słoń gra na pianinie.",
       "phonemes": "swˈɔɲ ɡrˈa na pʲaɲˈiɲʲɛ."
     },
-    "sent:slon_ma_trabke": {
-      "text": "Słoń ma trąbkę.",
-      "phonemes": "swˈɔɲ mˈa trˈɔmpkɛ."
-    },
     "sent:smok_ma_zamek": {
       "text": "Smok ma zamek.",
       "phonemes": "smˈɔk mˈa zˈamɛk."
+    },
+    "sent:sowa_ma_balony": {
+      "text": "Sowa ma balony.",
+      "phonemes": "sˈɔva mˈa balˈɔnɨ."
     },
     "sent:sowa_ma_lody": {
       "text": "Sowa ma lody.",
@@ -788,6 +784,10 @@
     "sent:zaba_goni_muche": {
       "text": "Żaba goni muchę.",
       "phonemes": "ʒˈaba ɡˈɔɲi mˈuxɛ."
+    },
+    "sent:zaba_ma_korone": {
+      "text": "Żaba ma koronę.",
+      "phonemes": "ʒˈaba mˈa kɔrˈɔnɛ."
     },
     "sent:zaba_ma_lozko": {
       "text": "Żaba ma łóżko.",

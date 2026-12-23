@@ -78,7 +78,7 @@ export const TTS_OVERRIDES: Readonly<Partial<Record<AudioKey, string>>> = {
   'form:widzi': '[[vʲˈiidʑi!]]',
   'form:kukurydzę': '[[kˌukurˈɨdzɛ.]]',
   'sent:kura_je_kukurydze': '[[kˈura jˈɛ kˌukurˈɨdzɛ.]]',
-  'sent:dzik_je_kukurydze': '[[dʑˈik jˈɛ kˌukurˈɨdzɛ.]]',
+  'sent:dzik_lubi_kukurydze': '[[dʑˈik lˈubʲi kˌukurˈɨdzɛ.]]',
   'sent:krowa_ma_dzwonek': '[[krˈɔva mˈa dzvˈɔnɛk.]]',
   'sent:malpa_ma_pedzel': '[[mˈawpa mˈa pˈɛndzɛl.]]',
 };

@@ -11,6 +11,8 @@
  * - No word of one letter (I, A, O, W, Z): the hint reads word by word, and a single sound never comes
  *   from the generated voice (G19).
  * - Forms with two accepted versions (jem banan / banana) are left out: the plural serves instead.
+ * - Nobody has what their picture shows anyway: the king wears a crown, the elephant has a trunk (trąbka)
+ *   and the snail a house, so any picture of theirs would be right.
  */
 
 /** [the sentence, whose pictures show it: who, and what] */
@@ -38,7 +40,7 @@ export const SENTENCES: Readonly<Record<string, readonly SentenceRow[]>> = {
   ],
   n: [
     ['LAMA LUBI BANANY',          'LAMA BANANY'],
-    ['MAMA MA BALONY',            'MAMA BALONY'],
+    ['SOWA MA BALONY',            'SOWA BALONY'],
     ['KOALA LUBI ANANASY',        'KOALA ANANASY'],
     ['MAMA LUBI TULIPANY',        'MAMA TULIPANY'],
   ],
@@ -65,10 +67,10 @@ export const SENTENCES: Readonly<Record<string, readonly SentenceRow[]>> = {
     ['ROBOT MA ROWER',            'ROBOT ROWER'],
     ['PANDA MA BALON',            'PANDA BALON'],
     ['KOT MA SAMOLOT',            'KOT SAMOLOT'],
+    ['PANDA LUBI LODY',           'PANDA LODY'],
   ],
   j: [
     ['KURA MA JAJO',              'KURA JAJO'],
-    ['PANDA JE LODY',             'PANDA LODY'],
     ['TATA PIJE SOK',             'TATA SOK'],
     ['KOZA JE POMIDORY',          'KOZA POMIDORY'],
     ['MAMA KUPUJE BUTY',          'MAMA BUTY'],
@@ -126,7 +128,7 @@ export const SENTENCES: Readonly<Record<string, readonly SentenceRow[]>> = {
     ['KOT JE RYBĘ',               'KOT RYBA'],
     ['PIES MA PIŁKĘ',             'PIES PIŁKA'],
     ['MAMA PIJE KAWĘ',            'MAMA KAWA'],
-    ['KRÓL MA KORONĘ',            'KRÓL KORONA'],
+    ['ŻABA MA KORONĘ',            'ŻABA KORONA'],
     ['KROKODYL MYJE ZĘBY',        'KROKODYL ZĘBY'],
     ['LIS MA GITARĘ',             'LIS GITARA'],
     ['BAŁWAN MA MIOTŁĘ',          'BAŁWAN MIOTŁA'],
@@ -149,17 +151,17 @@ export const SENTENCES: Readonly<Record<string, readonly SentenceRow[]>> = {
   ],
   'a-ogonek': [
     ['WĄŻ MA SZALIK',             'WĄŻ SZALIK'],
-    ['SŁOŃ MA TRĄBKĘ',            'SŁOŃ TRĄBKA'],
+    ['MYSZ MA TRĄBKĘ',            'MYSZ TRĄBKA'],
     ['PAJĄK MA GITARĘ',           'PAJĄK GITARA'],
   ],
   cz: [
     ['TATA CZYTA GAZETĘ',         'TATA GAZETA'],
     ['KACZKA MA CZAPKĘ',          'KACZKA CZAPKA'],
     ['MYSZ MA KLUCZ',             'MYSZ KLUCZ'],
-    ['KRÓLIK JE CZEKOLADĘ',       'KRÓLIK CZEKOLADA'],
   ],
   's-acute': [
-    ['ŚLIMAK MA DOM',             'ŚLIMAK DOM'],
+    ['ŚLIMAK MA CZAPKĘ',          'ŚLIMAK CZAPKA'],
+    ['MIŚ JE CZEKOLADĘ',          'MIŚ CZEKOLADA'],
     ['MIŚ CZYTA KSIĄŻKĘ',         'MIŚ KSIĄŻKA'],
     ['ŚWINIA JE WIŚNIE',          'ŚWINIA WIŚNIE'],
     ['OSIOŁ NIESIE KOSZYK',       'OSIOŁ KOSZYK'],
@@ -206,6 +208,6 @@ export const SENTENCES: Readonly<Record<string, readonly SentenceRow[]>> = {
     ['DZIADEK MA WĘDKĘ',          'DZIADEK WĘDKA'],
     ['MAŁPA SIEDZI NA DRZEWIE',   'MAŁPA DRZEWO'],
     ['DZIECKO JEDZIE POCIĄGIEM',  'DZIECKO POCIĄG'],
-    ['DZIK JE KUKURYDZĘ',         'DZIK KUKURYDZA'],
+    ['DZIK LUBI KUKURYDZĘ',       'DZIK KUKURYDZA'],
   ],
 };

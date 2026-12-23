@@ -178,6 +178,16 @@ describe('sentences (SPEC §6, level 8)', () => {
     ).toEqual([]);
   });
 
+  // KRÓL MA KORONĘ: the king wears one in every picture, so all of them would be right (G14)
+  it('are never about something that the picture of the other word shows anyway', () => {
+    const conflicts = new Set(
+      curriculum.pictureConflicts.flatMap(([a, b]) => [`${a} ${b}`, `${b} ${a}`]),
+    );
+    expect(
+      sentences.filter(({ scene }) => conflicts.has(scene.join(' '))).map(({ text }) => text),
+    ).toEqual([]);
+  });
+
   it('are met in different words: nobody is in more than 10 of them, nothing in more than 5', () => {
     const count = (place: number, max: number) => {
       const used = new Map<string, number>();
