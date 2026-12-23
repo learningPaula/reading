@@ -240,6 +240,7 @@ export const CONTENT: Content = {
   words: WORDS,
   phonemes: PHONEMES,
   looseSyllables: [],
+  sentences: [],
   steps: STEPS,
   visualPairs: [['C', 'G']],
   soundPairs: [],

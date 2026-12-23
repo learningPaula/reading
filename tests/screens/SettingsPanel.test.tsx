@@ -319,6 +319,36 @@ describe('ProgressPanel', () => {
     expect(week()).toHaveAttribute('data-week', TODAY);
   });
 
+  it('when a sentence was the hardest, the game without the tablet is to draw it', async () => {
+    await setup('progress', async ({ repository }) => {
+      const target = 'sent:mama_ma_lody' as const;
+      await repository.commit({
+        progress: [newProgress(target, 'sentence', TODAY, 'engine', DEFAULT_ENGINE_PARAMS)],
+        attempts: [0, 1, 2].map((taskIndex) => ({
+          at: 1,
+          date: TODAY,
+          sessionId: `${TODAY}#1`,
+          taskIndex,
+          exercise: 'E8_READ_SENTENCE' as const,
+          target,
+          expected: null,
+          chosen: 'word:tata' as const,
+          options: [],
+          correct: false,
+          attemptNo: 1 as const,
+          hintUsed: false,
+          responseMs: 900,
+          scheduled: true,
+        })),
+      });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tydzień' }));
+    const week = screen.getByTestId('week-panel');
+    expect(week).toHaveTextContent('Nowezdania: MAMA MA LODY');
+    expect(week).toHaveTextContent('NajtrudniejszeMAMA MA LODY (0 z 3)');
+    expect(week).toHaveTextContent('napisz na kartce „MAMA MA LODY”, a dziecko');
+  });
+
   it('small letters have a table of their own, unless the parent wants capitals only (Z5)', async () => {
     const learned = async ({ repository }: RunnerDeps) => {
       const at = (id: ItemId) =>

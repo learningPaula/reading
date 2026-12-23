@@ -11,6 +11,7 @@ import type {
   E1Task,
   E2Task,
   E7Task,
+  E8Task,
   EngineEvent,
   EngineParams,
   ItemId,
@@ -198,7 +199,7 @@ describe('displayViolations (13.4, G1, G2, G3)', () => {
     expect(displayViolations(task, index, progressOf('letter:a'))).toEqual(
       expect.arrayContaining([
         '13.4 E2_FIND_LETTER: "A" is shown but missing from display',
-        `G3 E2_FIND_LETTER: "${cue.text}" is not a letter, syllable or reading word`,
+        `G3 E2_FIND_LETTER: "${cue.text}" is no letter, syllable, word or sentence`,
       ]),
     );
   });
@@ -296,6 +297,61 @@ describe('taskShapeViolations (G15, options)', () => {
       reward: ['word:ryba'],
     };
     expect(shape(task)).toEqual(['G14 E7 picture conflict: word:ryba,word:rekiny']);
+  });
+
+  it('flags what is wrong with the pictures of a sentence (E8)', () => {
+    const tile = (item: ItemId, ...scene: WordId[]): TaskOption => ({
+      ...{ item, text: null, image: null, audio: null },
+      scene,
+    });
+    const right = tile('sent:kot_je_rybe', 'word:kot', 'word:ryba');
+    const e8 = (options: TaskOption[], change: Partial<E8Task> = {}): E8Task => ({
+      ...e7([]),
+      exercise: 'E8_READ_SENTENCE',
+      target: 'sent:kot_je_rybe',
+      display: ['KOT JE RYBĘ.'],
+      words: ['KOT', 'JE', 'RYBĘ.'],
+      options,
+      correctIndex: 0,
+      reward: ['sent:kot_je_rybe'],
+      ...change,
+    });
+    const learned = { box: 3, correctDays: ['2027-01-01', '2027-01-02'] } as const;
+    const progress: ProgressMap = {
+      'word:kot': record('word:kot', learned),
+      'word:ryba': record('word:ryba', learned),
+      'word:koza': record('word:koza'),
+      'word:lody': record('word:lody'),
+      'word:rekiny': record('word:rekiny'),
+    };
+    const goat = tile('word:koza', 'word:koza', 'word:ryba');
+    const ices = tile('word:lody', 'word:kot', 'word:lody');
+    expect(shape(e8([right, goat, ices]), [], progress)).toEqual([]);
+    expect(shape(e8([right, goat, ices], { correctIndex: 1 }), [], progress)).toEqual([
+      'E8 wrong scene word:kot+word:ryba,word:koza+word:ryba,word:kot+word:lody',
+    ]);
+    // the fish and the sharks could both be meant
+    expect(
+      shape(e8([right, tile('word:rekiny', 'word:kot', 'word:rekiny')]), [], progress),
+    ).toEqual(['G14 E8 picture conflict: word:ryba,word:rekiny']);
+    expect(shape(e8([right, tile('word:kura', 'word:kura', 'word:ryba')]), [], progress)).toEqual([
+      'E8 pictures never met: word:kura',
+    ]);
+    expect(shape(e8([right, tile('word:koza', 'word:koza')]), [], progress)).toEqual([
+      'E8 pictures of sent:kot_je_rybe: word:koza',
+    ]);
+    const slipped = { ...progress, 'word:ryba': record('word:ryba', { ...learned, box: 1 }) };
+    expect(shape(e8([right, goat]), [], slipped)).toEqual([
+      'E8 sent:kot_je_rybe: word:ryba is not mastered',
+    ]);
+    // one sentence in a session; the same one may come back after a mistake
+    const before = (target: E8Task['target']) => [
+      { ...e8([right, goat]), target, index: 0 },
+      ...[1, 2, 3].map((i) => e2(i, i % 2 === 0 ? 'letter:a' : 'letter:u', am)),
+    ];
+    const again = e8([goat, right], { index: 4, correctIndex: 1 });
+    expect(shape(again, before('sent:kot_je_rybe'), progress)).toEqual([]);
+    expect(shape(again, before('sent:mama_ma_lody'), progress)).toEqual(['two sentences']);
   });
 
   it('flags E7 pictures and stems that repeat (G13)', () => {
@@ -428,10 +484,10 @@ describe('weakDayViolations and brakeViolations', () => {
     const weak = [right, right, wrong, wrong, wrong];
     expect(firstWordViolations('word:mama', good, {}, params)).toEqual([]);
     expect(firstWordViolations('word:mama', weak, {}, params)).toEqual([
-      'first word word:mama: weak day: new material after 2/5 right',
+      'new to read: word:mama: weak day: new material after 2/5 right',
     ]);
     expect(firstWordViolations('word:mama', good, braking, params)).toEqual([
-      'first word word:mama: brake: new material with 3 answered items in box 0',
+      'new to read: word:mama: brake: new material with 3 answered items in box 0',
     ]);
   });
 });

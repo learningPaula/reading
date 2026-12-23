@@ -7,6 +7,7 @@ import {
   SOFT_I,
   asciiSlug,
   decodingViolations,
+  sentenceViolations,
   softens,
   toGraphemes,
 } from '../../src/content/graphemes';
@@ -119,8 +120,9 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
     if (task.small != null) glyphs.add(task.small);
   }
   for (const spelling of spellingTaughtBy(ctx.index, task)) glyphs.add(spelling);
+  const decode = task.exercise === 'E8_READ_SENTENCE' ? sentenceViolations : decodingViolations;
   for (const text of task.display) {
-    for (const v of decodingViolations(text, glyphs)) out.push(`13.4 ${at}: "${text}" ${v}`);
+    for (const v of decode(text, glyphs)) out.push(`13.4 ${at}: "${text}" ${v}`);
   }
   // Z5: one task is written all in capitals or all in small letters; only E1 shows the pair „A a”
   const cases = new Set(task.display.map((text) => text === text.toUpperCase()));
@@ -158,10 +160,8 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
   // SPEC §5.1: the ending task is the last task of the session
   if (ctx.previous.some((t) => t.source === 'ending')) out.push(`task after the ending task ${at}`);
   // G16 / D5: an extra session only reviews
-  if (
-    ctx.kind === 'extra' &&
-    (task.introduces !== null || task.source === 'new' || task.source === 'firstWord')
-  ) {
+  const isNewMaterial = task.introduces !== null || /^(new|firstWord)$/.test(task.source);
+  if (ctx.kind === 'extra' && isNewMaterial) {
     out.push(`new material in an extra session ${at}`);
   }
   // SPEC §5.1: warm-up, easy and ending tasks are easy

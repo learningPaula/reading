@@ -2,7 +2,7 @@ import { SOFT_I, asciiSlug, inSmall, softens } from '../content/graphemes';
 import type { StepDef } from '../content/types';
 import { addDays } from './dates';
 import { isLetterId, isSmallId, itemLevel } from './ids';
-import { progressRecords } from './leitner';
+import { itemState, progressRecords } from './leitner';
 import {
   canPlay,
   dedupeNeeds,
@@ -28,6 +28,7 @@ import type {
   NewMaterialRefusal,
   ProgramStatus,
   ProgressMap,
+  SentenceId,
   SmallId,
   StepStatus,
   SyllableId,
@@ -157,19 +158,16 @@ export function introducedGlyphs(index: ContentIndex, progress: ProgressMap): Re
   return glyphs;
 }
 
-/**
- * G7: reading words with everything they need introduced (index.wordNeeds: letters, parts, the step
- * of a loose part), the latest of it at least words.delayDays days before today.
- */
-export function availableWords(
-  index: ContentIndex,
+/** The texts with everything they need introduced, the latest of it words.delayDays before today. */
+function decodable<Id extends ItemId>(
+  textNeeds: ReadonlyMap<Id, readonly ItemId[]>,
   progress: ProgressMap,
   today: LocalDate,
   params: EngineParams,
-): WordId[] {
-  const out: WordId[] = [];
+): Id[] {
+  const out: Id[] = [];
   const lastDay = addDays(today, -params.words.delayDays);
-  for (const [word, needs] of index.wordNeeds) {
+  for (const [text, needs] of textNeeds) {
     let latest: LocalDate | null = null;
     for (const id of needs) {
       const day = progress[id]?.introducedAt;
@@ -179,9 +177,34 @@ export function availableWords(
       }
       if (latest === null || day > latest) latest = day;
     }
-    if (latest !== null && latest <= lastDay) out.push(word);
+    if (latest !== null && latest <= lastDay) out.push(text);
   }
   return out;
+}
+
+/** G7: the reading words that can be shown (index.wordNeeds: letters, parts, a loose part's step). */
+export function availableWords(
+  index: ContentIndex,
+  progress: ProgressMap,
+  today: LocalDate,
+  params: EngineParams,
+): WordId[] {
+  return decodable(index.wordNeeds, progress, today, params);
+}
+
+/**
+ * The sentences that can be shown (level 8), the easiest first: all their spelling is taught, and the
+ * child has mastered the words they are about, so only putting them together is new.
+ */
+export function availableSentences(
+  index: ContentIndex,
+  progress: ProgressMap,
+  today: LocalDate,
+  params: EngineParams,
+): SentenceId[] {
+  return decodable(index.sentenceNeeds, progress, today, params).filter((id) =>
+    index.sentences.get(id)?.scene.every((w) => itemState(progress[w], params) === 'mastered'),
+  );
 }
 
 /** Position of the step after which a word can be read (the last of index.wordNeeds). */

@@ -1,8 +1,9 @@
-import { inSmall } from '../content/graphemes';
+import { inSentenceCase, inSmall } from '../content/graphemes';
 import {
   chooseDistractors,
   chooseE7Distractors,
   chooseExtraTile,
+  chooseScenes,
   placeCorrect,
   tooSimilar,
 } from './distractors';
@@ -10,6 +11,7 @@ import { cueWordsOf } from './eligibility';
 import {
   isLetterId,
   isPhonemeId,
+  isSentenceId,
   isSmallId,
   isSyllableId,
   isWordId,
@@ -17,6 +19,7 @@ import {
   itemText,
   smallOf,
 } from './ids';
+import { progressRecords } from './leitner';
 import { knowsSmall } from './program';
 import {
   E4_PROMPT,
@@ -48,6 +51,7 @@ import type {
   TaskSource,
   TextCase,
   WordDef,
+  WordId,
 } from './types';
 
 const EASY_SOURCES: ReadonlySet<TaskSource> = new Set(['warmup', 'easy', 'ending']);
@@ -108,8 +112,9 @@ function playableCue(ids: readonly ItemId[], view: PlanningView, rng: Rng): Word
 /**
  * Builds one task, or returns null when it cannot be played as specified: unknown target or a
  * target of the wrong kind, no valid distractor (E0/E2/E3/E5), no cue word with audio (E0/E3), a
- * review E4 without a question, an E6 word with fewer than 2 parts or more than e6MaxTiles, no G13 distractors (E7), or
- * any required audio missing (G9: such a task is never planned).
+ * review E4 without a question, an E6 word with fewer than 2 parts or more than e6MaxTiles, no G13
+ * distractors (E7) or no wrong pictures (E8), or any required audio missing (G9: such a task is never
+ * planned).
  */
 export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task | null {
   if (!itemExists(view.index, req.item)) return null;
@@ -336,6 +341,44 @@ function buildIn(textCase: TextCase, req: BuildRequest, view: PlanningView, rng:
         reward: [word.id],
         prompt: [...E7_PROMPT],
         display: [written(word.text, textCase)],
+      };
+      break;
+    }
+    case 'E8_READ_SENTENCE': {
+      const sentence = isSentenceId(item) ? index.sentences.get(item) : undefined;
+      if (sentence === undefined) return null;
+      const { easyStart, options } = params.sentences;
+      const read = progressRecords(view.progress).filter((p) => p.kind === 'sentence').length;
+      const count = read < easyStart || options === 2 ? 1 : 2;
+      const wrong = chooseScenes(sentence, view, rng, count, req.exclude);
+      if (wrong === null) return null;
+      const scenes = new Map<ItemId, readonly WordId[]>([
+        [item, sentence.scene],
+        ...wrong.map(({ item: id, scene }): [ItemId, readonly WordId[]] => [id, scene]),
+      ]);
+      const { list, correctIndex } = placeCorrect(
+        item,
+        wrong.map((scene) => scene.item),
+        req.blockedCorrectIndex,
+        rng,
+      );
+      const text = textCase === 'lower' ? inSentenceCase(sentence.text) : sentence.text;
+      task = {
+        ...base,
+        exercise: 'E8_READ_SENTENCE',
+        words: text.split(' '),
+        options: list.map((id) => ({
+          item: id,
+          text: null,
+          image: null,
+          audio: null,
+          scene: scenes.get(id) ?? [],
+        })),
+        correctIndex,
+        hint: sentence.words.map((word) => word.audio),
+        reward: [sentence.id],
+        prompt: [...E7_PROMPT],
+        display: [text],
       };
       break;
     }

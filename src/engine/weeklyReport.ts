@@ -8,6 +8,7 @@ import type {
   ContentIndex,
   EngineContext,
   ItemId,
+  ItemKind,
   ItemProgress,
   LocalDate,
   ProgressMap,
@@ -34,6 +35,8 @@ export interface NamedItems {
   small: readonly string[];
   syllables: readonly string[];
   words: readonly string[];
+  /** Without the full stop: they stand in a list. */
+  sentences: readonly string[];
 }
 
 export interface WeeklyReport {
@@ -44,7 +47,7 @@ export interface WeeklyReport {
   days: number;
   /** Finished sessions, the extra ones included. */
   sessions: number;
-  /** First tries of letters, syllables and words; right = without a hint, like everywhere else. */
+  /** First tries of everything but E0; right = without a hint, like everywhere else. */
   tries: { count: number; correct: number };
   /** Introduced by the program that week. */
   introduced: NamedItems;
@@ -53,7 +56,7 @@ export interface WeeklyReport {
   /** Mixed up at least twice that week, in either direction. */
   confused: readonly { a: string; b: string; count: number }[];
   /** The items with the fewest right answers. */
-  hard: readonly { text: string; count: number; correct: number }[];
+  hard: readonly { text: string; kind: ItemKind; count: number; correct: number }[];
 }
 
 interface History {
@@ -70,6 +73,11 @@ export function firstWeek(sessions: readonly SessionRecord[], today: LocalDate):
   }, mondayOf(today));
 }
 
+/** An item in a list. */
+function nameOf(index: ContentIndex, id: ItemId): string | null {
+  return itemText(index, id)?.replace(/\.$/, '') ?? null;
+}
+
 export function weeklyReport(
   index: ContentIndex,
   { progress, attempts, sessions }: History,
@@ -83,7 +91,7 @@ export function weeklyReport(
     const texts = (items: readonly { id: ItemId }[]): string[] =>
       items.flatMap(({ id }) => {
         const p = progress[id];
-        const text = itemText(index, id);
+        const text = nameOf(index, id);
         return p !== undefined && text !== null && inWeek(when(p)) ? [text] : [];
       });
     return {
@@ -91,6 +99,7 @@ export function weeklyReport(
       small: texts(index.content.smallLetters),
       syllables: texts(index.content.syllables),
       words: texts(index.content.words),
+      sentences: texts(index.content.sentences),
     };
   };
 
@@ -132,8 +141,8 @@ export function weeklyReport(
       .slice(0, CONFUSED_SHOWN),
     hard: [...tried]
       .flatMap(([id, t]) => {
-        const text = itemText(index, id);
-        return text === null ? [] : [{ text, ...t }];
+        const text = nameOf(index, id);
+        return text === null ? [] : [{ text, kind: itemKindOf(id), ...t }];
       })
       .filter((t) => t.count >= HARD_MIN_TRIES && share(t) < HARD_BELOW)
       .sort((x, y) => share(x) - share(y) || y.count - x.count)

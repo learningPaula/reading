@@ -74,6 +74,7 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
     e7MinWords: 3,
   },
   both: { capitals: 0.5 },
+  sentences: { perSession: { short: 1, normal: 1 }, options: 3, easyStart: 3 },
   exercises: { e1Touches: 3 },
   known: { initialBox: 3 },
   audio: { e4NeedsRecordedSyllable: true },

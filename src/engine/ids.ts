@@ -5,6 +5,7 @@ import type {
   LetterId,
   LevelId,
   PhonemeId,
+  SentenceId,
   SmallId,
   SmallLetterDef,
   SyllableId,
@@ -28,6 +29,10 @@ export function isWordId(id: ItemId): id is WordId {
   return itemKindOf(id) === 'word';
 }
 
+export function isSentenceId(id: ItemId): id is SentenceId {
+  return itemKindOf(id) === 'sentence';
+}
+
 export function isPhonemeId(id: ItemId): id is PhonemeId {
   return itemKindOf(id) === 'phoneme';
 }
@@ -43,22 +48,24 @@ export function itemExists(index: ContentIndex, id: ItemId): boolean {
   if (isSmallId(id)) return index.smallLetters.has(id);
   if (isSyllableId(id)) return index.syllables.has(id);
   if (isWordId(id)) return index.words.has(id);
+  if (isSentenceId(id)) return index.sentences.has(id);
   return index.phonemes.has(id);
 }
 
 /**
  * The item in writing, as the content has it: a small letter in lowercase, everything else (glyph,
- * syllable, also a loose one, word) in capitals; null for phonemes and unknown items.
+ * syllable, also a loose one, word, sentence) in capitals; null for phonemes and unknown items.
  */
 export function itemText(index: ContentIndex, id: ItemId): string | null {
   if (isLetterId(id)) return index.letters.get(id)?.glyph ?? null;
   if (isSmallId(id)) return index.smallLetters.get(id)?.glyph ?? null;
   if (isSyllableId(id)) return index.tiles.get(id)?.text ?? null;
   if (isWordId(id)) return index.words.get(id)?.text ?? null;
+  if (isSentenceId(id)) return index.sentences.get(id)?.text ?? null;
   return null;
 }
 
-/** Program level of a letter, small letter or syllable; null for words, phonemes and unknown items. */
+/** Program level of a letter, small letter or syllable; null for the other items. */
 export function itemLevel(index: ContentIndex, id: ItemId): LevelId | null {
   if (isLetterId(id)) return index.letters.get(id)?.level ?? null;
   if (isSmallId(id)) return index.smallLetters.get(id)?.level ?? null;

@@ -31,10 +31,12 @@ export type SmallId = `small:${string}`;
 export type SyllableId = `syl:${string}`;
 /** `word:<ascii slug>`, e.g. `word:lody`, `word:mis` for MIŚ. */
 export type WordId = `word:${string}`;
+/** `sent:<ascii slug>`, e.g. `sent:kot_je_rybe`: a sentence to read (SPEC §6, level 8). */
+export type SentenceId = `sent:${string}`;
 /** `phon:<lower>`, e.g. `phon:k`: E0 "first sound" item (G16 ItemKind "phoneme"). */
 export type PhonemeId = `phon:${string}`;
-export type ItemId = LetterId | SmallId | SyllableId | WordId | PhonemeId;
-export type ItemKind = 'letter' | 'small' | 'syllable' | 'word' | 'phoneme';
+export type ItemId = LetterId | SmallId | SyllableId | WordId | SentenceId | PhonemeId;
+export type ItemKind = 'letter' | 'small' | 'syllable' | 'word' | 'sentence' | 'phoneme';
 
 /**
  * The parent's choice (Z5). 'lower': syllables and words in small letters as soon as the child knows
@@ -52,9 +54,15 @@ export type ImageId = string;
 export type PhonemeAudioKey = `ph:${string}`;
 export type SyllableAudioKey = `syl:${string}`;
 export type WordAudioKey = `word:${string}`;
+/** A word as it stands only in sentences: `form:rybę`, `form:jest`. */
+export type FormAudioKey = `form:${string}`;
+export type SentenceAudioKey = `sent:${string}`;
 export type PhraseKey = `phr:${string}`;
 export type SfxKey = `sfx:${string}`;
-export type AudioKey = PhonemeAudioKey | SyllableAudioKey | WordAudioKey | PhraseKey | SfxKey;
+export type AudioKey =
+  | (PhonemeAudioKey | SyllableAudioKey | WordAudioKey)
+  | (FormAudioKey | SentenceAudioKey)
+  | (PhraseKey | SfxKey);
 
 /** Local calendar day "YYYY-MM-DD" (never a Date, never UTC-derived inside the engine). */
 export type LocalDate = string;
@@ -162,6 +170,29 @@ export interface WordDef {
   stem: string;
 }
 
+/** A word as it stands in a sentence: RYBA is RYBĘ in KOT JE RYBĘ. */
+export interface SentenceWord {
+  /** Uppercase NFC, without the full stop. */
+  text: string;
+  /** What the hint says: the same reading word, the same syllable (MA), or a file of its own. */
+  audio: WordAudioKey | SyllableAudioKey | FormAudioKey;
+}
+
+/**
+ * A short sentence that the child reads and finds among pictures (SPEC §6, level 8). It is no step of
+ * the program: it comes along with it, once the child has mastered the words it is about.
+ */
+export interface SentenceDef {
+  id: SentenceId;
+  /** Uppercase NFC with a full stop: "KOT JE RYBĘ." */
+  text: string;
+  words: readonly SentenceWord[];
+  /** The reading words whose pictures show it: who, and with what ("TO JEST KOT.": only who). */
+  scene: readonly WordId[];
+  /** Every step that teaches something of its spelling. It waits until they are all complete. */
+  steps: readonly StepId[];
+}
+
 /** E0 side-path item: one phoneme heard at the start of its cue words. */
 export interface PhonemeDef {
   id: PhonemeId;
@@ -197,6 +228,8 @@ export interface Content {
   /** Syllables seen only inside words; `syllables` are the ones the program teaches. */
   looseSyllables: readonly LooseSyllableDef[];
   words: readonly WordDef[];
+  /** In the order in which the child meets them: the easiest first. */
+  sentences: readonly SentenceDef[];
   /** E0 side path (level 0). */
   phonemes: readonly PhonemeDef[];
   /** introductionSequence: the engine always takes the first incomplete step. */
@@ -221,6 +254,7 @@ export interface ContentIndex {
   smallLetters: ReadonlyMap<SmallId, SmallLetterDef>;
   syllables: ReadonlyMap<SyllableId, SyllableDef>;
   words: ReadonlyMap<WordId, WordDef>;
+  sentences: ReadonlyMap<SentenceId, SentenceDef>;
   phonemes: ReadonlyMap<PhonemeId, PhonemeDef>;
   steps: ReadonlyMap<StepId, StepDef>;
   /** Position of each step in content.steps. */
@@ -241,6 +275,8 @@ export interface ContentIndex {
    * grapheme is never taught.
    */
   wordNeeds: ReadonlyMap<WordId, readonly (LetterId | SyllableId)[]>;
+  /** The letters and syllables of SentenceDef.steps, the latest first; its words are mastered apart. */
+  sentenceNeeds: ReadonlyMap<SentenceId, readonly (LetterId | SyllableId)[]>;
   /**
    * visualPairs and soundPairs in both directions: grapheme -> graphemes easily taken for it. They,
    * and syllables that differ only by them, are no distractors for each other until both are

@@ -1,10 +1,17 @@
 import { isPhonemeId } from './ids';
 import { itemState, progressRecords } from './leitner';
-import { appearances, canAppear, settledItems, tryCandidates } from './planner';
+import { appearances, canAppear, isReviewed, settledItems, tryCandidates } from './planner';
 import type { Candidate, Planner } from './planner';
-import { availableWords, evaluateGate, programStatus, stepOfWord, wordsToMeet } from './program';
+import {
+  availableSentences,
+  availableWords,
+  evaluateGate,
+  programStatus,
+  stepOfWord,
+  wordsToMeet,
+} from './program';
 import { shuffle } from './rng';
-import type { ItemProgress, PhonemeDef, SessionState, Task } from './types';
+import type { ItemProgress, PhonemeDef, SentenceId, SessionState, Task } from './types';
 
 /** Box-0 items answered non-correct earlier in this session ("box 0 = same session"). */
 export function requeueCandidates(pl: Planner): Candidate[] {
@@ -22,7 +29,7 @@ function dueItems(pl: Planner): { learning: ItemProgress[]; high: ItemProgress[]
   const { minBox } = pl.ctx.params.mastery;
   const due = progressRecords(pl.state.progress).filter(
     (p) =>
-      p.kind !== 'phoneme' &&
+      isReviewed(p) &&
       pl.scheduled.has(p.id) &&
       !pl.view.newToday.has(p.id) &&
       p.day?.date !== pl.state.date &&
@@ -98,19 +105,24 @@ export function e0Candidates(pl: Planner): Candidate[] {
 }
 
 /**
+ * New words and sentences: none in extra sessions, and none after a checkpoint that found a weak day
+ * or the brake (G6: no new material that day, decision 27).
+ */
+function mayReadNew({ ctx, state }: Planner): boolean {
+  const { checkpoint } = state;
+  const braked = (checkpoint?.box0Items ?? 0) > ctx.params.brake.maxBox0Items;
+  return state.kind === 'regular' && checkpoint?.weakDay !== true && !braked;
+}
+
+/**
  * First words (G7): available words never seen, up to maxFirstWords. While the next step waits for
  * words of the last one, those come first: the child reads the new letter in words right away. Then
- * the words that have waited the longest have their turn. None in extra sessions, and none after a
- * checkpoint that found a weak day or the brake (G6: no new material that day, decision 27).
+ * the words that have waited the longest have their turn.
  */
 export function firstWordCandidates(pl: Planner): Candidate[] {
   const { index, params } = pl.ctx;
   const state = pl.state;
-  if (state.kind === 'extra') return [];
-  const checkpoint = state.checkpoint;
-  if (checkpoint?.weakDay === true || (checkpoint?.box0Items ?? 0) > params.brake.maxBox0Items) {
-    return [];
-  }
+  if (!mayReadNew(pl)) return [];
   const used = state.tasks.filter(({ task }) => task.source === 'firstWord').length;
   if (used >= params.session.maxFirstWords[state.length]) return [];
   const words = availableWords(index, state.progress, state.date, params).filter(
@@ -124,18 +136,40 @@ export function firstWordCandidates(pl: Planner): Candidate[] {
 }
 
 /**
- * Whether a new word comes before the reviews (session.firstWordsBeforeReviews). Not when more
- * items in learning are due than the session has tasks left: every new word would make them wait
- * longer, in short sessions for weeks.
+ * Whether something to read may come before the reviews. Not when more items in learning are due than
+ * the session has tasks left: they would wait longer still, in short sessions for weeks.
  */
+export function readingBeforeReviews(pl: Planner): boolean {
+  return dueItems(pl).learning.length <= pl.ctx.params.session.length[pl.state.length] - pl.i;
+}
+
+/** Whether a new word comes before the reviews (session.firstWordsBeforeReviews). */
 export function wordsBeforeReviews(pl: Planner): boolean {
-  const { session } = pl.ctx.params;
   const { length, tasks } = pl.state;
   const met = tasks.filter(({ task }) => task.source === 'firstWord').length;
-  return (
-    met < session.firstWordsBeforeReviews[length] &&
-    dueItems(pl).learning.length <= session.length[length] - pl.i
+  return met < pl.ctx.params.session.firstWordsBeforeReviews[length] && readingBeforeReviews(pl);
+}
+
+/**
+ * The sentence of the session (level 8), up to sentences.perSession: one that went wrong the last time,
+ * then a new one, the easiest first, then the most overdue. Reading something new is worth more than
+ * reading the same again, and no step of the program waits for sentences.
+ */
+export function sentenceCandidates(pl: Planner): Candidate[] {
+  const { index, params } = pl.ctx;
+  const { state } = pl;
+  const read = state.tasks.filter(({ task }) => task.source === 'sentence').length;
+  if (read >= params.sentences.perSession[state.length]) return [];
+  const recordOf = (id: SentenceId) => state.progress[id];
+  const readable = availableSentences(index, state.progress, state.date, params).filter((id) =>
+    canAppear(pl, id),
   );
+  const unseen = mayReadNew(pl) ? readable.filter((id) => recordOf(id) === undefined) : [];
+  const due = readable
+    .filter((id) => pl.scheduled.has(id) && recordOf(id)?.day?.date !== state.date)
+    .sort((a, b) => (recordOf(a)?.dueDate ?? '').localeCompare(recordOf(b)?.dueDate ?? ''));
+  const missed = due.filter((id) => recordOf(id)?.box === 0);
+  return [...new Set([...missed, ...unseen, ...due])].map((item) => ({ item, source: 'sentence' }));
 }
 
 /** Confusion pairs of the last confusionWindowDays days, the most confused item first (§5.3). */

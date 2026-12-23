@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { curriculum } from '../../src/content/curriculum';
+import { indexContent } from '../../src/content/index';
 import type { AttemptLog, ProgressMap, SessionRecord } from '../../src/engine/types';
 import { firstWeek, weeklyReport, whatIsNext } from '../../src/engine/weeklyReport';
 import {
@@ -85,8 +87,38 @@ describe('weeklyReport', () => {
       small: [],
       syllables: ['MA'],
       words: ['LAMA'],
+      sentences: [],
     });
-    expect(r.mastered).toEqual({ letters: ['A', 'U'], small: [], syllables: [], words: [] });
+    expect(r.mastered).toEqual({
+      letters: ['A', 'U'],
+      small: [],
+      syllables: [],
+      words: [],
+      sentences: [],
+    });
+  });
+
+  it('names the sentences too, without a full stop; a word on a wrong picture is no mix-up', () => {
+    const sentence = 'sent:kot_je_rybe' as const;
+    const wrong = attempt({
+      date: MONDAY,
+      exercise: 'E8_READ_SENTENCE',
+      target: sentence,
+      chosen: 'word:koza',
+      correct: false,
+    });
+    const r = weeklyReport(
+      indexContent(curriculum),
+      {
+        progress: progressOf(item(sentence, { introducedAt: MONDAY })),
+        attempts: [wrong, wrong, wrong],
+        sessions: [],
+      },
+      MONDAY,
+    );
+    expect(r.introduced.sentences).toEqual(['KOT JE RYBĘ']);
+    expect(r.confused).toEqual([]);
+    expect(r.hard).toEqual([{ text: 'KOT JE RYBĘ', kind: 'sentence', count: 3, correct: 0 }]);
   });
 
   it('names the pairs mixed up at least twice, both directions together', () => {
@@ -124,8 +156,8 @@ describe('weeklyReport', () => {
       ],
     });
     expect(r.hard).toEqual([
-      { text: 'O', count: 4, correct: 1 },
-      { text: 'MA', count: 3, correct: 1 },
+      { text: 'O', kind: 'letter', count: 4, correct: 1 },
+      { text: 'MA', kind: 'syllable', count: 3, correct: 1 },
     ]);
   });
 

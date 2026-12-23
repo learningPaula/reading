@@ -35,7 +35,7 @@ import type {
 } from '../../src/engine/types';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { progressMapOf } from '../../src/storage/types';
-import { answerAsChild, isWordId } from './childModel';
+import { answerAsChild } from './childModel';
 import {
   brakeViolations,
   createLeitnerWatch,
@@ -162,7 +162,7 @@ function longestWait(
   { mastery }: EngineParams,
 ): number {
   const waits = records
-    .filter(({ kind, box }) => kind !== 'phoneme' && box < mastery.minBox)
+    .filter(({ kind, box }) => !/^(phoneme|sentence)$/.test(kind) && box < mastery.minBox)
     .map(({ dueDate }) => daysBetween(dueDate, today));
   return Math.max(0, ...waits);
 }
@@ -262,11 +262,11 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
       }
       // Decision 27: the checkpoint the session holds now (a late re-check replaces the first
       // one); its weak day and brake are re-derived here from the answers and the progress.
-      if (task.introduces !== null && isWordId(task.introduces)) {
+      if (task.introduces !== null && /^(word|sent):/.test(task.introduces)) {
         const at = state.checkpoint?.atTaskIndex;
         report(
           at === undefined
-            ? [`first word ${task.introduces} before the checkpoint`]
+            ? [`new to read: ${task.introduces} before the checkpoint`]
             : firstWordViolations(
                 task.introduces,
                 answers.slice(0, at),

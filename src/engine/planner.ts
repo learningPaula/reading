@@ -131,11 +131,12 @@ function exerciseRun(state: SessionState): { exercise: ExerciseId | null; count:
   return { exercise, count };
 }
 
-/** Intros (E1), the E0 side path and reading (E7) do not count against the type cap (G27). */
+/** Intros (E1), the E0 side path and reading (E7, E8) do not count against the type cap (G27). */
 const UNCAPPED: ReadonlySet<ExerciseId> = new Set<ExerciseId>([
   'E0_FIRST_SOUND_PIC',
   'E1_INTRO_LETTER',
   'E7_READ_MATCH',
+  'E8_READ_SENTENCE',
 ]);
 
 function buildCandidate(pl: Planner, candidate: Candidate, exercise: ExerciseId): Task | null {
@@ -201,10 +202,15 @@ export function tryCandidates(pl: Planner, candidates: readonly Candidate[]): Ta
   return null;
 }
 
+/** E0 and sentences have places of their own in a session: no review, warm-up or fill brings them. */
+export function isReviewed({ kind }: ItemProgress): boolean {
+  return kind !== 'phoneme' && kind !== 'sentence';
+}
+
 /** Introduced letters, syllables and words that are not new today (warm-up, easy, fill). */
 export function settledItems(pl: Planner): ItemProgress[] {
   return progressRecords(pl.state.progress).filter(
-    (p) => p.kind !== 'phoneme' && !pl.view.newToday.has(p.id),
+    (p) => isReviewed(p) && !pl.view.newToday.has(p.id),
   );
 }
 

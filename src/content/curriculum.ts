@@ -17,11 +17,14 @@ import {
   VOWELS,
   asciiSlug,
   firstSoundOf,
+  hasCluster,
   phonemeOf,
   softens,
   toGraphemes,
 } from './graphemes';
 import { LEVEL_ORDER } from './index';
+import { SENTENCES } from './sentences';
+import type { SentenceRow } from './sentences';
 import type {
   Content,
   LetterDef,
@@ -29,6 +32,8 @@ import type {
   LevelId,
   LooseSyllableDef,
   PhonemeDef,
+  SentenceDef,
+  SentenceWord,
   SmallId,
   SmallLetterDef,
   StepDef,
@@ -335,6 +340,43 @@ function looseSyllablesOf(rows: readonly ReadingWordRow[]): LooseSyllableDef[] {
     });
 }
 
+const READING_TEXTS: ReadonlySet<string> = new Set(ALL_READING_WORDS.map(([text]) => text));
+const SYLLABLE_TEXTS: ReadonlySet<string> = new Set(
+  STEPS.flatMap(syllablesOf).map(({ text }) => text),
+);
+
+/** MA, JE, NA and TO are syllables too: the child knows them, maybe in the parent's voice. */
+function audioOf(word: string): SentenceWord['audio'] {
+  if (READING_TEXTS.has(word)) return wordId(word);
+  return SYLLABLE_TEXTS.has(word) ? syllableId(word) : `form:${word.toLowerCase()}`;
+}
+
+/**
+ * Every step whose letter or spelling stands in the words. Two consonants side by side in a form (JEST,
+ * PSA) wait for the step that teaches them; the words of the program (PANDA) have their own needs.
+ */
+function stepsOf(words: readonly string[]): StepId[] {
+  const spelling = new Set(words.flatMap((word) => toGraphemes(word)));
+  if (words.some(softens)) spelling.add(SOFT_I);
+  const cluster = words.some((word) => !READING_TEXTS.has(word) && hasCluster(word));
+  return STEPS.filter(
+    ([slug, , letter, , , teaches = []]) =>
+      [letter, ...teaches].some((part) => part !== null && spelling.has(part)) ||
+      (cluster && slug === 'clusters'),
+  ).map(([slug]) => stepId(slug));
+}
+
+function sentenceOf([text, scene]: SentenceRow): SentenceDef {
+  const words = text.split(' ');
+  return {
+    id: `sent:${words.map(asciiSlug).join('_')}`,
+    text: `${text}.`,
+    words: words.map((text): SentenceWord => ({ text, audio: audioOf(text) })),
+    scene: scene.split(' ').map(wordId),
+    steps: stepsOf(words),
+  };
+}
+
 /** The first of each row paired with each of the others. */
 const pairsOf = (rows: readonly string[]): [string, string][] =>
   rows.flatMap((row) => {
@@ -383,6 +425,7 @@ export const curriculum: Content = {
   syllables: STEPS.flatMap(syllablesOf),
   looseSyllables: looseSyllablesOf(ALL_READING_WORDS),
   words: [...CUE_WORDS.map(cueWordOf), ...ALL_READING_WORDS.map(readingWordOf)],
+  sentences: Object.values(SENTENCES).flat().map(sentenceOf),
   phonemes: E0_PHONEMES.map(([phoneme, cueWords]): PhonemeDef => ({
     id: `phon:${phoneme}`,
     phoneme,

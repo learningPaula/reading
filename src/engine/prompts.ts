@@ -31,7 +31,7 @@ export function capitalOf(small: SmallLetterDef, index: ContentIndex): LetterDef
 
 /**
  * Audio key of an item's own sound: letter / small letter / phoneme -> ph:x, syllable -> syl:x (GÓ ->
- * syl:gu, the same sound), word -> word:x.
+ * syl:gu, the same sound), word -> word:x, sentence -> sent:x.
  */
 export function itemAudioKey(item: ItemId, index: ContentIndex): AudioKey {
   if (isSmallId(item)) {
@@ -155,7 +155,7 @@ export function e6Prompt(word: WordDef): AudioKey[] {
   return [thisIs(word), word.id, 'phr:uloz_to_slowo'];
 }
 
-/** E7: no word audio before the answer (SPEC §4). */
+/** E7 and E8: no audio of the word or the sentence before the answer (SPEC §4). */
 export const E7_PROMPT: readonly AudioKey[] = ['phr:przeczytaj_i_pokaz_obrazek'];
 
 /** Every ph:* key needs a parent recording (G9); everything else may be a generated file. */
@@ -200,6 +200,7 @@ export function requiredAudio(task: Task, index: ContentIndex, params: EnginePar
       for (const tile of task.tiles) if (tile.audio !== null) needs.push(need(tile.audio));
       break;
     case 'E7_READ_MATCH':
+    case 'E8_READ_SENTENCE':
       needs.push(...task.hint.map(need), ...task.reward.map(need));
       break;
     case 'E1_INTRO_LETTER':

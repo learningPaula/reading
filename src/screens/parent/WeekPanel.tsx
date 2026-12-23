@@ -102,7 +102,7 @@ function some(names: readonly string[]): string {
 }
 
 function namesOf(items: NamedItems): string {
-  return (['letters', 'small', 'syllables', 'words'] as const)
+  return (['letters', 'small', 'syllables', 'words', 'sentences'] as const)
     .filter((kind) => items[kind].length > 0)
     .map((kind) => `${s.kinds[kind]}: ${some(items[kind])}`)
     .join('; ');
@@ -152,7 +152,9 @@ function rowsOf(
 function tipFor(week: WeeklyReport): string | null {
   const [pair] = week.confused;
   if (pair !== undefined) return s.tips.confused(pair.a, pair.b);
+  const [hardest] = week.hard;
+  if (hardest?.kind === 'sentence') return s.tips.draw(hardest.text);
   const { letters, small } = week.introduced;
-  const [text] = [...week.hard.map((h) => h.text), ...letters, ...small];
+  const [text] = [...(hardest === undefined ? [] : [hardest.text]), ...letters, ...small];
   return text === undefined ? null : s.tips.look(text);
 }

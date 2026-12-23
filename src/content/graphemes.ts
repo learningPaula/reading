@@ -108,6 +108,24 @@ export function inSmall(text: string): string {
   return text.toLocaleLowerCase('pl-PL');
 }
 
+/** A sentence of the content in small letters: the first one stays a capital. "Kot je rybę." */
+export function inSentenceCase(text: string): string {
+  return text.charAt(0) + inSmall(text.slice(1));
+}
+
+/**
+ * Two consonants side by side (JEST, PSA): the program teaches how to read them on level 6. The I of
+ * a soft group is a vowel when no other follows it (KONIK).
+ */
+export function hasCluster(text: string): boolean {
+  const graphemes = toGraphemes(text);
+  return graphemes.some((grapheme, i) => {
+    const next = graphemes[i + 1];
+    if (next === undefined || VOWELS.has(grapheme) || VOWELS.has(next)) return false;
+    return !SOFT_GROUPS.has(grapheme);
+  });
+}
+
 const POLISH_UPPERCASE: ReadonlySet<string> = new Set('AĄBCĆDEĘFGHIJKLŁMNŃOÓPRSŚTUWYZŹŻ');
 
 /**
@@ -139,6 +157,29 @@ export function decodingViolations(text: string, known: ReadonlySet<string>): st
     violations.push('G2: consonant + I + vowel (I only softens)');
   }
   return violations;
+}
+
+/**
+ * The same for a sentence, word by word: "KOT JE RYBĘ." or, in small letters, "Kot je rybę.". The
+ * capital at its beginning is known apart from its small shape.
+ */
+export function sentenceViolations(text: string, known: ReadonlySet<string>): string[] {
+  const violations: string[] = [];
+  if (!/^[^ .]+( [^ .]+)+\.$/.test(text)) {
+    violations.push('not words with one space between them and a full stop at the end');
+  }
+  const words = text.replace('.', '').split(' ');
+  const [first = ''] = words;
+  const small = text !== text.toLocaleUpperCase('pl-PL');
+  if (small) {
+    const capital = first.charAt(0);
+    if (first !== inSentenceCase(first) || capital === inSmall(capital)) {
+      violations.push('no capital at the beginning');
+    }
+    if (!known.has(capital)) violations.push(`grapheme ${capital} is not known yet`);
+    words[0] = inSmall(first);
+  }
+  return [...violations, ...words.flatMap((word) => decodingViolations(word, known))];
 }
 
 /**

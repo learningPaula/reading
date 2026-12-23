@@ -3,7 +3,13 @@
  * They re-derive every rule from the content and the attempt log; they never call engine
  * functions, so an engine bug cannot hide behind the same bug in its own helper.
  */
-import { SOFT_I, decodingViolations, softens, toGraphemes } from '../../src/content/graphemes';
+import {
+  SOFT_I,
+  decodingViolations,
+  sentenceViolations,
+  softens,
+  toGraphemes,
+} from '../../src/content/graphemes';
 import type { AdventureMap } from '../../src/engine/adventureMap';
 import type {
   AttemptLog,
@@ -73,7 +79,10 @@ export function introducedGlyphSet(index: ContentIndex, progress: ProgressMap): 
 
 const displayableCache = new WeakMap<ContentIndex, ReadonlySet<string>>();
 
-/** G3: letters, syllables and reading words may be shown, also in small letters; cue words never. */
+/**
+ * G3: letters, syllables, reading words and sentences may be shown, also in small letters; cue words
+ * never.
+ */
 function displayableTexts(index: ContentIndex): ReadonlySet<string> {
   let texts = displayableCache.get(index);
   if (!texts) {
@@ -83,7 +92,12 @@ function displayableTexts(index: ContentIndex): ReadonlySet<string> {
       ...index.content.looseSyllables.map((syllable) => syllable.text),
       ...index.content.words.filter((word) => word.role === 'reading').map((word) => word.text),
     ];
-    texts = new Set([...capitals, ...capitals.map((text) => text.toLowerCase())]);
+    const sentences = index.content.sentences.map(({ text }) => text);
+    texts = new Set([
+      ...[...capitals, ...sentences],
+      ...capitals.map((text) => text.toLowerCase()),
+      ...sentences.map((text) => text.charAt(0) + text.slice(1).toLowerCase()),
+    ]);
     displayableCache.set(index, texts);
   }
   return texts;
@@ -107,6 +121,8 @@ export function shownTexts(task: Task): string[] {
       return textsOf(task.tiles);
     case 'E7_READ_MATCH':
       return [task.text, ...textsOf(task.options)];
+    case 'E8_READ_SENTENCE':
+      return [task.words.join(' '), ...textsOf(task.options)];
     default:
       return textsOf(task.options);
   }
@@ -142,9 +158,10 @@ export function displayViolations(
   }
   for (const text of task.display) {
     if (!displayableTexts(index).has(text)) {
-      violations.push(`G3 ${task.exercise}: "${text}" is not a letter, syllable or reading word`);
+      violations.push(`G3 ${task.exercise}: "${text}" is no letter, syllable, word or sentence`);
     }
-    for (const reason of decodingViolations(text, known)) {
+    const check = task.exercise === 'E8_READ_SENTENCE' ? sentenceViolations : decodingViolations;
+    for (const reason of check(text, known)) {
       violations.push(`13.4 ${task.exercise}: "${text}": ${reason}`);
     }
   }
@@ -163,6 +180,50 @@ export interface ShapeContext {
   progress: ProgressMap;
   /** Tasks planned earlier in the same session, in order. */
   previous: readonly Task[];
+}
+
+/**
+ * E8: the words in the sentence are mastered; every tile has as many pictures as the sentence, in a pair
+ * of words met before (one picture: like E7); no picture twice on a tile, no two tiles alike, no two
+ * words in one place that could both be meant (G14).
+ */
+function sceneViolations(
+  task: Extract<Task, { exercise: 'E8_READ_SENTENCE' }>,
+  { index, params, progress }: ShapeContext,
+): string[] {
+  const right = index.content.sentences.find(({ id }) => id === task.target)?.scene ?? [];
+  const scenes = task.options.map(({ scene = [] }) => scene);
+  const shown = scenes.map((scene) => scene.join('+'));
+  const violations: string[] = [];
+  const { minBox, minCorrectDays } = params.mastery;
+  for (const word of right) {
+    const record = progress[word];
+    if (!record || record.box < minBox || record.correctDays.length < minCorrectDays) {
+      violations.push(`E8 ${task.target}: ${word} is not mastered`);
+    }
+  }
+  if (shown[task.correctIndex] !== right.join('+'))
+    violations.push(`E8 wrong scene ${shown.join()}`);
+  if (new Set(shown).size !== shown.length) violations.push(`E8 scenes repeat ${shown.join()}`);
+  for (const scene of scenes) {
+    if (scene.length !== right.length || new Set(scene).size !== scene.length) {
+      violations.push(`E8 pictures of ${task.target}: ${scene.join('+')}`);
+    }
+    const unmet = right.length === 1 ? [] : scene.filter((word) => !progress[word]);
+    if (unmet.length > 0) violations.push(`E8 pictures never met: ${unmet.join(',')}`);
+  }
+  for (const place of right.keys()) {
+    const there = [...new Set(scenes.flatMap((scene) => scene[place] ?? []))];
+    const words = there.flatMap((id) => index.words.get(id) ?? []);
+    if (new Set(words.map((word) => word.image)).size !== there.length) {
+      violations.push(`E8 pictures repeat: ${there.join(',')}`);
+    }
+    const conflict = index.content.pictureConflicts.find(
+      ([a, b]) => there.includes(a) && there.includes(b),
+    );
+    if (conflict) violations.push(`G14 E8 picture conflict: ${conflict.join(',')}`);
+  }
+  return violations;
 }
 
 /** R3 §12 task invariants: G15 repetition, options (§4/§5.3), easy tasks, E7 pictures (G13). */
@@ -238,6 +299,11 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
       ([a, b]) => items.includes(a) && items.includes(b),
     );
     if (conflict) violations.push(`G14 E7 picture conflict: ${conflict.join(',')}`);
+  }
+  if (task.exercise === 'E8_READ_SENTENCE') {
+    violations.push(...sceneViolations(task, ctx));
+    const read = previous.filter((other) => other.exercise === 'E8_READ_SENTENCE');
+    if (read.some((other) => other.target !== task.target)) violations.push('two sentences');
   }
   return violations;
 }
@@ -391,8 +457,8 @@ export function weakDayViolations(
 }
 
 /**
- * Decision 27: a first word is new material, so none comes after a checkpoint that found a weak
- * day or the brake. `answers` are the session's answers before that checkpoint and `progress` the
+ * Decision 27: a first word or sentence is new material, so none comes after a checkpoint that found a
+ * weak day or the brake. `answers` are the session's answers before that checkpoint and `progress` the
  * progress when it ran.
  */
 export function firstWordViolations(
@@ -402,7 +468,7 @@ export function firstWordViolations(
   params: EngineParams,
 ): string[] {
   return [...weakDayViolations(answers, params), ...brakeViolations(progress, params)].map(
-    (violation) => `first word ${word}: ${violation}`,
+    (violation) => `new to read: ${word}: ${violation}`,
   );
 }
 

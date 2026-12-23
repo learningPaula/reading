@@ -169,13 +169,18 @@ function buildState(shape: StateShape): { progress: ProgressMap; attempts: Attem
     .filter(() => rng.int(100) < shape.wordPercent)
     .map((word) => word.id);
   const phonemes = index.content.phonemes.slice(0, shape.phonemes).map((phoneme) => phoneme.id);
+  // sentences read before; the engine finds out which of them the child can still read today
+  const sentences = index.content.sentences
+    .filter(({ scene }) => scene.every((word) => words.includes(word)))
+    .filter(() => rng.int(100) < shape.wordPercent / 2)
+    .map((sentence) => sentence.id);
   const learning = new Set<ItemId>();
   for (let n = 0; n < shape.learning && ids.length > 0; n++) {
     const id = ids[rng.int(ids.length)];
     if (id !== undefined) learning.add(id);
   }
   const progress: Partial<Record<ItemId, ItemProgress>> = {};
-  for (const id of [...ids, ...words, ...phonemes]) {
+  for (const id of [...ids, ...words, ...phonemes, ...sentences]) {
     progress[id] = randomRecord(id, rng, !learning.has(id));
   }
   const records = Object.values(progress).filter((record) => record !== undefined);
@@ -295,5 +300,10 @@ describe('13.4: only introduced graphemes on screen (property-based)', () => {
     expect(
       runsWith(({ exercise, display }) => /^E[67]/.test(exercise) && display.every(isSmall)),
     ).toBeGreaterThan(10);
+    // sentences, new ones and in small letters too
+    const reads = (task: Task) => task.exercise === 'E8_READ_SENTENCE';
+    expect(runsWith(reads)).toBeGreaterThan(20);
+    expect(runsWith((task) => reads(task) && task.introduces !== null)).toBeGreaterThan(5);
+    expect(runsWith((task) => reads(task) && task.display.every(isSmall))).toBeGreaterThan(3);
   }, 120_000);
 });

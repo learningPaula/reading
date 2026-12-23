@@ -46,6 +46,8 @@ export type {
   PhonemeDef,
   PhonemeId,
   PhraseKey,
+  SentenceDef,
+  SentenceId,
   SessionId,
   SfxKey,
   SmallId,
@@ -194,6 +196,14 @@ export interface EngineParams {
   };
   /** With „na zmianę” (Z5) this share of the tasks that could be in small letters is in capitals. */
   both: { capitals: number };
+  /** E8 (SPEC §6, level 8): sentences of words the child has mastered. */
+  sentences: {
+    /** So many tasks per session: no step waits for sentences, they only take the place of a task. */
+    perSession: PerLength<number>;
+    /** Pictures to choose from, the right one included; the first `easyStart` sentences have 2. */
+    options: 2 | 3;
+    easyStart: number;
+  };
   /** E1: the child touches the letter this many times (SPEC §4). */
   exercises: { e1Touches: number };
   known: { initialBox: Box };
@@ -249,7 +259,8 @@ export type ExerciseId =
   | 'E4_BLEND'
   | 'E5_FIND_SYLLABLE'
   | 'E6_BUILD_WORD'
-  | 'E7_READ_MATCH';
+  | 'E7_READ_MATCH'
+  | 'E8_READ_SENTENCE';
 
 /**
  * One attempt of the child (SPEC §8 AttemptLog, amended): at most one entry per task and
@@ -380,6 +391,8 @@ export interface TaskOption {
   image: ImageId | null;
   /** Sound of the option when it must be playable (E0 buttons, E6 tiles); otherwise null. */
   audio: AudioKey | null;
+  /** E8: the words whose pictures stand on the tile, side by side. */
+  scene?: readonly WordId[];
 }
 
 /** Why the task is in the session (also drives Leitner "scheduled" and tests). */
@@ -391,6 +404,7 @@ export type TaskSource =
   | 'e0'
   | 'consolidate'
   | 'firstWord'
+  | 'sentence'
   | 'confused'
   | 'fill'
   | 'easy'
@@ -498,7 +512,22 @@ export interface E7Task extends TaskBase, ChoiceFields {
   reward: readonly AudioKey[];
 }
 
-export type Task = E0Task | E1Task | E2Task | E3Task | E4Task | E5Task | E6Task | E7Task;
+/**
+ * A wrong option's `item` is the word on its picture that is not in the sentence, so the log tells
+ * which word was misread. The right one is the sentence itself.
+ */
+export interface E8Task extends TaskBase, ChoiceFields {
+  exercise: 'E8_READ_SENTENCE';
+  /** The words as they stand on the card, the last one with the full stop. */
+  words: readonly string[];
+  /** Hint button: the sentence word by word, one key for each of `words`. */
+  hint: readonly AudioKey[];
+  /** Played after the correct picture is chosen. */
+  reward: readonly AudioKey[];
+}
+
+export type Task =
+  (E0Task | E1Task | E2Task | E3Task | E4Task) | (E5Task | E6Task | E7Task | E8Task);
 
 /* ---------------------------------------------------------------- 6. Answers, session state, I/O */
 

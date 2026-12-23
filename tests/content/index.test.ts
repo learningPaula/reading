@@ -85,6 +85,7 @@ const tiny: Content = {
   ],
   smallLetters: [],
   looseSyllables: [],
+  sentences: [],
   phonemes: [{ id: 'phon:l', phoneme: 'l', cueWords: ['word:lis', 'word:lew'] }],
   steps: [
     { id: 'step:a', level: '1', letter: 'letter:a', syllables: [], small: [], teaches: [] },

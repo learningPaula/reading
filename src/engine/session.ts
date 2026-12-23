@@ -5,8 +5,10 @@ import {
   e0Candidates,
   fillCandidates,
   firstWordCandidates,
+  readingBeforeReviews,
   requeueCandidates,
   reviewCandidates,
+  sentenceCandidates,
   wordsBeforeReviews,
 } from './candidates';
 import { makePlanner, planEasy, planEnding, planWarmup, tryCandidates } from './planner';
@@ -73,8 +75,9 @@ function runCheckpoint(pl: Planner): void {
  * Main planning (§11.3 step 9): up to weakDay.reviewsBeforeCheckpoint reviews, then the checkpoint
  * (and late-start re-checks while enough slots are left); then a block task, unless maxNewInRow
  * block tasks just ran; otherwise the first buildable of requeue, E0 (spaced by minGap), first words
- * (firstWordsBeforeReviews), reviews, more first words, confusions, fill and E0 as a last resort;
- * finally a block task even after maxNewInRow in a row.
+ * (firstWordsBeforeReviews), the sentence, reviews, more first words, the sentence that had to wait for
+ * the reviews, confusions, fill and E0 as a last resort; finally a block task even after maxNewInRow in
+ * a row.
  */
 function planMain(pl: Planner): Task | null {
   const { params } = pl.ctx;
@@ -97,12 +100,15 @@ function planMain(pl: Planner): Task | null {
   const e0Spaced = lastE0 === undefined || pl.i - lastE0.task.index - 1 >= params.session.minGap;
   const e0 = e0Candidates(pl);
   const firstWords = firstWordCandidates(pl);
+  const sentences = sentenceCandidates(pl);
   const other = tryCandidates(pl, [
     ...requeueCandidates(pl),
     ...(e0Spaced ? e0 : []),
     ...(wordsBeforeReviews(pl) ? firstWords : []),
+    ...(readingBeforeReviews(pl) ? sentences : []),
     ...reviewCandidates(pl),
     ...firstWords,
+    ...sentences,
     ...confusedCandidates(pl),
     ...fillCandidates(pl),
     ...(e0Spaced ? [] : e0),

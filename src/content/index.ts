@@ -6,6 +6,7 @@ import type {
   ItemKind,
   LetterId,
   LevelId,
+  SentenceId,
   SyllableAudioKey,
   SyllableId,
   WordDef,
@@ -36,12 +37,13 @@ export function landOf(level: LevelId): number {
   return LAND_LEVELS.filter((first) => levelIndex(first) <= levelIndex(level)).length - 1;
 }
 
-/** Kind of an item from its id prefix (`letter:`, `small:`, `syl:`, `word:`, `phon:`). */
+/** Kind of an item from its id prefix (`letter:`, `small:`, `syl:`, `word:`, `sent:`, `phon:`). */
 export function itemKindOf(id: ItemId): ItemKind {
   if (id.startsWith('letter:')) return 'letter';
   if (id.startsWith('small:')) return 'small';
   if (id.startsWith('syl:')) return 'syllable';
   if (id.startsWith('word:')) return 'word';
+  if (id.startsWith('sent:')) return 'sentence';
   if (id.startsWith('phon:')) return 'phoneme';
   throw new Error(`Unknown item id: ${id}`);
 }
@@ -90,6 +92,19 @@ function wordNeeds(content: Content): ReadonlyMap<WordId, readonly Need[]> {
   const last = ([, [need]]: (typeof entries)[number]) =>
     need === undefined ? -1 : (order.get(need) ?? -1);
   return new Map(entries.sort((a, b) => last(b) - last(a)));
+}
+
+/** See ContentIndex.sentenceNeeds. */
+function sentenceNeeds(content: Content): ReadonlyMap<SentenceId, readonly Need[]> {
+  const steps = [...content.steps].reverse();
+  return new Map(
+    content.sentences.map((sentence) => [
+      sentence.id,
+      steps
+        .filter(({ id }) => sentence.steps.includes(id))
+        .flatMap(({ letter, syllables }) => [...(letter === null ? [] : [letter]), ...syllables]),
+    ]),
+  );
 }
 
 /** See ContentIndex.syllableAudio. */
@@ -143,6 +158,7 @@ export function indexContent(content: Content): ContentIndex {
     smallLetters: new Map(content.smallLetters.map((small) => [small.id, small])),
     syllables: new Map(content.syllables.map((syllable) => [syllable.id, syllable])),
     words: new Map(content.words.map((word) => [word.id, word])),
+    sentences: new Map(content.sentences.map((sentence) => [sentence.id, sentence])),
     phonemes: new Map(content.phonemes.map((phoneme) => [phoneme.id, phoneme])),
     steps: new Map(content.steps.map((step) => [step.id, step])),
     stepOrder: new Map(content.steps.map((step, position) => [step.id, position])),
@@ -152,6 +168,7 @@ export function indexContent(content: Content): ContentIndex {
     ),
     syllableAudio: syllableAudio(content),
     wordNeeds: wordNeeds(content),
+    sentenceNeeds: sentenceNeeds(content),
     similar: similarGraphemes(content),
   };
 }

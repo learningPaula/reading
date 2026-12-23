@@ -10,6 +10,7 @@ import type {
   OptionRequest,
   PlanningView,
   Rng,
+  SentenceDef,
   SyllableDef,
   TextCase,
   WordDef,
@@ -228,6 +229,18 @@ function pictureConflict(view: PlanningView, a: WordId, b: WordId): boolean {
   );
 }
 
+/** Two words that can be answers side by side: other pictures and stems, no picture conflict (G14). */
+function apart(view: PlanningView, a: WordDef, b: WordDef): boolean {
+  return (
+    a.id !== b.id && a.image !== b.image && a.stem !== b.stem && !pictureConflict(view, a.id, b.id)
+  );
+}
+
+/** G13: how much two words begin alike: the same first part counts 2, the same first grapheme 1. */
+function beginAlike(a: WordDef, b: WordDef): number {
+  return (a.parts[0] === b.parts[0] ? 2 : 0) + (a.graphemes[0] === b.graphemes[0] ? 1 : 0);
+}
+
 /**
  * G13: the E7 picture distractors (options.e7 - 1 of them), or null when the word must skip E7
  * today. Candidates: available e7Eligible words with another picture and another stem than the
@@ -247,22 +260,19 @@ export function chooseE7Distractors(
   if (target?.e7Eligible !== true) return null;
   const count = view.params.options.e7 - 1;
   const targetNew = view.newToday.has(word) || view.progress[word] === undefined;
-  const apart = (a: WordDef, b: WordDef): boolean =>
-    a.id !== b.id && a.image !== b.image && a.stem !== b.stem && !pictureConflict(view, a.id, b.id);
-  const matchScore = (w: WordDef): number =>
-    (w.parts[0] === target.parts[0] ? 2 : 0) + (w.graphemes[0] === target.graphemes[0] ? 1 : 0);
+  const matchScore = (w: WordDef): number => beginAlike(w, target);
   const candidates = availableWords(view.index, view.progress, view.today, view.params)
     .map((id) => view.index.words.get(id))
     .filter(
       (w): w is WordDef =>
-        w !== undefined && w.e7Eligible && !exclude.has(w.id) && apart(target, w),
+        w !== undefined && w.e7Eligible && !exclude.has(w.id) && apart(view, target, w),
     );
   const ranked = shuffle(candidates, rng).sort((a, b) => matchScore(b) - matchScore(a));
   const picked: WordDef[] = [];
   let newUsed = targetNew;
   for (const w of ranked) {
     if (picked.length === count) break;
-    if (picked.some((p) => !apart(p, w))) continue;
+    if (picked.some((p) => !apart(view, p, w))) continue;
     if (view.newToday.has(w.id)) {
       if (newUsed) continue;
       newUsed = true;
@@ -275,10 +285,65 @@ export function chooseE7Distractors(
       w.role === 'reading' &&
       w.e7Eligible &&
       landOf(w.level) <= landOf(target.level) &&
-      apart(target, w) &&
+      apart(view, target, w) &&
       matchScore(w) > 0,
   );
   const required = canMatch ? view.params.words.e7MinMatchingDistractors : 0;
   if (picked.filter((w) => matchScore(w) > 0).length < required) return null;
   return picked.map((w) => w.id);
+}
+
+/** A picture that is not the one of the sentence; `item` is the word on it that does not belong. */
+export interface WrongScene {
+  item: ItemId;
+  scene: readonly WordId[];
+}
+
+/**
+ * E8: `count` (1 or 2) wrong pictures of a sentence, or null when there are not enough. Somebody else
+ * has the thing, or the same one has another, or both are other. The two of a task are drawn evenly
+ * from these three kinds: the right picture is then no more often than any other the one that shares
+ * something with both, and only reading finds it. The others are words the child has met before today,
+ * from the same place of other sentences, those that begin like the right one first (G13). A sentence
+ * with one picture (TO JEST KOT.) has the distractors of E7.
+ */
+export function chooseScenes(
+  sentence: SentenceDef,
+  view: PlanningView,
+  rng: Rng,
+  count: 1 | 2,
+  exclude: ReadonlySet<ItemId> = NO_ITEMS,
+): WrongScene[] | null {
+  const [who, what] = sentence.scene.flatMap((id) => view.index.words.get(id) ?? []);
+  if (who === undefined) return null;
+  if (what === undefined) {
+    const others = chooseE7Distractors(who.id, view, rng, exclude);
+    return others?.slice(0, count).map((id) => ({ item: id, scene: [id] })) ?? null;
+  }
+  const another = (place: 0 | 1, target: WordDef, taken: readonly WordDef[]) => {
+    const ids = new Set(view.index.content.sentences.flatMap(({ scene }) => scene[place] ?? []));
+    const words = [...ids]
+      .filter((id) => view.progress[id] && !view.newToday.has(id) && !exclude.has(id))
+      .flatMap((id) => view.index.words.get(id) ?? [])
+      .filter((w) => apart(view, target, w) && taken.every((t) => apart(view, t, w)));
+    return shuffle(words, rng).sort((a, b) => beginAlike(b, target) - beginAlike(a, target))[0];
+  };
+  const other = another(0, who, [what]);
+  const thing = another(1, what, other === undefined ? [who] : [who, other]);
+  const somebodyElse = other && { item: other.id, scene: [other.id, what.id] };
+  const somethingElse = thing && { item: thing.id, scene: [who.id, thing.id] };
+  if (count === 1) {
+    const [one] = shuffle([somebodyElse, somethingElse], rng).filter((s) => s !== undefined);
+    return one === undefined ? null : [one];
+  }
+  if (somebodyElse === undefined || somethingElse === undefined) return null;
+  const both = [somebodyElse.item, somethingElse.item] as const;
+  switch (rng.int(3)) {
+    case 0:
+      return [somebodyElse, somethingElse];
+    case 1:
+      return [somebodyElse, { item: both[1], scene: both }];
+    default:
+      return [somethingElse, { item: both[0], scene: both }];
+  }
 }

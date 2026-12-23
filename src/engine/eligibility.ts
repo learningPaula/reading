@@ -1,4 +1,4 @@
-import { isLetterId, isPhonemeId, isSmallId, isSyllableId } from './ids';
+import { isLetterId, isPhonemeId, isSentenceId, isSmallId, isSyllableId } from './ids';
 import { availableWords } from './program';
 import type {
   ContentIndex,
@@ -47,6 +47,7 @@ export function exercisesFor(item: ItemId, view: PlanningView, purpose: TaskSour
     const e4 = progress !== undefined && progress.box <= 1 && !easy && purpose !== 'new';
     return e4 ? ['E5_FIND_SYLLABLE', 'E4_BLEND'] : ['E5_FIND_SYLLABLE'];
   }
+  if (isSentenceId(item)) return easy ? [] : ['E8_READ_SENTENCE'];
   const word = view.index.words.get(item);
   if (word === undefined || word.role !== 'reading' || easy) return [];
   // E6 introduces every word it can show; the others (one part, or too many tiles) start with E7

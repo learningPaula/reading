@@ -112,7 +112,13 @@ export const strings = {
         hard: 'Najtrudniejsze',
         next: 'Co dalej',
       },
-      kinds: { letters: 'litery', small: 'małe litery', syllables: 'sylaby', words: 'słowa' },
+      kinds: {
+        letters: 'litery',
+        small: 'małe litery',
+        syllables: 'sylaby',
+        words: 'słowa',
+        sentences: 'zdania',
+      },
       percent: (percent: number, count: number) => `${String(percent)}% z ${String(count)}`,
       shortPercent: (percent: number) => `${String(percent)}%`,
       pair: (a: string, b: string, count: number) => `„${a}” z „${b}” ${String(count)}×`,
@@ -132,6 +138,8 @@ export const strings = {
           `Zabawa bez tabletu: napisz na kartkach „${a}” i „${b}”, pomieszaj je i szukajcie razem „${a}”.`,
         look: (text: string) =>
           `Zabawa bez tabletu: poszukajcie razem „${text}” w książce albo na szyldach.`,
+        draw: (sentence: string) =>
+          `Zabawa bez tabletu: napisz na kartce „${sentence}”, a dziecko niech to przeczyta i narysuje.`,
       },
     },
   },
