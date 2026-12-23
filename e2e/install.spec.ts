@@ -7,6 +7,8 @@ import { BuildServer } from './server';
  * problem, and an ordinary Playwright context stops at "in-incognito".
  */
 test.skip(({ browserName }) => browserName !== 'chromium', 'Chrome DevTools Protocol');
+/** The full Chromium starts cold and stores every file first: over 30 s on a busy computer. */
+test.describe.configure({ timeout: 90_000 });
 
 type Manifest = Record<string, unknown>;
 
