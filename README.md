@@ -330,6 +330,8 @@ w czasie testu, zostałyby w albumie dziecka.
       blokuje bramkę na 30 s, także po wyjściu domkiem i ponownym przytrzymaniu.
 - [ ] Daj bramkę dziecku: czy nie umie jej przejść i samo wraca domkiem?
 - [ ] „Postęp”: stany liter zgadzają się z tym, co widzisz przy dziecku; w kalendarzu są dni z sesją.
+- [ ] „Postęp” → „Tydzień”: raport zgadza się z tym, co pamiętasz z ostatnich dni; ‹ pokazuje
+      wcześniejsze tygodnie.
 - [ ] „Ustawienia”: imię, długość sesji, głośność i mapa zostają po zamknięciu aplikacji.
 - [ ] iPad: po dotknięciu pola z imieniem ekran się nie powiększa, a klawiatura go nie zasłania.
 - [ ] Głośność słychać po „Posłuchaj” i w następnej sesji.

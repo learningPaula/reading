@@ -81,6 +81,56 @@
   color: #fff;
 }
 
+.week {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+
+.week h3 {
+  min-width: 270px;
+  margin: 0;
+  font-size: 18px;
+  text-align: center;
+}
+
+.week button {
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--color-focus);
+  border-radius: 50%;
+  background: #fff;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.week button:disabled {
+  border-color: #c9c9d6;
+  color: #c9c9d6;
+}
+
+.facts {
+  margin: 0 0 16px;
+}
+
+.facts div {
+  display: grid;
+  grid-template-columns: 13em 1fr;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e6e6ef;
+  line-height: 1.4;
+}
+
+.facts dt {
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+}
+
 .calendar table {
   table-layout: fixed;
   margin-bottom: 12px;

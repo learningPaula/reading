@@ -1,5 +1,5 @@
 import { finishedSlots, slotOf } from './album';
-import { addDays, daysBetween } from './dates';
+import { addDays, mondayOf } from './dates';
 import { itemState } from './leitner';
 import { programStatus } from './program';
 import { confusions } from './stats';
@@ -121,9 +121,6 @@ export interface CalendarDay {
   future: boolean;
 }
 
-/** A Monday: weeks start on Mondays in Poland. */
-const SOME_MONDAY: LocalDate = '1970-01-05';
-
 /** The last `weeks` weeks with today's one at the end, each from Monday to Sunday (SPEC §3.5). */
 export function sessionCalendar(
   sessions: readonly SessionRecord[],
@@ -139,8 +136,7 @@ export function sessionCalendar(
     else day.left = true;
     dates.set(date, day);
   }
-  const weekday = ((daysBetween(SOME_MONDAY, today) % 7) + 7) % 7;
-  const start = addDays(today, -weekday - 7 * (weeks - 1));
+  const start = addDays(mondayOf(today), -7 * (weeks - 1));
   return Array.from({ length: weeks }, (_, w) =>
     Array.from({ length: 7 }, (_, d): CalendarDay => {
       const date = addDays(start, w * 7 + d);

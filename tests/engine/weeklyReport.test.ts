@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+import type { AttemptLog, ProgressMap, SessionRecord } from '../../src/engine/types';
+import { firstWeek, weeklyReport, whatIsNext } from '../../src/engine/weeklyReport';
+import {
+  INDEX,
+  PARAMS,
+  VOWEL_IDS,
+  attempt,
+  item,
+  masteredItem,
+  passingItem,
+  progressOf,
+  recentOf,
+  sessionRecord,
+} from './fixtures';
+
+/** Monday 11 – Sunday 17 January 2027. */
+const MONDAY = '2027-01-11';
+
+const report = (
+  over: { progress?: ProgressMap; attempts?: AttemptLog[]; sessions?: SessionRecord[] } = {},
+  monday = MONDAY,
+) => weeklyReport(INDEX, { progress: progressOf(), attempts: [], sessions: [], ...over }, monday);
+const tries = (over: Partial<AttemptLog>, pattern: string): AttemptLog[] =>
+  [...pattern].map((c) =>
+    attempt({
+      date: MONDAY,
+      ...over,
+      correct: c === '1',
+      chosen: c === '1' ? over.target : over.chosen,
+    }),
+  );
+
+describe('weeklyReport', () => {
+  it('counts the days and the finished sessions from Monday to Sunday', () => {
+    const r = report({
+      sessions: [
+        sessionRecord({ id: 'a', date: '2027-01-10' }), // Sunday of the week before
+        sessionRecord({ id: 'b', date: '2027-01-11' }),
+        sessionRecord({ id: 'c', date: '2027-01-11', kind: 'extra' }),
+        sessionRecord({ id: 'd', date: '2027-01-14', endedAt: null }), // left
+        sessionRecord({ id: 'e', date: '2027-01-17' }),
+        sessionRecord({ id: 'f', date: '2027-01-18' }),
+      ],
+    });
+    expect(r).toMatchObject({ from: '2027-01-11', to: '2027-01-17', days: 2, sessions: 3 });
+  });
+
+  it('counts first tries without a hint; the first sounds of pictures (E0) are not reading', () => {
+    const r = report({
+      attempts: [
+        ...tries({ target: 'letter:a', chosen: 'letter:u' }, '1110'),
+        attempt({ date: MONDAY, hintUsed: true }),
+        attempt({ date: MONDAY, attemptNo: 2 }),
+        attempt({
+          date: MONDAY,
+          exercise: 'E0_FIRST_SOUND_PIC',
+          target: 'phon:k',
+          chosen: 'phon:k',
+        }),
+        attempt({ date: '2027-01-10' }),
+      ],
+    });
+    expect(r.tries).toEqual({ count: 5, correct: 3 });
+  });
+
+  it('names what was new and what was mastered that week, in program order', () => {
+    const r = report({
+      progress: progressOf(
+        item('syl:ma', { introducedAt: '2027-01-13' }),
+        item('letter:m', { introducedAt: '2027-01-12' }),
+        item('letter:i', { introducedAt: '2027-01-10' }),
+        item('letter:e', { introducedAt: '2027-01-12', introducedBy: 'parent' }),
+        item('word:lama', { introducedAt: '2027-01-17' }),
+        item('phon:k', { introducedAt: '2027-01-12' }),
+        masteredItem('letter:u', { masteredAt: '2027-01-17' }),
+        masteredItem('letter:a', { masteredAt: '2027-01-11' }),
+        masteredItem('letter:o', { masteredAt: '2027-01-18' }),
+      ),
+    });
+    expect(r.introduced).toEqual({ letters: ['M'], syllables: ['MA'], words: ['LAMA'] });
+    expect(r.mastered).toEqual({ letters: ['A', 'U'], syllables: [], words: [] });
+  });
+
+  it('names the pairs mixed up at least twice, both directions together', () => {
+    const r = report({
+      attempts: [
+        ...tries({ target: 'letter:a', chosen: 'letter:u' }, '00'),
+        ...tries({ target: 'letter:u', chosen: 'letter:a' }, '0'),
+        ...tries({ target: 'syl:ma', chosen: 'syl:mo' }, '00'),
+        ...tries({ target: 'letter:i', chosen: 'letter:e' }, '0'), // once is a slip
+        // E6: the slot expected MO, the child took MA; the word itself is not the mistake
+        attempt({
+          date: MONDAY,
+          exercise: 'E6_BUILD_WORD',
+          target: 'word:motyle',
+          expected: 'syl:mo',
+          chosen: 'syl:ma',
+          correct: false,
+          attemptNo: 2,
+        }),
+      ],
+    });
+    expect(r.confused).toEqual([
+      { a: 'A', b: 'U', count: 3 },
+      { a: 'MA', b: 'MO', count: 3 },
+    ]);
+  });
+
+  it('names what was hard: at least 3 first tries, fewer than 60% right, the hardest first', () => {
+    const r = report({
+      attempts: [
+        ...tries({ target: 'letter:a', chosen: 'letter:u' }, '101'),
+        ...tries({ target: 'letter:o', chosen: 'letter:u' }, '1000'),
+        ...tries({ target: 'syl:ma', chosen: 'syl:mo' }, '100'),
+        ...tries({ target: 'letter:i', chosen: 'letter:u' }, '00'),
+      ],
+    });
+    expect(r.hard).toEqual([
+      { text: 'O', count: 4, correct: 1 },
+      { text: 'MA', count: 3, correct: 1 },
+    ]);
+  });
+
+  it('an item that has left the program is not named', () => {
+    const r = report({
+      progress: progressOf(item('syl:zz', { introducedAt: MONDAY })),
+      attempts: tries({ target: 'syl:zz', chosen: 'syl:ma' }, '000'),
+    });
+    expect(r.introduced.syllables).toEqual([]);
+    expect(r.confused).toEqual([]);
+    expect(r.hard).toEqual([]);
+  });
+
+  it('starts with the week of the first session', () => {
+    expect(firstWeek([], '2027-01-13')).toBe('2027-01-11');
+    expect(
+      firstWeek(
+        [sessionRecord({ date: '2027-01-12' }), sessionRecord({ date: '2026-12-27' })],
+        '2027-01-13',
+      ),
+    ).toBe('2026-12-21');
+    // a clock set back later must not hide the current week
+    expect(firstWeek([sessionRecord({ date: '2027-03-01' })], '2027-01-13')).toBe('2027-01-11');
+  });
+});
+
+describe('whatIsNext', () => {
+  const vowels = VOWEL_IDS.map((id) => passingItem(id));
+
+  it('names the next letter and what the program waits for before it', () => {
+    expect(whatIsNext(INDEX, progressOf(...vowels), PARAMS)).toEqual({
+      letter: 'M',
+      syllables: ['MA', 'MO', 'MU', 'MI', 'ME', 'MY'],
+      waitsFor: [],
+    });
+    const shaky = passingItem('letter:e', { recent: recentOf('10101') });
+    const next = whatIsNext(INDEX, progressOf(...vowels, shaky), PARAMS);
+    expect(next).toMatchObject({ letter: 'M', waitsFor: ['E'] });
+  });
+
+  it('a family that has begun goes on without waiting', () => {
+    const progress = progressOf(...vowels, item('letter:m'), item('syl:ma'), item('syl:mo'));
+    expect(whatIsNext(INDEX, progress, PARAMS)).toEqual({
+      letter: null,
+      syllables: ['MU', 'MI', 'ME', 'MY'],
+      waitsFor: [],
+    });
+  });
+
+  it('is empty at the end of the program', () => {
+    const all = [...INDEX.content.letters, ...INDEX.content.syllables].map(({ id }) => item(id));
+    expect(whatIsNext(INDEX, progressOf(...all), PARAMS)).toBeNull();
+  });
+});

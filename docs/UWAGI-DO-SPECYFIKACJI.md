@@ -31,7 +31,7 @@ Decyzje z planu Etapu 1 (`docs/superpowers/plans/2026-12-09-etap-1-szkielet.md`)
 - **Aktualizacje service workera działają w trybie `prompt`.** Nową wersję instaluje rodzic przyciskiem w panelu. Aplikacja sprawdza aktualizację po powrocie z tła (`visibilitychange`), bo iOS wznawia ją bez nawigacji. Plik `sw.js` nigdy nie zmienia nazwy: zainstalowana aplikacja sprawdza aktualizacje pod adresem, pod którym zarejestrowano service workera, więc po zmianie nazwy każde sprawdzenie kończyłoby się błędem 404, a aplikacja zostałaby na starej wersji (`docs/HOSTING.md`, rozdział 8).
 - **CSP w `<meta>` i test Playwright pilnują, żeby żadne żądanie nie wyszło poza adres aplikacji.** To podstawa nowego brzmienia 13.8 (G23).
 - **Testy Playwright w Chromium (manifest, service worker, offline), panel Application w DevTools i lista kontrolna na tablecie zastępują audyt Lighthouse PWA (G26).**
-- **Czcionka Andika jest ładowana tylko w podzbiorach latin i latin-ext** (Ó/ó są w latin, Ą–Ż w latin-ext), przez własne reguły `@font-face`, bez cyrylicy i wietnamskiego. Teksty treści zapisuj w NFC, bo podzbiory nie mają znaków łączących (ogonka, kropki).
+- **Czcionka Andika jest ładowana tylko w podzbiorze latin i z polskimi literami wyciętymi z latin-ext** (Ó/ó są w latin, Ą–Ż w latin-ext), przez własne reguły `@font-face`, bez cyrylicy i wietnamskiego. Cały latin-ext to 160 KB znaków, których aplikacja nie pokazuje, a wycięty ma 9 KB; zwolnione miejsce w budżecie 500 KB (SPEC §9) zajmą obrazki poziomów 6–8. Licencja OFL na to pozwala, bo autorzy nie zastrzegli nazwy czcionki. Teksty treści zapisuj w NFC, bo podzbiory nie mają znaków łączących (ogonka, kropki).
 
 ## Co zmieniono w Etapie 2
 
@@ -169,7 +169,7 @@ Przegląd całego MVP przed publikacją. Gdy wcześniejszy rozdział mówi co in
 | Dane lokalne: idb-keyval lub Dexie | `idb` 8.0.4 | `createStore` z idb-keyval nie tworzy kilku magazynów w jednej bazie; autor odsyła do `idb` przy wielu magazynach, transakcjach i migracjach. SPEC potrzebuje magazynów na postęp, log, ustawienia i nagrania oraz migracji. Dexie też by zadziałał. |
 | Build: TypeScript (strict) | TypeScript 6.0.3, przypięty | Tag `latest` w npm wskazuje 7.0.2, które nie ma API kompilatora. typescript-eslint 8.75.0 wymaga `typescript >=4.8.4 <6.1.0`. |
 | Style: CSS Modules lub Tailwind | CSS Modules | §2 każe wybrać jedno rozwiązanie i stosować je konsekwentnie; wybór zapadł w Etapie 1. |
-| Font: Andika lub Lexend | Andika 400 i 700 (`@fontsource/andika` 5.3.1), podzbiory latin i latin-ext | SIL projektuje Andikę dla początkujących czytelników: a i g są domyślnie jednopiętrowe, d ma ogonek, którego nie ma b. W Lexend litery b, d, p i q wyglądają jak geometryczne lustrzane odbicia. |
+| Font: Andika lub Lexend | Andika 400 i 700 (`@fontsource/andika` 5.3.1), podzbiór latin i polskie litery z latin-ext | SIL projektuje Andikę dla początkujących czytelników: a i g są domyślnie jednopiętrowe, d ma ogonek, którego nie ma b. W Lexend litery b, d, p i q wyglądają jak geometryczne lustrzane odbicia. |
 | Zapasowe źródło dźwięku: Web Speech API `pl-PL` | Usunięte | Głos może działać na zdalnym serwerze, a Chrome na Androidzie może przejść na głos angielski. Wszystkie słowa i polecenia są generowane wcześniej (G23). |
 | TTS: Piper, np. `pl_PL-gosia-medium` | `piper-tts` 1.9.0 z pip, przypięty; głos pobrany na nowo; jego `MODEL_CARD` w repozytorium; atrybucja w „O aplikacji” (decyzja 3) | `rhasspy/piper` jest zarchiwizowane, rozwój trwa w `OHF-Voice/piper1-gpl`. Głos gosia wymaga Piper ≥ 1.5. Głosy gosia, darkman i mc_speech przetrenowano w XI–XII 2026 bez zmiany nazw. Kopia pobrana wcześniej to stara wersja oparta na modelu lessac, którego licencja dopuszcza tylko użycie badawcze; w `MODEL_CARD` sprawdź, z jakiego modelu powstał głos. |
 | PWA: vite-plugin-pwa | Wtyczka tylko buduje `sw.js` i manifest; rejestracja i aktualizacja to własny moduł `src/pwa/updates.ts` | Klient wtyczki (workbox-window) zapamiętuje zdarzenia zamiast czytać stan: po przerwanym pobieraniu nie zauważał już nowej wersji, a aktualizacja w jednym oknie przeładowywała wszystkie. |
@@ -500,3 +500,10 @@ iPad i Android:
 - Wersje iPadOS – <https://support.apple.com/en-us/100100>, <https://developer.apple.com/documentation/safari-release-notes/safari-26_2-release-notes>, <https://developer.apple.com/documentation/safari-release-notes/safari-26_5-release-notes>, <https://developer.apple.com/documentation/safari-release-notes/safari-27_2-release-notes>
 - M2 – <https://developer.apple.com/library/archive/releasenotes/General/WhatsNewInSafari/Articles/Safari_10_0.html>
 - M3 – <https://developer.mozilla.org/en-US/docs/Web/API/MediaTrackSettings/noiseSuppression>
+
+## Co dodano po MVP
+
+Plan: `docs/superpowers/plans/2026-12-23-po-mvp.md` (SPEC §11, „Po MVP”).
+
+- **Raport tygodniowy** to pierwszy widok zakładki „Postęp”, gdy była już jakaś sesja. Obejmuje tydzień od poniedziałku do niedzieli i daje się cofać do tygodnia pierwszej sesji. Mówi o dniach z sesją, dobrych odpowiedziach za pierwszym razem (obok liczby z poprzedniego tygodnia), nowym i opanowanym materiale, parach mylonych co najmniej dwa razy i o tym, co było najtrudniejsze. Bieżący tydzień mówi też, co będzie dalej i na utrwalenie czego program czeka.
+- **Raport nie ocenia dziecka i niczego nie wysyła.** Nie ma w nim serii dni ani celów (SPEC §1: bez presji). Kończy się jedną propozycją zabawy bez tabletu, o tym, co się myli. Jest wyliczany z dziennika, więc działa też dla sesji sprzed tej wersji.

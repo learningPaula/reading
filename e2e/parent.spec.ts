@@ -28,9 +28,23 @@ test('every tab of the panel fits the tablet', async ({ page }) => {
   await page.addInitScript(() => {
     Element.prototype.requestFullscreen = () => Promise.reject(new Error('off in this test'));
   });
-  await seedHistory(page, { sessions: 24, steps: 12, won: 6 });
+  await seedHistory(page, { sessions: 24, steps: 12, won: 6, tries: 14 });
   await openParentPanel(page);
   await expect(page.getByTestId('progress-panel')).toBeVisible();
+  // the weekly report comes first; the earlier weeks are one touch away each
+  const week = page.getByTestId('week-panel');
+  await expect(week).toContainText('Mylone');
+  expect(await problems(page), 'week').toEqual([]);
+  if (process.env.SHOTS !== undefined) {
+    await page.screenshot({ path: `${process.env.SHOTS}/Tydzien.png` });
+  }
+  const now = await week.getAttribute('data-week');
+  await page.getByRole('button', { name: 'Poprzedni tydzień' }).tap();
+  await expect(week).not.toHaveAttribute('data-week', now ?? '');
+  for (const view of [/^Sylaby/, 'Literki']) {
+    await page.getByRole('button', { name: view, exact: true }).tap();
+    expect(await problems(page), String(view)).toEqual([]);
+  }
   await expect(page.getByTestId('progress-letter:a')).toBeVisible();
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);

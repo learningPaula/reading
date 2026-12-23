@@ -202,6 +202,9 @@ describe('ProgressPanel', () => {
       });
     });
     expect(screen.getByRole('heading', { name: 'Postęp: Ola' })).toBeInTheDocument();
+    // the weekly report comes first once there is something to report
+    expect(screen.getByTestId('week-panel')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Literki' }));
     expect(screen.getAllByTestId(/^progress-letter:/)).toHaveLength(23);
     expect(screen.getByTestId('progress-letter:a')).toHaveAttribute('data-state', 'learning');
     expect(screen.getByTestId('progress-letter:a')).toHaveTextContent('75% (3 z 4)U 1×');
@@ -212,6 +215,87 @@ describe('ProgressPanel', () => {
     expect(screen.queryByTestId('adventure-complete')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Sylaby \(0 z/ }));
     expect(screen.getByText(/Sylab jeszcze nie było/)).toBeInTheDocument();
+  });
+
+  it('before the first session shows the letters, and a week without anything', async () => {
+    await setup('progress');
+    expect(screen.getAllByTestId(/^progress-letter:/)).toHaveLength(23);
+    fireEvent.click(screen.getByRole('button', { name: 'Tydzień' }));
+    expect(screen.getByTestId('week-panel')).toHaveTextContent('nie było ukończonej sesji');
+    expect(screen.getByTestId('week-panel')).toHaveTextContent('nowa literka A');
+    expect(screen.getByRole('button', { name: 'Poprzedni tydzień' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Następny tydzień' })).toBeDisabled();
+  });
+
+  it('reports the week, compares it with the one before and goes back to it', async () => {
+    const LAST_WEEK = '2026-12-17'; // Thursday; TODAY is Monday
+    await setup('progress', async ({ repository }) => {
+      const tried = (date: string, taskIndex: number, correct: boolean) => ({
+        at: 1,
+        date,
+        sessionId: `${date}#1`,
+        taskIndex,
+        exercise: 'E2_FIND_LETTER' as const,
+        target: 'letter:a' as const,
+        expected: null,
+        chosen: correct ? ('letter:a' as const) : ('letter:u' as const),
+        options: [],
+        correct,
+        attemptNo: 1 as const,
+        hintUsed: false,
+        responseMs: 900,
+        scheduled: true,
+      });
+      const finished = (date: string) => ({
+        id: `${date}#1`,
+        date,
+        kind: 'regular' as const,
+        length: 'normal' as const,
+        startedAt: 1,
+        endedAt: 2,
+        endReason: 'complete' as const,
+        tasks: 4,
+        graded: 4,
+        correct: 2,
+        newStep: null,
+        continuedStep: null,
+        introduced: [],
+        e0: { total: 0, correct: 0 },
+        checkpoint: null,
+        mastered: [],
+      });
+      const params = DEFAULT_ENGINE_PARAMS;
+      await repository.commit({
+        session: finished(LAST_WEEK),
+        progress: [
+          { ...newProgress('letter:a', 'letter', LAST_WEEK, 'engine', params), masteredAt: TODAY },
+          newProgress('letter:u', 'letter', TODAY, 'engine', params),
+        ],
+        attempts: [
+          ...[true, false, false, true].map((ok, i) => tried(LAST_WEEK, i, ok)),
+          ...[true, true, true, false].map((ok, i) => tried(TODAY, i, ok)),
+        ],
+      });
+      await repository.commit({ session: finished(TODAY) });
+    });
+    const week = () => screen.getByTestId('week-panel');
+    expect(week()).toHaveTextContent('Tydzień 21–27 grudnia');
+    expect(week()).toHaveTextContent('Dni z sesją1 (tydzień wcześniej: 1)');
+    expect(week()).toHaveTextContent('75% z 4 (tydzień wcześniej: 50%)');
+    expect(week()).toHaveTextContent('Nowelitery: U');
+    expect(week()).toHaveTextContent('Opanowanelitery: A');
+    expect(week()).toHaveTextContent('Co dalejnowa literka I');
+    expect(week()).toHaveTextContent('poszukajcie razem U');
+    fireEvent.click(screen.getByRole('button', { name: 'Poprzedni tydzień' }));
+    expect(week()).toHaveTextContent('Tydzień 14–20 grudnia');
+    expect(week()).toHaveTextContent('50% z 4');
+    expect(week()).toHaveTextContent('A z U 2×');
+    expect(week()).toHaveTextContent('A (2 z 4)');
+    expect(week()).toHaveTextContent('napisz na kartkach A i U');
+    expect(week()).not.toHaveTextContent('Co dalej');
+    expect(screen.getByRole('button', { name: 'Poprzedni tydzień' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Następny tydzień' }));
+    expect(week()).toHaveAttribute('data-week', TODAY);
   });
 
   it('a record that cannot be counted gives a message, not an empty tab', async () => {

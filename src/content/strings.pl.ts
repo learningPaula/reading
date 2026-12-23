@@ -99,6 +99,40 @@ export const strings = {
             ? 'sesja przerwana'
             : 'bez sesji',
     unavailable: 'Nie udało się odczytać postępu – sprawdź „Baza danych” w zakładce „O aplikacji”.',
+    /** The weekly report (SPEC §11, "Po MVP"). */
+    week: {
+      tab: 'Tydzień',
+      title: (range: string) => `Tydzień ${range}`,
+      previous: 'Poprzedni tydzień',
+      next: 'Następny tydzień',
+      none: 'W tym tygodniu nie było ukończonej sesji.',
+      before: (value: string) => ` (tydzień wcześniej: ${value})`,
+      rows: {
+        days: 'Dni z sesją',
+        right: 'Dobre odpowiedzi za pierwszym razem',
+        introduced: 'Nowe',
+        mastered: 'Opanowane',
+        confused: 'Mylone',
+        hard: 'Najtrudniejsze',
+        next: 'Co dalej',
+      },
+      kinds: { letters: 'litery', syllables: 'sylaby', words: 'słowa' },
+      percent: (percent: number, count: number) => `${String(percent)}% z ${String(count)}`,
+      shortPercent: (percent: number) => `${String(percent)}%`,
+      pair: (a: string, b: string, count: number) => `${a} z ${b} ${String(count)}×`,
+      hard: (text: string, correct: number, count: number) =>
+        `${text} (${String(correct)} z ${String(count)})`,
+      nextLetter: (letter: string) => `nowa literka ${letter}`,
+      nextSyllables: (syllables: string) => `nowe sylaby: ${syllables}`,
+      waitsFor: (items: string) => ` – gdy dziecko utrwali: ${items}`,
+      andMore: (count: number) => ` i jeszcze ${String(count)}`,
+      tips: {
+        confused: (a: string, b: string) =>
+          `Zabawa bez tabletu: napisz na kartkach ${a} i ${b}, pomieszaj je i szukajcie razem ${a}.`,
+        look: (text: string) =>
+          `Zabawa bez tabletu: poszukajcie razem ${text} w książce albo na szyldach.`,
+      },
+    },
   },
   settings: {
     childTitle: 'Dziecko',

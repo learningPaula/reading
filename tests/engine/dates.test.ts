@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween, isValidLocalDate } from '../../src/engine/dates';
+import { addDays, daysBetween, isValidLocalDate, mondayOf } from '../../src/engine/dates';
 
 describe('local dates', () => {
   it('adds days across month, leap-day, DST and year boundaries', () => {
@@ -15,6 +15,13 @@ describe('local dates', () => {
     expect(daysBetween('2027-01-04', '2027-01-18')).toBe(14);
     expect(daysBetween('2027-01-18', '2027-01-04')).toBe(-14);
     expect(daysBetween('2027-03-27', '2027-03-29')).toBe(2);
+  });
+
+  it('finds the Monday of a week, across years and before 1970', () => {
+    expect(mondayOf('2027-01-11')).toBe('2027-01-11');
+    expect(mondayOf('2027-01-17')).toBe('2027-01-11');
+    expect(mondayOf('2027-01-01')).toBe('2026-12-28');
+    expect(mondayOf('1969-12-31')).toBe('1969-12-29');
   });
 
   it('accepts only real calendar days in YYYY-MM-DD form', () => {

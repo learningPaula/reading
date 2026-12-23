@@ -7,7 +7,7 @@ import { DEFAULT_ENGINE_PARAMS } from '../src/engine/params';
 import { planningView } from '../src/engine/planner';
 import { createRng } from '../src/engine/rng';
 import { buildTask } from '../src/engine/taskBuilder';
-import type { Box, EngineContext, ExerciseId, ItemId, Task } from '../src/engine/types';
+import type { AttemptLog, Box, EngineContext, ExerciseId, ItemId, Task } from '../src/engine/types';
 import { addDays } from '../src/engine/dates';
 import { newProgress } from '../src/engine/leitner';
 import { localToday } from '../src/platform/clock';
@@ -77,7 +77,13 @@ function recordsFor({ exercise, target, box = 3, options }: SeededTask) {
   if (built === null) throw new Error(`cannot build ${exercise} for ${target}`);
   const task = options === undefined ? built : withOptions(built, options);
   const withTask = { ...state, tasks: [{ task, result: null }] };
-  return { task, progress, sessionState: withTask, sessions: [sessionRecordOf(withTask, null)] };
+  return {
+    task,
+    progress,
+    sessionState: withTask,
+    sessions: [sessionRecordOf(withTask, null)],
+    attempts: [],
+  };
 }
 
 export interface SeededHistory {
@@ -88,10 +94,12 @@ export interface SeededHistory {
   /** How many of their letters have a sticker. */
   won: number;
   doneToday?: boolean;
+  /** Tries stored for each session, every fifth one wrong; without them no try is stored. */
+  tries?: number;
 }
 
 /** Records of a child who has been playing for a while. */
-function historyFor({ sessions, steps, won, doneToday = false }: SeededHistory) {
+function historyFor({ sessions, steps, won, doneToday = false, tries = 0 }: SeededHistory) {
   const today = localToday();
   const last = doneToday ? today : addDays(today, -1);
   const known = curriculum.steps.slice(0, steps);
@@ -118,7 +126,30 @@ function historyFor({ sessions, steps, won, doneToday = false }: SeededHistory) 
     });
     return { ...sessionRecordOf(state, i + 2), endReason: 'complete' as const };
   });
-  return { task: null, progress, sessionState: null, sessions: records };
+  const syllables = known.flatMap((s) => s.syllables);
+  const attempts = records.flatMap(({ id, date }, session) =>
+    Array.from({ length: tries }, (_, taskIndex): AttemptLog => {
+      const target = syllables[(session + taskIndex) % 7] ?? letters[0] ?? 'letter:a';
+      const correct = (session + taskIndex) % 5 !== 0;
+      return {
+        at: session * 100 + taskIndex,
+        date,
+        sessionId: id,
+        taskIndex,
+        exercise: 'E5_FIND_SYLLABLE',
+        target,
+        expected: null,
+        chosen: correct ? target : (syllables[(session + taskIndex + 1) % 7] ?? target),
+        options: [],
+        correct,
+        attemptNo: 1,
+        hintUsed: false,
+        responseMs: 900,
+        scheduled: true,
+      };
+    }),
+  );
+  return { task: null, progress, sessionState: null, sessions: records, attempts };
 }
 
 function withOptions(task: Task, ids: readonly ItemId[]): Task {
@@ -189,7 +220,7 @@ async function store(
         open.onsuccess = () => {
           const db = open.result;
           const tx = db.transaction(
-            ['recordings', 'progress', 'sessions', 'sessionState'],
+            ['recordings', 'progress', 'sessions', 'sessionState', 'attempts'],
             'readwrite',
           );
           for (const key of keys) {
@@ -204,6 +235,7 @@ async function store(
           if (records !== null) {
             for (const item of records.progress) tx.objectStore('progress').put(item);
             for (const s of records.sessions) tx.objectStore('sessions').put(s);
+            for (const a of records.attempts) tx.objectStore('attempts').put(a);
             if (records.sessionState !== null) {
               tx.objectStore('sessionState').put(records.sessionState, 'current');
             }

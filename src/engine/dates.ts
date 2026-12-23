@@ -38,3 +38,12 @@ export function addDays(date: LocalDate, days: number): LocalDate {
 export function daysBetween(from: LocalDate, to: LocalDate): number {
   return Math.round((requireDate(to) - requireDate(from)) / DAY_MS);
 }
+
+/** A Monday: weeks start on Mondays in Poland. */
+const SOME_MONDAY: LocalDate = '1970-01-05';
+
+/** The Monday of the week that the day belongs to. */
+export function mondayOf(date: LocalDate): LocalDate {
+  const weekday = ((daysBetween(SOME_MONDAY, date) % 7) + 7) % 7;
+  return addDays(date, -weekday);
+}

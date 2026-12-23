@@ -14,6 +14,7 @@ import { RunnerDepsContext } from '../../session/runnerDeps';
 import { withLimit } from '../../storage/withLimit';
 import { progressMapOf } from '../../storage/types';
 import styles from './ProgressPanel.module.css';
+import { WeekPanel, type WeekPanelProps } from './WeekPanel';
 
 const s = strings.progress;
 
@@ -29,13 +30,18 @@ interface Data {
   sessions: number;
   minutes: number | null;
   childName: string;
+  week: WeekPanelProps;
 }
 
-/** What the child knows, mixes up and when it practised (SPEC §3.5). */
+const VIEWS = ['week', 'letters', 'syllables'] as const;
+type View = (typeof VIEWS)[number];
+
+/** What the child knows, mixes up and when it practised (SPEC §3.5), and the weekly report. */
 export function ProgressPanel() {
   const deps = useContext(RunnerDepsContext);
   const [data, setData] = useState<Data | 'error' | null>(null);
-  const [shown, setShown] = useState<'letters' | 'syllables'>('letters');
+  /** null: the parent has not chosen yet. */
+  const [chosen, setChosen] = useState<View | null>(null);
 
   useEffect(() => {
     if (deps === null) return;
@@ -54,6 +60,7 @@ export function ProgressPanel() {
           sessions: calendar.flat().reduce((n, day) => n + day.sessions, 0),
           minutes: typicalSessionMinutes(sessions),
           childName: settings.childName,
+          week: { ctx: deps.ctx, today, progress: known, attempts, sessions },
         });
       })
       // also when the report cannot be computed from a damaged record
@@ -71,7 +78,13 @@ export function ProgressPanel() {
   const count = (state: ItemReport['state']) =>
     report.letters.filter((l) => l.state === state).length;
   const met = report.syllables.filter((i) => i.state !== 'new');
-  const rows = shown === 'letters' ? report.letters : met;
+  // before the first session a report has nothing to say
+  const shown = chosen ?? (data.week.sessions.length > 0 ? 'week' : 'letters');
+  const labels: Record<View, string> = {
+    week: s.week.tab,
+    letters: s.letters,
+    syllables: s.syllables(met.length, report.syllables.length),
+  };
 
   return (
     <section className={styles.panel} aria-labelledby="progress-title" data-testid="progress-panel">
@@ -91,36 +104,53 @@ export function ProgressPanel() {
           </p>
         )}
         <div className={styles.switch}>
-          {(['letters', 'syllables'] as const).map((id) => (
-            <button key={id} type="button" aria-pressed={shown === id} onClick={() => setShown(id)}>
-              {id === 'letters' ? s.letters : s.syllables(met.length, data.report.syllables.length)}
+          {VIEWS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={shown === id}
+              onClick={() => setChosen(id)}
+            >
+              {labels[id]}
             </button>
           ))}
         </div>
-        {rows.length === 0 ? (
-          <p>{s.noSyllables}</p>
+        {shown === 'week' ? (
+          <WeekPanel {...data.week} />
         ) : (
-          <table>
-            <thead>
-              <tr>
-                {s.columns.map((label) => (
-                  <th key={label} scope="col">
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((item) => (
-                <Row key={item.id} item={item} />
-              ))}
-            </tbody>
-          </table>
+          <ItemTable
+            items={shown === 'letters' ? report.letters : met}
+            legend={s.legend(deps.ctx.params.session.confusionWindowDays)}
+          />
         )}
-        <p className={styles.small}>{s.legend(deps.ctx.params.session.confusionWindowDays)}</p>
       </div>
       <Calendar weeks={data.calendar} sessions={data.sessions} minutes={data.minutes} />
     </section>
+  );
+}
+
+function ItemTable({ items, legend }: { items: readonly ItemReport[]; legend: string }) {
+  if (items.length === 0) return <p>{s.noSyllables}</p>;
+  return (
+    <>
+      <table>
+        <thead>
+          <tr>
+            {s.columns.map((label) => (
+              <th key={label} scope="col">
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <Row key={item.id} item={item} />
+          ))}
+        </tbody>
+      </table>
+      <p className={styles.small}>{legend}</p>
+    </>
   );
 }
 
