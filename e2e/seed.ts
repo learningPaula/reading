@@ -19,6 +19,7 @@ const ctx: EngineContext = {
   index: indexContent(curriculum),
   params: DEFAULT_ENGINE_PARAMS,
   audio: { has: () => true, isRecorded: () => true },
+  letterCase: 'lower',
 };
 
 export interface SeededTask {
@@ -28,16 +29,19 @@ export interface SeededTask {
   box?: Box;
   /** Replaces the options (E2, E3, E5, the E4 question) with exactly these items. */
   options?: readonly ItemId[];
+  /** The child knows the small letters too: syllables and words are written with them (Z5). */
+  small?: boolean;
 }
 
 /** Records for IndexedDB: everything introduced yesterday, today's session waiting in one task. */
-function recordsFor({ exercise, target, box = 3, options }: SeededTask) {
+function recordsFor({ exercise, target, box = 3, options, small = false }: SeededTask) {
   const today = localToday();
   const yesterday = addDays(today, -1);
   const items: ItemId[] = [
     ...curriculum.letters.map((l) => l.id),
     ...curriculum.syllables.map((s) => s.id),
     ...curriculum.words.filter((w) => w.role === 'reading').map((w) => w.id),
+    ...(small ? curriculum.smallLetters.map((s) => s.id) : []),
   ];
   const progress = items.map((id) => ({
     ...newProgress(id, itemKindOf(id), yesterday, 'engine', ctx.params),
@@ -75,7 +79,7 @@ function recordsFor({ exercise, target, box = 3, options }: SeededTask) {
     createRng(3),
   );
   if (built === null) throw new Error(`cannot build ${exercise} for ${target}`);
-  const task = options === undefined ? built : withOptions(built, options);
+  const task = options === undefined ? built : withOptions(built, options, small);
   const withTask = { ...state, tasks: [{ task, result: null }] };
   return {
     task,
@@ -152,8 +156,11 @@ function historyFor({ sessions, steps, won, doneToday = false, tries = 0 }: Seed
   return { task: null, progress, sessionState: null, sessions: records, attempts };
 }
 
-function withOptions(task: Task, ids: readonly ItemId[]): Task {
-  const text = (id: ItemId) => id.slice(id.indexOf(':') + 1).toUpperCase();
+function withOptions(task: Task, ids: readonly ItemId[], small: boolean): Task {
+  const text = (id: ItemId) => {
+    const glyphs = id.slice(id.indexOf(':') + 1);
+    return small ? glyphs : glyphs.toUpperCase();
+  };
   const list = ids.map((item) => ({ item, text: text(item), image: null, audio: null }));
   const fields = { options: list, correctIndex: ids.indexOf(task.target) };
   if (task.exercise === 'E4_BLEND' && task.question !== null) {

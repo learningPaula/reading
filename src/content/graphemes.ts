@@ -1,6 +1,7 @@
 /**
  * Polish text rules for everything shown to the child (G1, G2, G3). Pure functions.
- * Displayed text is UPPERCASE NFC (D4), so every rule works on uppercase letters.
+ * The content is written in UPPERCASE NFC (D4), so every rule works on uppercase letters; small
+ * letters are the same text through inSmall().
  */
 
 /**
@@ -102,6 +103,11 @@ export function soundAlike(a: string, b: string): boolean {
   return heardAs(a) === heardAs(b);
 }
 
+/** A text of the content in small letters. */
+export function inSmall(text: string): string {
+  return text.toLocaleLowerCase('pl-PL');
+}
+
 const POLISH_UPPERCASE: ReadonlySet<string> = new Set('AĄBCĆDEĘFGHIJKLŁMNŃOÓPRSŚTUWYZŹŻ');
 
 /**
@@ -112,21 +118,24 @@ export const SOFT_I = 'soft I';
 
 /**
  * G1 + G2 hard rules: every reason why `text` cannot be shown to a child who knows exactly the
- * graphemes in `known` (uppercase; SOFT_I for the soft I). An empty list means the text is
- * decodable.
+ * graphemes in `known`: "A" is the capital, "a" the small letter, SOFT_I the soft I. A text is all
+ * in capitals or all in small letters. An empty list means the text is decodable.
  */
 export function decodingViolations(text: string, known: ReadonlySet<string>): string[] {
   const violations: string[] = [];
+  const capitals = text.toLocaleUpperCase('pl-PL');
+  const small = text !== capitals;
   if (text.length === 0) violations.push('empty text');
   if (text !== text.normalize('NFC')) violations.push('not NFC');
-  if (text !== text.toUpperCase()) violations.push('not uppercase');
-  for (const char of new Set(text)) {
-    if (!POLISH_UPPERCASE.has(char)) violations.push(`"${char}" is not a Polish uppercase letter`);
+  if (small && text !== inSmall(text)) violations.push('capitals and small letters together');
+  for (const char of new Set(capitals)) {
+    if (!POLISH_UPPERCASE.has(char)) violations.push(`"${char}" is not a Polish letter`);
   }
-  for (const grapheme of new Set(toGraphemes(text))) {
-    if (!known.has(grapheme)) violations.push(`grapheme ${grapheme} is not known yet`);
+  for (const grapheme of new Set(toGraphemes(capitals))) {
+    const shown = small ? inSmall(grapheme) : grapheme;
+    if (!known.has(shown)) violations.push(`grapheme ${shown} is not known yet`);
   }
-  if (!known.has(SOFT_I) && softens(text)) {
+  if (!known.has(SOFT_I) && softens(capitals)) {
     violations.push('G2: consonant + I + vowel (I only softens)');
   }
   return violations;

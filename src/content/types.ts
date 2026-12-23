@@ -1,7 +1,8 @@
 /**
  * Shared identifiers and the content model (Etap 2 contracts, sections 1-2). Types only.
- * Conventions: displayed text is UPPERCASE Polish in Unicode NFC; dates are local calendar days
- * "YYYY-MM-DD" injected by the caller; time is injected epoch ms.
+ * Conventions: the content is written in UPPERCASE Polish in Unicode NFC (tasks turn it into small
+ * letters once the child knows them); dates are local calendar days "YYYY-MM-DD" injected by the
+ * caller; time is injected epoch ms.
  */
 
 /* ---------------------------------------------------------------------------------------------
@@ -10,26 +11,37 @@
 
 /**
  * Program levels (SPEC §6 "etapy"); "0" is the E0 side path. Order: LEVEL_ORDER. The gate waits for
- * everything on the current level, so the long SPEC levels 6 and 7 are split into short ones.
+ * everything on the current level, so the long SPEC levels 6 and 7 are split into short ones. 5b-5e
+ * are the small letters.
  */
 export type LevelId =
   | ('0' | '1' | '2' | '2b' | '3' | '3b' | '4' | '5')
+  | ('5b' | '5c' | '5d' | '5e')
   | ('6' | '6b' | '6c' | '6d' | '6e')
   | ('7' | '7b' | '7c' | '7d');
 
 /**
  * `letter:<lower>`, e.g. `letter:m`, `letter:ł`, `letter:sz`: one item per letter or digraph that
- * stands for one sound (uppercase glyph only, D4).
+ * stands for one sound. On levels 1-5 it is the capital shape only (the small one is a SmallId).
  */
 export type LetterId = `letter:${string}`;
+/** `small:<lower>`, e.g. `small:a`: the small shape of a letter of levels 1-5 (G12). */
+export type SmallId = `small:${string}`;
 /** `syl:<lower>`, e.g. `syl:ma`; closed syllables too, e.g. `syl:kot`. */
 export type SyllableId = `syl:${string}`;
 /** `word:<ascii slug>`, e.g. `word:lody`, `word:mis` for MIŚ. */
 export type WordId = `word:${string}`;
 /** `phon:<lower>`, e.g. `phon:k`: E0 "first sound" item (G16 ItemKind "phoneme"). */
 export type PhonemeId = `phon:${string}`;
-export type ItemId = LetterId | SyllableId | WordId | PhonemeId;
-export type ItemKind = 'letter' | 'syllable' | 'word' | 'phoneme';
+export type ItemId = LetterId | SmallId | SyllableId | WordId | PhonemeId;
+export type ItemKind = 'letter' | 'small' | 'syllable' | 'word' | 'phoneme';
+
+/**
+ * The parent's choice (Z5). 'lower': syllables and words in small letters as soon as the child knows
+ * them all in that text; 'upper': capitals only, the steps of the small letters are left out;
+ * 'both': once like this, once like that.
+ */
+export type LetterCase = 'lower' | 'upper' | 'both';
 
 /** `step:<slug>`, e.g. `step:a`, `step:l-stroke`, `step:closed-1`: one entry of introductionSequence. */
 export type StepId = `step:${string}`;
@@ -74,6 +86,20 @@ export interface LetterDef {
    * starts with it (Ń: KOŃ); null when there is none.
    */
   cueWord: WordId | null;
+}
+
+/**
+ * The small shape of a letter: an item of its own with the same sound (G12), so its box, its gate and
+ * its look-alikes (b, d, p) are its own.
+ */
+export interface SmallLetterDef {
+  id: SmallId;
+  /** Lowercase, e.g. "a". */
+  glyph: string;
+  /** The capital, which gives the sound and the cue words. */
+  letter: LetterId;
+  level: LevelId;
+  step: StepId;
 }
 
 export interface SyllableDef {
@@ -145,15 +171,17 @@ export interface PhonemeDef {
 
 /**
  * One entry of introductionSequence (G7, D5): a letter alone (the first vowels), a letter with
- * syllables, or only syllables built from known letters.
+ * syllables, only syllables built from known letters, or small letters.
  */
 export interface StepDef {
   id: StepId;
   level: LevelId;
-  /** The letter introduced by E1; null for a step of syllables. */
+  /** The letter introduced by E1; null for a step of syllables or small letters. */
   letter: LetterId | null;
   /** Syllables in introduction order; [] for a letter alone. */
   syllables: readonly SyllableId[];
+  /** Small letters in introduction order; [] in every other step. */
+  small: readonly SmallId[];
   /**
    * Spelling that the syllables themselves teach, known from the first of them on: a soft group that
    * is no letter (NI: KO-NIE) or a rule (SOFT_I: PIES). Mostly [].
@@ -164,6 +192,7 @@ export interface StepDef {
 export interface Content {
   levelOrder: readonly LevelId[];
   letters: readonly LetterDef[];
+  smallLetters: readonly SmallLetterDef[];
   syllables: readonly SyllableDef[];
   /** Syllables seen only inside words; `syllables` are the ones the program teaches. */
   looseSyllables: readonly LooseSyllableDef[];
@@ -172,7 +201,7 @@ export interface Content {
   phonemes: readonly PhonemeDef[];
   /** introductionSequence: the engine always takes the first incomplete step. */
   steps: readonly StepDef[];
-  /** G12 graphemes that look alike: C/G, O/Ó, SZ/S. See ContentIndex.similar. */
+  /** G12 graphemes that look alike: C/G, O/Ó, SZ/S; small letters too: b/d. See ContentIndex.similar. */
   visualPairs: readonly (readonly [string, string])[];
   /** Phonemes that a child easily mixes up by ear: ś/sz, ć/cz. See ContentIndex.similar. */
   soundPairs: readonly (readonly [string, string])[];
@@ -189,6 +218,7 @@ export interface ContentIndex {
   letters: ReadonlyMap<LetterId, LetterDef>;
   /** Uppercase glyph -> letter. */
   lettersByGlyph: ReadonlyMap<string, LetterDef>;
+  smallLetters: ReadonlyMap<SmallId, SmallLetterDef>;
   syllables: ReadonlyMap<SyllableId, SyllableDef>;
   words: ReadonlyMap<WordId, WordDef>;
   phonemes: ReadonlyMap<PhonemeId, PhonemeDef>;
@@ -214,7 +244,7 @@ export interface ContentIndex {
   /**
    * visualPairs and soundPairs in both directions: grapheme -> graphemes easily taken for it. They,
    * and syllables that differ only by them, are no distractors for each other until both are
-   * mastered (G12), and good ones afterwards.
+   * mastered (G12), and good ones afterwards. Capitals and small letters have their own pairs.
    */
   similar: ReadonlyMap<string, ReadonlySet<string>>;
 }

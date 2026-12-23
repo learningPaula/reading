@@ -4,7 +4,7 @@
  * and read back the next day. Deterministic: same options, same result.
  */
 import { curriculum } from '../../src/content/curriculum';
-import { indexContent, itemKindOf, levelIndex } from '../../src/content/index';
+import { capitalsOnly, indexContent, itemKindOf, levelIndex } from '../../src/content/index';
 import { adventureMap } from '../../src/engine/adventureMap';
 import { addDays, daysBetween } from '../../src/engine/dates';
 import { progressRecords } from '../../src/engine/leitner';
@@ -24,6 +24,7 @@ import type {
   EngineParams,
   ItemId,
   ItemProgress,
+  LetterCase,
   LevelId,
   LocalDate,
   ProgressMap,
@@ -69,6 +70,8 @@ export interface SimulationOptions {
   params?: EngineParams;
   /** What the child knows on the first morning; nothing when left out. */
   known?: ProgressMap;
+  /** The parent's setting (Z5); small letters after level 5 when left out. */
+  letterCase?: LetterCase;
 }
 
 export interface DayReport {
@@ -119,19 +122,17 @@ function sameProgress(stored: ProgressMap, engine: ProgressMap): boolean {
 const KNOWN_DAYS = [60, 55, 50, 45, 40];
 
 /**
- * The child who has mastered everything before `level`: letters, syllables and the words made of
- * them, all in the last box, reviews spread evenly over its interval.
+ * The child who has mastered everything before `level`: letters, small letters, syllables and the
+ * words made of them, all in the last box, reviews spread evenly over its interval.
  */
 export function knownBefore(level: LevelId, params: EngineParams): ProgressMap {
-  const { content, wordNeeds, letters, syllables } = simulationIndex;
+  const { content, wordNeeds } = simulationIndex;
+  const taught = [...content.letters, ...content.syllables, ...content.smallLetters];
   const early = (id: ItemId): boolean => {
-    const item = [...letters.values(), ...syllables.values()].find((def) => def.id === id);
+    const item = taught.find((def) => def.id === id);
     return item !== undefined && levelIndex(item.level) < levelIndex(level);
   };
-  const ids: ItemId[] = [
-    ...content.letters.map((letter) => letter.id),
-    ...content.syllables.map((syllable) => syllable.id),
-  ].filter(early);
+  const ids: ItemId[] = taught.map((def) => def.id).filter(early);
   for (const [word, needs] of wordNeeds) if (needs.every(early)) ids.push(word);
   const interval = params.leitner.intervalDays[5];
   const before = (days: number) => addDays(SIMULATION_START, -days);
@@ -168,8 +169,10 @@ function longestWait(
 
 export async function simulate(options: SimulationOptions): Promise<SimulationResult> {
   const params = options.params ?? DEFAULT_ENGINE_PARAMS;
-  const index = simulationIndex;
-  const ctx: EngineContext = { index, params, audio: { has: () => true, isRecorded: () => true } };
+  const letterCase = options.letterCase ?? 'lower';
+  const index = letterCase === 'upper' ? capitalsOnly(simulationIndex) : simulationIndex;
+  const audio = { has: () => true, isRecorded: () => true };
+  const ctx: EngineContext = { index, params, audio, letterCase };
   const repository = createMemoryRepository();
   const child = createRng(options.seed * 7919 + 13);
   const leitner = createLeitnerWatch(params);

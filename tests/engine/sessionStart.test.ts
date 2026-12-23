@@ -40,6 +40,7 @@ import {
 const settings = (extraSessionDate: LocalDate | null): EngineSettings => ({
   sessionLength: 'normal',
   knownLetters: [],
+  letterCase: 'lower',
   extraSessionDate,
 });
 

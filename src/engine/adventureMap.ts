@@ -1,11 +1,12 @@
 import { landOf } from '../content/index';
+import { isSmallId, itemText } from './ids';
 import { programStatus } from './program';
-import type { ContentIndex, ItemId, ProgressMap, StepId, SyllableId } from './types';
+import type { ContentIndex, ItemId, ProgressMap, SmallId, StepId, SyllableId } from './types';
 
 /** One island of the adventure map (SPEC §3.2): one program step. */
 export interface MapIsland {
   step: StepId;
-  /** What the child met there (the letter; a syllable in a step without one); null = "?". */
+  /** What the child met there: the letter, a small letter, or a syllable; null = "?". */
   label: string | null;
   /** Earned for good: like the letter sticker it stays when the item drops a box later. */
   won: boolean;
@@ -33,15 +34,15 @@ export interface AdventureMap {
 export function adventureMap(index: ContentIndex, progress: ProgressMap): AdventureMap {
   const { steps, nextStep, continuation, adventureComplete } = programStatus(index, progress);
   const once = (id: ItemId): boolean => typeof progress[id]?.masteredAt === 'string';
-  const islands = steps.map(({ step, introducedSyllables }, i): MapIsland => {
+  const islands = steps.map(({ step, introduced }, i): MapIsland => {
     const last = adventureComplete && i === steps.length - 1;
     if (step.letter !== null) {
       const met = progress[step.letter] !== undefined;
       const glyph = index.letters.get(step.letter)?.glyph ?? null;
       return { step: step.id, label: met ? glyph : null, won: last || once(step.letter) };
     }
-    const shown = syllableLabel(index, introducedSyllables);
-    return { step: step.id, label: shown, won: last || step.syllables.every(once) };
+    const won = last || [...step.syllables, ...step.small].every(once);
+    return { step: step.id, label: stepLabel(index, introduced), won };
   });
   const next = nextStep === null ? steps.length : steps.indexOf(nextStep);
   const here = continuation ? next : Math.max(0, next - 1);
@@ -56,9 +57,17 @@ export function adventureMap(index: ContentIndex, progress: ProgressMap): Advent
   };
 }
 
-/** A step without a letter shows its first syllable that is also a word (KOT), or the first. */
-function syllableLabel(index: ContentIndex, syllables: readonly SyllableId[]): string | null {
-  const texts = syllables.flatMap((id) => index.syllables.get(id)?.text ?? []);
+/**
+ * A step without a letter shows its first small letter, or its first syllable that is also a word (KOT),
+ * else the first syllable.
+ */
+function stepLabel(
+  index: ContentIndex,
+  introduced: readonly (SyllableId | SmallId)[],
+): string | null {
+  const [first] = introduced;
+  if (first !== undefined && isSmallId(first)) return itemText(index, first);
+  const texts = introduced.flatMap((id) => itemText(index, id) ?? []);
   const words = new Set(index.content.words.filter((w) => w.role === 'reading').map((w) => w.text));
   return texts.find((text) => words.has(text)) ?? texts[0] ?? null;
 }

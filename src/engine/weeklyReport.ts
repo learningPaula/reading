@@ -31,6 +31,7 @@ const HARD_SHOWN = 3;
 /** Texts in program order. */
 export interface NamedItems {
   letters: readonly string[];
+  small: readonly string[];
   syllables: readonly string[];
   words: readonly string[];
 }
@@ -87,6 +88,7 @@ export function weeklyReport(
       });
     return {
       letters: texts(index.content.letters),
+      small: texts(index.content.smallLetters),
       syllables: texts(index.content.syllables),
       words: texts(index.content.words),
     };
@@ -140,8 +142,9 @@ export function weeklyReport(
 }
 
 export interface NextMaterial {
-  /** The next new letter; null when only syllables come. */
+  /** The next new letter; null when only small letters or syllables come. */
   letter: string | null;
+  small: readonly string[];
   syllables: readonly string[];
   /** Has to settle first (the gate, D5). */
   waitsFor: readonly string[];
@@ -162,11 +165,13 @@ export function whatIsNext(
       const text = itemText(index, id);
       return text === null ? [] : [text];
     });
-  const { letter, syllables } = nextStep.step;
+  const { letter, small, syllables } = nextStep.step;
+  const toMeet = (ids: readonly ItemId[]) => texts(ids.filter((id) => progress[id] === undefined));
   const gate = continuation ? [] : evaluateGate(index, progress, currentLevel, params).items;
   return {
     letter: letter === null || progress[letter] !== undefined ? null : itemText(index, letter),
-    syllables: texts(syllables.filter((id) => progress[id] === undefined)),
+    small: toMeet(small),
+    syllables: toMeet(syllables),
     waitsFor: texts(gate.filter((item) => !item.pass).map((item) => item.id)),
     words: continuation ? 0 : wordsToMeet({ index, progress, audio, params }, today),
   };

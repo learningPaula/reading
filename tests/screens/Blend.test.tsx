@@ -66,6 +66,20 @@ describe('E4: the slide follows the sounds', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it('small letters slide into a small syllable (Z5)', async () => {
+    const small: E4Task = {
+      ...MA,
+      text: 'ma',
+      parts: [part('letter:m', 'm'), part('letter:a', 'a')],
+    };
+    showTask(small, 500);
+    await run(600);
+    start();
+    await run(1400);
+    expect(beat()).toBe('merged');
+    expect(screen.getByTestId('blend-merged')).toHaveTextContent(/^ma$/);
+  });
+
   it('a recording shorter than the slide does not cut it', async () => {
     const { keys } = showTask(MA, 100);
     await run(600);

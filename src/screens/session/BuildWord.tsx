@@ -13,7 +13,7 @@ import {
 import { Picture } from '../../ui/Picture';
 import { dropTarget } from './dropTarget';
 import styles from './exercises.module.css';
-import { fitTiles } from './fit';
+import { fitTiles, inSmallLetters } from './fit';
 import { useSessionUi } from './sessionUi';
 import { useAnswerClock } from './useAnswerClock';
 import { usePointerDrag, type DragPoint } from './usePointerDrag';
@@ -181,6 +181,7 @@ export function BuildWord({ task, onDone }: BuildWordProps) {
       data-exercise={task.exercise}
       data-target={task.target}
       data-parts={state.slots.join(' ')}
+      data-small={inSmallLetters(task)}
       style={fitTiles(task.tiles.map((t) => t.text))}
       onClick={(event) => {
         if (!isOwnClick(event)) skip();

@@ -5,7 +5,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { curriculum } from '../../src/content/curriculum';
-import { indexContent, itemKindOf } from '../../src/content/index';
+import { capitalsOnly, indexContent, itemKindOf } from '../../src/content/index';
 import { addDays, daysBetween } from '../../src/engine/dates';
 import { applyKnownLetters, newProgress } from '../../src/engine/leitner';
 import { DEFAULT_ENGINE_PARAMS as params } from '../../src/engine/params';
@@ -18,19 +18,27 @@ import type {
   FirstAttempt,
   ItemId,
   ItemProgress,
+  LetterCase,
   LetterId,
   LocalDate,
   ProgressMap,
   Rng,
   SessionKind,
   SessionLength,
-  TaskSource,
+  SmallId,
+  StepDef,
+  Task,
 } from '../../src/engine/types';
 import { answerAsChild } from './childModel';
 import { displayViolations } from './checks';
 
 const index = indexContent(curriculum);
-const ctx: EngineContext = { index, params, audio: { has: () => true, isRecorded: () => true } };
+const contextOf = (letterCase: LetterCase): EngineContext => ({
+  index: letterCase === 'upper' ? capitalsOnly(index) : index,
+  params,
+  audio: { has: () => true, isRecorded: () => true },
+  letterCase,
+});
 const TODAY: LocalDate = '2027-03-01';
 const NOW = Date.parse(`${TODAY}T09:00:00Z`);
 const BOXES: readonly Box[] = [0, 1, 2, 3, 4, 5];
@@ -41,10 +49,14 @@ const RUNS = 200;
 interface StateShape {
   /** Program steps fully introduced, in order. */
   stepsDone: number;
-  /** Items of the next step introduced (its letter first, then its syllables in order). */
+  /** Items of the next step introduced (its letter first, then its syllables or small letters). */
   partial: number;
   /** Letters the parent marked as known (Z4), possibly far ahead of the program. */
   known: LetterId[];
+  knownSmall: SmallId[];
+  /** The child was past level 5 before the app had small letters: their steps are still ahead. */
+  updated: boolean;
+  letterCase: LetterCase;
   /** Percent of the available reading words already introduced. */
   wordPercent: number;
   /** E0 phonemes already introduced. */
@@ -69,10 +81,25 @@ interface StateShape {
   kind: SessionKind;
 }
 
+const FIRST_SMALL = index.content.steps.findIndex((step) => step.small.length > 0);
+
 const shapes: fc.Arbitrary<StateShape> = fc.record({
-  stepsDone: fc.integer({ min: 0, max: index.content.steps.length }),
+  stepsDone: fc.oneof(
+    { weight: 3, arbitrary: fc.integer({ min: 0, max: index.content.steps.length }) },
+    // the small letters are few steps of many
+    { weight: 1, arbitrary: fc.integer({ min: FIRST_SMALL, max: FIRST_SMALL + 8 }) },
+  ),
   partial: fc.nat({ max: 12 }),
   known: fc.subarray(index.content.letters.map((letter) => letter.id)),
+  knownSmall: fc.oneof(
+    { weight: 2, arbitrary: fc.constant<SmallId[]>([]) },
+    { weight: 1, arbitrary: fc.subarray(index.content.smallLetters.map((small) => small.id)) },
+  ),
+  updated: fc.boolean(),
+  letterCase: fc.oneof(
+    { weight: 3, arbitrary: fc.constant<LetterCase>('lower') },
+    { weight: 1, arbitrary: fc.constantFrom<LetterCase>('both', 'upper') },
+  ),
   // Integers, not fc.double: fast-check biases doubles towards extreme values such as 1e-300.
   wordPercent: fc.integer({ min: 0, max: 100 }),
   phonemes: fc.nat({ max: index.content.phonemes.length }),
@@ -92,14 +119,16 @@ const shapes: fc.Arbitrary<StateShape> = fc.record({
 /** Introduced items in the order the program introduces them. */
 function introducedIds(shape: StateShape): ItemId[] {
   const ids: ItemId[] = [];
-  const steps = index.content.steps;
-  for (const step of steps.slice(0, shape.stepsDone)) {
-    if (step.letter) ids.push(step.letter);
-    ids.push(...step.syllables);
-  }
+  const itemsOf = ({ letter, syllables, small }: StepDef): ItemId[] => [
+    ...(letter ? [letter] : []),
+    ...syllables,
+    ...(shape.updated || shape.letterCase === 'upper' ? [] : small),
+  ];
+  const { steps } = index.content;
+  for (const step of steps.slice(0, shape.stepsDone)) ids.push(...itemsOf(step));
   const next = steps[shape.stepsDone];
   if (next) {
-    const items: ItemId[] = [...(next.letter ? [next.letter] : []), ...next.syllables];
+    const items = itemsOf(next);
     ids.push(...items.slice(0, shape.partial % (items.length + 1)));
   }
   return ids;
@@ -189,11 +218,13 @@ function buildState(shape: StateShape): { progress: ProgressMap; attempts: Attem
     });
   }
   attempts.sort((a, b) => a.at - b.at);
-  return { progress: applyKnownLetters(progress, shape.known, TODAY, params), attempts };
+  const known = [...shape.known, ...(shape.letterCase === 'upper' ? [] : shape.knownSmall)];
+  return { progress: applyKnownLetters(progress, known, TODAY, params), attempts };
 }
 
-/** Plays one whole session on the state: every 13.4 violation of its tasks and their sources. */
-function play(shape: StateShape): { violations: string[]; sources: TaskSource[] } {
+/** Plays one whole session on the state: every 13.4 violation of its tasks, and the tasks. */
+function play(shape: StateShape): { violations: string[]; tasks: Task[] } {
+  const ctx = contextOf(shape.letterCase);
   const { progress, attempts } = buildState(shape);
   const sessionId = `${TODAY}#1`;
   let state = startSession(ctx, {
@@ -209,13 +240,13 @@ function play(shape: StateShape): { violations: string[]; sources: TaskSource[] 
   });
   const child = createRng(shape.seed + 1);
   const violations: string[] = [];
-  const sources: TaskSource[] = [];
+  const tasks: Task[] = [];
   for (let n = 0; n < 100; n++) {
     const next = nextTask(ctx, state, { activeMs: n * 25_000 });
     state = next.state;
-    if (next.kind === 'end') return { violations, sources };
+    if (next.kind === 'end') return { violations, tasks };
     const task = next.task;
-    sources.push(task.source);
+    tasks.push(task);
     violations.push(...displayViolations(task, index, state.progress));
     const at = NOW + n * 25_000;
     const { answer, attempts: logged } = answerAsChild(task, shape.accuracy / 100, child, {
@@ -226,7 +257,7 @@ function play(shape: StateShape): { violations: string[]; sources: TaskSource[] 
     });
     state = answerTask(ctx, state, { taskId: task.id, answer, attempts: logged, at }).state;
   }
-  return { violations: [...violations, 'the session did not end after 100 tasks'], sources };
+  return { violations: [...violations, 'the session did not end after 100 tasks'], tasks };
 }
 
 describe('13.4: only introduced graphemes on screen (property-based)', () => {
@@ -254,9 +285,15 @@ describe('13.4: only introduced graphemes on screen (property-based)', () => {
 
   it('the sessions played introduce new steps and first words', () => {
     // the new material is what 13.4 guards most: tiles and words never shown before
-    const played = fc.sample(shapes, { seed: SEED, numRuns: RUNS }).map((s) => play(s).sources);
-    const runsWith = (source: TaskSource) => played.filter((s) => s.includes(source)).length;
-    expect(runsWith('new')).toBeGreaterThanOrEqual(30);
-    expect(runsWith('firstWord')).toBeGreaterThanOrEqual(8);
+    const played = fc.sample(shapes, { seed: SEED, numRuns: RUNS }).map((s) => play(s).tasks);
+    const runsWith = (test: (task: Task) => boolean) => played.filter((s) => s.some(test)).length;
+    expect(runsWith((task) => task.source === 'new')).toBeGreaterThanOrEqual(30);
+    expect(runsWith((task) => task.source === 'firstWord')).toBeGreaterThanOrEqual(8);
+    // small letters on their own, and words written in them
+    const isSmall = (text: string) => text !== text.toUpperCase();
+    expect(runsWith((task) => task.introduces?.startsWith('small:') === true)).toBeGreaterThan(5);
+    expect(
+      runsWith(({ exercise, display }) => /^E[67]/.test(exercise) && display.every(isSmall)),
+    ).toBeGreaterThan(10);
   }, 120_000);
 });

@@ -3,9 +3,9 @@
  * Type-only: no runtime code. Content types come from src/content/types.ts and are re-exported
  * so engine modules import everything from './types'.
  *
- * Conventions: displayed text is UPPERCASE Polish in Unicode NFC; dates are local calendar days
- * "YYYY-MM-DD" injected by the caller ("today"); time is injected epoch ms; randomness only through
- * an injected seeded Rng. Engine functions never read Date.now(), Math.random(), IndexedDB or the
+ * Conventions: displayed text is Polish in Unicode NFC, in one task all in capitals or all in small
+ * letters; dates are local calendar days "YYYY-MM-DD" injected by the caller ("today"); time is
+ * injected epoch ms; randomness only through an injected seeded Rng. Engine functions never read Date.now(), Math.random(), IndexedDB or the
  * audio module, and never mutate their arguments.
  */
 import type {
@@ -16,10 +16,12 @@ import type {
   ImageId,
   ItemId,
   ItemKind,
+  LetterCase,
   LetterId,
   LevelId,
   LocalDate,
   SessionId,
+  SmallId,
   StepDef,
   StepId,
   SyllableId,
@@ -35,6 +37,7 @@ export type {
   ImageId,
   ItemId,
   ItemKind,
+  LetterCase,
   LetterDef,
   LetterId,
   LevelId,
@@ -45,6 +48,8 @@ export type {
   PhraseKey,
   SessionId,
   SfxKey,
+  SmallId,
+  SmallLetterDef,
   StepDef,
   StepId,
   SyllableAudioKey,
@@ -110,8 +115,10 @@ export interface EngineParams {
     familyLaterSession: PerLength<number>;
     /** Syllables per session in a step without a letter: closed, with a cluster, or soft. */
     letterlessPerSession: PerLength<number>;
+    /** Small letters per session: the child already knows their sounds. */
+    smallPerSession: PerLength<number>;
     /** Practice tasks per new item after its intro, by item kind (cap: session.maxAppearancesNew - 1). */
-    practice: { vowel: number; consonant: number; syllable: number };
+    practice: { vowel: number; consonant: number; small: number; syllable: number };
     /** Cap on intro + practice tasks of new items in one session. */
     blockMaxTasks: PerLength<number>;
     /** No new step / continuation when fewer task slots than this remain (incl. the ending task). */
@@ -343,7 +350,9 @@ export interface SessionRecord {
 /** Engine-relevant subset of Settings (SPEC §8 + G16). */
 export interface EngineSettings {
   sessionLength: SessionLength;
-  knownLetters: readonly LetterId[];
+  /** Letters and small letters the child knew before the program came to them (Z4). */
+  knownLetters: readonly (LetterId | SmallId)[];
+  letterCase: LetterCase;
   /** G16: replaces extraSessionToday; an extra session is allowed only when this equals today. */
   extraSessionDate: LocalDate | null;
 }
@@ -424,8 +433,15 @@ export interface E0Task extends TaskBase, ChoiceFields {
 
 export interface E1Task extends TaskBase {
   exercise: 'E1_INTRO_LETTER';
+  /** Whose sound it is; the target may be its small shape. */
   letter: LetterId;
+  /** The capital, e.g. "A". */
   glyph: string;
+  /**
+   * The small shape next to it: what a small letter's intro is about, and the second half of „Ł ł”.
+   * Missing (null, or no field in a session stored by an older version): the child knows only capitals.
+   */
+  small?: string | null;
   cueWord: WordId | null;
   image: ImageId | null;
   /** The child touches the letter this many times (each plays the phoneme). */
@@ -449,6 +465,8 @@ export interface E4Question extends ChoiceFields {
 export interface E4Task extends TaskBase {
   exercise: 'E4_BLEND';
   parts: readonly [TaskOption, TaskOption];
+  /** What the two parts become; missing in a session stored by an older version (then capitals). */
+  text?: string;
   /** Played on the arrow tap: e.g. [ph:m, ph:a, syl:ma]; stops (G10): [syl:ta]. */
   demo: readonly AudioKey[];
   /** "Gdzie jest MA?"; null when no valid distractor exists (then graded = false). */
@@ -512,6 +530,8 @@ export interface EngineContext {
   index: ContentIndex;
   params: EngineParams;
   audio: AudioAvailability;
+  /** Z5; with 'upper' the index has no small letters (capitalsOnly). */
+  letterCase: LetterCase;
 }
 
 export interface SessionStartInput {
@@ -618,11 +638,12 @@ export interface AnswerResult {
 
 export interface StepStatus {
   step: StepDef;
-  /** Letter (if any) and every family syllable introduced. */
+  /** Letter (if any) and every syllable or small letter introduced. */
   complete: boolean;
-  /** Vowel: letter introduced; consonant / closed: at least one family syllable introduced. */
+  /** Vowel: letter introduced; any other step: the program introduced a syllable or small letter. */
   started: boolean;
-  introducedSyllables: readonly SyllableId[];
+  /** Introduced syllables or small letters of the step, in its order. */
+  introduced: readonly (SyllableId | SmallId)[];
 }
 
 export interface ProgramStatus {
@@ -631,7 +652,10 @@ export interface ProgramStatus {
   nextStep: StepStatus | null;
   /** nextStep is started: its remaining family continues (no gate, not a new step). */
   continuation: boolean;
-  /** Level of the last started step; null before the first step. */
+  /**
+   * Level of the last started step, not looking past nextStep; null before the first step. Later
+   * steps can be started only when an update of the app put new steps before them.
+   */
   currentLevel: LevelId | null;
   adventureComplete: boolean;
 }
@@ -657,6 +681,7 @@ export interface PlanningView {
   index: ContentIndex;
   params: EngineParams;
   audio: AudioAvailability;
+  letterCase: LetterCase;
   today: LocalDate;
   progress: ProgressMap;
   /** Items introduced today (never two of them among one task's options). */
@@ -665,8 +690,13 @@ export interface PlanningView {
   e0Done: boolean;
 }
 
+/** How the texts of one task are written: all in capitals or all in small letters. */
+export type TextCase = 'upper' | 'lower';
+
 export interface OptionRequest {
   target: ItemId;
+  /** 'lower': only items whose small shapes the child knows, and b and d look alike. */
+  textCase: TextCase;
   /**
    * No option may be introduced today: true when the target is new today or introduced by this
    * very task, and for warm-up / easy / ending tasks (SPEC §5.1: success at the start, easy end).

@@ -124,6 +124,7 @@ const syntheticV2: Migration = {
       const next: Settings = {
         sessionLength: old.sessionLength,
         knownLetters: old.knownLetters,
+        letterCase: old.letterCase,
         extraSessionDate: old.extraSessionDate,
         childName: old.childName,
         showMap: old.showMap,

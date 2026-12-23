@@ -3,9 +3,10 @@
  * plan the next task, store every answer, close the session when the reward was shown (G25).
  * Time, day and seed are injected, so tests run it on the memory repository.
  */
+import { capitalsOnly } from '../content/index';
 import type { LetterDef } from '../content/types';
 import { adventureMap, type AdventureMap } from '../engine/adventureMap';
-import { letterStickers, sessionStickers, unannounced } from '../engine/album';
+import { letterStickers, sessionStickers, smallOnSticker, unannounced } from '../engine/album';
 import { addDays } from '../engine/dates';
 import {
   answerTask,
@@ -17,9 +18,9 @@ import {
   startSession,
   type TodaySession,
 } from '../engine/session';
-import { isLetterId } from '../engine/ids';
+import { isSmallId, itemExists, smallOf } from '../engine/ids';
 import { applyKnownLetters, progressRecords } from '../engine/leitner';
-import { letterPrizePrompt } from '../engine/prompts';
+import { capitalOf, letterPrizePrompt, smallPrizePrompt } from '../engine/prompts';
 import { waitsForRecordings } from '../engine/program';
 import type {
   AttemptLog,
@@ -28,12 +29,15 @@ import type {
   EngineEvent,
   EngineSettings,
   ItemId,
+  ItemProgress,
+  LetterId,
   LocalDate,
   ProgressMap,
   SessionEndReason,
   SessionKind,
   SessionRecord,
   SessionState,
+  SmallId,
   Task,
   TaskResult,
 } from '../engine/types';
@@ -44,9 +48,21 @@ import {
   type StoredSnapshot,
 } from '../storage/types';
 
+/** What the app gives the engine; the rest of its context is the parent's choice (contextFor). */
+export type AppContext = Omit<EngineContext, 'letterCase'>;
+
+/** The engine's context for these settings: with capitals only, the program has no small letters (Z5). */
+export function contextFor(
+  ctx: AppContext,
+  { letterCase }: Pick<EngineSettings, 'letterCase'>,
+): EngineContext {
+  const index = letterCase === 'upper' ? capitalsOnly(ctx.index) : ctx.index;
+  return { ...ctx, index, letterCase };
+}
+
 export interface RunnerDeps {
   repository: Repository;
-  ctx: EngineContext;
+  ctx: AppContext;
   now: () => number;
   today: () => LocalDate;
   /** A fresh RNG seed for a new session. */
@@ -66,9 +82,14 @@ export type NextStep =
     }
   | { kind: 'end'; reason: SessionEndReason };
 
-/** A letter the child has won, and what the voice says with its sticker. */
-export interface LetterPrize {
+/** A letter as its sticker shows it: „A”, or „A a” once the child has mastered the small one too. */
+export interface StickerLetter {
   letter: LetterDef;
+  small: string | null;
+}
+
+/** A letter the child has won, and what the voice says with its sticker. */
+export interface LetterPrize extends StickerLetter {
   prompt: readonly AudioKey[];
 }
 
@@ -119,21 +140,34 @@ export interface StartInfo {
 
 /** What the Start screen shows today. The recorded keys must be loaded (RecordingStore.refresh). */
 export async function startInfo(deps: RunnerDeps): Promise<StartInfo> {
-  const { index, params, audio } = deps.ctx;
   const today = deps.today();
   const { sessions, settings, progress } = await snapshotFor(deps, today);
-  const known = withKnownLetters(deps.ctx, progressMapOf(progress), settings, today);
+  const ctx = contextFor(deps.ctx, settings);
+  const { index, params, audio } = ctx;
+  const known = withKnownLetters(ctx, progressMapOf(progress), settings, today);
   return {
     which: sessionForToday(today, sessions, settings),
     waitsForRecordings: waitsForRecordings(index, known, audio, params),
   };
 }
 
-/** A stored running session that can go on: not ended (canResume) or ended but not closed yet. */
-function resumable(ctx: EngineContext, state: SessionState | null, today: LocalDate) {
-  if (state === null) return false;
-  if (state.version === 1 && state.date === today && state.end !== null) return true;
-  return canResume(ctx, state, today);
+/**
+ * The stored running session, when it can go on: ended but not closed yet, or not ended (canResume) and
+ * with the same small letters as the program has now. The parent may have switched them on or off
+ * since: a session that does not know them would introduce again what the child has learned.
+ */
+function resumable(
+  ctx: EngineContext,
+  { sessionState: state, progress }: StoredSnapshot,
+  today: LocalDate,
+): SessionState | null {
+  if (state?.version !== 1 || state.date !== today) return null;
+  if (state.end !== null) return state;
+  const inProgram = ({ id }: ItemProgress) => itemExists(ctx.index, id);
+  const same =
+    progressRecords(state.progress).every(inProgram) &&
+    progress.filter(inProgram).every(({ id }) => state.progress[id] !== undefined);
+  return same && canResume(ctx, state, today) ? state : null;
 }
 
 /**
@@ -152,18 +186,17 @@ function closed(record: SessionRecord, at: number): SessionRecord {
  * enter the progress here, with the new session: until then the parent can take a mark back.
  */
 export async function openSession(deps: RunnerDeps): Promise<SessionHandle | null> {
-  const { ctx } = deps;
   const today = deps.today();
   const snapshot = await snapshotFor(deps, today);
+  const ctx = contextFor(deps.ctx, snapshot.settings);
   const which = sessionForToday(today, snapshot.sessions, snapshot.settings);
   if (which === 'doneForToday') return null;
 
+  const running = which === 'resume' ? resumable(ctx, snapshot, today) : null;
   let state: SessionState;
-  let stored: boolean;
   let first: Changeset = {};
-  if (which === 'resume' && resumable(ctx, snapshot.sessionState, today)) {
-    state = snapshot.sessionState as SessionState;
-    stored = true;
+  if (running !== null) {
+    state = running;
   } else {
     let kind: SessionKind = which === 'extra' ? 'extra' : 'regular';
     const sessions = [...snapshot.sessions];
@@ -175,7 +208,8 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
       first = { closedSessions: closing };
       for (const r of closing) sessions[sessions.findIndex((s) => s.id === r.id)] = r;
     }
-    const before = progressMapOf(snapshot.progress);
+    // the small letters of a parent who went back to capitals wait in the store, untouched
+    const before = progressMapOf(snapshot.progress.filter((p) => itemExists(ctx.index, p.id)));
     const progress = withKnownLetters(ctx, before, snapshot.settings, today);
     first = {
       ...first,
@@ -195,14 +229,14 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
       // answer and must not grow with the months
       sessions: sessions.map((s) => ({ ...s, checkpoint: null })),
     });
-    stored = false;
   }
+  const stored = running !== null;
   const prior = snapshot.attempts.filter((a) => a.sessionId === state.id);
   const map = stored || !snapshot.settings.showMap ? null : adventureMap(ctx.index, state.progress);
   // another window can reset the progress or load a backup meanwhile: then nothing more is stored
   const commit = (changes: Changeset) =>
     deps.repository.commit({ ...changes, basedOn: snapshot.generation });
-  return createHandle(deps, commit, state, stored, first, prior, map);
+  return createHandle(ctx, deps, commit, state, stored, first, prior, map);
 }
 
 /** The progress with the letters the parent marked as known; unknown ids (old backups) are left out. */
@@ -212,7 +246,7 @@ export function withKnownLetters(
   settings: EngineSettings,
   today: LocalDate,
 ): ProgressMap {
-  const known = settings.knownLetters.filter((id) => ctx.index.letters.has(id));
+  const known = settings.knownLetters.filter((id) => itemExists(ctx.index, id));
   return applyKnownLetters(progress, known, today, ctx.params);
 }
 
@@ -220,7 +254,7 @@ export interface Album {
   /** Stickers for sessions: the first n of the list (src/content/stickers.ts). */
   stickers: number;
   /** Letters with a sticker, in the order they were earned. */
-  letters: readonly LetterDef[];
+  letters: readonly StickerLetter[];
   /** Letters of the whole program: the free places in the album. */
   totalLetters: number;
 }
@@ -229,18 +263,43 @@ export interface Album {
 export async function loadAlbum(deps: RunnerDeps): Promise<Album> {
   const { index } = deps.ctx;
   const snapshot = await snapshotFor(deps, deps.today());
+  const progress = progressMapOf(snapshot.progress);
   return {
     stickers: sessionStickers(snapshot.sessions),
-    letters: lettersOf(deps, letterStickers(index, progressMapOf(snapshot.progress))),
+    letters: letterStickers(index, progress).flatMap((id): StickerLetter[] => {
+      const letter = index.letters.get(id);
+      return letter === undefined ? [] : [{ letter, small: smallOnSticker(index, progress, id) }];
+    }),
     totalLetters: index.content.letters.length,
   };
 }
 
-function lettersOf(deps: RunnerDeps, ids: readonly ItemId[]): LetterDef[] {
-  return [...new Set(ids)].filter(isLetterId).flatMap((id) => deps.ctx.index.letters.get(id) ?? []);
+/**
+ * The prize for a mastered letter or small letter: the sticker, and what the voice says. A capital that
+ * comes in the same reward as its small letter is shown alone first: „M”, then „M m”.
+ */
+function prizeOf(
+  { index }: EngineContext,
+  progress: ProgressMap,
+  id: LetterId | SmallId,
+  reward: readonly ItemId[],
+): LetterPrize[] {
+  if (isSmallId(id)) {
+    const small = index.smallLetters.get(id);
+    if (small === undefined) return [];
+    const letter = capitalOf(small, index);
+    return [{ letter, small: small.glyph, prompt: smallPrizePrompt(small, index) }];
+  }
+  const letter = index.letters.get(id);
+  if (letter === undefined) return [];
+  const next = smallOf(index, id);
+  const both = next === undefined || !reward.includes(next.id);
+  const small = both ? smallOnSticker(index, progress, id) : null;
+  return [{ letter, small, prompt: letterPrizePrompt(letter, index) }];
 }
 
 function createHandle(
+  ctx: EngineContext,
   deps: RunnerDeps,
   commit: Repository['commit'],
   initial: SessionState,
@@ -249,7 +308,6 @@ function createHandle(
   prior: readonly AttemptLog[],
   map: AdventureMap | null,
 ) {
-  const { ctx } = deps;
   let state = initial;
   let stored = initiallyStored;
   const total = ctx.params.session.length[state.length];
@@ -308,11 +366,10 @@ function createHandle(
       return answered.events;
     },
     sticker: () => sessionStickers([...state.sessions, sessionRecordOf(state, 0)]) - 1,
-    newLetters: () =>
-      lettersOf(deps, newLetterIds()).map((letter) => ({
-        letter,
-        prompt: letterPrizePrompt(letter, ctx.index),
-      })),
+    newLetters: () => {
+      const ids = newLetterIds();
+      return ids.flatMap((id) => prizeOf(ctx, state.progress, id, ids));
+    },
     async finish() {
       if (!stored) return;
       const record = sessionRecordOf(state, deps.now());

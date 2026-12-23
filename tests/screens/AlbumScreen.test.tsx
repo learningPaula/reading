@@ -5,18 +5,19 @@ import { AlbumScreen, PAGE_SIZE } from '../../src/screens/album/AlbumScreen';
 import { RunnerDepsContext, CONTENT_INDEX } from '../../src/session/runnerDeps';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
 import { addDays } from '../../src/engine/dates';
+import type { ItemId } from '../../src/engine/types';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { masteredItem, sessionRecord } from '../engine/fixtures';
 import { createTimedPlayer } from '../session/timedPlayer';
 
-async function open(sessions: number) {
+async function open(sessions: number, mastered: readonly ItemId[] = ['letter:a', 'syl:ma']) {
   const repository = createMemoryRepository();
   await repository.open();
   for (let d = 0; d < sessions; d++) {
     const date = addDays('2026-10-01', d);
     await repository.commit({
       session: sessionRecord({ id: `${date}#1`, date, kind: 'regular', endedAt: d + 1 }),
-      progress: d === 0 ? [masteredItem('letter:a'), masteredItem('syl:ma')] : [],
+      progress: d === 0 ? mastered.map((id) => masteredItem(id)) : [],
     });
   }
   const { player, keys } = createTimedPlayer(500);
@@ -60,6 +61,12 @@ describe('AlbumScreen', () => {
     expect(within(letters).getAllByRole('listitem')).toHaveLength(39);
     expect(stickers().every((s) => s.getAttribute('aria-label') === 'Naklejka')).toBe(true);
     expect(screen.queryByRole('button', { name: 'Następna strona' })).toBeNull();
+  });
+
+  it('a letter whose small shape is mastered too shows both (Z5)', async () => {
+    await open(1, ['letter:a', 'small:a', 'letter:o', 'letter:ł', 'small:l']);
+    const { getAllByRole } = within(screen.getByRole('list', { name: 'Naklejki z literkami' }));
+    expect(getAllByRole('img').map((sticker) => sticker.textContent)).toEqual(['A a', 'O', 'Ł ł']);
   });
 
   it('opens at the newest page; the arrows turn the pages', async () => {

@@ -1,7 +1,8 @@
 /**
  * Hand-made content and builders for the engine tests. The content is small on purpose:
  * vowels A O U I E Y (level 1), M with 6 syllables and L with 5 (level 2), T with 3 (level 2b),
- * then on level 5: G (GA GO), a closed step (LOT = LO+T, TAM = TA+M) and C (CA CO).
+ * then on level 5: G (GA GO), a closed step (LOT = LO+T, TAM = TA+M) and C (CA CO). LATER_CONTENT and
+ * SMALL_CONTENT add steps like those of levels 6-7 and of the small letters.
  * It is not the real curriculum (Part A); it only has to satisfy the content contract.
  */
 import { SOFT_I, asciiSlug, toGraphemes } from '../../src/content/graphemes';
@@ -30,6 +31,7 @@ import type {
   SessionRecord,
   SessionState,
   SessionTaskEntry,
+  SmallLetterDef,
   StepDef,
   StepId,
   SyllableDef,
@@ -125,6 +127,7 @@ const vowelStep = (glyph: string): StepDef => ({
   level: '1',
   letter: `letter:${lower(glyph)}`,
   syllables: [],
+  small: [],
   teaches: [],
 });
 
@@ -133,6 +136,7 @@ const consonantStep = (glyph: string, level: LevelId): StepDef => ({
   level,
   letter: `letter:${lower(glyph)}`,
   syllables: familyIds(glyph),
+  small: [],
   teaches: [],
 });
 
@@ -147,6 +151,7 @@ const STEPS: readonly StepDef[] = [
     level: '5',
     letter: null,
     syllables: ['syl:lot', 'syl:tam'],
+    small: [],
     teaches: [],
   },
   consonantStep('C', '5'),
@@ -230,6 +235,7 @@ const PHONEMES: readonly PhonemeDef[] = [
 export const CONTENT: Content = {
   levelOrder: LEVEL_ORDER,
   letters: LETTERS,
+  smallLetters: [],
   syllables: SYLLABLES,
   words: WORDS,
   phonemes: PHONEMES,
@@ -322,6 +328,7 @@ export const LATER_CONTENT: Content = {
       level,
       letter: def === null ? null : `letter:${lower(def[0])}`,
       syllables: syllables.map(([text]): SyllableId => `syl:${lower(text)}`),
+      small: [],
       teaches,
     })),
   ],
@@ -335,6 +342,45 @@ export const LATER_CONTENT: Content = {
 };
 
 export const LATER_INDEX: ContentIndex = indexContent(LATER_CONTENT);
+
+/* ---------------------------------------------------------------- small letters */
+
+/** Look-alikes (a/o, a/g, l/t) are in different steps; m, a, t make whole words at once. */
+const SMALL_STEPS: readonly (readonly [slug: string, level: LevelId, glyphs: string])[] = [
+  ['small-1', '5b', 'mat'],
+  ['small-2', '5b', 'loy'],
+  ['small-3', '5c', 'gue'],
+  ['small-4', '5c', 'ci'],
+];
+
+/** LATER_CONTENT with the small letters of CONTENT between level 5 and level 6. */
+export const SMALL_CONTENT: Content = {
+  ...LATER_CONTENT,
+  smallLetters: SMALL_STEPS.flatMap(([slug, level, glyphs]) =>
+    [...glyphs].map((glyph): SmallLetterDef => ({
+      id: `small:${glyph}`,
+      glyph,
+      letter: `letter:${glyph}`,
+      level,
+      step: `step:${slug}`,
+    })),
+  ),
+  steps: [
+    ...STEPS,
+    ...SMALL_STEPS.map(([slug, level, glyphs]): StepDef => ({
+      id: `step:${slug}`,
+      level,
+      letter: null,
+      syllables: [],
+      small: [...glyphs].map((glyph) => `small:${glyph}` as const),
+      teaches: [],
+    })),
+    ...LATER_CONTENT.steps.slice(STEPS.length),
+  ],
+  visualPairs: [...LATER_CONTENT.visualPairs, ['a', 'o'], ['a', 'g'], ['l', 't']],
+};
+
+export const SMALL_INDEX: ContentIndex = indexContent(SMALL_CONTENT);
 
 export const PARAMS: EngineParams = DEFAULT_ENGINE_PARAMS;
 
@@ -357,7 +403,7 @@ export function ctxOf(
   audio: AudioAvailability = allAudio,
   params: EngineParams = PARAMS,
 ): EngineContext {
-  return { index: INDEX, params, audio };
+  return { index: INDEX, params, audio, letterCase: 'lower' };
 }
 
 /** A planning view over `progress` with all audio, nothing new today and no confusions. */
@@ -366,6 +412,7 @@ export function viewOf(progress: ProgressMap, overrides: Partial<PlanningView> =
     index: INDEX,
     params: PARAMS,
     audio: allAudio,
+    letterCase: 'lower',
     today: TODAY,
     progress,
     newToday: new Set<ItemId>(),

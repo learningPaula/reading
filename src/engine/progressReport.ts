@@ -14,6 +14,7 @@ import type {
   LocalDate,
   ProgressMap,
   SessionRecord,
+  SmallId,
   SyllableId,
 } from './types';
 
@@ -23,7 +24,7 @@ const LAST_TRIES = 10;
 const CONFUSIONS_SHOWN = 2;
 
 export interface ItemReport {
-  id: LetterId | SyllableId;
+  id: LetterId | SmallId | SyllableId;
   text: string;
   state: ItemState;
   /** Marked as known by the parent (Z4), not taught by the app. */
@@ -37,6 +38,8 @@ export interface ItemReport {
 export interface ProgressReport {
   /** Every letter, in program order; not met yet = state "new". */
   letters: readonly ItemReport[];
+  /** Every small letter, in program order; none when the parent wants capitals only (Z5). */
+  small: readonly ItemReport[];
   /** Every syllable, in program order. */
   syllables: readonly ItemReport[];
   /** M6: no new steps are left, only reviews. */
@@ -60,7 +63,7 @@ export function progressReport(
   }
   const pairs = confusions(attempts, today, params);
 
-  const report = (id: LetterId | SyllableId): ItemReport => {
+  const report = (id: ItemReport['id']): ItemReport => {
     const tries = (first.get(id) ?? []).slice(-LAST_TRIES);
     return {
       id,
@@ -81,6 +84,7 @@ export function progressReport(
   const { steps } = index.content;
   return {
     letters: steps.flatMap((s) => (s.letter === null ? [] : [report(s.letter)])),
+    small: steps.flatMap((s) => s.small.map(report)),
     syllables: steps.flatMap((s) => s.syllables.map(report)),
     complete: programStatus(index, progress).adventureComplete,
   };

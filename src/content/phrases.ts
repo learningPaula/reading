@@ -14,6 +14,7 @@ export type EnginePhraseKey =
   | 'phr:te_dwie_literki_razem_to'
   | 'phr:to_tez_jest'
   | 'phr:te_dwie_literki_razem_to_tez'
+  | 'phr:to_jest_mala_literka'
   | 'phr:jak'
   | 'phr:jak_w_slowie'
   | 'phr:gdzie_jest'
@@ -25,7 +26,8 @@ export type EnginePhraseKey =
   | 'phr:uloz_to_slowo'
   | 'phr:przeczytaj_i_pokaz_obrazek'
   | 'phr:znasz_juz_literke'
-  | 'phr:umiesz_juz_czytac';
+  | 'phr:umiesz_juz_czytac'
+  | 'phr:znasz_juz_mala_literke';
 
 /** Texts of the engine's phrases, in the order of the R3 phrase table. */
 export const ENGINE_PHRASES: Readonly<Record<EnginePhraseKey, string>> = {
@@ -35,6 +37,7 @@ export const ENGINE_PHRASES: Readonly<Record<EnginePhraseKey, string>> = {
   'phr:te_dwie_literki_razem_to': 'Te dwie literki razem to',
   'phr:to_tez_jest': 'To też jest',
   'phr:te_dwie_literki_razem_to_tez': 'Te dwie literki razem to też',
+  'phr:to_jest_mala_literka': 'To jest mała literka',
   'phr:jak': 'jak',
   'phr:jak_w_slowie': 'jak w słowie',
   'phr:gdzie_jest': 'Gdzie jest',
@@ -48,6 +51,7 @@ export const ENGINE_PHRASES: Readonly<Record<EnginePhraseKey, string>> = {
   // The reward for a letter: the second one for SZ and Ó, which are no new letters to a child.
   'phr:znasz_juz_literke': 'Znasz już literkę',
   'phr:umiesz_juz_czytac': 'Umiesz już czytać',
+  'phr:znasz_juz_mala_literke': 'Znasz już małą literkę',
 };
 
 /** Phrases that screens play, not the engine (G9: the session cannot go on without audio). */

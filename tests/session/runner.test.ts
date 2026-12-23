@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { curriculum } from '../../src/content/curriculum';
 import { indexContent } from '../../src/content/index';
+import { progressRecords } from '../../src/engine/leitner';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
-import type { AudioAvailability, EngineContext } from '../../src/engine/types';
-import { loadAlbum, openSession, todaySession, type RunnerDeps } from '../../src/session/runner';
+import type { AudioAvailability, ItemId, LetterCase } from '../../src/engine/types';
+import {
+  loadAlbum,
+  openSession,
+  todaySession,
+  type AppContext,
+  type RunnerDeps,
+} from '../../src/session/runner';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
+import { SIMULATION_START, knownBefore } from '../simulation/simulate';
 import { attemptRecord } from '../storage/fixtures';
 import { answerLikeScreen } from './answerTask.helper';
 
@@ -16,7 +24,7 @@ function setup(audio: AudioAvailability = allAudio) {
   const repository = createMemoryRepository();
   let now = Date.UTC(2026, 11, 21, 9);
   let today = '2026-12-21';
-  const ctx: EngineContext = { index, params: DEFAULT_ENGINE_PARAMS, audio };
+  const ctx: AppContext = { index, params: DEFAULT_ENGINE_PARAMS, audio };
   const deps: RunnerDeps = {
     repository,
     ctx,
@@ -241,7 +249,7 @@ describe('session runner', () => {
       named.push(...handle.newLetters().map(({ letter }) => letter.id));
       await handle.finish();
     }
-    const album = (await loadAlbum(deps)).letters.map((l) => l.id);
+    const album = (await loadAlbum(deps)).letters.map(({ letter }) => letter.id);
     expect(album.length).toBeGreaterThan(3);
     expect([...named].sort()).toEqual([...album].sort());
   });
@@ -252,7 +260,7 @@ describe('session runner', () => {
     const handle = await openSession(deps);
     // the first land: levels 1-5
     expect(handle?.map?.islands).toHaveLength(
-      curriculum.steps.findIndex((step) => step.level === '6'),
+      curriculum.steps.findIndex((step) => step.level === '5b'),
     );
     const { settings } = await repository.loadSnapshot('2026-01-01');
     await repository.commit({ settings: { ...settings, showMap: false } });
@@ -350,5 +358,108 @@ describe('session runner', () => {
     expect(handle.id).toBe('2026-12-21#2');
     expect(['complete', 'noMaterial']).toContain(reason);
     expect(await todaySession(deps)).toBe('doneForToday');
+  });
+});
+
+describe('capitals only, or small letters too (Z5)', () => {
+  /** A child on level 5c: o, k, s, w, y and p are mastered, then come a, t and n. */
+  async function onLevel5c() {
+    const { deps, repository, tick } = setup();
+    deps.today = () => SIMULATION_START;
+    await repository.open();
+    const known = progressRecords(knownBefore('5c', DEFAULT_ENGINE_PARAMS));
+    await repository.commit({ progress: known });
+    const stored = async () => (await repository.loadSnapshot(SIMULATION_START)).progress;
+    return {
+      deps,
+      repository,
+      tick,
+      choose: async (letterCase: LetterCase) => {
+        const { settings } = await repository.loadSnapshot(SIMULATION_START);
+        await repository.commit({ settings: { ...settings, letterCase } });
+      },
+      smallLetters: async () => (await stored()).filter(({ kind }) => kind === 'small'),
+      masteredSmall: known
+        .filter(({ kind }) => kind === 'small')
+        .sort((a, b) => (a.id < b.id ? -1 : 1)),
+    };
+  }
+
+  async function play(deps: RunnerDeps, tick: (ms: number) => number, tasks = 100) {
+    const handle = await openSession(deps);
+    if (handle === null) throw new Error('no session');
+    const texts: string[] = [];
+    for (let n = 0; n < tasks; n++) {
+      const step = await handle.next(0);
+      if (step.kind === 'end') break;
+      texts.push(...step.task.display);
+      await handle.answer(answerLikeScreen(step.task, handle.id, SIMULATION_START, tick(4000)));
+    }
+    return { handle, small: texts.filter((text) => text !== text.toUpperCase()) };
+  }
+
+  it('a parent who wants capitals only: nothing small is shown, and nothing learned is lost', async () => {
+    const { deps, tick, choose, smallLetters, masteredSmall } = await onLevel5c();
+    await choose('upper');
+    const { handle, small } = await play(deps, tick);
+    expect(small).toEqual([]);
+    expect(
+      handle.newLetters().filter((prize) => prize.prompt[0] !== 'phr:znasz_juz_literke'),
+    ).toEqual([]);
+    expect(await smallLetters()).toEqual(masteredSmall);
+    // the stickers stay as they were
+    const { letters } = await loadAlbum(deps);
+    expect(letters.find(({ letter }) => letter.id === 'letter:o')?.small).toBe('o');
+    expect(letters.find(({ letter }) => letter.id === 'letter:a')?.small).toBeNull();
+  });
+
+  it('by default the small letters go on; a reward with both names M, then M m', async () => {
+    const { deps, tick, smallLetters } = await onLevel5c();
+    const { handle, small } = await play(deps, tick);
+    expect(small.length).toBeGreaterThan(10);
+    const met = (await smallLetters()).map(({ id }) => id);
+    expect(met).toEqual(expect.arrayContaining<ItemId>(['small:a', 'small:t', 'small:n']));
+    // nothing was announced before: every mastered letter has its prize now
+    const prizes = handle
+      .newLetters()
+      .map((prize) => `${prize.letter.glyph} ${prize.small ?? '-'} ${prize.prompt.join(' ')}`);
+    expect(prizes).toHaveLength(new Set(prizes).size);
+    expect(prizes.filter((prize) => prize.startsWith('O'))).toEqual([
+      'O - phr:znasz_juz_literke ph:o',
+      'O o phr:znasz_juz_mala_literke ph:o',
+    ]);
+  });
+
+  it('a change in the middle of a session starts a new one, and nothing starts over', async () => {
+    const { deps, repository, tick, choose, smallLetters, masteredSmall } = await onLevel5c();
+    const first = await play(deps, tick, 3);
+    await choose('upper');
+    const second = await play(deps, tick, 3);
+    expect(second.handle.id).not.toBe(first.handle.id);
+    expect(second.small).toEqual([]);
+    await choose('lower');
+    const third = await play(deps, tick);
+    expect(third.handle.id).not.toBe(second.handle.id);
+    for (const { id, introducedAt } of masteredSmall) {
+      const now = (await smallLetters()).find((record) => record.id === id);
+      expect(now).toMatchObject({ introducedAt });
+      expect(now?.masteredAt).not.toBeNull();
+    }
+    const { sessions } = await repository.loadSnapshot(SIMULATION_START);
+    expect(sessions.map(({ kind, endedAt }) => [kind, endedAt !== null])).toEqual([
+      ['regular', true],
+      ['regular', true],
+      ['regular', false],
+    ]);
+    // the same setting again: the session goes on
+    await third.handle.finish();
+    expect(await openSession(deps)).toBeNull();
+  });
+
+  it('a change that does not touch the letters keeps the session', async () => {
+    const { deps, tick, choose } = await onLevel5c();
+    const first = await play(deps, tick, 3);
+    await choose('both');
+    expect((await openSession(deps))?.id).toBe(first.handle.id);
   });
 });

@@ -16,6 +16,7 @@ describe('phrases (G19)', () => {
       'phr:te_dwie_literki_razem_to',
       'phr:to_tez_jest',
       'phr:te_dwie_literki_razem_to_tez',
+      'phr:to_jest_mala_literka',
       'phr:jak',
       'phr:jak_w_slowie',
       'phr:gdzie_jest',
@@ -28,6 +29,7 @@ describe('phrases (G19)', () => {
       'phr:przeczytaj_i_pokaz_obrazek',
       'phr:znasz_juz_literke',
       'phr:umiesz_juz_czytac',
+      'phr:znasz_juz_mala_literke',
     ]);
     expect(Object.keys(PHRASES)).toEqual([
       ...Object.keys(ENGINE_PHRASES),

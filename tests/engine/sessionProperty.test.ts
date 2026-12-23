@@ -9,6 +9,7 @@ import type {
   AttemptLog,
   Box,
   ContentIndex,
+  EngineContext,
   ItemId,
   ItemProgress,
   ProgressMap,
@@ -24,6 +25,7 @@ import {
   INDEX,
   LATER_INDEX,
   PARAMS,
+  SMALL_INDEX,
   TODAY,
   YESTERDAY,
   attempt,
@@ -46,7 +48,7 @@ const GRADES: readonly TaskGrade[] = [
 function randomRecord(id: ItemId, rng: Rng): ItemProgress {
   const answers = rng.int(6);
   const pattern = Array.from({ length: answers }, () => (rng.next() < 0.8 ? '1' : '0')).join('');
-  const parent = id.startsWith('letter:') && rng.next() < 0.1;
+  const parent = /^(letter|small):/.test(id) && rng.next() < 0.1;
   return item(id, {
     box: BOXES[rng.int(BOXES.length)] ?? 0,
     dueDate: addDays(TODAY, rng.int(7) - 3),
@@ -58,16 +60,21 @@ function randomRecord(id: ItemId, rng: Rng): ItemProgress {
   });
 }
 
-/** Follows the program: the first k steps (the last one maybe partly), some words, some phonemes. */
+/**
+ * Follows the program: the first k steps (the last one maybe partly), some words, some phonemes. Small
+ * letters may be missing: an update of the app put their steps before what the child has done already.
+ */
 function randomProgress(index: ContentIndex, rng: Rng): ProgressMap {
   const { content } = index;
   const records: Partial<Record<ItemId, ItemProgress>> = {};
   const steps = content.steps.slice(0, rng.int(content.steps.length + 1));
+  const updated = content.smallLetters.length > 0 && rng.next() < 0.2;
   steps.forEach((step, n) => {
-    const count =
-      n === steps.length - 1 ? rng.int(step.syllables.length + 1) : step.syllables.length;
+    if (updated && step.small.length > 0) return;
+    const others: ItemId[] = [...step.syllables, ...step.small];
+    const count = n === steps.length - 1 ? rng.int(others.length + 1) : others.length;
     const ids: ItemId[] = [...(step.letter === null ? [] : [step.letter])];
-    ids.push(...step.syllables.slice(0, count));
+    ids.push(...others.slice(0, count));
     for (const id of ids) records[id] = randomRecord(id, rng);
   });
   for (const word of availableWords(index, records, TODAY, PARAMS)) {
@@ -82,7 +89,7 @@ function randomProgress(index: ContentIndex, rng: Rng): ProgressMap {
 /** A few wrong answers between introduced items of the same kind (confusions). */
 function randomConfusions(progress: ProgressMap, rng: Rng): AttemptLog[] {
   const records = Object.values(progress).filter(
-    (p): p is ItemProgress => p !== undefined && (p.kind === 'letter' || p.kind === 'syllable'),
+    (p): p is ItemProgress => p !== undefined && p.kind !== 'word' && p.kind !== 'phoneme',
   );
   const out: AttemptLog[] = [];
   if (records.length < 2) return out;
@@ -103,8 +110,9 @@ function violationsOfRun(
 ): string[] {
   const rng = createRng(stateSeed);
   const progress = randomProgress(index, rng);
-  const ctx = { ...ctxOf(), index };
   const kind: SessionKind = rng.next() < 0.2 ? 'extra' : 'regular';
+  const mixed = index.content.smallLetters.length > 0 && rng.next() < 0.3;
+  const ctx: EngineContext = { ...ctxOf(), index, letterCase: mixed ? 'both' : 'lower' };
   let state = startSession(ctx, {
     id: `p${stateSeed}`,
     kind,
@@ -151,6 +159,7 @@ function violationsOfRun(
 describe.each([
   ['levels 1-5', INDEX],
   ['levels 1-7', LATER_INDEX],
+  ['levels 1-7 with small letters', SMALL_INDEX],
 ])(
   'session property: every planned task is valid (13.4, §4, §5.1, G13, G15, G16), %s',
   (_, index) => {

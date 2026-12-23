@@ -91,6 +91,21 @@
   line-height: 1;
 }
 
+/*
+ * Small letters: most are low, and p, j or ą hang below the line, so their text stands higher on the
+ * tile. With 0.3em there is as much room above a b as below a p. The big ones are higher than what is
+ * left of the tile then: align-content keeps them in the middle of it.
+ */
+.exercise[data-small] :is(.optionText, .part, .merged, .slot, .readWord) {
+  padding-bottom: 0.3em;
+}
+.exercise[data-small] :is(.option[data-variant='text'], .part, .merged, .slot) {
+  align-content: center;
+}
+.exercise[data-small] .readWord {
+  padding-top: 2px;
+}
+
 /* E0 sound buttons differ by colour (G29) */
 .option[data-variant='sound'] {
   color: #ffffff;
@@ -170,6 +185,16 @@
   font-size: clamp(140px, 30vh, 260px);
   font-weight: 700;
   line-height: 1;
+}
+/* A a, SZ sz: the longest pair and its picture fit a screen 1024 px wide */
+.bigLetter[data-pair] {
+  grid-auto-flow: column;
+  gap: 0.24em;
+  font-size: clamp(120px, 24vh, 200px);
+}
+/* The capital the child knows: only a hint whose small shape this is */
+.bigLetter [data-known] {
+  opacity: 0.35;
 }
 .bigLetter:active {
   transform: translateY(4px);

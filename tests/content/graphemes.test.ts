@@ -104,11 +104,30 @@ describe('decodingViolations (G1, G2)', () => {
     expect(decodingViolations('MAMA', new Set(['A', 'M']))).toEqual([]);
   });
 
-  it('rejects lowercase, decomposed and non-letter text', () => {
-    expect(decodingViolations('mama', LEVEL_5)).toContain('not uppercase');
+  it('rejects mixed, decomposed and non-letter text', () => {
+    expect(decodingViolations('Mama', new Set([...LEVEL_5, 'm', 'a']))).toEqual([
+      'capitals and small letters together',
+    ]);
     expect(decodingViolations('MIS\u0301', LEVEL_5)).toContain('not NFC');
-    expect(decodingViolations('KOT!', LEVEL_5)).toContain('"!" is not a Polish uppercase letter');
+    expect(decodingViolations('KOT!', LEVEL_5)).toContain('"!" is not a Polish letter');
     expect(decodingViolations('', LEVEL_5)).toEqual(['empty text']);
+  });
+
+  it('asks for the small shapes of a text in small letters', () => {
+    expect(decodingViolations('mama', LEVEL_5)).toEqual([
+      'grapheme m is not known yet',
+      'grapheme a is not known yet',
+    ]);
+    // the shape is enough: the capital is not on the tile
+    expect(decodingViolations('mama', new Set(['m', 'a']))).toEqual([]);
+    expect(decodingViolations('szafa', new Set(['s', 'z', 'a', 'f']))).toEqual([
+      'grapheme sz is not known yet',
+    ]);
+    expect(decodingViolations('łódź', new Set(['ł', 'ó', 'dź']))).toEqual([]);
+    expect(decodingViolations('pies', new Set([...'pies']))).toEqual([
+      'G2: consonant + I + vowel (I only softens)',
+    ]);
+    expect(decodingViolations('pies', new Set([...'pies', SOFT_I]))).toEqual([]);
   });
 });
 

@@ -2,9 +2,9 @@ import type { EngineParams } from './types';
 
 /**
  * Every tunable number of the engine (D5: one object, checked by the 30-day simulation).
- * Owner defaults (easy to change): D4 uppercase only; D5 one new step per day, unlock at
- * >= 80% of the last 5 first attempts with correct answers on >= 2 days, brake at > 2 items in
- * box 0, extra session = reviews only; G5 Leitner day ledger. R3 additions are marked.
+ * Owner defaults (easy to change): D5 one new step per day, unlock at >= 80% of the last 5 first
+ * attempts with correct answers on >= 2 days, brake at > 2 items in box 0, extra session = reviews
+ * only; G5 Leitner day ledger. R3 additions are marked.
  */
 export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   leitner: {
@@ -26,14 +26,15 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
     lateStart: true, // R3: re-check a gate-only refusal later in the same session
     lateStartMinSlots: { short: 5, normal: 7 },
   },
-  brake: { maxBox0Items: 2, kinds: ['letter', 'syllable'] }, // R3: words not counted (decision 35)
+  brake: { maxBox0Items: 2, kinds: ['letter', 'small', 'syllable'] }, // R3: words not counted (decision 35)
   weakDay: { reviewsBeforeCheckpoint: 2, minAnswers: 5, minAccuracy: 0.6 },
   pacing: {
     maxNewStepsPerDay: 1, // counts new AND continued steps
     familyFirstSession: { short: 2, normal: 3 },
     familyLaterSession: { short: 2, normal: 3 },
     letterlessPerSession: { short: 2, normal: 2 },
-    practice: { vowel: 3, consonant: 2, syllable: 2 },
+    smallPerSession: { short: 2, normal: 3 },
+    practice: { vowel: 3, consonant: 2, small: 2, syllable: 2 },
     blockMaxTasks: { short: 6, normal: 10 },
     minSlotsForNewStep: 3,
   },
@@ -106,10 +107,7 @@ export function paramsProblems(p: EngineParams): string[] {
     problems.push('session.maxSamePositionInRow must be at least 1');
   }
   const practice = p.pacing.practice;
-  if (
-    p.session.maxAppearancesNew <
-    1 + Math.max(practice.vowel, practice.consonant, practice.syllable)
-  ) {
+  if (p.session.maxAppearancesNew < 1 + Math.max(...Object.values(practice))) {
     problems.push('session.maxAppearancesNew must leave room for the intro and every practice');
   }
   const e0 = p.e0.options;

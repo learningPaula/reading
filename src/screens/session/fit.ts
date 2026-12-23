@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import type { Task } from '../../engine/types';
 
 /**
  * Widest tile of 1, 2, 3… letters in bold Andika, in em: W, WO, WAN, MRÓW, GRUSZ, ŚWIECZ, DŹWIEDŹ.
@@ -20,4 +21,9 @@ export function fitTiles(texts: readonly (string | null)[], count = texts.length
   const longest = Math.max(1, ...texts.map((text) => text?.length ?? 1));
   const em = widthEm({ length: longest });
   return { '--n': count, '--em': em } as CSSProperties;
+}
+
+/** For data-small: the task is written in small letters, which stand higher on their tiles. */
+export function inSmallLetters({ display }: Pick<Task, 'display'>): true | undefined {
+  return display.some((text) => text !== text.toUpperCase()) || undefined;
 }

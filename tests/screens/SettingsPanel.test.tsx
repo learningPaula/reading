@@ -3,9 +3,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { AudioServicesContext, type AudioServices } from '../../src/audio/audioServices';
 import { createRecordingStore } from '../../src/audio/recordingStore';
 import { curriculum } from '../../src/content/curriculum';
-import { indexContent } from '../../src/content/index';
+import { indexContent, itemKindOf } from '../../src/content/index';
 import { newProgress } from '../../src/engine/leitner';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
+import type { ItemId } from '../../src/engine/types';
 import { ProgressPanel } from '../../src/screens/parent/ProgressPanel';
 import { SettingsPanel } from '../../src/screens/parent/SettingsPanel';
 import { openSession, type RunnerDeps } from '../../src/session/runner';
@@ -84,12 +85,32 @@ describe('SettingsPanel', () => {
         showMap: false,
         volume: 0.5,
         knownLetters: ['letter:m'],
+        letterCase: 'lower',
         extraSessionDate: null,
       }),
     );
     // a mark can be taken back
     fireEvent.click(screen.getByTestId('known-letter:m'));
     await waitFor(async () => expect((await stored()).knownLetters).toEqual([]));
+  });
+
+  it('the parent chooses the case and marks small letters; capitals only hides them (Z5)', async () => {
+    const { stored } = await setup('settings');
+    const choice = (name: string) => screen.getByTestId(`case-${name}`);
+    expect(choice('lower')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByTestId(/^known-small:/)).toHaveLength(23);
+    fireEvent.click(screen.getByTestId('known-small:o'));
+    fireEvent.click(choice('upper'));
+    expect(screen.queryAllByTestId(/^known-small:/)).toEqual([]);
+    expect(screen.getAllByTestId(/^known-letter:/)).toHaveLength(39);
+    // a mark made before is kept, for a parent who changes their mind
+    await waitFor(async () =>
+      expect(await stored()).toMatchObject({ letterCase: 'upper', knownLetters: ['small:o'] }),
+    );
+    fireEvent.click(choice('both'));
+    expect(choice('both')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('known-small:o')).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(async () => expect((await stored()).letterCase).toBe('both'));
   });
 
   it('a letter already in the program cannot be marked', async () => {
@@ -298,6 +319,36 @@ describe('ProgressPanel', () => {
     expect(week()).toHaveAttribute('data-week', TODAY);
   });
 
+  it('small letters have a table of their own, unless the parent wants capitals only (Z5)', async () => {
+    const learned = async ({ repository }: RunnerDeps) => {
+      const at = (id: ItemId) =>
+        newProgress(id, itemKindOf(id), TODAY, 'engine', DEFAULT_ENGINE_PARAMS);
+      const early = curriculum.steps.filter(({ level }) => level < '5b');
+      await repository.commit({
+        progress: [
+          ...early.flatMap(({ letter, syllables }) => [...(letter ? [letter] : []), ...syllables]),
+          'small:o' as const,
+        ].map(at),
+      });
+    };
+    await setup('progress', learned);
+    fireEvent.click(screen.getByRole('button', { name: 'Małe litery (1 z 23)' }));
+    expect(screen.getAllByTestId(/^progress-small:/)).toHaveLength(23);
+    expect(screen.getByTestId('progress-small:o')).toHaveAttribute('data-state', 'learning');
+    expect(screen.getByTestId('progress-small:k')).toHaveAttribute('data-state', 'new');
+    fireEvent.click(screen.getByRole('button', { name: 'Tydzień' }));
+    expect(screen.getByTestId('week-panel')).toHaveTextContent('nowe małe litery: k, s');
+    cleanup();
+
+    await setup('progress', async (deps) => {
+      await learned(deps);
+      await updateSettings(deps.repository, { letterCase: 'upper' });
+    });
+    expect(screen.queryByRole('button', { name: /^Małe litery/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tydzień' }));
+    expect(screen.getByTestId('week-panel')).toHaveTextContent('nowe sylaby: ');
+  });
+
   it('a record that cannot be counted gives a message, not an empty tab', async () => {
     const broken = setup('progress', async (deps) => {
       await play(deps);
@@ -320,6 +371,9 @@ describe('ProgressPanel', () => {
         ),
         ...curriculum.syllables.map((s) =>
           newProgress(s.id, 'syllable', TODAY, 'engine', DEFAULT_ENGINE_PARAMS),
+        ),
+        ...curriculum.smallLetters.map((s) =>
+          newProgress(s.id, 'small', TODAY, 'engine', DEFAULT_ENGINE_PARAMS),
         ),
       ];
       await repository.commit({ progress: all });

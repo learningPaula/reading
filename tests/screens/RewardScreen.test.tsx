@@ -57,6 +57,27 @@ describe('RewardScreen', () => {
     expect(finish).toHaveBeenCalledTimes(1);
   });
 
+  it('a mastered small letter completes the sticker of its capital (Z5)', async () => {
+    const { player, keys } = createTimedPlayer(500);
+    const letter = CONTENT_INDEX.letters.get('letter:m');
+    const prompt = ['phr:znasz_juz_mala_literke', 'ph:m'];
+    const handle = {
+      sticker: () => 4,
+      newLetters: () => [{ letter, small: 'm', prompt }],
+      finish: () => Promise.resolve(),
+    };
+    render(
+      <AudioServicesContext.Provider value={{ player } as unknown as AudioServices}>
+        <RewardScreen handle={handle as unknown as SessionHandle} onClose={vi.fn()} />
+      </AudioServicesContext.Provider>,
+    );
+    await run(2600);
+    const sticker = screen.getByTestId('mastered-letter:m');
+    expect(sticker).toHaveTextContent('M m');
+    expect(sticker).toHaveAccessibleName('Znasz już literkę M m');
+    expect(keys()).toEqual(['phr:dostajesz_naklejke', 'phr:znasz_juz_mala_literke ph:m']);
+  });
+
   it('is shown and closes also when the database never answers', async () => {
     const { player, keys } = createTimedPlayer(500);
     const onClose = vi.fn();

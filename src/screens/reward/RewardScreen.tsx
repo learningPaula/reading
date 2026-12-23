@@ -30,7 +30,7 @@ function PrizeSticker({ prize, className }: { prize: Prize; className?: string }
   return prize.kind === 'session' ? (
     <Sticker n={prize.n} className={className} />
   ) : (
-    <LetterSticker letter={prize.letter} className={className} />
+    <LetterSticker letter={prize.letter} small={prize.small} className={className} />
   );
 }
 

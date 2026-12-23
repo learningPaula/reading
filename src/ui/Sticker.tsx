@@ -20,16 +20,29 @@ export function Sticker({ n, className }: { n: number; className?: string }) {
   );
 }
 
+interface LetterStickerProps {
+  letter: LetterDef;
+  /** Its small shape, when the child has it too: „A a”. */
+  small?: string | null;
+  className?: string;
+}
+
 /** The sticker of a mastered letter or digraph (SPEC §3.4). */
-export function LetterSticker({ letter, className }: { letter: LetterDef; className?: string }) {
+export function LetterSticker({
+  letter: { id, glyph },
+  small = null,
+  className,
+}: LetterStickerProps) {
+  const text = small === null ? glyph : `${glyph} ${small}`;
   return (
     <span
       className={[styles.letter, className].filter(Boolean).join(' ')}
-      data-testid={`mastered-${letter.id}`}
+      data-testid={`mastered-${id}`}
+      data-pair={small !== null || undefined}
       role="img"
-      aria-label={strings.reward.mastered(letter.glyph)}
+      aria-label={strings.reward.mastered(text)}
     >
-      {letter.glyph.length > 1 ? <small>{letter.glyph}</small> : letter.glyph}
+      {text.length > 1 ? <small>{text}</small> : text}
     </span>
   );
 }

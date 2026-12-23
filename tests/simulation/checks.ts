@@ -39,32 +39,51 @@ function spellingIn(index: ContentIndex, text: string): string[] {
   return shown.filter((spelling) => taught.has(spelling));
 }
 
+const PLAIN = 'aąbcćdeęfghijklłmnńoóprsśtuwyzźż';
+const BARE = 'aabccdeefghijkllmnnooprsstuwyzzz';
+
+/** Ł in small letters: read by a child who knows Ł and the small l (sz: SZ, s and z). */
+function smallOf(progress: ProgressMap, capital: string): string[] {
+  const small = capital.toLowerCase();
+  const met = [...small].every((char) => {
+    const bare = BARE.charAt(PLAIN.indexOf(char));
+    return progress[`small:${bare}`] !== undefined;
+  });
+  return met ? [small] : [];
+}
+
 /**
- * Graphemes of the letters the child has been introduced to (by the program or the parent), and the
- * spelling seen in introduced syllables.
+ * Graphemes the child has been introduced to (by the program or the parent): of the letters, the small
+ * letters, and the spelling seen in introduced syllables. "A" and "a" are two of them.
  */
 export function introducedGlyphSet(index: ContentIndex, progress: ProgressMap): Set<string> {
-  const { letters, syllables } = index.content;
-  return new Set([
+  const { letters, smallLetters, syllables } = index.content;
+  const capitals = [
     ...letters.filter((letter) => progress[letter.id]).map((letter) => letter.glyph),
     ...syllables
       .filter((syllable) => progress[syllable.id])
       .flatMap((syllable) => spellingIn(index, syllable.text)),
+  ];
+  return new Set([
+    ...capitals,
+    ...capitals.filter((text) => text !== SOFT_I).flatMap((text) => smallOf(progress, text)),
+    ...smallLetters.filter((small) => progress[small.id]).map((small) => small.glyph),
   ]);
 }
 
 const displayableCache = new WeakMap<ContentIndex, ReadonlySet<string>>();
 
-/** G3: letters, syllables and reading words may be shown; cue words never. */
+/** G3: letters, syllables and reading words may be shown, also in small letters; cue words never. */
 function displayableTexts(index: ContentIndex): ReadonlySet<string> {
   let texts = displayableCache.get(index);
   if (!texts) {
-    texts = new Set([
+    const capitals = [
       ...index.content.letters.map((letter) => letter.glyph),
       ...index.content.syllables.map((syllable) => syllable.text),
       ...index.content.looseSyllables.map((syllable) => syllable.text),
       ...index.content.words.filter((word) => word.role === 'reading').map((word) => word.text),
-    ]);
+    ];
+    texts = new Set([...capitals, ...capitals.map((text) => text.toLowerCase())]);
     displayableCache.set(index, texts);
   }
   return texts;
@@ -78,9 +97,12 @@ function textsOf(options: readonly TaskOption[]): string[] {
 export function shownTexts(task: Task): string[] {
   switch (task.exercise) {
     case 'E1_INTRO_LETTER':
-      return [task.glyph];
+      return [task.glyph, ...(task.small == null ? [] : [task.small])];
     case 'E4_BLEND':
-      return [...textsOf(task.parts), ...textsOf(task.question?.options ?? [])];
+      return [
+        ...textsOf(task.parts),
+        ...(task.question === null ? [task.text ?? ''] : textsOf(task.question.options)),
+      ];
     case 'E6_BUILD_WORD':
       return textsOf(task.tiles);
     case 'E7_READ_MATCH':
@@ -93,6 +115,7 @@ export function shownTexts(task: Task): string[] {
 /**
  * 13.4 with G1, G2 and G3: every string shown is a letter, syllable or reading word, lists in
  * task.display, and is decodable with what the child knows (plus what the task itself introduces).
+ * Z5: an answer never stands out by its case; only E1 shows a capital next to a small letter.
  * `progress` is the progress when the task was planned.
  */
 export function displayViolations(
@@ -101,10 +124,16 @@ export function displayViolations(
   progress: ProgressMap,
 ): string[] {
   const known = introducedGlyphSet(index, progress);
-  if (task.exercise === 'E1_INTRO_LETTER') known.add(task.glyph);
+  if (task.exercise === 'E1_INTRO_LETTER') {
+    known.add(task.glyph);
+    if (task.small != null) known.add(task.small);
+  }
   // a new syllable brings its spelling (NI, the soft I of PIE)
   const fresh = index.content.syllables.find((syllable) => syllable.id === task.introduces);
-  for (const spelling of spellingIn(index, fresh?.text ?? '')) known.add(spelling);
+  for (const spelling of spellingIn(index, fresh?.text ?? '')) {
+    known.add(spelling);
+    for (const small of smallOf(progress, spelling)) known.add(small);
+  }
   const violations: string[] = [];
   for (const text of shownTexts(task)) {
     if (!task.display.includes(text)) {
@@ -118,6 +147,10 @@ export function displayViolations(
     for (const reason of decodingViolations(text, known)) {
       violations.push(`13.4 ${task.exercise}: "${text}": ${reason}`);
     }
+  }
+  const cases = new Set(task.display.map((text) => text === text.toUpperCase()));
+  if (task.exercise !== 'E1_INTRO_LETTER' && cases.size > 1) {
+    violations.push(`Z5 ${task.exercise}: two cases: ${task.display.join(', ')}`);
   }
   return violations;
 }
@@ -253,11 +286,15 @@ export interface StepState {
 export function stepStates(index: ContentIndex, progress: ProgressMap): StepState[] {
   return index.content.steps.map((step) => {
     const letterIn = step.letter === null || progress[step.letter] !== undefined;
-    const syllablesIn = step.syllables.filter((id) => progress[id] !== undefined).length;
+    const others = [...step.syllables, ...step.small];
+    const met = others.filter((id) => progress[id] !== undefined).length;
     return {
       step,
-      started: step.syllables.length === 0 ? letterIn : syllablesIn > 0,
-      complete: letterIn && syllablesIn === step.syllables.length,
+      started:
+        others.length === 0
+          ? letterIn
+          : others.some((id) => progress[id]?.introducedBy === 'engine'),
+      complete: letterIn && met === others.length,
     };
   });
 }
@@ -272,7 +309,7 @@ export function startedSteps(index: ContentIndex, progress: ProgressMap): Set<St
 
 /**
  * D5/G6 unlock rule re-checked from the attempt log, for a session about to start a NEW step:
- * every introduced letter and syllable of the current level needs >= minFirstAttempts first
+ * every introduced letter (small too) and syllable of the current level needs >= minFirstAttempts first
  * attempts among its last `window`, >= minAccuracy of them right, and right answers on
  * >= minCorrectDays days. A continuation, the first GATE_FREE_LETTERS letters and the end of
  * the program pass.
@@ -286,13 +323,15 @@ export function gateViolations(
   const states = stepStates(index, progress);
   const next = states.find((state) => !state.complete);
   if (!next || next.started) return [];
-  const level: LevelId | undefined = states.filter((state) => state.started).at(-1)?.step.level;
+  // a child who was past it when the small letters came: only what lies before the next step counts
+  const before = states.slice(0, states.indexOf(next));
+  const level: LevelId | undefined = before.filter((state) => state.started).at(-1)?.step.level;
   const letters = index.content.letters.filter((letter) => progress[letter.id]).length;
   if (level === undefined || letters < GATE_FREE_LETTERS) return [];
-  const gateItems: ItemId[] = [
-    ...index.content.letters.filter((l) => l.level === level && progress[l.id]).map((l) => l.id),
-    ...index.content.syllables.filter((s) => s.level === level && progress[s.id]).map((s) => s.id),
-  ];
+  const { letters: all, smallLetters, syllables } = index.content;
+  const gateItems: ItemId[] = [...all, ...smallLetters, ...syllables]
+    .filter((def) => def.level === level && progress[def.id])
+    .map((def) => def.id);
   const violations: string[] = [];
   for (const id of gateItems) {
     const record = progress[id];
@@ -317,7 +356,7 @@ export function gateViolations(
   return violations;
 }
 
-/** D5 brake, counted here: introduced letters/syllables in box 0 that were answered at least once. */
+/** D5 brake, counted here: letters (small too) and syllables in box 0 answered at least once. */
 export function brakeViolations(progress: ProgressMap, params: EngineParams): string[] {
   const inBoxZero = Object.values(progress).filter(
     (record) =>

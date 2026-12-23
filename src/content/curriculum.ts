@@ -6,7 +6,8 @@
  * tests/content/curriculum.test.ts checks every rule.
  *
  * Owner defaults (easy to change):
- * - D4: uppercase only. Lowercase can come later as new glyph items without renaming these ids.
+ * - D4: capitals first. The small letters come after level 5 (docs/superpowers/plans/
+ *   2026-12-23-male-litery.md), or never: the parent decides (Z5).
  * - Vowel order A U I O E Y: reorder the first six STEPS rows to change it.
  * - Y has no cue word, because no Polish word starts with Y (G3). E1 for Y plays its sound alone.
  * - LALA (R1) is left out: OpenMoji 17.0.0 has no plain doll and every word needs a picture.
@@ -28,6 +29,8 @@ import type {
   LevelId,
   LooseSyllableDef,
   PhonemeDef,
+  SmallId,
+  SmallLetterDef,
   StepDef,
   StepId,
   SyllableDef,
@@ -42,14 +45,15 @@ import type { CueWordRow, ReadingWordRow } from './words';
 
 /**
  * One step of the introduction sequence (G7, D5): a vowel, a letter or digraph with some syllables,
- * or only syllables (letter null). The last column: spelling that the syllables teach on top.
+ * only syllables (letter null), or small letters. The last column: spelling that the syllables teach
+ * on top.
  */
 type StepRow = readonly [
   slug: string,
   level: LevelId,
   letter: string | null,
   keyWord: WordId | null,
-  syllables: readonly string[],
+  syllablesOrSmall: readonly string[],
   teaches?: readonly string[],
 ];
 /** E0 side path (level 0): a phoneme and its cue words (G8: at least two). */
@@ -71,6 +75,13 @@ type PhonemeRow = readonly [phoneme: string, cueWords: readonly WordId[]];
  * - A family leaves out an open syllable only for a reason the tests know: SI, ZI, CI and NI spell
  *   soft sounds (G2), and UNUSUAL_OPEN_SYLLABLES in graphemes.ts lists the rest (KY, LY, TI, ...).
  *
+ * The small letters (levels 5b-5e, SPEC §11 "after level 5"): only the shape is new, the child knows
+ * the sound and the syllables.
+ * - First the shapes that are the same as the capital, only smaller (o, k, s, w, y, p), then the rest.
+ * - Shapes easily taken for each other (SMALL_LOOK_ALIKES: b d p, a o d g, n u h m r) never stand in
+ *   steps next to each other nor on one level. Among the orders that keep this rule, this one lets
+ *   the child read whole words in small letters the soonest: 10 of level 1-5's after 3 steps, 31 after 5.
+ *
  * Levels 6 and 7 (the SPEC lists their letters; order and syllables were chosen here):
  * - Two consonants side by side come first, without a new letter: most words of these levels have
  *   them (KRO-KO-DYL, MAŁ-PA). STO opens the step, because S can be stretched: „sss, to, sto”.
@@ -84,7 +95,7 @@ type PhonemeRow = readonly [phoneme: string, cueWords: readonly WordId[]];
  */
 // [slug, level, new letter, E1 key word, syllables in introduction order, what they teach on top]
 // A syllable is written with what slides together in E4: 'MA' = M + A, 'KO+T' = KO + T. Without "+"
-// its first grapheme slides into the rest: 'KRO' = K + RO, 'NIA' = NI + A.
+// its first grapheme slides into the rest: 'KRO' = K + RO, 'NIA' = NI + A. Lowercase is a small letter.
 // prettier-ignore
 const STEPS: readonly StepRow[] = [
   ['a',        '1',  'A',  'word:auto',       []],
@@ -112,6 +123,14 @@ const STEPS: readonly StepRow[] = [
   ['c',        '5',  'C',  'word:cytryna',    ['CE', 'CA', 'CO', 'CU', 'CY']],
   ['h',        '5',  'H',  'word:helikopter', ['HI', 'HA', 'HO', 'HU', 'HE']],
   ['f',        '5',  'F',  'word:foka',       ['FA', 'FO', 'FU', 'FE', 'FI']],
+  ['small-1',  '5b', null, null,              ['o', 'k', 's']],
+  ['small-2',  '5b', null, null,              ['w', 'y', 'p']],
+  ['small-3',  '5c', null, null,              ['a', 't', 'n']],
+  ['small-4',  '5c', null, null,              ['e', 'j', 'b']],
+  ['small-5',  '5d', null, null,              ['m', 'l', 'u']],
+  ['small-6',  '5d', null, null,              ['z', 'r', 'd']],
+  ['small-7',  '5e', null, null,              ['c', 'i', 'f']],
+  ['small-8',  '5e', null, null,              ['h', 'g']],
   ['clusters', '6',  null, null,              ['STO', 'KRO', 'PLA', 'DRA']],
   ['l-stroke', '6',  'Ł',  'word:lopata',     ['ŁA', 'ŁO', 'PI+Ł']],
   ['o-acute',  '6b', 'Ó',  'word:gora',       ['GÓ', 'RÓ']],
@@ -166,6 +185,26 @@ const LOOK_ALIKES: readonly string[] = [
   'DZ DZI DŹ DŻ',
   'DŹ DŻ',
 ];
+/**
+ * The same for small letters: turned or mirrored shapes, a bowl or an arch with one stroke more. In
+ * Andika, as in school handwriting, a and g are one bowl with a stem: ą and g differ only below it.
+ */
+const SMALL_LOOK_ALIKES: readonly string[] = [
+  'a o d g',
+  'b d p h',
+  'd p g',
+  'p g',
+  'c e o',
+  'n u h m r',
+  'u y',
+  'h k',
+  'm w',
+  'i j l',
+  'l t',
+  't f ł',
+  'y g',
+  'g j ą',
+];
 /** Phonemes that only a trained ear tells apart. */
 const SOUND_PAIRS: readonly (readonly [string, string])[] = [
   ['ś', 'sz'],
@@ -187,6 +226,9 @@ const CONTINUANTS: ReadonlySet<string> = new Set(
 
 const letterId = (glyph: string): LetterId => `letter:${glyph.toLowerCase()}`;
 const syllableId = (text: string): SyllableId => `syl:${text.toLowerCase()}`;
+const smallId = (glyph: string): SmallId => `small:${glyph}`;
+/** A row of a step holds small letters when it is written in lowercase. */
+const isSmall = (text: string): boolean => text !== text.toUpperCase();
 const wordId = (text: string): WordId => `word:${asciiSlug(text)}`;
 const stepId = (slug: string): StepId => `step:${slug}`;
 const LETTERS: ReadonlySet<string> = new Set(STEPS.flatMap(([, , letter]) => letter ?? []));
@@ -220,19 +262,31 @@ function slideOf(row: string): {
   return { text, blend: [partId(first), partId(second)] };
 }
 
+function smallLettersOf([slug, level, , , rows]: StepRow): SmallLetterDef[] {
+  return rows.filter(isSmall).map((glyph) => ({
+    id: smallId(glyph),
+    glyph,
+    letter: letterId(glyph),
+    level,
+    step: stepId(slug),
+  }));
+}
+
 function syllablesOf([slug, level, , , rows]: StepRow): SyllableDef[] {
-  return rows.map((row): SyllableDef => {
-    const { text, blend } = slideOf(row);
-    return {
-      id: syllableId(text),
-      text,
-      graphemes: toGraphemes(text),
-      kind: VOWELS.has(text.slice(-1)) ? 'open' : 'closed',
-      blend,
-      level,
-      step: stepId(slug),
-    };
-  });
+  return rows
+    .filter((row) => !isSmall(row))
+    .map((row): SyllableDef => {
+      const { text, blend } = slideOf(row);
+      return {
+        id: syllableId(text),
+        text,
+        graphemes: toGraphemes(text),
+        kind: VOWELS.has(text.slice(-1)) ? 'open' : 'closed',
+        blend,
+        level,
+        step: stepId(slug),
+      };
+    });
 }
 
 function stepOf([slug, level, glyph, , rows, teaches = []]: StepRow): StepDef {
@@ -240,7 +294,8 @@ function stepOf([slug, level, glyph, , rows, teaches = []]: StepRow): StepDef {
     id: stepId(slug),
     level,
     letter: glyph === null ? null : letterId(glyph),
-    syllables: rows.map((row) => syllableId(slideOf(row).text)),
+    syllables: rows.filter((row) => !isSmall(row)).map((row) => syllableId(slideOf(row).text)),
+    small: rows.filter(isSmall).map(smallId),
     teaches,
   };
 }
@@ -320,6 +375,7 @@ function readingWordOf(row: ReadingWordRow): WordDef {
 export const curriculum: Content = {
   levelOrder: LEVEL_ORDER,
   letters: STEPS.flatMap(lettersOf),
+  smallLetters: STEPS.flatMap(smallLettersOf),
   syllables: STEPS.flatMap(syllablesOf),
   looseSyllables: looseSyllablesOf(ALL_READING_WORDS),
   words: [...CUE_WORDS.map(cueWordOf), ...ALL_READING_WORDS.map(readingWordOf)],
@@ -329,7 +385,7 @@ export const curriculum: Content = {
     cueWords,
   })),
   steps: STEPS.map(stepOf),
-  visualPairs: pairsOf(LOOK_ALIKES),
+  visualPairs: pairsOf([...LOOK_ALIKES, ...SMALL_LOOK_ALIKES]),
   soundPairs: SOUND_PAIRS,
   pictureConflicts: pairsOf(PICTURE_CONFLICTS).map(([a, b]) => [wordId(a), wordId(b)]),
 };

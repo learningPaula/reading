@@ -48,10 +48,34 @@ async function layoutProblems(page: Page): Promise<string[]> {
       if (free < 24) problems.push(`${name(el)}: ${round(free)} px from 🔊`);
     }
     // SPEC §9: single letters of at least 120 px (Andika's capitals are 0.713 em high). Next to a
-    // syllable a letter is smaller: all tiles of a task are equal.
+    // syllable a letter is smaller: all tiles of a task are equal. Small letters have the size of
+    // the capitals (Z5): their height is what tells "o" from "O".
     const texts = [...document.querySelectorAll('[data-testid="exercise"] *')].filter(
       (el) => el.children.length === 0 && (el.textContent ?? '') !== '',
     );
+    // what is drawn, not the line it stands in: ł and Ś are high, p, j and Ą hang below the line
+    const canvas = document.createElement('canvas').getContext('2d');
+    for (const el of texts) {
+      const { fontSize, fontWeight } = getComputedStyle(el);
+      if (canvas === null) return ['no canvas'];
+      canvas.font = `${fontWeight} ${fontSize} Andika`;
+      const ink = canvas.measureText(el.textContent ?? '');
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const line = range.getBoundingClientRect().top + ink.fontBoundingBoxAscent;
+      let tile = el;
+      while (getComputedStyle(tile).backgroundColor === 'rgba(0, 0, 0, 0)' && tile.parentElement) {
+        tile = tile.parentElement;
+      }
+      const { top, bottom } = tile.getBoundingClientRect();
+      const [above, below] = [
+        line - ink.actualBoundingBoxAscent - top,
+        bottom - line - ink.actualBoundingBoxDescent,
+      ];
+      if (above < 8 || below < 8) {
+        problems.push(`${name(el)}: ${round(above)} px free above, ${round(below)} px below`);
+      }
+    }
     if (texts.every((el) => el.textContent?.length === 1)) {
       for (const el of texts) {
         const height = parseFloat(getComputedStyle(el).fontSize) * 0.713;
@@ -81,7 +105,9 @@ async function layoutProblems(page: Page): Promise<string[]> {
   });
 }
 
-const CASES: readonly (SeededTask & { name: string })[] = [
+type Case = SeededTask & { name: string };
+
+const CAPITALS: readonly Case[] = [
   {
     name: 'four letters under a picture',
     exercise: 'E3_FIRST_LETTER',
@@ -125,7 +151,37 @@ const CASES: readonly (SeededTask & { name: string })[] = [
   { name: 'reading the longest word', exercise: 'E7_READ_MATCH', target: 'word:rzodkiewka' },
 ];
 
-for (const { name, ...seeded } of CASES) {
+/** The child knows the small letters too (Z5). */
+const SMALL: readonly Case[] = [
+  { name: 'a small letter next to its capital', exercise: 'E1_INTRO_LETTER', target: 'small:g' },
+  { name: 'a new digraph in both cases', exercise: 'E1_INTRO_LETTER', target: 'letter:dż' },
+  {
+    name: 'small letters below the line',
+    exercise: 'E2_FIND_LETTER',
+    target: 'small:p',
+    options: ['small:p', 'small:y', 'small:j', 'small:g'],
+  },
+  {
+    name: 'high and wide small letters',
+    exercise: 'E3_FIRST_LETTER',
+    target: 'small:m',
+    options: ['small:m', 'small:l', 'small:b', 'small:w'],
+  },
+  { name: 'joining small letters', exercise: 'E4_BLEND', target: 'syl:gó' },
+  {
+    name: 'small syllables',
+    exercise: 'E5_FIND_SYLLABLE',
+    target: 'syl:dźwi',
+    options: ['syl:dźwi', 'syl:mysz', 'syl:dzie', 'syl:dzia'],
+  },
+  { name: 'building a word of small letters', exercise: 'E6_BUILD_WORD', target: 'word:pajak' },
+  { name: 'reading a word of small letters', exercise: 'E7_READ_MATCH', target: 'word:jezyk' },
+];
+
+for (const { name, ...seeded } of [
+  ...CAPITALS,
+  ...SMALL.map((task) => ({ ...task, small: true })),
+]) {
   test(`fits every tablet: ${name}`, async ({ page }) => {
     // a full-screen window cannot be resized
     await page.addInitScript(() => {

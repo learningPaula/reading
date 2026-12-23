@@ -83,13 +83,14 @@ const tiny: Content = {
     word('CHOMIK', 'chomik', null, '5'),
     word('SIANO', 'siano', null, '3b'),
   ],
+  smallLetters: [],
   looseSyllables: [],
   phonemes: [{ id: 'phon:l', phoneme: 'l', cueWords: ['word:lis', 'word:lew'] }],
   steps: [
-    { id: 'step:a', level: '1', letter: 'letter:a', syllables: [], teaches: [] },
-    { id: 'step:l', level: '2', letter: 'letter:l', syllables: ['syl:la'], teaches: [] },
-    { id: 'step:s', level: '3b', letter: 'letter:s', syllables: [], teaches: [] },
-    { id: 'step:c', level: '5', letter: 'letter:c', syllables: [], teaches: [] },
+    { id: 'step:a', level: '1', letter: 'letter:a', syllables: [], small: [], teaches: [] },
+    { id: 'step:l', level: '2', letter: 'letter:l', syllables: ['syl:la'], small: [], teaches: [] },
+    { id: 'step:s', level: '3b', letter: 'letter:s', syllables: [], small: [], teaches: [] },
+    { id: 'step:c', level: '5', letter: 'letter:c', syllables: [], small: [], teaches: [] },
   ],
   visualPairs: [],
   soundPairs: [],
@@ -99,7 +100,7 @@ const tiny: Content = {
 describe('levels', () => {
   it('orders the program levels with 2b and 3b in between', () => {
     expect(LEVEL_ORDER.slice(0, 8)).toEqual(['0', '1', '2', '2b', '3', '3b', '4', '5']);
-    expect(LEVEL_ORDER.slice(8).join(' ')).toBe('6 6b 6c 6d 6e 7 7b 7c 7d');
+    expect(LEVEL_ORDER.slice(8).join(' ')).toBe('5b 5c 5d 5e 6 6b 6c 6d 6e 7 7b 7c 7d');
     expect(levelIndex('2b')).toBeGreaterThan(levelIndex('2'));
     expect(levelIndex('2b')).toBeLessThan(levelIndex('3'));
     expect(levelIndex('5')).toBe(7);
@@ -109,6 +110,7 @@ describe('levels', () => {
 describe('itemKindOf', () => {
   it('reads the kind from the id prefix', () => {
     expect(itemKindOf('letter:m')).toBe('letter');
+    expect(itemKindOf('small:m')).toBe('small');
     expect(itemKindOf('syl:ma')).toBe('syllable');
     expect(itemKindOf('word:mis')).toBe('word');
     expect(itemKindOf('phon:k')).toBe('phoneme');

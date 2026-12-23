@@ -23,7 +23,7 @@ describe('DEFAULT_ENGINE_PARAMS', () => {
 
   it('holds the R3 additions and the departures declared in the plan (decisions 33-36)', () => {
     expect(d.unlock.bootstrapLetters).toBe(3);
-    expect(d.brake.kinds).toEqual(['letter', 'syllable']);
+    expect(d.brake.kinds).toEqual(['letter', 'small', 'syllable']);
     expect(d.words).toMatchObject({ delayDays: 1, e7PreferredFromBox: 2 });
     expect(d.session.maxSamePositionInRow).toBe(2);
     expect(d.options.e7).toBe(3);

@@ -1,7 +1,8 @@
 import { useContext, useEffect, useState } from 'react';
 import { AudioServicesContext } from '../../audio/audioServices';
 import { strings } from '../../content/strings.pl';
-import type { LetterId } from '../../content/types';
+import type { LetterId, SmallId } from '../../content/types';
+import { itemText } from '../../engine/ids';
 import type { ProgressMap } from '../../engine/types';
 import { RunnerDepsContext } from '../../session/runnerDeps';
 import { updateSettings } from '../../session/settings';
@@ -61,7 +62,7 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
     );
   };
 
-  const toggleLetter = (id: LetterId) => {
+  const toggleLetter = (id: LetterId | SmallId) => {
     const { knownLetters } = settings;
     change({
       knownLetters: knownLetters.includes(id)
@@ -69,6 +70,28 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
         : [...knownLetters, id],
     });
   };
+
+  const { index } = deps.ctx;
+  const { steps } = index.content;
+  const known = (ids: readonly (LetterId | SmallId)[]) => (
+    <div className={styles.letters}>
+      {ids.map((id) => {
+        const started = progress[id] !== undefined;
+        return (
+          <button
+            key={id}
+            type="button"
+            data-testid={`known-${id}`}
+            aria-pressed={started || settings.knownLetters.includes(id)}
+            disabled={started}
+            onClick={() => toggleLetter(id)}
+          >
+            {itemText(index, id)}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className={styles.panel} data-testid="settings-panel">
@@ -137,6 +160,23 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
             <p className={styles.hint}>{s.volumeHint}</p>
           </section>
           <section>
+            <h2>{s.caseTitle}</h2>
+            <div className={styles.choices}>
+              {(['lower', 'both', 'upper'] as const).map((letterCase) => (
+                <button
+                  key={letterCase}
+                  type="button"
+                  data-testid={`case-${letterCase}`}
+                  aria-pressed={settings.letterCase === letterCase}
+                  onClick={() => change({ letterCase })}
+                >
+                  {s.cases[letterCase]}
+                </button>
+              ))}
+            </div>
+            <p className={styles.hint}>{s.caseHint}</p>
+          </section>
+          <section>
             <h2>{s.mapTitle}</h2>
             <label className={styles.check}>
               <input
@@ -152,25 +192,13 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
       <section>
         <h2>{s.knownTitle}</h2>
         <p className={styles.hint}>{s.knownHint}</p>
-        <div className={styles.letters}>
-          {deps.ctx.index.content.steps.flatMap(({ letter: id }) => {
-            const letter = id === null ? undefined : deps.ctx.index.letters.get(id);
-            if (letter === undefined) return [];
-            const started = progress[letter.id] !== undefined;
-            return (
-              <button
-                key={letter.id}
-                type="button"
-                data-testid={`known-${letter.id}`}
-                aria-pressed={started || settings.knownLetters.includes(letter.id)}
-                disabled={started}
-                onClick={() => toggleLetter(letter.id)}
-              >
-                {letter.glyph}
-              </button>
-            );
-          })}
-        </div>
+        {known(steps.flatMap(({ letter }) => letter ?? []))}
+        {settings.letterCase !== 'upper' && (
+          <>
+            <h3>{s.knownSmall}</h3>
+            {known(steps.flatMap(({ small }) => small))}
+          </>
+        )}
       </section>
       <ResetProgress
         onOpenBackup={onOpenBackup}

@@ -38,7 +38,13 @@
   line-height: 1;
 }
 
-/* SZ, DŻ: two letters on the place of one */
+/* SZ, DŻ, A a: two letters on the place of one */
 .letter small {
   font-size: 0.7em;
+}
+
+/* SZ sz: one above the other, as there is no room for four letters in a row */
+.letter[data-pair] small {
+  max-width: min-content;
+  text-align: center;
 }

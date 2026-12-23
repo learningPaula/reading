@@ -69,6 +69,7 @@ export const strings = {
     complete:
       'Koniec przygody: wszystkie kroki programu są już wprowadzone. Kolejne sesje to powtórki.',
     letters: 'Literki',
+    small: (met: number, total: number) => `Małe litery (${String(met)} z ${String(total)})`,
     syllables: (met: number, total: number) => `Sylaby (${String(met)} z ${String(total)})`,
     noSyllables: 'Sylab jeszcze nie było – pojawią się po samogłoskach.',
     columns: ['', 'Stan', 'Ostatnie próby', 'Mylone z'],
@@ -111,7 +112,7 @@ export const strings = {
         hard: 'Najtrudniejsze',
         next: 'Co dalej',
       },
-      kinds: { letters: 'litery', syllables: 'sylaby', words: 'słowa' },
+      kinds: { letters: 'litery', small: 'małe litery', syllables: 'sylaby', words: 'słowa' },
       percent: (percent: number, count: number) => `${String(percent)}% z ${String(count)}`,
       shortPercent: (percent: number) => `${String(percent)}%`,
       pair: (a: string, b: string, count: number) => `${a} z ${b} ${String(count)}×`,
@@ -119,6 +120,7 @@ export const strings = {
         `${text} (${String(correct)} z ${String(count)})`,
       nextLetter: (letter: string) =>
         `${letter.length === 1 ? 'nowa literka' : 'nowy dwuznak'} ${letter}`,
+      nextSmall: (letters: string) => `nowe małe litery: ${letters}`,
       nextSyllables: (syllables: string) => `nowe sylaby: ${syllables}`,
       waitsFor: (conditions: readonly string[]) => ` – gdy dziecko ${conditions.join(' oraz ')}`,
       toSettle: (items: string) => `utrwali: ${items}`,
@@ -151,9 +153,18 @@ export const strings = {
     listen: 'Posłuchaj',
     mapTitle: 'Mapa przygody',
     showMap: 'Pokazuj mapę na początku sesji',
+    caseTitle: 'Wielkie i małe litery',
+    cases: {
+      lower: 'Najpierw wielkie, potem małe',
+      both: 'Najpierw wielkie, potem na zmianę',
+      upper: 'Tylko wielkie',
+    },
+    caseHint:
+      'Program zaczyna od wielkich liter. Małe wprowadza, gdy dziecko czyta już pierwsze 23 litery. Każde słowo przechodzi na małe litery dopiero wtedy, gdy dziecko zna je wszystkie.',
     knownTitle: 'Litery, które dziecko już zna',
     knownHint:
       'Zaznacz tylko te, które dziecko czyta jako głoski („m”, nie „em”). Zaczną się od powtórek w następnej nowej sesji; do tego czasu możesz zmienić zdanie. Szare litery są już w programie. Nagraj też ich głoski – bez nagrania litera się nie pojawi.',
+    knownSmall: 'Małe litery',
     resetTitle: 'Zacznij od nowa',
     reset: 'Usuń postęp…',
     resetWarning:

@@ -1,6 +1,15 @@
-import { isLetterId, isPhonemeId, isSyllableId } from './ids';
+import { isLetterId, isPhonemeId, isSmallId, isSyllableId } from './ids';
 import { availableWords } from './program';
-import type { ExerciseId, ItemId, PlanningView, TaskSource } from './types';
+import type {
+  ContentIndex,
+  ExerciseId,
+  ItemId,
+  LetterId,
+  PlanningView,
+  SmallId,
+  TaskSource,
+  WordId,
+} from './types';
 
 /** Warm-up, easy and ending tasks: E2 / E5 only (SPEC §5.1: success first, easy end). */
 const EASY_SOURCES: ReadonlySet<TaskSource> = new Set(['warmup', 'easy', 'ending']);
@@ -15,6 +24,12 @@ export function e7PictureCount(view: PlanningView): number {
   return pictures.size;
 }
 
+/** E3 words of a letter; a small letter has those of its capital. */
+export function cueWordsOf(index: ContentIndex, id: LetterId | SmallId): readonly WordId[] {
+  const letter = isSmallId(id) ? index.smallLetters.get(id)?.letter : id;
+  return letter === undefined ? [] : (index.e3CueWords.get(letter) ?? []);
+}
+
 /**
  * G4 / G8 / G16: exercises that can target an introduced item now, best first. Intros do not
  * come through here (E1 for a letter, E4 for a syllable). Whether a task can really be built
@@ -24,9 +39,8 @@ export function exercisesFor(item: ItemId, view: PlanningView, purpose: TaskSour
   const progress = view.progress[item];
   const easy = EASY_SOURCES.has(purpose);
   if (isPhonemeId(item)) return view.e0Done ? [] : ['E0_FIRST_SOUND_PIC'];
-  if (isLetterId(item)) {
-    const cues = view.index.e3CueWords.get(item) ?? [];
-    const e3 = !easy && cues.some((cue) => view.audio.has(cue));
+  if (isLetterId(item) || isSmallId(item)) {
+    const e3 = !easy && cueWordsOf(view.index, item).some((cue) => view.audio.has(cue));
     return e3 ? ['E2_FIND_LETTER', 'E3_FIRST_LETTER'] : ['E2_FIND_LETTER'];
   }
   if (isSyllableId(item)) {

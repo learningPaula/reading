@@ -37,6 +37,7 @@ const SEEDS = Array.from({ length: 50 }, (_, i) => i + 1);
 function request(target: ItemId, overrides: Partial<OptionRequest> = {}): OptionRequest {
   return {
     target,
+    textCase: 'upper',
     noNewOptions: false,
     count: 2,
     preferConfused: false,
@@ -339,7 +340,7 @@ describe('chooseExtraTile (G29)', () => {
     );
     const exclude = new Set<ItemId>(['syl:mu']);
     for (const seed of SEEDS) {
-      expect(chooseExtraTile('word:mama', v, createRng(seed), exclude)).toBe('syl:la');
+      expect(chooseExtraTile('word:mama', v, createRng(seed), 'upper', exclude)).toBe('syl:la');
     }
   });
 });

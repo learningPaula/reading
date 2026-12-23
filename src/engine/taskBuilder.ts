@@ -1,14 +1,27 @@
+import { inSmall } from '../content/graphemes';
 import {
   chooseDistractors,
   chooseE7Distractors,
   chooseExtraTile,
   placeCorrect,
 } from './distractors';
-import { isLetterId, isPhonemeId, isSyllableId, isWordId, itemExists, itemText } from './ids';
+import { cueWordsOf } from './eligibility';
+import {
+  isLetterId,
+  isPhonemeId,
+  isSmallId,
+  isSyllableId,
+  isWordId,
+  itemExists,
+  itemText,
+  smallOf,
+} from './ids';
+import { knowsSmall } from './program';
 import {
   E4_PROMPT,
   E7_PROMPT,
   canPlay,
+  capitalOf,
   e0Prompt,
   e1Prompt,
   e3Prompt,
@@ -18,6 +31,7 @@ import {
   isDigraph,
   itemAudioKey,
   requiredAudio,
+  smallPrompt,
 } from './prompts';
 import { pickOne, shuffle } from './rng';
 import type {
@@ -31,14 +45,41 @@ import type {
   TaskBase,
   TaskOption,
   TaskSource,
+  TextCase,
   WordDef,
 } from './types';
 
 const EASY_SOURCES: ReadonlySet<TaskSource> = new Set(['warmup', 'easy', 'ending']);
 
+/**
+ * Z5: how a task about this item is written, the best first. Small letters as soon as the child knows
+ * every shape of the text (with 'both' every other time), so the change comes word by word; capitals
+ * also when a task in small letters cannot be built yet. `letter:m` stands for the capital M, which has
+ * a small shape of its own; Ł and SZ have none, so they follow the texts.
+ */
+function textCases(item: ItemId, view: PlanningView, rng: Rng): readonly TextCase[] {
+  if (isSmallId(item)) return ['lower'];
+  const { index, letterCase, progress } = view;
+  const text = itemText(index, item);
+  if (letterCase === 'upper' || text === null) return ['upper'];
+  if (isLetterId(item) && smallOf(index, item) !== undefined) return ['upper'];
+  if (!knowsSmall(progress, text)) return ['upper'];
+  return letterCase === 'both' && rng.next() < 0.5 ? ['upper'] : ['lower', 'upper'];
+}
+
+/** A text of the content as this task writes it. */
+const written = (text: string, textCase: TextCase): string =>
+  textCase === 'lower' ? inSmall(text) : text;
+
 /** A tile with the item's text (letters, syllables); sound only where the option must play it. */
-function textOption(view: PlanningView, id: ItemId, audio: AudioKey | null = null): TaskOption {
-  return { item: id, text: itemText(view.index, id), image: null, audio };
+function textOption(
+  view: PlanningView,
+  id: ItemId,
+  textCase: TextCase,
+  audio: AudioKey | null = null,
+): TaskOption {
+  const text = itemText(view.index, id);
+  return { item: id, text: text === null ? null : written(text, textCase), image: null, audio };
 }
 
 /** Options including the target: new 2, learning 3, high (box >= mastery.minBox) 4, or the override. */
@@ -68,9 +109,17 @@ function playableCue(ids: readonly ItemId[], view: PlanningView, rng: Rng): Word
  * any required audio missing (G9: such a task is never planned).
  */
 export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task | null {
+  if (!itemExists(view.index, req.item)) return null;
+  for (const textCase of textCases(req.item, view, rng)) {
+    const task = buildIn(textCase, req, view, rng);
+    if (task !== null) return task;
+  }
+  return null;
+}
+
+function buildIn(textCase: TextCase, req: BuildRequest, view: PlanningView, rng: Rng): Task | null {
   const { index, params } = view;
   const item = req.item;
-  if (!itemExists(index, item)) return null;
   const easy = EASY_SOURCES.has(req.source);
   const base: Omit<TaskBase, 'exercise'> = {
     id: `${req.sessionId}#${req.index}`,
@@ -91,13 +140,38 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
     count: number,
     preferConfused: boolean,
     exclude: ReadonlySet<ItemId> = req.exclude,
-  ) => chooseDistractors({ target: item, noNewOptions, count, preferConfused, exclude }, view, rng);
+  ) =>
+    chooseDistractors(
+      { target: item, textCase, noNewOptions, count, preferConfused, exclude },
+      view,
+      rng,
+    );
 
   let task: Task;
   switch (req.exercise) {
     case 'E1_INTRO_LETTER': {
+      const small = isSmallId(item) ? index.smallLetters.get(item) : undefined;
+      if (small !== undefined) {
+        const capital = capitalOf(small, index);
+        task = {
+          ...base,
+          exercise: 'E1_INTRO_LETTER',
+          graded: false,
+          letter: capital.id,
+          glyph: capital.glyph,
+          small: small.glyph,
+          cueWord: null,
+          image: null,
+          touches: params.exercises.e1Touches,
+          prompt: smallPrompt(small, index),
+          display: [capital.glyph, small.glyph],
+        };
+        break;
+      }
       const letter = isLetterId(item) ? index.letters.get(item) : undefined;
       if (letter === undefined) return null;
+      // Ł comes with its small shape at once: „Ł ł”
+      const pair = textCase === 'lower' ? inSmall(letter.glyph) : null;
       const cue = letter.cueWord === null ? undefined : index.words.get(letter.cueWord);
       const cueOk =
         cue !== undefined && e1Prompt(letter, cue, index).every((key) => view.audio.has(key));
@@ -107,22 +181,23 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
         graded: false,
         letter: letter.id,
         glyph: letter.glyph,
+        small: pair,
         cueWord: cueOk ? cue.id : null,
         image: cueOk ? cue.image : null,
         touches: params.exercises.e1Touches,
         prompt: e1Prompt(letter, cueOk ? cue : null, index),
-        display: [letter.glyph],
+        display: pair === null ? [letter.glyph] : [letter.glyph, pair],
       };
       break;
     }
     case 'E2_FIND_LETTER':
     case 'E5_FIND_SYLLABLE': {
-      const kindOk = req.exercise === 'E2_FIND_LETTER' ? isLetterId(item) : isSyllableId(item);
-      if (!kindOk) return null;
+      const isLetter = isLetterId(item) || isSmallId(item);
+      if (req.exercise === 'E2_FIND_LETTER' ? !isLetter : !isSyllableId(item)) return null;
       const ids = choose(req.isNew || easy, optionCount(req, view), !req.isNew && !easy);
       if (ids === null) return null;
       const { list, correctIndex } = placeCorrect(item, ids.slice(1), req.blockedCorrectIndex, rng);
-      const options = list.map((id) => textOption(view, id));
+      const options = list.map((id) => textOption(view, id, textCase));
       task = {
         ...base,
         exercise: req.exercise,
@@ -134,8 +209,8 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       break;
     }
     case 'E3_FIRST_LETTER': {
-      if (!isLetterId(item)) return null;
-      const cue = playableCue(index.e3CueWords.get(item) ?? [], view, rng);
+      if (!isLetterId(item) && !isSmallId(item)) return null;
+      const cue = playableCue(cueWordsOf(index, item), view, rng);
       if (cue === undefined) return null;
       // SZALIK does begin with the letter S: never an answer that is right and marked wrong
       const alsoRight = index.content.letters.filter(
@@ -145,7 +220,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       const ids = choose(req.isNew, optionCount(req, view), !req.isNew, exclude);
       if (ids === null) return null;
       const { list, correctIndex } = placeCorrect(item, ids.slice(1), req.blockedCorrectIndex, rng);
-      const options = list.map((id) => textOption(view, id));
+      const options = list.map((id) => textOption(view, id, textCase));
       const knowsDigraph = index.content.letters.some(
         (letter) => isDigraph(letter) && view.progress[letter.id] !== undefined,
       );
@@ -165,16 +240,17 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       const syllable = isSyllableId(item) ? index.syllables.get(item) : undefined;
       if (syllable === undefined) return null;
       const parts: [TaskOption, TaskOption] = [
-        textOption(view, syllable.blend[0]),
-        textOption(view, syllable.blend[1]),
+        textOption(view, syllable.blend[0], textCase),
+        textOption(view, syllable.blend[1], textCase),
       ];
+      const text = written(syllable.text, textCase);
       const ids = choose(req.isNew, optionCount(req, view), false);
       let question: E4Question | null = null;
       if (ids !== null) {
         const placed = placeCorrect(item, ids.slice(1), req.blockedCorrectIndex, rng);
         question = {
           prompt: findPrompt(itemAudioKey(syllable.id, index)),
-          options: placed.list.map((id) => textOption(view, id)),
+          options: placed.list.map((id) => textOption(view, id, textCase)),
           correctIndex: placed.correctIndex,
         };
       }
@@ -185,13 +261,14 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
         exercise: 'E4_BLEND',
         graded: question !== null,
         parts,
+        text,
         demo: e4Demo(syllable, index),
         question,
         prompt: [...E4_PROMPT],
         display: [
           parts[0].text ?? '',
           parts[1].text ?? '',
-          ...(question === null ? [syllable.text] : question.options.map((o) => o.text ?? '')),
+          ...(question === null ? [text] : question.options.map((o) => o.text ?? '')),
         ],
       };
       break;
@@ -200,7 +277,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       const word = isWordId(item) ? index.words.get(item) : undefined;
       if (word === undefined || word.parts.length < 2) return null;
       if (word.parts.length > params.words.e6MaxTiles) return null;
-      const extra = chooseExtraTile(word.id, view, rng, req.exclude);
+      const extra = chooseExtraTile(word.id, view, rng, textCase, req.exclude);
       const tileIds: ItemId[] = extra === null ? [...word.parts] : [...word.parts, extra];
       const order = shuffle(
         tileIds.map((_, i) => i),
@@ -208,7 +285,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       );
       const tiles = order.map((i) => {
         const id = tileIds[i] ?? item;
-        return textOption(view, id, itemAudioKey(id, index));
+        return textOption(view, id, textCase, itemAudioKey(id, index));
       });
       task = {
         ...base,
@@ -235,7 +312,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       task = {
         ...base,
         exercise: 'E7_READ_MATCH',
-        text: word.text,
+        text: written(word.text, textCase),
         options: list.map((id) => ({
           item: id,
           text: null,
@@ -246,7 +323,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
         hint: word.parts.map((part) => itemAudioKey(part, index)),
         reward: [word.id],
         prompt: [...E7_PROMPT],
-        display: [word.text],
+        display: [written(word.text, textCase)],
       };
       break;
     }

@@ -8,7 +8,7 @@ import type {
   SessionState,
 } from '../engine/types';
 
-/** The stored settings record: the engine's part plus app-only fields. No letterCase (D4). */
+/** The stored settings record: the engine's part plus app-only fields. */
 export interface Settings extends EngineSettings {
   /** Kept only in this device's IndexedDB (G30): never in the repository, in logs or in URLs. */
   childName: string;
@@ -20,6 +20,7 @@ export interface Settings extends EngineSettings {
 export const DEFAULT_SETTINGS: Settings = {
   sessionLength: 'normal',
   knownLetters: [],
+  letterCase: 'lower',
   extraSessionDate: null,
   childName: '',
   showMap: true,
@@ -41,6 +42,7 @@ export function normalizeSettings(stored: Partial<Settings> | undefined): Settin
     volume: Number.isFinite(all.volume) ? Math.max(0, Math.min(1, all.volume)) : 1,
     sessionLength: all.sessionLength === 'short' ? 'short' : 'normal',
     knownLetters: Array.isArray(all.knownLetters) ? all.knownLetters : [],
+    letterCase: all.letterCase === 'upper' || all.letterCase === 'both' ? all.letterCase : 'lower',
   };
 }
 

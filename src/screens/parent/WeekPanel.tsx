@@ -99,14 +99,19 @@ function some(names: readonly string[]): string {
 }
 
 function namesOf(items: NamedItems): string {
-  return (['letters', 'syllables', 'words'] as const)
+  return (['letters', 'small', 'syllables', 'words'] as const)
     .filter((kind) => items[kind].length > 0)
     .map((kind) => `${s.kinds[kind]}: ${some(items[kind])}`)
     .join('; ');
 }
 
-function nextOf({ letter, syllables, waitsFor, words }: NextMaterial): string {
-  const what = letter === null ? s.nextSyllables(some(syllables)) : s.nextLetter(letter);
+function nextOf({ letter, small, syllables, waitsFor, words }: NextMaterial): string {
+  const what =
+    letter !== null
+      ? s.nextLetter(letter)
+      : small.length > 0
+        ? s.nextSmall(some(small))
+        : s.nextSyllables(some(syllables));
   const first = [
     ...(waitsFor.length > 0 ? [s.toSettle(some(waitsFor))] : []),
     ...(words > 0 ? [s.toRead(words)] : []),
@@ -144,6 +149,7 @@ function rowsOf(
 function tipFor(week: WeeklyReport): string | null {
   const [pair] = week.confused;
   if (pair !== undefined) return s.tips.confused(pair.a, pair.b);
-  const [text] = [...week.hard.map((h) => h.text), ...week.introduced.letters];
+  const { letters, small } = week.introduced;
+  const [text] = [...week.hard.map((h) => h.text), ...letters, ...small];
   return text === undefined ? null : s.tips.look(text);
 }

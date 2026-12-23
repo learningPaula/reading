@@ -8,7 +8,7 @@ import { strings } from '../../content/strings.pl';
 import { ArrowIcon } from '../../ui/icons';
 import { ChoiceExercise } from './ChoiceExercise';
 import styles from './exercises.module.css';
-import { fitTiles } from './fit';
+import { fitTiles, inSmallLetters } from './fit';
 import { useSessionUi } from './sessionUi';
 import { useTaskRuntime } from './useTaskRuntime';
 
@@ -121,12 +121,13 @@ export function Blend({ task, onDone }: BlendProps) {
       data-testid="exercise"
       data-exercise={task.exercise}
       data-target={task.target}
+      data-small={inSmallLetters(task)}
       style={fitTiles([first.text, second.text])}
     >
       <div className={styles.blend} data-testid="blend" data-beat={beat}>
         {beat === 'merged' ? (
           <span className={styles.merged} data-testid="blend-merged">
-            {itemText(ui.index, task.target)}
+            {task.text ?? itemText(ui.index, task.target)}
           </span>
         ) : (
           <>

@@ -1,3 +1,4 @@
+import { itemKindOf } from '../content/index';
 import { addDays, daysBetween } from './dates';
 import type {
   Box,
@@ -10,6 +11,7 @@ import type {
   LetterId,
   LocalDate,
   ProgressMap,
+  SmallId,
   TaskGrade,
 } from './types';
 
@@ -141,13 +143,13 @@ export function progressRecords(progress: ProgressMap): ItemProgress[] {
 /** Z4: records for parent-known letters, created once; existing records are never touched. */
 export function applyKnownLetters(
   progress: ProgressMap,
-  known: readonly LetterId[],
+  known: readonly (LetterId | SmallId)[],
   today: LocalDate,
   params: EngineParams,
 ): ProgressMap {
   const out: Partial<Record<ItemId, ItemProgress>> = { ...progress };
   for (const id of known) {
-    if (out[id] === undefined) out[id] = newProgress(id, 'letter', today, 'parent', params);
+    if (out[id] === undefined) out[id] = newProgress(id, itemKindOf(id), today, 'parent', params);
   }
   return out;
 }

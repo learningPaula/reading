@@ -102,6 +102,7 @@ export function sessionStateRecord(id: string, date: LocalDate): SessionState {
 export const settingsRecord: Settings = {
   sessionLength: 'short',
   knownLetters: ['letter:a'],
+  letterCase: 'both',
   extraSessionDate: '2026-12-10',
   childName: '',
   showMap: false,

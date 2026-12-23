@@ -15,7 +15,7 @@ import { Picture } from '../../ui/Picture';
 import { BulbIcon, SpeakerIcon } from '../../ui/icons';
 import { strings } from '../../content/strings.pl';
 import styles from './exercises.module.css';
-import { fitTiles } from './fit';
+import { fitTiles, inSmallLetters } from './fit';
 import { useSessionUi } from './sessionUi';
 import { useAnswerClock } from './useAnswerClock';
 import { useTaskRuntime } from './useTaskRuntime';
@@ -166,6 +166,7 @@ export function ChoiceExercise(props: ChoiceExerciseProps) {
       data-exercise={task.exercise}
       data-target={task.target}
       data-ready={ready}
+      data-small={inSmallLetters(task)}
       style={fitTiles(variant === 'text' ? options.map((o) => o.text) : [], options.length)}
       // click, not pointerdown: the whole touch is used up before the next task appears under it
       onClick={() => {

@@ -1,4 +1,7 @@
-import type { ContentIndex, ItemId, LetterId, ProgressMap, SessionRecord } from './types';
+import { inSmall } from '../content/graphemes';
+import { smallOf } from './ids';
+import { knowsSmall } from './program';
+import type { ContentIndex, ItemId, LetterId, ProgressMap, SessionRecord, SmallId } from './types';
 
 /**
  * The sticker album (SPEC §3.4) is not stored: it follows from the sessions and the progress, so
@@ -23,24 +26,50 @@ export function sessionStickers(sessions: readonly SessionRecord[]): number {
   return finishedSlots(sessions).size;
 }
 
-/** Letter stickers in the order they were earned (the same day: program order). */
-export function letterStickers(index: ContentIndex, progress: ProgressMap): LetterId[] {
-  const day = (id: LetterId): string => progress[id]?.masteredAt ?? '';
-  return index.content.steps
-    .flatMap((step) => (step.letter === null ? [] : [step.letter]))
+/** The mastered ones in the order they were earned (the same day: as given). */
+function earned<Id extends ItemId>(progress: ProgressMap, ids: readonly Id[]): Id[] {
+  const day = (id: Id): string => progress[id]?.masteredAt ?? '';
+  return ids
     .filter((id) => day(id) !== '')
     .sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : 0));
 }
 
+const letterIds = (index: ContentIndex): LetterId[] =>
+  index.content.steps.flatMap((step) => (step.letter === null ? [] : [step.letter]));
+
+/** Letter stickers in the order they were earned (the same day: program order). */
+export function letterStickers(index: ContentIndex, progress: ProgressMap): LetterId[] {
+  return earned(progress, letterIds(index));
+}
+
 /**
- * Letters with a sticker that no reward has handed over yet, oldest first. A finished session lists
- * in `mastered` everything its reward named, so nothing here depends on the device's clock.
+ * The small letter on a letter's sticker: „A” becomes „A a” when the child has mastered the small a. Ł
+ * has no small item: its sticker shows both as soon as the child knows the small l.
+ */
+export function smallOnSticker(
+  index: ContentIndex,
+  progress: ProgressMap,
+  id: LetterId,
+): string | null {
+  const small = smallOf(index, id);
+  if (small !== undefined) return progress[small.id]?.masteredAt == null ? null : small.glyph;
+  const glyph = index.letters.get(id)?.glyph;
+  return glyph !== undefined && knowsSmall(progress, glyph) ? inSmall(glyph) : null;
+}
+
+/**
+ * Letters, then small letters, with a sticker that no reward has handed over yet, oldest first. A
+ * finished session lists in `mastered` everything its reward named, so nothing here depends on the
+ * device's clock.
  */
 export function unannounced(
   index: ContentIndex,
   progress: ProgressMap,
   sessions: readonly SessionRecord[],
-): LetterId[] {
+): (LetterId | SmallId)[] {
   const named = new Set<ItemId>(sessions.filter(isClosed).flatMap((s) => s.mastered));
-  return letterStickers(index, progress).filter((id) => !named.has(id));
+  const small = index.content.steps.flatMap((step) => step.small);
+  return [...letterStickers(index, progress), ...earned(progress, small)].filter(
+    (id) => !named.has(id),
+  );
 }

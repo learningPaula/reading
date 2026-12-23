@@ -122,7 +122,8 @@ describe('RecordingsPanel', () => {
   });
 
   it('opens the later part whose time has come, and counts it apart', async () => {
-    const known = [...curriculum.letters, ...curriculum.syllables]
+    const { letters, smallLetters, syllables } = curriculum;
+    const known = [...letters, ...smallLetters, ...syllables]
       .filter(({ level }) => levelIndex(level) < levelIndex('6'))
       .map(({ id }) => passingItem(id));
     const t = setup(undefined, true, known);

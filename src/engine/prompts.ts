@@ -1,6 +1,6 @@
 import { soundsOf } from '../content/graphemes';
 import type { EnginePhraseKey } from '../content/phrases';
-import { isLetterId, isPhonemeId, isSyllableId, itemText } from './ids';
+import { isLetterId, isPhonemeId, isSmallId, isSyllableId, itemText } from './ids';
 import type {
   AudioAvailability,
   AudioKey,
@@ -9,6 +9,7 @@ import type {
   EngineParams,
   ItemId,
   LetterDef,
+  SmallLetterDef,
   SyllableDef,
   Task,
   WordDef,
@@ -21,11 +22,23 @@ import type {
 export { phraseTextViolations } from '../content/phrases';
 export type { EnginePhraseKey } from '../content/phrases';
 
+/** The capital of a small letter: it has the sound and the cue words. */
+export function capitalOf(small: SmallLetterDef, index: ContentIndex): LetterDef {
+  const letter = index.letters.get(small.letter);
+  if (letter === undefined) throw new Error(`unknown letter ${small.letter}`);
+  return letter;
+}
+
 /**
- * Audio key of an item's own sound: letter / phoneme -> ph:x, syllable -> syl:x (GÓ -> syl:gu, the
- * same sound), word -> word:x.
+ * Audio key of an item's own sound: letter / small letter / phoneme -> ph:x, syllable -> syl:x (GÓ ->
+ * syl:gu, the same sound), word -> word:x.
  */
 export function itemAudioKey(item: ItemId, index: ContentIndex): AudioKey {
+  if (isSmallId(item)) {
+    const small = index.smallLetters.get(item);
+    if (small === undefined) throw new Error(`unknown small letter ${item}`);
+    return `ph:${capitalOf(small, index).phoneme}`;
+  }
   if (isLetterId(item)) {
     const letter = index.letters.get(item);
     if (letter === undefined) throw new Error(`unknown letter ${item}`);
@@ -95,6 +108,16 @@ export function e1Prompt(letter: LetterDef, cue: WordDef | null, index: ContentI
   const intro: AudioKey[] = [thisIsLetter, `ph:${letter.phoneme}`];
   if (cue === null) return intro;
   return [...intro, cue.firstSound === letter.phoneme ? 'phr:jak' : 'phr:jak_w_slowie', cue.id];
+}
+
+/** E1 of a small letter, shown next to its capital: "To jest mała literka" + ph:a. */
+export function smallPrompt(small: SmallLetterDef, index: ContentIndex): AudioKey[] {
+  return ['phr:to_jest_mala_literka', itemAudioKey(small.id, index)];
+}
+
+/** The reward for a mastered small letter: "Znasz już małą literkę" + ph:a. */
+export function smallPrizePrompt(small: SmallLetterDef, index: ContentIndex): AudioKey[] {
+  return ['phr:znasz_juz_mala_literke', itemAudioKey(small.id, index)];
 }
 
 /**
@@ -195,6 +218,10 @@ export function wordIntroNeeds(word: WordDef, index: ContentIndex): AudioNeed[] 
 /** Audio the E1 intro of a letter needs (§6.5: a step never selects a letter it cannot introduce). */
 export function letterIntroNeeds(letter: LetterDef, index: ContentIndex): AudioNeed[] {
   return e1Prompt(letter, null, index).map(need);
+}
+
+export function smallIntroNeeds(small: SmallLetterDef, index: ContentIndex): AudioNeed[] {
+  return smallPrompt(small, index).map(need);
 }
 
 /** Audio the E4 intro of a syllable needs: the prompt and the demo (§6.5, M4). */

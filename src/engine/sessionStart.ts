@@ -52,7 +52,7 @@ export function taskItems(task: Task): ItemId[] {
 }
 
 /** Item ids the current content can know (a stored state may come from an older app version). */
-const ITEM_ID = /^(?:letter|syl|word|phon):/;
+const ITEM_ID = /^(?:letter|small|syl|word|phon):/;
 
 /**
  * Resume check after a reload or an app update: state version 1, the same day, not ended, and

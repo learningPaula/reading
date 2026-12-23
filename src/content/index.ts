@@ -15,6 +15,7 @@ import type {
 /** Program levels in teaching order. Compare levels with levelIndex(), never as strings. */
 export const LEVEL_ORDER: readonly LevelId[] = [
   ...(['0', '1', '2', '2b', '3', '3b', '4', '5'] as const),
+  ...(['5b', '5c', '5d', '5e'] as const),
   ...(['6', '6b', '6c', '6d', '6e'] as const),
   ...(['7', '7b', '7c', '7d'] as const),
 ];
@@ -23,7 +24,7 @@ export const LEVEL_ORDER: readonly LevelId[] = [
  * The map (SPEC §3.2) is a sea with a land for each part of the program, so its islands stay big
  * enough: a land begins with the first step on one of these levels.
  */
-export const LAND_LEVELS: readonly LevelId[] = ['1', '6', '7'];
+export const LAND_LEVELS: readonly LevelId[] = ['1', '5b', '7'];
 
 /** Position of a level in LEVEL_ORDER ("2b" comes after "2" and before "3"). */
 export function levelIndex(level: LevelId): number {
@@ -35,9 +36,10 @@ export function landOf(level: LevelId): number {
   return LAND_LEVELS.filter((first) => levelIndex(first) <= levelIndex(level)).length - 1;
 }
 
-/** Kind of an item from its id prefix (`letter:`, `syl:`, `word:`, `phon:`). */
+/** Kind of an item from its id prefix (`letter:`, `small:`, `syl:`, `word:`, `phon:`). */
 export function itemKindOf(id: ItemId): ItemKind {
   if (id.startsWith('letter:')) return 'letter';
+  if (id.startsWith('small:')) return 'small';
   if (id.startsWith('syl:')) return 'syllable';
   if (id.startsWith('word:')) return 'word';
   if (id.startsWith('phon:')) return 'phoneme';
@@ -138,6 +140,7 @@ export function indexContent(content: Content): ContentIndex {
     content,
     letters: new Map(content.letters.map((letter) => [letter.id, letter])),
     lettersByGlyph: new Map(content.letters.map((letter) => [letter.glyph, letter])),
+    smallLetters: new Map(content.smallLetters.map((small) => [small.id, small])),
     syllables: new Map(content.syllables.map((syllable) => [syllable.id, syllable])),
     words: new Map(content.words.map((word) => [word.id, word])),
     phonemes: new Map(content.phonemes.map((phoneme) => [phoneme.id, phoneme])),
@@ -151,4 +154,17 @@ export function indexContent(content: Content): ContentIndex {
     wordNeeds: wordNeeds(content),
     similar: similarGraphemes(content),
   };
+}
+
+const CAPITALS_ONLY = new WeakMap<ContentIndex, ContentIndex>();
+
+/** The program without the steps of the small letters, for a parent who wants capitals only (Z5). */
+export function capitalsOnly(index: ContentIndex): ContentIndex {
+  const known = CAPITALS_ONLY.get(index);
+  if (known !== undefined) return known;
+  const { content } = index;
+  const steps = content.steps.filter(({ small }) => small.length === 0);
+  const capitals = indexContent({ ...content, smallLetters: [], steps });
+  CAPITALS_ONLY.set(index, capitals);
+  return capitals;
 }

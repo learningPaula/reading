@@ -3,7 +3,13 @@
  * property test. Independent of the planner: it only reads the task, the tasks before it, the
  * session kind and what the child knows.
  */
-import { SOFT_I, decodingViolations, softens, toGraphemes } from '../../src/content/graphemes';
+import {
+  SOFT_I,
+  asciiSlug,
+  decodingViolations,
+  softens,
+  toGraphemes,
+} from '../../src/content/graphemes';
 import { isSyllableId, isWordId } from '../../src/engine/ids';
 import type {
   ContentIndex,
@@ -55,21 +61,39 @@ function spellingShownBy(index: ContentIndex, id: SyllableId): string[] {
   );
 }
 
-/** Graphemes of the introduced letters, and the spelling that introduced syllables have shown. */
+/** The small shape of a sign the child knows, once it knows the small letters it is made of. */
+function smallShape(progress: ProgressMap, glyph: string): string[] {
+  const parts = [...asciiSlug(glyph)];
+  return glyph !== SOFT_I && parts.every((x) => progress[`small:${x}`] !== undefined)
+    ? [glyph.toLowerCase()]
+    : [];
+}
+
+/**
+ * Graphemes of the introduced letters, capital and small, and the spelling that introduced syllables
+ * have shown.
+ */
 export function glyphsOf(index: ContentIndex, progress: ProgressMap): Set<string> {
-  const { letters, syllables } = index.content;
-  return new Set([
+  const { letters, smallLetters, syllables } = index.content;
+  const capitals = [
     ...letters.filter((l) => progress[l.id] !== undefined).map((l) => l.glyph),
     ...syllables
       .filter((s) => progress[s.id] !== undefined)
       .flatMap((s) => spellingShownBy(index, s.id)),
+  ];
+  return new Set([
+    ...capitals,
+    ...capitals.flatMap((glyph) => smallShape(progress, glyph)),
+    ...smallLetters.filter((s) => progress[s.id] !== undefined).map((s) => s.glyph),
   ]);
 }
 
 /** The E4 that introduces NI or PIE is the first to show what its step teaches. */
 export function spellingTaughtBy(index: ContentIndex, task: Task): string[] {
   const id = task.introduces;
-  return id !== null && isSyllableId(id) ? spellingShownBy(index, id) : [];
+  if (id === null || !isSyllableId(id)) return [];
+  const spelling = spellingShownBy(index, id);
+  return [...spelling, ...spelling.map((text) => text.toLowerCase())];
 }
 
 /** Items introduced today by the engine (parent-known letters are never new). */
@@ -90,10 +114,18 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
   const s = ctx.params.session;
   // 13.4 + G1/G2: every displayed text is decodable with the letters introduced so far
   const glyphs = new Set(ctx.knownGlyphs);
-  if (task.exercise === 'E1_INTRO_LETTER') glyphs.add(task.glyph);
+  if (task.exercise === 'E1_INTRO_LETTER') {
+    glyphs.add(task.glyph);
+    if (task.small != null) glyphs.add(task.small);
+  }
   for (const spelling of spellingTaughtBy(ctx.index, task)) glyphs.add(spelling);
   for (const text of task.display) {
     for (const v of decodingViolations(text, glyphs)) out.push(`13.4 ${at}: "${text}" ${v}`);
+  }
+  // Z5: one task is written all in capitals or all in small letters; only E1 shows the pair „A a”
+  const cases = new Set(task.display.map((text) => text === text.toUpperCase()));
+  if (task.exercise !== 'E1_INTRO_LETTER' && cases.size > 1) {
+    out.push(`capitals next to small letters ${at}: ${task.display.join(',')}`);
   }
   // G15: appearances and spacing; the ending task may be one appearance over the cap and needs
   // only 1 task between (decision 37)
@@ -155,7 +187,7 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
   if (task.exercise === 'E6_BUILD_WORD') {
     const word = isWordId(task.target) ? ctx.index.words.get(task.target) : undefined;
     const built = task.solution.map((i) => task.tiles[i]?.text ?? '?').join('');
-    if (word === undefined || built !== word.text) out.push(`E6 solution ${at}: ${built}`);
+    if (word?.text !== built.toUpperCase()) out.push(`E6 solution ${at}: ${built}`);
   }
   return out;
 }

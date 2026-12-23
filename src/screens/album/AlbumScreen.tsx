@@ -74,10 +74,10 @@ export function AlbumScreen({ onClose }: { onClose: () => void }) {
           style={{ '--columns': letterColumns(totalLetters) } as CSSProperties}
         >
           {Array.from({ length: totalLetters }, (_, i) => {
-            const letter = letters[i];
+            const earned = letters[i];
             return (
               <li key={i} className={styles.place}>
-                {letter !== undefined && <LetterSticker letter={letter} className={styles.stuck} />}
+                {earned !== undefined && <LetterSticker {...earned} className={styles.stuck} />}
               </li>
             );
           })}

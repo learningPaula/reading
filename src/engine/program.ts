@@ -1,13 +1,14 @@
-import { SOFT_I, softens } from '../content/graphemes';
+import { SOFT_I, asciiSlug, inSmall, softens } from '../content/graphemes';
 import type { StepDef } from '../content/types';
 import { addDays } from './dates';
-import { isLetterId, itemLevel } from './ids';
+import { isLetterId, isSmallId, itemLevel } from './ids';
 import { progressRecords } from './leitner';
 import {
   canPlay,
   dedupeNeeds,
   itemAudioKey,
   letterIntroNeeds,
+  smallIntroNeeds,
   syllableIntroNeeds,
   wordIntroNeeds,
 } from './prompts';
@@ -27,31 +28,42 @@ import type {
   NewMaterialRefusal,
   ProgramStatus,
   ProgressMap,
+  SmallId,
   StepStatus,
+  SyllableId,
   WordId,
 } from './types';
 
 const introduced = (progress: ProgressMap, id: ItemId): boolean => progress[id] !== undefined;
 
+/** What a step introduces next to its letter: syllables or small letters, never both. */
+const ownItems = (step: StepDef): readonly (SyllableId | SmallId)[] =>
+  step.small.length > 0 ? step.small : step.syllables;
+
 /**
  * Step status (§6.1). A letter alone (the first vowels): started = complete = letter introduced. A
- * step with syllables: started once one of them is introduced (a parent-known letter alone does not
- * start it), complete with the letter, if it has one, and every syllable.
+ * step with syllables or small letters: started once the program has introduced one of them (what the
+ * parent marked as known does not start it), complete with the letter, if it has one, and all of them.
  */
 export function programStatus(index: ContentIndex, progress: ProgressMap): ProgramStatus {
   const steps: StepStatus[] = index.content.steps.map((step) => {
-    const introducedSyllables = step.syllables.filter((s) => introduced(progress, s));
+    const own = ownItems(step);
+    const met = own.filter((id) => introduced(progress, id));
     const letterIn = step.letter === null || introduced(progress, step.letter);
     return {
       step,
-      complete: letterIn && introducedSyllables.length === step.syllables.length,
-      started: step.syllables.length === 0 ? letterIn : introducedSyllables.length > 0,
-      introducedSyllables,
+      complete: letterIn && met.length === own.length,
+      started:
+        own.length === 0 ? letterIn : met.some((id) => progress[id]?.introducedBy === 'engine'),
+      introduced: met,
     };
   });
   const nextStep = steps.find((s) => !s.complete) ?? null;
   let currentLevel: LevelId | null = null;
-  for (const s of steps) if (s.started) currentLevel = s.step.level;
+  for (const s of steps) {
+    if (s.started) currentLevel = s.step.level;
+    if (s === nextStep) break;
+  }
   return {
     steps,
     nextStep,
@@ -62,9 +74,9 @@ export function programStatus(index: ContentIndex, progress: ProgressMap): Progr
 }
 
 /**
- * D5 unlock gate. Gate items: introduced letters and syllables of `level`. An item passes with
- * >= minFirstAttempts first attempts in the window, >= minAccuracy of them correct and >=
- * minCorrectDays correct days; a parent-known item passes until it has minFirstAttempts graded
+ * D5 unlock gate. Gate items: introduced letters (small ones too) and syllables of `level`. An item
+ * passes with >= minFirstAttempts first attempts in the window, >= minAccuracy of them correct and
+ * >= minCorrectDays correct days; a parent-known item passes until it has minFirstAttempts graded
  * answers. Bootstrap: passes while fewer than bootstrapLetters letters are introduced.
  */
 export function evaluateGate(
@@ -80,9 +92,7 @@ export function evaluateGate(
   }
   const u = params.unlock;
   const items: GateItemReport[] = records
-    .filter(
-      (p) => (p.kind === 'letter' || p.kind === 'syllable') && itemLevel(index, p.id) === level,
-    )
+    .filter((p) => itemLevel(index, p.id) === level)
     .map((p) => {
       const stats = firstAttemptStats(p, params);
       const exempt = p.introducedBy === 'parent' && p.gradedCount < u.minFirstAttempts;
@@ -110,13 +120,29 @@ export function countBrakeItems(progress: ProgressMap, params: EngineParams): nu
 }
 
 /**
- * What the child may see (13.4): the graphemes of introduced letters, and each spelling that a step
- * teaches with its syllables (NI, SOFT_I) once the first syllable written with it is introduced.
+ * The child knows every small shape that this text is made of. A letter of levels 6 and 7 has no small
+ * item: ł is the small l with the stroke known from Ł, sz is s and z.
+ */
+export function knowsSmall(progress: ProgressMap, text: string): boolean {
+  return [...asciiSlug(text)].every((letter) => introduced(progress, `small:${letter}`));
+}
+
+/**
+ * What the child may see (13.4), "A" and "a" apart: the graphemes of introduced letters, and each
+ * spelling that a step teaches with its syllables (NI, SOFT_I) once the first syllable written with it
+ * is introduced; the small letters, and those spellings in small letters.
  */
 export function introducedGlyphs(index: ContentIndex, progress: ProgressMap): ReadonlySet<string> {
   const glyphs = new Set<string>();
+  const add = (spelling: string): void => {
+    glyphs.add(spelling);
+    if (spelling !== SOFT_I && knowsSmall(progress, spelling)) glyphs.add(inSmall(spelling));
+  };
   for (const letter of index.content.letters) {
-    if (introduced(progress, letter.id)) glyphs.add(letter.glyph);
+    if (introduced(progress, letter.id)) add(letter.glyph);
+  }
+  for (const small of index.content.smallLetters) {
+    if (introduced(progress, small.id)) glyphs.add(small.glyph);
   }
   for (const { teaches, syllables } of index.content.steps) {
     for (const spelling of teaches) {
@@ -125,7 +151,7 @@ export function introducedGlyphs(index: ContentIndex, progress: ProgressMap): Re
         if (syllable === undefined) return false;
         return spelling === SOFT_I ? softens(syllable.text) : syllable.graphemes.includes(spelling);
       });
-      if (known) glyphs.add(spelling);
+      if (known) add(spelling);
     }
   }
   return glyphs;
@@ -193,35 +219,44 @@ export function wordsToMeet(
   return Math.max(0, Math.min(params.unlock.wordsOfLastStep, words.length) - met);
 }
 
+/** The sounds that introducing a syllable or a small letter needs; null for an unknown item. */
+function introNeeds(
+  { index, params }: Pick<SoundCheck, 'index' | 'params'>,
+  id: SyllableId | SmallId,
+): AudioNeed[] | null {
+  if (isSmallId(id)) {
+    const small = index.smallLetters.get(id);
+    return small === undefined ? null : smallIntroNeeds(small, index);
+  }
+  const syllable = index.syllables.get(id);
+  return syllable === undefined ? null : syllableIntroNeeds(syllable, index, params);
+}
+
 /**
- * What a step can introduce now: its letter, unless known, and its next syllables (at most
- * `maxSyllables`). Null when a sound is missing for that: a step with syllables never starts or
- * continues on its letter alone.
+ * What a step can introduce now: its letter, unless known, and its next syllables or small letters (at
+ * most `max`). Null when a sound is missing for that: a step with syllables never starts or continues
+ * on its letter alone.
  */
-function playableItems(
-  { index, progress, audio, params }: SoundCheck,
-  step: StepDef,
-  maxSyllables: number,
-): ItemId[] | null {
+function playableItems(input: SoundCheck, step: StepDef, max: number): ItemId[] | null {
+  const { index, progress, audio } = input;
   const items: ItemId[] = [];
   if (step.letter !== null && !introduced(progress, step.letter)) {
     const letter = index.letters.get(step.letter);
     if (letter === undefined || !canPlay(letterIntroNeeds(letter, index), audio)) return null;
     items.push(step.letter);
   }
-  let syllables = 0;
-  for (const id of step.syllables) {
-    if (syllables >= maxSyllables) break;
+  const own = ownItems(step);
+  let count = 0;
+  for (const id of own) {
+    if (count >= max) break;
     if (introduced(progress, id)) continue;
-    const syllable = index.syllables.get(id);
-    // keep the family order: stop at the first syllable whose E4 cannot be played
-    if (syllable === undefined || !canPlay(syllableIntroNeeds(syllable, index, params), audio)) {
-      break;
-    }
+    // keep the family order: stop at the first item whose intro cannot be played
+    const needs = introNeeds(input, id);
+    if (needs === null || !canPlay(needs, audio)) break;
     items.push(id);
-    syllables += 1;
+    count += 1;
   }
-  return items.length === 0 || (step.syllables.length > 0 && syllables === 0) ? null : items;
+  return items.length === 0 || (own.length > 0 && count === 0) ? null : items;
 }
 
 /**
@@ -240,7 +275,8 @@ export function waitsForRecordings(
   if (playableItems({ index, progress, audio, params }, nextStep.step, 1) === null) return true;
   if (continuation) return false; // the gate holds only new steps
   return evaluateGate(index, progress, currentLevel, params).items.some(
-    ({ id, pass }) => !pass && isLetterId(id) && !audio.isRecorded(itemAudioKey(id, index)),
+    ({ id, pass }) =>
+      !pass && (isLetterId(id) || isSmallId(id)) && !audio.isRecorded(itemAudioKey(id, index)),
   );
 }
 
@@ -283,13 +319,15 @@ export function decideNewMaterial(input: CheckpointInput): CheckpointResult {
 
   const step = next.step;
   const pacing = params.pacing;
-  const maxSyllables =
-    step.letter === null
-      ? pacing.letterlessPerSession[input.length]
-      : status.continuation
-        ? pacing.familyLaterSession[input.length]
-        : pacing.familyFirstSession[input.length];
-  const items = playableItems(input, step, maxSyllables);
+  const perSession =
+    step.small.length > 0
+      ? pacing.smallPerSession
+      : step.letter === null
+        ? pacing.letterlessPerSession
+        : status.continuation
+          ? pacing.familyLaterSession
+          : pacing.familyFirstSession;
+  const items = playableItems(input, step, perSession[input.length]);
   if (items === null) return none('missingAudio');
   if (input.slotsLeft < pacing.minSlotsForNewStep) return none('noRoom');
   return {
@@ -330,11 +368,8 @@ export function missingAudioForNextSteps(
     if (letter !== undefined && !introduced(progress, letter.id)) {
       needs.push(...letterIntroNeeds(letter, index));
     }
-    for (const id of step.syllables) {
-      const syllable = index.syllables.get(id);
-      if (syllable !== undefined && !introduced(progress, id)) {
-        needs.push(...syllableIntroNeeds(syllable, index, params));
-      }
+    for (const id of ownItems(step)) {
+      if (!introduced(progress, id)) needs.push(...(introNeeds({ index, params }, id) ?? []));
     }
   }
   return dedupeNeeds(needs).filter((n) => !canPlay([n], audio));

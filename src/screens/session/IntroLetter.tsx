@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { isSmallId } from '../../engine/ids';
 import { itemAudioKey } from '../../engine/prompts';
 import type { E1Task } from '../../engine/types';
 import { ungradedResult } from '../../session/taskMachine';
@@ -12,13 +13,18 @@ interface IntroLetterProps {
   onDone: () => void;
 }
 
-/** E1: the new letter, big; each touch plays its sound; not graded (SPEC §4). */
+/**
+ * E1: the new letter, big; each touch plays its sound; not graded (SPEC §4). A small letter comes next
+ * to its capital, which the child knows: „A a”.
+ */
 export function IntroLetter({ task, onDone }: IntroLetterProps) {
   const ui = useSessionUi();
   const { say, armIdle, stopIdle, finish, skip, tooSoon } = useTaskRuntime(onDone);
   const [touches, setTouches] = useState(0);
   const touchesRef = useRef(0);
   const sound = itemAudioKey(task.letter, ui.index);
+  const small = task.small ?? null;
+  const capitalKnown = small !== null && isSmallId(task.target);
 
   const intro = async () => {
     stopIdle();
@@ -61,10 +67,12 @@ export function IntroLetter({ task, onDone }: IntroLetterProps) {
           className={styles.bigLetter}
           data-testid="intro-letter"
           data-pulse={touches < task.touches || undefined}
-          aria-label={task.glyph}
+          data-pair={small !== null || undefined}
+          aria-label={small ?? task.glyph}
           onClick={touch}
         >
-          {task.glyph}
+          <span data-known={capitalKnown || undefined}>{task.glyph}</span>
+          {small !== null && <span data-testid="intro-small">{small}</span>}
         </button>
         {task.cueWord !== null && (
           <div className={styles.introPicture}>

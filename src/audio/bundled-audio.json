@@ -93,6 +93,10 @@
       "text": "To jest literka",
       "phonemes": "tɔ jɛst litˈɛrka"
     },
+    "phr:to_jest_mala_literka": {
+      "text": "To jest mała literka",
+      "phonemes": "tɔ jɛst mˈawa litˈɛrka"
+    },
     "phr:to_sa": {
       "text": "To są",
       "phonemes": "tɔ sˈɔ̃"
@@ -112,6 +116,10 @@
     "phr:znasz_juz_literke": {
       "text": "Znasz już literkę",
       "phonemes": "znˈaʃ jˈuʃ litˈɛrkɛ"
+    },
+    "phr:znasz_juz_mala_literke": {
+      "text": "Znasz już małą literkę",
+      "phonemes": "znˈaʃ jˈuʃ mˈawɔ̃ litˈɛrkɛ"
     },
     "syl:ba": {
       "text": "ba.",

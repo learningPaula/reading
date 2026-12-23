@@ -93,7 +93,7 @@ describe('programStatus (§6.1)', () => {
   it('continues a consonant step once one family syllable is introduced', () => {
     const status = programStatus(INDEX, withM(item('syl:ma')));
     expect(status.nextStep?.step.id).toBe('step:m');
-    expect(status.nextStep?.introducedSyllables).toEqual(['syl:ma']);
+    expect(status.nextStep?.introduced).toEqual(['syl:ma']);
     expect(status.continuation).toBe(true);
     expect(status.currentLevel).toBe('2');
   });

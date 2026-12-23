@@ -98,7 +98,7 @@ const SINGULAR_PLURAL: readonly (readonly [string, string])[] = [
  */
 const NEVER_TAUGHT = 'NIE ŹLE LEŃ SIO SIU ŁAJ DUP CIP CIU KUP SIK SIKU PIER'.split(' ');
 
-const { letters, syllables, looseSyllables, words, phonemes, steps } = curriculum;
+const { letters, smallLetters, syllables, looseSyllables, words, phonemes, steps } = curriculum;
 const index = indexContent(curriculum);
 const readingWords = words.filter((word) => word.role === 'reading');
 const cueWords = words.filter((word) => word.role === 'cue');
@@ -157,7 +157,7 @@ describe('the curriculum as a whole', () => {
       phonemes: phonemes.length,
     }).toEqual({
       letters: 39,
-      steps: 43,
+      steps: 51,
       openSyllables: 137,
       closedSyllables: 20,
       readingWords: 252,
@@ -174,9 +174,10 @@ describe('the curriculum as a whole', () => {
 
   it('builds every id from its text, once', () => {
     const violations: string[] = [];
-    const ids = [...letters, ...syllables, ...looseSyllables, ...words, ...phonemes, ...steps].map(
-      (item) => item.id,
-    );
+    const ids = [
+      ...[...letters, ...smallLetters, ...syllables, ...looseSyllables],
+      ...[...words, ...phonemes, ...steps],
+    ].map((item) => item.id);
     for (const id of new Set(ids)) {
       const count = ids.filter((other) => other === id).length;
       if (count > 1) violations.push(`${id}: used ${count} times`);
@@ -243,7 +244,7 @@ describe('letters and steps (SPEC §6, G7, G10, G12)', () => {
         violations.push(`${step.id}: level ${step.level} after ${previous.level}`);
       }
       const alone = step.syllables.length === 0;
-      if (alone !== (step.level === '1')) {
+      if (alone !== (step.level === '1' || step.small.length > 0)) {
         violations.push(`${step.id}: ${alone ? 'no' : 'has'} syllables on level ${step.level}`);
       }
       const letter = step.letter === null ? undefined : index.letters.get(step.letter);
@@ -276,8 +277,15 @@ describe('letters and steps (SPEC §6, G7, G10, G12)', () => {
 
   it('never teaches signs that look or sound alike in adjacent steps, nor on one level after 5 (G12)', () => {
     expect(curriculum.visualPairs).toContainEqual(['C', 'G']);
+    // ł comes with Ł, in the same step
+    const small = new Map([
+      ...letters.map(({ glyph, step }) => [glyph.toLowerCase(), step] as const),
+      ...smallLetters.map(({ glyph, step }) => [glyph, step] as const),
+    ]);
     const stepOf = (grapheme: string) =>
-      steps.findIndex((step) => taughtBy(step).includes(grapheme));
+      steps.findIndex(
+        (step) => taughtBy(step).includes(grapheme) || small.get(grapheme) === step.id,
+      );
     const pairs = [...index.similar].flatMap(([a, others]) => [...others].map((b) => [a, b]));
     expect(pairs.length).toBeGreaterThan(100);
     const violations = pairs.flatMap(([a = '', b = '']) => {
@@ -301,6 +309,60 @@ describe('letters and steps (SPEC §6, G7, G10, G12)', () => {
         .map((b) => `${a}/${b}`),
     );
     expect(missing).toEqual([]);
+  });
+});
+
+describe('small letters (Z5, G12; SPEC §11: after level 5)', () => {
+  it('teaches the small shape of every letter of levels 1-5 once, on levels of its own', () => {
+    const basic = letters.filter((letter) => upTo(letter.level, '5'));
+    expect(smallLetters.map(({ glyph }) => glyph).sort()).toEqual(
+      basic.map(({ glyph }) => glyph.toLowerCase()).sort(),
+    );
+    const violations = smallLetters.flatMap(({ id, glyph, letter, level, step }) => {
+      const found: string[] = [];
+      if (id !== `small:${glyph}`) found.push(`${id}: id`);
+      if (index.letters.get(letter)?.glyph !== glyph.toUpperCase()) found.push(`${id}: ${letter}`);
+      if (upTo(level, '5') || !upTo(level, '5e')) found.push(`${id}: level ${level}`);
+      const listed = steps.filter((other) => other.small.includes(id)).map((other) => other.id);
+      if (listed.join() !== step) found.push(`${id}: listed in ${listed.join(', ')}`);
+      if (index.steps.get(step)?.level !== level) found.push(`${id}: ${step} is on another level`);
+      return found;
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('gives them steps with nothing else to learn', () => {
+    const steps5 = steps.filter((step) => step.small.length > 0);
+    expect(steps5.map(({ level }) => level).join(' ')).toBe('5b 5b 5c 5c 5d 5d 5e 5e');
+    const mixed = steps5.filter((s) => s.letter !== null || s.syllables.length + s.teaches.length);
+    expect(mixed).toEqual([]);
+  });
+
+  it('leaves no text in capitals for good: Ł, SZ and NI are made of small letters taught before', () => {
+    const taught = new Set(smallLetters.map(({ glyph }) => glyph));
+    const spelling = steps.flatMap(taughtBy).filter((text) => text !== SOFT_I);
+    expect(spelling.length).toBeGreaterThan(39);
+    const missing = spelling.flatMap((text) =>
+      [...asciiSlug(text)].filter((char) => !taught.has(char)).map((char) => `${text}: ${char}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('lets the child read whole words soon: the first after two steps, a third after five', () => {
+    const early = readingWords.filter((word) => upTo(word.level, '5'));
+    const readableAfter = (count: number): number => {
+      const met = new Set(
+        steps
+          .filter((s) => s.small.length > 0)
+          .slice(0, count)
+          .flatMap((s) => s.small),
+      );
+      return early.filter(({ text }) => [...text.toLowerCase()].every((c) => met.has(`small:${c}`)))
+        .length;
+    };
+    expect(readableAfter(3)).toBeGreaterThanOrEqual(10);
+    expect(readableAfter(5)).toBeGreaterThanOrEqual(30);
+    expect(readableAfter(8)).toBe(early.length);
   });
 });
 
@@ -462,7 +524,7 @@ describe('reading words (G1, G2, G11)', () => {
   it('lists the words of levels 6 and 7 under the step they wait for', () => {
     const order = Object.keys(LATER_WORDS).map((slug) => index.stepOrder.get(`step:${slug}`) ?? -1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(order).toEqual(steps.flatMap(({ level }, i) => (upTo(level, '5') ? [] : [i])));
+    expect(order).toEqual(steps.flatMap(({ level }, i) => (upTo(level, '5e') ? [] : [i])));
     const violations = Object.entries(LATER_WORDS).flatMap(([slug, rows]) =>
       rows.flatMap(([tiles]) => {
         const needs = index.wordNeeds.get(`word:${asciiSlug(tiles)}`) ?? [];

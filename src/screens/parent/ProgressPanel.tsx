@@ -9,7 +9,7 @@ import {
   type ProgressReport,
 } from '../../engine/progressReport';
 import { waitsForRecordings } from '../../engine/program';
-import { withKnownLetters } from '../../session/runner';
+import { contextFor, withKnownLetters } from '../../session/runner';
 import { RunnerDepsContext } from '../../session/runnerDeps';
 import { withLimit } from '../../storage/withLimit';
 import { progressMapOf } from '../../storage/types';
@@ -33,7 +33,7 @@ interface Data {
   week: WeekPanelProps;
 }
 
-const VIEWS = ['week', 'letters', 'syllables'] as const;
+const VIEWS = ['week', 'letters', 'small', 'syllables'] as const;
 type View = (typeof VIEWS)[number];
 
 /** What the child knows, mixes up and when it practised (SPEC §3.5), and the weekly report. */
@@ -50,9 +50,10 @@ export function ProgressPanel() {
     withLimit(deps.repository.loadSnapshot(ALL_ATTEMPTS))
       .then(({ progress, attempts, sessions, settings }) => {
         if (!alive) return;
-        const known = withKnownLetters(deps.ctx, progressMapOf(progress), settings, today);
+        const ctx = contextFor(deps.ctx, settings);
+        const known = withKnownLetters(ctx, progressMapOf(progress), settings, today);
         const calendar = sessionCalendar(sessions, today, WEEKS);
-        const { index, params, audio } = deps.ctx;
+        const { index, params, audio } = ctx;
         setData({
           report: progressReport(index, known, attempts, today, params),
           waiting: waitsForRecordings(index, known, audio, params),
@@ -60,7 +61,7 @@ export function ProgressPanel() {
           sessions: calendar.flat().reduce((n, day) => n + day.sessions, 0),
           minutes: typicalSessionMinutes(sessions),
           childName: settings.childName,
-          week: { ctx: deps.ctx, today, progress: known, attempts, sessions },
+          week: { ctx, today, progress: known, attempts, sessions },
         });
       })
       // also when the report cannot be computed from a damaged record
@@ -77,14 +78,17 @@ export function ProgressPanel() {
   const { report } = data;
   const count = (state: ItemReport['state']) =>
     report.letters.filter((l) => l.state === state).length;
-  const met = report.syllables.filter((i) => i.state !== 'new');
+  const metOf = (items: readonly ItemReport[]) => items.filter((i) => i.state !== 'new');
+  const met = metOf(report.syllables);
   // before the first session a report has nothing to say
   const shown = chosen ?? (data.week.sessions.length > 0 ? 'week' : 'letters');
   const labels: Record<View, string> = {
     week: s.week.tab,
     letters: s.letters,
+    small: s.small(metOf(report.small).length, report.small.length),
     syllables: s.syllables(met.length, report.syllables.length),
   };
+  const items = { letters: report.letters, small: report.small, syllables: met };
 
   return (
     <section className={styles.panel} aria-labelledby="progress-title" data-testid="progress-panel">
@@ -104,7 +108,7 @@ export function ProgressPanel() {
           </p>
         )}
         <div className={styles.switch}>
-          {VIEWS.map((id) => (
+          {VIEWS.filter((id) => id !== 'small' || report.small.length > 0).map((id) => (
             <button
               key={id}
               type="button"
@@ -119,7 +123,7 @@ export function ProgressPanel() {
           <WeekPanel {...data.week} />
         ) : (
           <ItemTable
-            items={shown === 'letters' ? report.letters : met}
+            items={items[shown]}
             legend={s.legend(deps.ctx.params.session.confusionWindowDays)}
           />
         )}

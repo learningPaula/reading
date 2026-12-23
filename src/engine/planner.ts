@@ -1,5 +1,5 @@
 import { exercisesFor } from './eligibility';
-import { isLetterId } from './ids';
+import { isLetterId, isSmallId } from './ids';
 import { itemState, progressRecords } from './leitner';
 import { confusions, e0Status } from './stats';
 import { buildTask } from './taskBuilder';
@@ -37,7 +37,7 @@ export interface Planner {
 export interface Candidate {
   item: ItemId;
   source: TaskSource;
-  /** A block intro: E1 for a letter, E4 for a syllable. */
+  /** A block intro: E1 for a letter (a small one too), E4 for a syllable. */
   introduces?: boolean;
   step?: StepId | null;
   /** Options override (options.easy for warm-up, easy and ending tasks). */
@@ -55,6 +55,7 @@ export function planningView(ctx: EngineContext, state: SessionState): PlanningV
     index: ctx.index,
     params: ctx.params,
     audio: ctx.audio,
+    letterCase: ctx.letterCase,
     today: state.date,
     progress: state.progress,
     newToday,
@@ -182,7 +183,7 @@ export function tryCandidates(pl: Planner, candidates: readonly Candidate[]): Ta
   for (const candidate of candidates) {
     const exercises: readonly ExerciseId[] =
       candidate.introduces === true
-        ? [isLetterId(candidate.item) ? 'E1_INTRO_LETTER' : 'E4_BLEND']
+        ? [isLetterId(candidate.item) || isSmallId(candidate.item) ? 'E1_INTRO_LETTER' : 'E4_BLEND']
         : exercisesFor(candidate.item, pl.view, candidate.source);
     for (const exercise of [...exercises].sort((a, b) => rank(a) - rank(b))) {
       if (run.exercise === exercise && run.count >= s.maxSameExerciseInRow) {

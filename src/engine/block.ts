@@ -1,4 +1,4 @@
-import { isLetterId } from './ids';
+import { isLetterId, isSmallId } from './ids';
 import type {
   BlockEntry,
   ContentIndex,
@@ -12,8 +12,8 @@ import type {
 /**
  * The new-material block of a checkpoint decision (§6.6): one intro per selected item, in order;
  * after intro k one practice of item k-1, then one of the last item, then round-robin until each
- * item has its practice count (pacing.practice: vowel / consonant / syllable, capped so that
- * intro + practice stay within maxAppearancesNew); cut to pacing.blockMaxTasks.
+ * item has its practice count (pacing.practice by kind, capped so that intro + practice stay within
+ * maxAppearancesNew); cut to pacing.blockMaxTasks.
  */
 export function makeBlock(
   index: ContentIndex,
@@ -23,6 +23,7 @@ export function makeBlock(
 ): NewBlock {
   const { practice } = params.pacing;
   const practiceOf = (id: ItemId): number => {
+    if (isSmallId(id)) return practice.small;
     if (!isLetterId(id)) return practice.syllable;
     return index.letters.get(id)?.vowel === true ? practice.vowel : practice.consonant;
   };

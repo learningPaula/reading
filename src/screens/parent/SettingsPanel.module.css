@@ -7,6 +7,11 @@
   font-size: 20px;
 }
 
+.panel h3 {
+  margin: 16px 0 8px;
+  font-size: 16px;
+}
+
 .field {
   display: grid;
   gap: 8px;

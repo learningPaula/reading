@@ -4,10 +4,9 @@ import { firstWeek, weeklyReport, whatIsNext } from '../../src/engine/weeklyRepo
 import {
   INDEX,
   M_FAMILY,
-  PARAMS,
   VOWEL_IDS,
-  allAudio,
   attempt,
+  ctxOf,
   item,
   masteredItem,
   passingItem,
@@ -18,7 +17,7 @@ import {
 
 /** Monday 11 – Sunday 17 January 2027. */
 const MONDAY = '2027-01-11';
-const CTX = { index: INDEX, params: PARAMS, audio: allAudio };
+const CTX = ctxOf();
 
 const report = (
   over: { progress?: ProgressMap; attempts?: AttemptLog[]; sessions?: SessionRecord[] } = {},
@@ -81,8 +80,13 @@ describe('weeklyReport', () => {
         masteredItem('letter:o', { masteredAt: '2027-01-18' }),
       ),
     });
-    expect(r.introduced).toEqual({ letters: ['M'], syllables: ['MA'], words: ['LAMA'] });
-    expect(r.mastered).toEqual({ letters: ['A', 'U'], syllables: [], words: [] });
+    expect(r.introduced).toEqual({
+      letters: ['M'],
+      small: [],
+      syllables: ['MA'],
+      words: ['LAMA'],
+    });
+    expect(r.mastered).toEqual({ letters: ['A', 'U'], small: [], syllables: [], words: [] });
   });
 
   it('names the pairs mixed up at least twice, both directions together', () => {
@@ -154,6 +158,7 @@ describe('whatIsNext', () => {
   it('names the next letter and what the program waits for before it', () => {
     expect(whatIsNext(CTX, progressOf(...vowels), MONDAY)).toEqual({
       letter: 'M',
+      small: [],
       syllables: ['MA', 'MO', 'MU', 'MI', 'ME', 'MY'],
       waitsFor: [],
       words: 0,
@@ -174,6 +179,7 @@ describe('whatIsNext', () => {
     const progress = progressOf(...vowels, item('letter:m'), item('syl:ma'), item('syl:mo'));
     expect(whatIsNext(CTX, progress, MONDAY)).toEqual({
       letter: null,
+      small: [],
       syllables: ['MU', 'MI', 'ME', 'MY'],
       waitsFor: [],
       words: 0,

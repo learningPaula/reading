@@ -56,4 +56,28 @@ describe('E1: a new letter', () => {
     expect(cut).toHaveLength(2); // the first two; the third was heard to its end
     expect(onDone).toHaveBeenCalledTimes(1);
   });
+
+  it('a small letter comes next to its capital, which the child knows', async () => {
+    const { keys } = showTask({
+      ...M,
+      target: 'small:m',
+      small: 'm',
+      prompt: ['phr:to_jest_mala_literka', 'ph:m'],
+    });
+    await run(700);
+    expect(letter()).toHaveTextContent('Mm');
+    expect(letter()).toHaveAccessibleName('m');
+    expect(screen.getByText('M')).toHaveAttribute('data-known');
+    expect(screen.getByTestId('intro-small')).not.toHaveAttribute('data-known');
+    fireEvent.click(letter());
+    await run(300);
+    expect(keys()).toEqual(['phr:to_jest_mala_literka ph:m', 'ph:m']);
+  });
+
+  it('Ł comes with its small ł at once: neither is known', async () => {
+    showTask({ ...M, target: 'letter:ł', letter: 'letter:ł', glyph: 'Ł', small: 'ł' });
+    await run(700);
+    expect(letter()).toHaveTextContent('Łł');
+    expect(screen.getByText('Ł')).not.toHaveAttribute('data-known');
+  });
 });
