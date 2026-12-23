@@ -10,15 +10,15 @@ Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady
 
 Stan: MVP (SPEC §11, etapy 1–8) jest gotowe i działa pod stałym adresem; zostaje
 [odbiór na tablecie z dzieckiem](#odbiór-test-na-tablecie-z-dzieckiem). Po MVP doszły raport
-tygodniowy dla rodzica, małe litery oraz poziomy 6 i 7: polskie znaki, dwuznaki i miękkie „i”.
+tygodniowy dla rodzica, małe litery, zdania oraz poziomy 6 i 7: polskie znaki, dwuznaki i miękkie „i”.
 Co dalej: [docs/superpowers/plans/2026-12-23-po-mvp.md](docs/superpowers/plans/2026-12-23-po-mvp.md).
 
 Co jest w aplikacji:
 
-- codzienna sesja: powitanie, mapa przygody, zadania ośmiu typów (E0–E7), podpowiedzi, naklejka
+- codzienna sesja: powitanie, mapa przygody, zadania dziewięciu typów (E0–E8), podpowiedzi, naklejka
   i „Do jutra”; jedna dziennie, przerwana wraca tego samego dnia;
-- program od samogłosek do słów w rodzaju NIEDŹWIEDŹ (51 kroków, 39 liter i dwuznaków, 252 słowa),
-  z powtórkami Leitnera; najpierw wielkimi literami, po poziomie 5 także małymi;
+- program od samogłosek do słów w rodzaju NIEDŹWIEDŹ (51 kroków, 39 liter i dwuznaków, 252 słowa,
+  126 krótkich zdań), z powtórkami Leitnera; najpierw wielkimi literami, po poziomie 5 także małymi;
 - panel rodzica: postęp i raport tygodniowy, nagrania głosek i sylab, ustawienia, kopia zapasowa;
 - praca bez internetu, bez kont, reklam i zbierania danych.
 
@@ -102,11 +102,12 @@ Poziomy 6 i 7 sprawdza osobny test (`tests/simulation/later.test.ts`): dziecko, 
 poziomy 1–5, przez 100 dni odpowiada poprawnie w 90%. Każdy z 18 kroków musi się w tym czasie zacząć,
 a dziecko musi poznać co najmniej 4 słowa z nowością w ciągu 10 dni. Małe litery sprawdza
 `tests/simulation/smallLetters.test.ts`: wszystkie osiem kroków zaczyna się w ciągu 21 dni (w krótkich
-sesjach: 30).
+sesjach: 30). Zdań pilnuje `tests/simulation/sentences.test.ts`: pierwsze przychodzi w drugim miesiącu,
+a liter dziecko uczy się przez nie najwyżej o dwa kroki wolniej w ciągu 60 dni.
 
 ## Generowanie dźwięków
 
-Polecenia, sylaby i słowa (SPEC §7.3) są wygenerowane wcześniej i leżą w repozytorium
+Polecenia, sylaby, słowa i zdania (SPEC §7.3) są wygenerowane wcześniej i leżą w repozytorium
 (`public/audio/`, lista w `src/audio/bundled-audio.json`); aplikacja nigdy nie używa syntezatora.
 Głosek syntezator nie czyta: nagrywa je rodzic w panelu. Po zmianie fraz
 (`src/content/phrases.ts`) albo programu (`src/content/curriculum.ts`) wygeneruj brakujące pliki
@@ -121,8 +122,9 @@ npm run audio -- --dry-run   # tylko liczby, bez generowania
 npm run audio -- --force     # wszystkie od nowa
 ```
 
-Sylaby i słowa głos czyta bez losowości: ten sam tekst daje zawsze ten sam plik, a pojedyncze słowo
-jest wyraźniejsze niż z domyślną, „żywą” intonacją, która zostaje w poleceniach. Tekst sylaby
+Sylaby, słowa i zdania głos czyta bez losowości: ten sam tekst daje zawsze ten sam plik, wyraźniejszy
+niż z domyślną, „żywą” intonacją, która zostaje w poleceniach. Zdania czyta o 20% wolniej, bo inaczej
+słowa się zlewają („panda je lody” brzmiało jak „pan daje lody”). Tekst sylaby
 i słowa kończy się kropką albo wykrzyknikiem, bo bez znaku głos urywa ostatnią samogłoskę w połowie.
 Test porównuje fonemy każdego pliku z zasadami polskiej wymowy (`scripts/audio/pronounce.ts`).
 
@@ -360,6 +362,17 @@ i wczytaj ją z powrotem.
 - [ ] Czy dziecko widzi, że „A” i „a” to ta sama literka? Litera, którą opanuje w obu kształtach, ma
       w albumie naklejkę „A a”.
 - [ ] „Ustawienia” → „Wielkie i małe litery” → „Tylko wielkie”: w następnej nowej sesji nie ma małych liter.
+
+## Jak sprawdzić zdania na tablecie
+
+Pierwsze zdanie pojawia się samo, gdy dziecko opanuje słowa, z których się składa: zwykle w drugim
+miesiącu, potem najwyżej jedno w sesji.
+
+- [ ] „MAMA MA LODY.” i dwa obrazki, każdy z dwóch części: kto i co. Od czwartego zdania obrazki są trzy.
+- [ ] 💡 czyta zdanie słowo po słowie i podświetla to, które słychać. Czy dziecko z tej pomocy korzysta,
+      zamiast zgadywać z obrazków?
+- [ ] Po dobrym obrazku słychać całe zdanie. Czy głos jest dla dziecka zrozumiały?
+- [ ] Czy dziecko rozumie obrazek złożony z dwóch części („kot” i „ryba” to „Kot je rybę”)?
 
 ## Jak sprawdzić Etap 7 na tablecie
 
