@@ -192,6 +192,8 @@ export interface EngineParams {
     /** E7 needs at least this many available e7Eligible words with distinct pictures. */
     e7MinWords: number;
   };
+  /** With „na zmianę” (Z5) this share of the tasks that could be in small letters is in capitals. */
+  both: { capitals: number };
   /** E1: the child touches the letter this many times (SPEC §4). */
   exercises: { e1Touches: number };
   known: { initialBox: Box };

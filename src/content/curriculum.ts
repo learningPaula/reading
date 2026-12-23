@@ -78,9 +78,10 @@ type PhonemeRow = readonly [phoneme: string, cueWords: readonly WordId[]];
  * The small letters (levels 5b-5e, SPEC §11 "after level 5"): only the shape is new, the child knows
  * the sound and the syllables.
  * - First the shapes that are the same as the capital, only smaller (o, k, s, w, y, p), then the rest.
- * - Shapes easily taken for each other (SMALL_LOOK_ALIKES: b d p, a o d g, n u h m r) never stand in
+ * - Shapes easily taken for each other (SMALL_LOOK_ALIKES: b d p, a o d g, n u h) never stand in
  *   steps next to each other nor on one level. Among the orders that keep this rule, this one lets
  *   the child read whole words in small letters the soonest: 10 of level 1-5's after 3 steps, 31 after 5.
+ *   m, r and u do meet (n, u, h, m and r are more than four levels can keep apart), and so do j and l.
  *
  * Levels 6 and 7 (the SPEC lists their letters; order and syllables were chosen here):
  * - Two consonants side by side come first, without a new letter: most words of these levels have
@@ -191,11 +192,14 @@ const LOOK_ALIKES: readonly string[] = [
  */
 const SMALL_LOOK_ALIKES: readonly string[] = [
   'a o d g',
+  'o d g',
   'b d p h',
   'd p g',
   'p g',
   'c e o',
+  'e o',
   'n u h m r',
+  'h m r u',
   'u y',
   'h k',
   'm w',

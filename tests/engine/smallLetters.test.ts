@@ -2,7 +2,7 @@
 // Small letters (Z5, G12): a shape of its own to learn, and texts that change to it one by one.
 import { describe, expect, it } from 'vitest';
 import { SOFT_I } from '../../src/content/graphemes';
-import { capitalsOnly } from '../../src/content/index';
+import { capitalsOnly, indexContent } from '../../src/content/index';
 import { adventureMap } from '../../src/engine/adventureMap';
 import { smallOnSticker, unannounced } from '../../src/engine/album';
 import { exercisesFor } from '../../src/engine/eligibility';
@@ -21,6 +21,8 @@ import type {
   CheckpointInput,
   ExerciseId,
   ItemId,
+  ItemProgress,
+  LetterCase,
   PlanningView,
   Task,
 } from '../../src/engine/types';
@@ -213,13 +215,19 @@ describe('E1: the small letter next to its capital', () => {
   });
 
   it('brings Ł with its small shape at once when the child knows the small l', () => {
-    const first = (letters: string, letterCase: 'lower' | 'upper' = 'lower') =>
-      build('letter:ł', 'E1_INTRO_LETTER', viewWith(letters, { letterCase }), {
-        introduces: 'letter:ł',
-      });
+    const first = (letters: string, letterCase: LetterCase = 'lower', seed = 1) =>
+      build(
+        'letter:ł',
+        'E1_INTRO_LETTER',
+        viewWith(letters, { letterCase }),
+        { introduces: 'letter:ł' },
+        seed,
+      );
     expect(first('l')).toMatchObject({ glyph: 'Ł', small: 'ł', display: ['Ł', 'ł'] });
     expect(first('mat')).toMatchObject({ glyph: 'Ł', small: null, display: ['Ł'] });
     expect(first('l', 'upper')).toMatchObject({ small: null });
+    // the card is shown once: „ł” must not come first in a question
+    for (const seed of SEEDS) expect(first('l', 'both', seed)).toMatchObject({ small: 'ł' });
   });
 });
 
@@ -317,6 +325,53 @@ describe('look-alikes in small letters (G12)', () => {
     expect(options('lower', 'syl:ma', 'syl:mo')).not.toContain('syl:mo');
     expect(options('lower', 'small:a', 'small:o')).toContain('syl:mo');
   });
+
+  it('nor ł and l for a child who has mastered Ł and L, but met the small l only now', () => {
+    const withL = (...more: ItemProgress[]) => {
+      const later = ['letter:l', 'letter:ł', 'letter:ó'] as const;
+      const progress = progressOf(
+        ...base().filter(({ id }) => id !== 'letter:l'),
+        ...later.map((id) => masteredItem(id)),
+        ...more,
+      );
+      const view = viewOf(progress, { index });
+      return SEEDS.map((seed) => {
+        const task = build('letter:ł', 'E2_FIND_LETTER', view, { optionCount: 2 }, seed);
+        return [...task.display].sort().join(' ');
+      });
+    };
+    expect(withL(...small('lo'))).not.toContain('l ł');
+    expect(withL(...small('o'), masteredItem('small:l'))).toContain('l ł');
+  });
+
+  it('nor the tiles of one word: such a word is built in capitals until then', () => {
+    const lama = index.words.get('word:lama');
+    if (lama === undefined) throw new Error('no word');
+    const lalo = { ...lama, id: 'word:lalo', text: 'LALO', parts: ['syl:la', 'syl:lo'] } as const;
+    const withLalo = indexContent({ ...SMALL_CONTENT, words: [...SMALL_CONTENT.words, lalo] });
+    const tiles = (...letters: ItemProgress[]) => {
+      const progress = progressOf(...base(), item('word:lalo', { box: 1 }), ...letters);
+      return build('word:lalo', 'E6_BUILD_WORD', viewOf(progress, { index: withLalo })).display;
+    };
+    expect(tiles(...small('lao'))).toEqual(['LA', 'LO']);
+    const mastered = [masteredItem('small:a'), masteredItem('small:o')];
+    expect(tiles(...small('l'), ...mastered)).toEqual(['la', 'lo']);
+  });
+
+  it('two letters met today never stand in two tiles of one task (§4)', () => {
+    // o and u are new today: no „mo” next to „mu”
+    const progress = progressOf(
+      ...base(),
+      ...small('ma'),
+      ...['o', 'u', 'y'].map((x) => item(`small:${x}` as ItemId)),
+    );
+    const newToday = new Set<ItemId>(['small:o', 'small:u', 'small:y']);
+    const view = viewOf(progress, { index, newToday });
+    for (const seed of SEEDS) {
+      const { display } = build('syl:ma', 'E5_FIND_SYLLABLE', view, { optionCount: 4 }, seed);
+      expect(display.filter((text) => /[ouy]/.test(text)).length).toBeLessThanOrEqual(1);
+    }
+  });
 });
 
 describe('what the child and the parent see of them', () => {
@@ -346,6 +401,13 @@ describe('what the child and the parent see of them', () => {
     expect(unannounced(index, progress, [named, sessionRecord({ mastered: ['small:a'] })])).toEqual(
       [],
     );
+  });
+
+  it('a small letter the parent marked as known waits for the sticker of its capital', () => {
+    const alone = progressOf(masteredItem('small:a'), item('letter:a'), masteredItem('small:g'));
+    expect(unannounced(index, alone, [])).toEqual([]);
+    const both = progressOf(masteredItem('small:a'), masteredItem('letter:a'));
+    expect(unannounced(index, both, [])).toEqual(['letter:a', 'small:a']);
   });
 
   it('the reports list them apart from the capitals', () => {

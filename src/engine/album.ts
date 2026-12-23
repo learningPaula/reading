@@ -58,7 +58,8 @@ export function smallOnSticker(
 }
 
 /**
- * Letters, then small letters, with a sticker that no reward has handed over yet, oldest first. A
+ * Letters, then small letters, with a sticker that no reward has handed over yet, oldest first. A small
+ * letter waits for its capital: „A a” is one sticker, and the album has a place only for a mastered A. A
  * finished session lists in `mastered` everything its reward named, so nothing here depends on the
  * device's clock.
  */
@@ -68,7 +69,9 @@ export function unannounced(
   sessions: readonly SessionRecord[],
 ): (LetterId | SmallId)[] {
   const named = new Set<ItemId>(sessions.filter(isClosed).flatMap((s) => s.mastered));
-  const small = index.content.steps.flatMap((step) => step.small);
+  const small = index.content.smallLetters
+    .filter(({ letter }) => progress[letter]?.masteredAt != null)
+    .map(({ id }) => id);
   return [...letterStickers(index, progress), ...earned(progress, small)].filter(
     (id) => !named.has(id),
   );

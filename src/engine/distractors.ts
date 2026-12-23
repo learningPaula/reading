@@ -1,4 +1,4 @@
-import { inSmall, soundAlike, withoutSoftI } from '../content/graphemes';
+import { asciiSlug, inSmall, soundAlike, withoutSoftI } from '../content/graphemes';
 import { landOf } from '../content/index';
 import { isLetterId, isPhonemeId, isSmallId, isSyllableId, itemText } from './ids';
 import { itemState } from './leitner';
@@ -25,37 +25,44 @@ function graphemesOf(view: PlanningView, id: ItemId): readonly string[] {
   return text === null ? [] : [text];
 }
 
+/** What the child masters to know a sign in small letters: ł has no item, but Ł and the small l do. */
+function smallItemsOf({ index }: PlanningView, sign: string): ItemId[] {
+  const own = `small:${inSmall(sign)}` as const;
+  if (index.smallLetters.has(own)) return [own];
+  const letter = index.lettersByGlyph.get(sign.toLocaleUpperCase('pl-PL'));
+  const inside = [...asciiSlug(sign)].map((x): ItemId => `small:${x}`);
+  return letter === undefined ? inside : [letter.id, ...inside];
+}
+
 /**
  * G12: signs easily taken for each other (C/G, O/Ó, Ś/SZ; b/d in small letters), and syllables that
- * differ only by such signs or by an I that only softens (PIE/PE). The result: which two items the
- * child must have mastered to see both tiles in one task; [] when something else sets them apart. BA
- * and DA are easy to tell apart, ba and da only for a child who has mastered the small b and d.
- * Phonemes (E0) have no sign.
+ * differ only by such signs or by an I that only softens (PIE/PE). The result: what the child must
+ * have mastered to see both tiles in one task; [] when something else sets them apart. BA and DA are
+ * easy to tell apart, ba and da only for a child who has mastered the small b and d. Phonemes (E0)
+ * have no sign.
  */
 function lookAlikes(
   view: PlanningView,
   a: ItemId,
   b: ItemId,
   textCase: TextCase,
-): readonly (readonly [ItemId, ItemId])[] {
+): readonly ItemId[] {
   const one = withoutSoftI(graphemesOf(view, a));
   const other = withoutSoftI(graphemesOf(view, b));
   if (a === b || one.length === 0 || one.length !== other.length) return [];
   const alike = (x: string, y: string): boolean => view.index.similar.get(x)?.has(y) === true;
-  /** ł is learned with Ł and has no item of its own. */
-  const itemOf = (x: string): ItemId =>
-    view.index.smallLetters.has(`small:${x}`) ? `small:${x}` : `letter:${x}`;
-  const small: [ItemId, ItemId][] = [];
-  let capitals = true;
-  for (const [i, grapheme] of one.entries()) {
+  const small: ItemId[] = [];
+  let inCapitals = true;
+  for (const [i, sign] of one.entries()) {
     const match = other[i] ?? '';
-    if (grapheme === match || alike(grapheme, match)) continue;
-    const [x, y] = [inSmall(grapheme), inSmall(match)];
-    if (textCase === 'upper' || !alike(x, y)) return [];
-    capitals = false;
-    small.push([itemOf(x), itemOf(y)]);
+    if (sign === match) continue;
+    if (!alike(sign, match)) {
+      if (textCase === 'upper' || !alike(inSmall(sign), inSmall(match))) return [];
+      inCapitals = false;
+    }
+    if (textCase === 'lower') small.push(...smallItemsOf(view, sign), ...smallItemsOf(view, match));
   }
-  return capitals ? [[a, b]] : small;
+  return inCapitals ? [a, b, ...small] : small;
 }
 
 /** Two tiles that are said the same (Ó and U, RZA and ŻA): the child cannot tell which is meant. */
@@ -65,9 +72,17 @@ function saidAlike(view: PlanningView, a: ItemId, b: ItemId): boolean {
 }
 
 /** Similar items never appear together until both are mastered (G12). */
-function tooSimilar(view: PlanningView, a: ItemId, b: ItemId, textCase: TextCase): boolean {
-  const mastered = (id: ItemId) => itemState(view.progress[id], view.params) === 'mastered';
-  return lookAlikes(view, a, b, textCase).some((pair) => !pair.every(mastered));
+export function tooSimilar(view: PlanningView, a: ItemId, b: ItemId, textCase: TextCase): boolean {
+  return lookAlikes(view, a, b, textCase).some(
+    (id) => itemState(view.progress[id], view.params) !== 'mastered',
+  );
+}
+
+/** Introduced today, or a syllable written with a small letter that was. */
+function isNewToday({ index, newToday }: PlanningView, id: ItemId, textCase: TextCase): boolean {
+  if (newToday.has(id)) return true;
+  if (textCase === 'upper' || !isSyllableId(id)) return false;
+  return [...asciiSlug(itemText(index, id) ?? '')].some((x) => newToday.has(`small:${x}`));
 }
 
 /** The child can read the tile as the task writes it. */
@@ -112,12 +127,13 @@ export function chooseDistractors(
     return null;
   }
   const exempt = isPhonemeId(target);
-  const noNew = !exempt && (req.noNewOptions || view.newToday.has(target));
+  const isNew = (id: ItemId): boolean => isNewToday(view, id, req.textCase);
+  const noNew = !exempt && (req.noNewOptions || isNew(target));
   pool = pool.filter(
     (id) =>
       id !== target &&
       !req.exclude.has(id) &&
-      !(noNew && view.newToday.has(id)) &&
+      !(noNew && isNew(id)) &&
       (exempt || legible(view, id, req.textCase)),
   );
   const confused = req.preferConfused && !noNew ? view.confusions.get(target) : undefined;
@@ -141,7 +157,7 @@ export function chooseDistractors(
   for (const { id } of ranked) {
     if (out.length >= req.count) break;
     if (out.some((other) => clash(other, id))) continue;
-    if (!exempt && view.newToday.has(id)) {
+    if (!exempt && isNew(id)) {
       if (newUsed) continue;
       newUsed = true;
     }
@@ -192,7 +208,7 @@ export function chooseExtraTile(
     (s) =>
       s.kind === 'open' &&
       view.progress[s.id] !== undefined &&
-      !view.newToday.has(s.id) &&
+      !isNewToday(view, s.id, textCase) &&
       !exclude.has(s.id) &&
       legible(view, s.id, textCase) &&
       !def.parts.some(

@@ -73,6 +73,7 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
     e7MinMatchingDistractors: 1,
     e7MinWords: 3,
   },
+  both: { capitals: 0.5 },
   exercises: { e1Touches: 3 },
   known: { initialBox: 3 },
   audio: { e4NeedsRecordedSyllable: true },

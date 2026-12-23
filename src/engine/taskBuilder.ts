@@ -4,6 +4,7 @@ import {
   chooseE7Distractors,
   chooseExtraTile,
   placeCorrect,
+  tooSimilar,
 } from './distractors';
 import { cueWordsOf } from './eligibility';
 import {
@@ -53,18 +54,20 @@ const EASY_SOURCES: ReadonlySet<TaskSource> = new Set(['warmup', 'easy', 'ending
 
 /**
  * Z5: how a task about this item is written, the best first. Small letters as soon as the child knows
- * every shape of the text (with 'both' every other time), so the change comes word by word; capitals
+ * every shape of the text (with 'both' not every time), so the change comes word by word; capitals
  * also when a task in small letters cannot be built yet. `letter:m` stands for the capital M, which has
  * a small shape of its own; Ł and SZ have none, so they follow the texts.
  */
 function textCases(item: ItemId, view: PlanningView, rng: Rng): readonly TextCase[] {
   if (isSmallId(item)) return ['lower'];
-  const { index, letterCase, progress } = view;
+  const { index, letterCase, params, progress } = view;
   const text = itemText(index, item);
   if (letterCase === 'upper' || text === null) return ['upper'];
   if (isLetterId(item) && smallOf(index, item) !== undefined) return ['upper'];
   if (!knowsSmall(progress, text)) return ['upper'];
-  return letterCase === 'both' && rng.next() < 0.5 ? ['upper'] : ['lower', 'upper'];
+  return letterCase === 'both' && rng.next() < params.both.capitals
+    ? ['upper']
+    : ['lower', 'upper'];
 }
 
 /** A text of the content as this task writes it. */
@@ -170,8 +173,12 @@ function buildIn(textCase: TextCase, req: BuildRequest, view: PlanningView, rng:
       }
       const letter = isLetterId(item) ? index.letters.get(item) : undefined;
       if (letter === undefined) return null;
-      // Ł comes with its small shape at once: „Ł ł”
-      const pair = textCase === 'lower' ? inSmall(letter.glyph) : null;
+      // Ł comes with its small shape at once: „Ł ł”. The card is shown once, so „both” does not toss.
+      const comesWithSmall =
+        view.letterCase !== 'upper' &&
+        smallOf(index, letter.id) === undefined &&
+        knowsSmall(view.progress, letter.glyph);
+      const pair = comesWithSmall ? inSmall(letter.glyph) : null;
       const cue = letter.cueWord === null ? undefined : index.words.get(letter.cueWord);
       const cueOk =
         cue !== undefined && e1Prompt(letter, cue, index).every((key) => view.audio.has(key));
@@ -277,6 +284,11 @@ function buildIn(textCase: TextCase, req: BuildRequest, view: PlanningView, rng:
       const word = isWordId(item) ? index.words.get(item) : undefined;
       if (word === undefined || word.parts.length < 2) return null;
       if (word.parts.length > params.words.e6MaxTiles) return null;
+      // „ja” next to „jo”: until the child has mastered a and o, the word is built in capitals
+      const alike = word.parts.some((part, i) =>
+        word.parts.slice(0, i).some((other) => tooSimilar(view, part, other, textCase)),
+      );
+      if (textCase === 'lower' && alike) return null;
       const extra = chooseExtraTile(word.id, view, rng, textCase, req.exclude);
       const tileIds: ItemId[] = extra === null ? [...word.parts] : [...word.parts, extra];
       const order = shuffle(
