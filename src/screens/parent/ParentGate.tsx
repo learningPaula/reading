@@ -22,8 +22,8 @@ interface ParentGateProps {
 }
 
 /**
- * The second step of the parent gate (SPEC §3.5, decision 8), after the 3 s hold: touch the number
- * written as a word. Silent, because it is not for the child, who leaves with the house button.
+ * The second step of the parent gate (SPEC §3.5, decision 8), after the 3 s hold: touch the product
+ * written in words. Silent, because it is not for the child, who leaves with the house button.
  */
 export function ParentGate({
   lockedUntil,
@@ -68,7 +68,7 @@ export function ParentGate({
       ) : (
         <>
           <p className={styles.question} data-testid="gate-question">
-            {s.question} <strong>{question.word}</strong>
+            {s.question} <strong>{question.text}</strong>
           </p>
           <div className={styles.options}>
             {question.options.map((n) => (

@@ -16,15 +16,26 @@ describe('audioFilePath', () => {
     expect(audioFilePath('sfx:success')).toBeNull();
   });
 
-  it('refuses a key that is not plain lowercase ASCII', () => {
+  it('names the files of Polish letters in ASCII, each letter apart from all others', () => {
+    expect(audioFilePath('syl:ła')).toBe('audio/syllables/l1a.mp3');
+    expect(audioFilePath('syl:dźwiedź')).toBe('audio/syllables/dz2wiedz2.mp3');
+    const letters = [...'aącćeęlłnńoósśzźż'];
+    const paths = letters.flatMap((a) => letters.map((b) => audioFilePath(`syl:${a}${b}`)));
+    expect(new Set(paths).size).toBe(letters.length ** 2);
+    expect(paths.filter((path) => !/^[a-z0-9_/]+\.mp3$/.test(path ?? ''))).toEqual([]);
+  });
+
+  it('refuses a key that is not plain lowercase', () => {
     expect(() => audioFilePath('word:Miś')).toThrow('word:Miś');
     expect(() => audioFilePath('syl:ma.mp3')).toThrow();
+    // decomposed: another string than the key of the content
+    expect(() => audioFilePath('syl:go\u0301')).toThrow();
   });
 
   it('gives every content key its own path', () => {
     const keys: AudioKey[] = [
       ...(Object.keys(PHRASES) as AudioKey[]),
-      ...curriculum.syllables.map((s) => s.id),
+      ...[...curriculum.syllables, ...curriculum.looseSyllables].map((s) => s.id),
       ...curriculum.words.map((w) => w.id),
     ];
     const paths = keys.map((key) => audioFilePath(key));

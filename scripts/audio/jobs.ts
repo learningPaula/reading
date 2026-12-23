@@ -1,9 +1,10 @@
 /**
  * Pure planning for `npm run audio` (no Node APIs here, so Vitest runs it like app code).
- * Generated: every phrase, every syllable and every word of the content. Never phonemes: a single
- * sound always comes from the parent's recording (CLAUDE.md, G19).
+ * Generated: every phrase, every syllable (the loose ones inside words too) and every word of the
+ * content. Never phonemes: a single sound always comes from the parent's recording (CLAUDE.md, G19).
  */
 import { audioFilePath } from '../../src/audio/audioFiles';
+import { indexContent } from '../../src/content/index';
 import { phraseTextViolations } from '../../src/content/phrases';
 import type { AudioKey, Content, PhraseKey } from '../../src/content/types';
 
@@ -49,9 +50,13 @@ export function audioJobs(
   }
   if (problems.length > 0) throw new Error(`Phrases break the G19 rule:\n${problems.join('\n')}`);
 
+  const { syllableAudio } = indexContent(content);
   const jobs: AudioJob[] = [
     ...Object.entries(phrases).map(([key, text]) => job(key as PhraseKey, text)),
-    ...content.syllables.map((s) => job(s.id, ttsText(s.text))),
+    // syllables that sound the same share one file (GÓ is heard as GU)
+    ...[...content.syllables, ...content.looseSyllables]
+      .filter((s) => syllableAudio.get(s.id) === s.id)
+      .map((s) => job(s.id, ttsText(s.text))),
     ...content.words.map((w) => job(w.id, ttsText(w.text))),
   ];
   const keys = new Set<string>(jobs.map((j) => j.key));

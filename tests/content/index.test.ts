@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { toGraphemes } from '../../src/content/graphemes';
 import { LEVEL_ORDER, indexContent, itemKindOf, levelIndex } from '../../src/content/index';
-import type { Content, ItemId, LevelId, WordDef } from '../../src/content/types';
+import type { Content, ItemId, LevelId, SyllableDef, WordDef } from '../../src/content/types';
 
 function word(text: string, slug: string, firstSound: string | null, level: LevelId): WordDef {
   return {
@@ -82,12 +83,13 @@ const tiny: Content = {
     word('CHOMIK', 'chomik', null, '5'),
     word('SIANO', 'siano', null, '3b'),
   ],
+  looseSyllables: [],
   phonemes: [{ id: 'phon:l', phoneme: 'l', cueWords: ['word:lis', 'word:lew'] }],
   steps: [
-    { id: 'step:a', level: '1', kind: 'vowel', letter: 'letter:a', syllables: [] },
-    { id: 'step:l', level: '2', kind: 'consonant', letter: 'letter:l', syllables: ['syl:la'] },
-    { id: 'step:s', level: '3b', kind: 'consonant', letter: 'letter:s', syllables: [] },
-    { id: 'step:c', level: '5', kind: 'consonant', letter: 'letter:c', syllables: [] },
+    { id: 'step:a', level: '1', letter: 'letter:a', syllables: [], teaches: [] },
+    { id: 'step:l', level: '2', letter: 'letter:l', syllables: ['syl:la'], teaches: [] },
+    { id: 'step:s', level: '3b', letter: 'letter:s', syllables: [], teaches: [] },
+    { id: 'step:c', level: '5', letter: 'letter:c', syllables: [], teaches: [] },
   ],
   visualPairs: [],
   pictureConflicts: [],
@@ -95,7 +97,8 @@ const tiny: Content = {
 
 describe('levels', () => {
   it('orders the program levels with 2b and 3b in between', () => {
-    expect(LEVEL_ORDER).toEqual(['0', '1', '2', '2b', '3', '3b', '4', '5']);
+    expect(LEVEL_ORDER.slice(0, 8)).toEqual(['0', '1', '2', '2b', '3', '3b', '4', '5']);
+    expect(LEVEL_ORDER.slice(8).join(' ')).toBe('6 6b 6c 6d 6e 7 7b 7c 7d 7e 7f 7g');
     expect(levelIndex('2b')).toBeGreaterThan(levelIndex('2'));
     expect(levelIndex('2b')).toBeLessThan(levelIndex('3'));
     expect(levelIndex('5')).toBe(7);
@@ -141,6 +144,46 @@ describe('indexContent', () => {
   it('lists E3 cue words by first sound and first letter (G3)', () => {
     expect(index.e3CueWords.get('letter:a')).toEqual(['word:auto']);
     expect(index.e3CueWords.get('letter:l')).toEqual(['word:lis', 'word:lew']);
+  });
+
+  it('gives syllables that sound the same one audio key, the one the program teaches first', () => {
+    const syllable = (text: string, blend: SyllableDef['blend']): SyllableDef => ({
+      id: `syl:${text.toLowerCase()}`,
+      text,
+      graphemes: toGraphemes(text),
+      kind: 'open',
+      blend,
+      level: '5',
+      step: 'step:c',
+    });
+    const loose = (text: string) => ({
+      id: `syl:${text.toLowerCase()}` as const,
+      text,
+      graphemes: toGraphemes(text),
+      after: 'step:c' as const,
+    });
+    const { syllableAudio } = indexContent({
+      ...tiny,
+      syllables: [
+        ...tiny.syllables,
+        syllable('GU', ['letter:g', 'letter:u']),
+        syllable('GÓ', ['letter:g', 'letter:ó']),
+        syllable('ZE', ['letter:z', 'letter:e']),
+        syllable('ZĘ', ['letter:z', 'letter:ę']),
+      ],
+      looseSyllables: [loose('RÓW'), loose('RUW'), loose('CHU')],
+    });
+    expect(Object.fromEntries(syllableAudio)).toEqual({
+      'syl:la': 'syl:la',
+      'syl:gu': 'syl:gu',
+      'syl:gó': 'syl:gu',
+      // ZĘ has a file of its own, with a clear ę
+      'syl:ze': 'syl:ze',
+      'syl:zę': 'syl:zę',
+      'syl:rów': 'syl:rów',
+      'syl:ruw': 'syl:rów',
+      'syl:chu': 'syl:chu',
+    });
   });
 
   it('never offers a word without a first sound (CHOMIK, SIANO) as an E3 cue', () => {

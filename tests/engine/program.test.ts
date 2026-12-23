@@ -11,9 +11,13 @@ import {
   waitsForRecordings,
 } from '../../src/engine/program';
 import type { CheckpointInput, ItemProgress, ProgressMap } from '../../src/engine/types';
+import { SOFT_I } from '../../src/content/graphemes';
+import { indexContent } from '../../src/content/index';
 import {
   CONTENT,
   INDEX,
+  LATER_CONTENT,
+  LATER_INDEX,
   L_FAMILY,
   M_FAMILY,
   PARAMS,
@@ -315,7 +319,7 @@ describe('decideNewMaterial (§6.5)', () => {
     });
     const one = {
       ...PARAMS,
-      pacing: { ...PARAMS.pacing, closedPerSession: { short: 1, normal: 1 } },
+      pacing: { ...PARAMS.pacing, letterlessPerSession: { short: 1, normal: 1 } },
     };
     expect(decideNewMaterial(input({ progress, params: one })).decision).toEqual({
       kind: 'newStep',
@@ -545,5 +549,98 @@ describe('waitsForRecordings (G9: the parent hears of it before the next session
         expect(waits(progress, audio)).toBe(refused);
       }
     }
+  });
+});
+
+describe('levels 6 and 7: steps without a letter, soft groups, loose syllables', () => {
+  const later = LATER_CONTENT.steps.slice(CONTENT.steps.length);
+  /** Everything of the program up to the given step, that step included. */
+  const upTo = (id: string, ...extra: ItemProgress[]): ProgressMap => {
+    const steps = LATER_CONTENT.steps.slice(
+      0,
+      LATER_CONTENT.steps.findIndex((step) => step.id === id) + 1,
+    );
+    return progressOf(
+      ...steps.flatMap((step) => [
+        ...(step.letter === null ? [] : [passingItem(step.letter)]),
+        ...step.syllables.map((syllable) => passingItem(syllable)),
+      ]),
+      ...extra,
+    );
+  };
+  const available = (progress: ProgressMap) => {
+    const old = new Set(CONTENT.words.map((w) => w.id));
+    return availableWords(LATER_INDEX, progress, TODAY, PARAMS).filter((id) => !old.has(id));
+  };
+
+  it('starts a step of syllables with the first of them, and brings two a day', () => {
+    const before = upTo('step:c');
+    expect(programStatus(LATER_INDEX, before).nextStep?.step.id).toBe('step:clusters');
+    expect(programStatus(LATER_INDEX, before).continuation).toBe(false);
+    const { decision } = decideNewMaterial(input({ index: LATER_INDEX, progress: before }));
+    expect(decision).toEqual({
+      kind: 'newStep',
+      step: 'step:clusters',
+      items: ['syl:glo', 'syl:tle'],
+    });
+    const status = programStatus(LATER_INDEX, upTo('step:c', item('syl:glo')));
+    expect(status.continuation).toBe(true);
+    expect(status.currentLevel).toBe('6');
+  });
+
+  it('teaches a vowel letter together with its syllables (Ó)', () => {
+    const { decision } = decideNewMaterial(
+      input({ index: LATER_INDEX, progress: upTo('step:l-stroke') }),
+    );
+    expect(decision).toEqual({
+      kind: 'newStep',
+      step: 'step:o-acute',
+      items: ['letter:ó', 'syl:mó', 'syl:ló'],
+    });
+    // the letter alone (marked as known by the parent) does not start the step
+    const known = programStatus(LATER_INDEX, upTo('step:l-stroke', item('letter:ó')));
+    expect(known.nextStep).toMatchObject({ started: false, complete: false });
+  });
+
+  it('knows a soft group or the soft I from the first syllable of its step on', () => {
+    const glyphs = (progress: ProgressMap) => introducedGlyphs(LATER_INDEX, progress);
+    expect(glyphs(upTo('step:cz')).has(SOFT_I)).toBe(false);
+    expect(glyphs(upTo('step:cz', item('syl:mia'))).has(SOFT_I)).toBe(true);
+    expect(glyphs(upTo('step:soft-i')).has('CI')).toBe(false);
+    expect(glyphs(upTo('step:soft-i', item('syl:cia'))).has('CI')).toBe(true);
+  });
+
+  it('shows a word with a loose syllable when the step it waits for is complete', () => {
+    // ŁA is introduced, but the step (ŁA, MAŁ) is not finished
+    const letter = item('letter:ł', { introducedAt: YESTERDAY });
+    const open = item('syl:ła', { introducedAt: YESTERDAY });
+    expect(available(upTo('step:clusters', letter, open))).toEqual([]);
+    const closed = item('syl:mał', { introducedAt: YESTERDAY });
+    expect(available(upTo('step:clusters', letter, open, closed))).toEqual(['word:maly']);
+    // G7: not on the day of the last introduction
+    const today = item('syl:mał', { introducedAt: TODAY });
+    expect(available(upTo('step:clusters', letter, open, today))).toEqual([]);
+  });
+
+  it('waits for every part and grapheme, whatever the order of the words', () => {
+    const seen = later.map((step) => [step.id, available(upTo(step.id))]);
+    expect(Object.fromEntries(seen)).toEqual({
+      'step:clusters': [],
+      'step:l-stroke': ['word:maly'],
+      'step:o-acute': ['word:maly', 'word:mol'],
+      'step:c-acute': ['word:maly', 'word:mol', 'word:lacma'],
+      'step:cz': ['word:maly', 'word:mol', 'word:lacma'],
+      'step:soft-i': ['word:tlomia', 'word:maly', 'word:mol', 'word:lacma'],
+      'step:ci': ['word:tlomia', 'word:maly', 'word:mol', 'word:ciocia', 'word:lacma'],
+    });
+  });
+
+  it('never shows a word with a grapheme that no step teaches', () => {
+    const index = indexContent({
+      ...LATER_CONTENT,
+      steps: LATER_CONTENT.steps.filter((step) => step.id !== 'step:ci'),
+    });
+    expect(index.wordNeeds.has('word:ciocia')).toBe(false);
+    expect(index.wordNeeds.has('word:mol')).toBe(true);
   });
 });

@@ -1,7 +1,29 @@
-import type { Content, ContentIndex, ItemId, ItemKind, LetterId, LevelId, WordId } from './types';
+import { soundsOf } from './graphemes';
+import type {
+  Content,
+  ContentIndex,
+  ItemId,
+  ItemKind,
+  LetterId,
+  LevelId,
+  SyllableAudioKey,
+  SyllableId,
+  WordDef,
+  WordId,
+} from './types';
 
 /** Program levels in teaching order. Compare levels with levelIndex(), never as strings. */
-export const LEVEL_ORDER: readonly LevelId[] = ['0', '1', '2', '2b', '3', '3b', '4', '5'];
+export const LEVEL_ORDER: readonly LevelId[] = [
+  ...(['0', '1', '2', '2b', '3', '3b', '4', '5'] as const),
+  ...(['6', '6b', '6c', '6d', '6e'] as const),
+  ...(['7', '7b', '7c', '7d', '7e', '7f', '7g'] as const),
+];
+
+/**
+ * The map (SPEC §3.2) is a sea with a land for each part of the program, so its islands stay big
+ * enough: a land begins with the first step on one of these levels.
+ */
+export const LAND_LEVELS: readonly LevelId[] = ['1', '6', '7'];
 
 /** Position of a level in LEVEL_ORDER ("2b" comes after "2" and before "3"). */
 export function levelIndex(level: LevelId): number {
@@ -17,6 +39,61 @@ export function itemKindOf(id: ItemId): ItemKind {
   throw new Error(`Unknown item id: ${id}`);
 }
 
+type Need = LetterId | SyllableId;
+
+/** See ContentIndex.wordNeeds. */
+function wordNeeds(content: Content): ReadonlyMap<WordId, readonly Need[]> {
+  const letters = new Map(content.letters.map((letter) => [letter.glyph, letter.id]));
+  const taught = new Set(content.steps.flatMap((step) => step.teaches));
+  const loose = new Map(content.looseSyllables.map((syllable) => [syllable.id as Need, syllable]));
+  const steps = new Map(content.steps.map((step) => [step.id, step]));
+  const order = new Map<Need, number>();
+  content.steps.forEach((step, position) => {
+    for (const id of step.letter === null ? step.syllables : [step.letter, ...step.syllables]) {
+      order.set(id, position);
+    }
+  });
+
+  const needsOf = (word: WordDef): Need[] | null => {
+    const needs = new Set<Need>();
+    for (const grapheme of word.graphemes) {
+      const letter = letters.get(grapheme);
+      if (letter !== undefined) needs.add(letter);
+      else if (!taught.has(grapheme)) return null;
+    }
+    for (const part of word.parts) {
+      const after = loose.get(part)?.after;
+      const step = after === undefined ? undefined : steps.get(after);
+      if (step === undefined) needs.add(part);
+      else {
+        if (step.letter !== null) needs.add(step.letter);
+        for (const id of step.syllables) needs.add(id);
+      }
+    }
+    // the latest first: a word that cannot be shown yet is dropped at the first look
+    return [...needs].sort((a, b) => (order.get(b) ?? 0) - (order.get(a) ?? 0));
+  };
+  return new Map(
+    content.words.flatMap((word): [WordId, readonly Need[]][] => {
+      const needs = word.role === 'reading' ? needsOf(word) : null;
+      return needs === null ? [] : [[word.id, needs]];
+    }),
+  );
+}
+
+/** See ContentIndex.syllableAudio. */
+function syllableAudio(content: Content): ReadonlyMap<SyllableId, SyllableAudioKey> {
+  const first = new Map<string, SyllableAudioKey>();
+  return new Map(
+    [...content.syllables, ...content.looseSyllables].map(({ id, text }) => {
+      const sounds = soundsOf(text);
+      const key = first.get(sounds) ?? id;
+      first.set(sounds, key);
+      return [id, key];
+    }),
+  );
+}
+
 /** Lookup tables built once from the content (pure; the content is not copied or changed). */
 export function indexContent(content: Content): ContentIndex {
   const e3CueWords = new Map<LetterId, readonly WordId[]>(
@@ -27,6 +104,11 @@ export function indexContent(content: Content): ContentIndex {
         .map((word) => word.id),
     ]),
   );
+  const lookAlikes = new Map<string, Set<string>>();
+  for (const [a, b] of content.visualPairs) {
+    lookAlikes.set(a, (lookAlikes.get(a) ?? new Set()).add(b));
+    lookAlikes.set(b, (lookAlikes.get(b) ?? new Set()).add(a));
+  }
   return {
     content,
     letters: new Map(content.letters.map((letter) => [letter.id, letter])),
@@ -37,5 +119,11 @@ export function indexContent(content: Content): ContentIndex {
     steps: new Map(content.steps.map((step) => [step.id, step])),
     stepOrder: new Map(content.steps.map((step, position) => [step.id, position])),
     e3CueWords,
+    tiles: new Map(
+      [...content.looseSyllables, ...content.syllables].map((syllable) => [syllable.id, syllable]),
+    ),
+    syllableAudio: syllableAudio(content),
+    wordNeeds: wordNeeds(content),
+    lookAlikes,
   };
 }

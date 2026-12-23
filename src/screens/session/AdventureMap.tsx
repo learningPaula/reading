@@ -4,6 +4,7 @@ import type { AdventureMap as MapData, MapIsland } from '../../engine/adventureM
 import { Mascot, type MascotMood } from '../../ui/Mascot';
 import { PlayIcon } from '../../ui/icons';
 import styles from './AdventureMap.module.css';
+import { widthEm } from './fit';
 import { MAP_HEIGHT, MAP_WIDTH, mapLayout, type MapPoint } from './mapLayout';
 
 interface AdventureMapProps {
@@ -13,17 +14,20 @@ interface AdventureMapProps {
 }
 
 /**
- * The adventure map (SPEC §3.2): one island per step of the program. It only informs: nothing on
+ * The adventure map (SPEC §3.2): one island per step of the program, one land at a time (later
+ * lands have other colours, and the path leads there). It only informs: nothing on
  * it can be chosen. ▶ merely shortens it, and so does the island where the child is: it pulses,
  * and everywhere else in the app that means "touch me". The first task comes by itself after the
  * greeting, so the child needs no instruction here.
  */
 export function AdventureMap({ map, mood, onPlay }: AdventureMapProps) {
-  const [layout] = useState(() => mapLayout(map.islands.length));
+  const [layout] = useState(() =>
+    mapLayout(map.islands.length, { from: map.land > 0, on: map.more }),
+  );
   const { points, radius, path } = layout;
   const end = points.at(-1);
   return (
-    <div className={styles.map} data-testid="adventure-map">
+    <div className={styles.map} data-testid="adventure-map" data-land={map.land}>
       <svg
         className={styles.sea}
         viewBox={`0 0 ${String(MAP_WIDTH)} ${String(MAP_HEIGHT)}`}
@@ -76,7 +80,7 @@ function Island({ island, point, radius, onPlay }: IslandProps) {
   const here = onPlay !== null;
   const { label, won } = island;
   const state = won ? 'won' : label === null ? 'unknown' : 'open';
-  const size = radius * (label !== null && label.length > 1 ? 0.72 : 1.22);
+  const size = radius * Math.min(1.22, 1.7 / widthEm(label ?? strings.map.unknown));
   return (
     <g
       transform={`translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})`}

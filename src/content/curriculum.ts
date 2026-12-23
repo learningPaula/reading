@@ -10,7 +10,7 @@
  * - Y has no cue word, because no Polish word starts with Y (G3). E1 for Y plays its sound alone.
  * - LALA (R1) is left out: OpenMoji 17.0.0 has no plain doll and every word needs a picture.
  */
-import { asciiSlug, firstSoundOf, toGraphemes } from './graphemes';
+import { VOWELS, asciiSlug, firstSoundOf, phonemeOf, toGraphemes } from './graphemes';
 import { LEVEL_ORDER } from './index';
 import type {
   Content,
@@ -80,6 +80,7 @@ type ReadingWordRow = readonly [
  *   soft sounds (G2), and UNUSUAL_OPEN_SYLLABLES in graphemes.ts lists the rest (KY, LY, TI, ...).
  */
 // [slug, level, new letter, E1 key word, syllables in introduction order]
+// A syllable is written with what slides together in E4: 'MA' = M + A, 'KO+T' = KO + T.
 // prettier-ignore
 const STEPS: readonly StepRow[] = [
   ['a',        '1',  'A',  'word:auto',       []],
@@ -99,10 +100,10 @@ const STEPS: readonly StepRow[] = [
   ['b',        '4',  'B',  'word:balon',      ['BA', 'BO', 'BU', 'BY', 'BE', 'BI']],
   ['n',        '4',  'N',  'word:nos',        ['NA', 'NY', 'NO', 'NU', 'NE']],
   ['r',        '4',  'R',  'word:rakieta',    ['RA', 'RO', 'RY', 'RE', 'RU']],
-  ['closed-1', '5',  null, null,              ['KOT', 'DOM', 'NOS', 'SOK', 'LIS', 'SER', 'BUT']],
+  ['closed-1', '5',  null, null,              ['KO+T', 'DO+M', 'NO+S', 'SO+K', 'LI+S', 'SE+R', 'BU+T']],
   ['g',        '5',  'G',  'word:goryl',      ['GA', 'GO', 'GI', 'GU', 'GE']],
   ['z',        '5',  'Z',  'word:zebra',      ['ZA', 'ZU', 'ZE', 'ZO', 'ZY']],
-  ['closed-2', '5',  null, null,              ['NAN', 'WER', 'LON', 'LOT', 'BOT', 'TYL', 'PAN', 'TAM']],
+  ['closed-2', '5',  null, null,              ['NA+N', 'WE+R', 'LO+N', 'LO+T', 'BO+T', 'TY+L', 'PA+N', 'TA+M']],
   ['j',        '5',  'J',  'word:jez',        ['JA', 'JO', 'JU', 'JE']],
   ['c',        '5',  'C',  'word:cytryna',    ['CE', 'CA', 'CO', 'CU', 'CY']],
   ['h',        '5',  'H',  'word:helikopter', ['HI', 'HA', 'HO', 'HU', 'HE']],
@@ -243,7 +244,6 @@ const READING_WORDS: readonly ReadingWordRow[] = [
   ['ZUPA',       '5',  ['ZU', 'PA'],                   'sg', 'zupa',       '1F372',            'pot of food',                  1, false],
 ];
 
-const VOWELS: ReadonlySet<string> = new Set('AOUIEY');
 /** G10: sounds that can be stretched ("mmm"): the vowels and M L S W Z F R N J H. */
 const CONTINUANTS: ReadonlySet<string> = new Set('AOUIEYMLSWZFRNJH');
 
@@ -252,7 +252,9 @@ const syllableId = (text: string): SyllableId => `syl:${text.toLowerCase()}`;
 const wordId = (text: string): WordId => `word:${asciiSlug(text)}`;
 const stepId = (slug: string): StepId => `step:${slug}`;
 /** G11: a one-letter part (the O of O-KO) is the vowel's letter item, not a syllable. */
-const partId = (text: string): WordPart => (text.length === 1 ? letterId(text) : syllableId(text));
+const partId = (text: string): WordPart =>
+  toGraphemes(text).length === 1 && VOWELS.has(text) ? letterId(text) : syllableId(text);
+const LETTERS: ReadonlySet<string> = new Set(STEPS.flatMap(([, , letter]) => letter ?? []));
 
 function lettersOf([slug, level, glyph, keyWord]: StepRow): LetterDef[] {
   if (glyph === null) return [];
@@ -260,7 +262,7 @@ function lettersOf([slug, level, glyph, keyWord]: StepRow): LetterDef[] {
     {
       id: letterId(glyph),
       glyph,
-      phoneme: glyph.toLowerCase(),
+      phoneme: phonemeOf(glyph),
       vowel: VOWELS.has(glyph),
       continuant: CONTINUANTS.has(glyph),
       level,
@@ -270,29 +272,40 @@ function lettersOf([slug, level, glyph, keyWord]: StepRow): LetterDef[] {
   ];
 }
 
-function syllablesOf([slug, level, glyph, , texts]: StepRow): SyllableDef[] {
-  return texts.map((text): SyllableDef => ({
-    id: syllableId(text),
-    text,
-    graphemes: toGraphemes(text),
-    kind: glyph === null ? 'closed' : 'open',
-    // Open: [consonant, vowel]. Closed (M5): [open syllable, final letter], KOT = KO + T.
-    blend:
-      glyph === null
-        ? [syllableId(text.slice(0, 2)), letterId(text.slice(2))]
-        : [letterId(text.slice(0, 1)), letterId(text.slice(1))],
-    level,
-    step: stepId(slug),
-  }));
+/** 'MA' -> M + A, 'KO+T' -> KO + T. */
+function slideOf(row: string): {
+  text: string;
+  blend: [LetterId | SyllableId, LetterId | SyllableId];
+} {
+  const text = row.replace('+', '');
+  const [start = '', ...rest] = toGraphemes(text);
+  const [first, second] = row.includes('+') ? row.split('+') : [start, rest.join('')];
+  const item = (part = '') => (LETTERS.has(part) ? letterId(part) : syllableId(part));
+  return { text, blend: [item(first), item(second)] };
 }
 
-function stepOf([slug, level, glyph, , texts]: StepRow): StepDef {
+function syllablesOf([slug, level, , , rows]: StepRow): SyllableDef[] {
+  return rows.map((row): SyllableDef => {
+    const { text, blend } = slideOf(row);
+    return {
+      id: syllableId(text),
+      text,
+      graphemes: toGraphemes(text),
+      kind: VOWELS.has(text.slice(-1)) ? 'open' : 'closed',
+      blend,
+      level,
+      step: stepId(slug),
+    };
+  });
+}
+
+function stepOf([slug, level, glyph, , rows]: StepRow): StepDef {
   return {
     id: stepId(slug),
     level,
-    kind: glyph === null ? 'closed' : VOWELS.has(glyph) ? 'vowel' : 'consonant',
     letter: glyph === null ? null : letterId(glyph),
-    syllables: texts.map(syllableId),
+    syllables: rows.map((row) => syllableId(slideOf(row).text)),
+    teaches: [],
   };
 }
 
@@ -334,6 +347,7 @@ export const curriculum: Content = {
   levelOrder: LEVEL_ORDER,
   letters: STEPS.flatMap(lettersOf),
   syllables: STEPS.flatMap(syllablesOf),
+  looseSyllables: [],
   words: [...CUE_WORDS.map(cueWordOf), ...READING_WORDS.map(readingWordOf)],
   phonemes: E0_PHONEMES.map(([phoneme, cueWords]): PhonemeDef => ({
     id: `phon:${phoneme}`,
@@ -341,7 +355,7 @@ export const curriculum: Content = {
     cueWords,
   })),
   steps: STEPS.map(stepOf),
-  visualPairs: [['letter:c', 'letter:g']],
+  visualPairs: [['C', 'G']],
   // A shark is a fish: REKINY would also answer RYBA (G14). Add any new pair of this kind here.
   pictureConflicts: [['word:ryba', 'word:rekiny']],
 };

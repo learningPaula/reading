@@ -4,7 +4,7 @@
  * then on level 5: G (GA GO), a closed step (LOT = LO+T, TAM = TA+M) and C (CA CO).
  * It is not the real curriculum (Part A); it only has to satisfy the content contract.
  */
-import { toGraphemes } from '../../src/content/graphemes';
+import { SOFT_I, asciiSlug, toGraphemes } from '../../src/content/graphemes';
 import { indexContent, itemKindOf, LEVEL_ORDER } from '../../src/content/index';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
 import type {
@@ -123,17 +123,17 @@ const familyIds = (glyph: string): SyllableId[] =>
 const vowelStep = (glyph: string): StepDef => ({
   id: `step:${lower(glyph)}`,
   level: '1',
-  kind: 'vowel',
   letter: `letter:${lower(glyph)}`,
   syllables: [],
+  teaches: [],
 });
 
 const consonantStep = (glyph: string, level: LevelId): StepDef => ({
   id: `step:${lower(glyph)}`,
   level,
-  kind: 'consonant',
   letter: `letter:${lower(glyph)}`,
   syllables: familyIds(glyph),
+  teaches: [],
 });
 
 const STEPS: readonly StepDef[] = [
@@ -145,9 +145,9 @@ const STEPS: readonly StepDef[] = [
   {
     id: 'step:closed-1',
     level: '5',
-    kind: 'closed',
     letter: null,
     syllables: ['syl:lot', 'syl:tam'],
+    teaches: [],
   },
   consonantStep('C', '5'),
 ];
@@ -234,12 +234,107 @@ export const CONTENT: Content = {
   syllables: SYLLABLES,
   words: WORDS,
   phonemes: PHONEMES,
+  looseSyllables: [],
   steps: STEPS,
-  visualPairs: [['letter:c', 'letter:g']],
+  visualPairs: [['C', 'G']],
   pictureConflicts: [],
 };
 
 export const INDEX: ContentIndex = indexContent(CONTENT);
+
+/* ---------------------------------------------------------------- levels 6 and 7 */
+
+/** [slug, level, letter and its phoneme, spelling the step teaches, syllable = what slides in E4] */
+type LaterStep = readonly [
+  slug: string,
+  level: LevelId,
+  letter: readonly [glyph: string, phoneme: string, continuant: boolean] | null,
+  teaches: readonly string[],
+  syllables: readonly (readonly [text: string, first: ItemId, second: ItemId])[],
+];
+
+/** One step of every kind that levels 6 and 7 have; the syllables only have to be possible. */
+// prettier-ignore
+const LATER_STEPS: readonly LaterStep[] = [
+  ['clusters', '6',  null,              [],       [['GLO', 'letter:g', 'syl:lo'], ['TLE', 'letter:t', 'syl:le']]],
+  ['l-stroke', '6',  ['Ł', 'ł', false], [],       [['ŁA', 'letter:ł', 'letter:a'], ['MAŁ', 'syl:ma', 'letter:ł']]],
+  ['o-acute',  '6b', ['Ó', 'u', true],  [],       [['MÓ', 'letter:m', 'letter:ó'], ['LÓ', 'letter:l', 'letter:ó']]],
+  ['c-acute',  '6c', ['Ć', 'ć', false], [],       [['LEĆ', 'syl:le', 'letter:ć']]],
+  ['cz',       '7',  ['CZ', 'cz', false], [],     [['CZA', 'letter:cz', 'letter:a']]],
+  ['soft-i',   '7',  null,              [SOFT_I], [['MIA', 'syl:mi', 'letter:a'], ['MIE', 'syl:mi', 'letter:e']]],
+  ['ci',       '7b', null,              ['CI'],   [['CIA', 'letter:ć', 'letter:a'], ['CI', 'letter:ć', 'letter:i']]],
+];
+
+/** [text, parts, loose parts with the step they wait for] */
+// prettier-ignore
+const LATER_WORDS: readonly (readonly [string, readonly string[], Readonly<Record<string, StepId>>])[] = [
+  ['TŁOMIA', ['TŁO', 'MIA'], { TŁO: 'step:l-stroke' }],
+  ['MAŁY',   ['MA', 'ŁY'],   { ŁY: 'step:l-stroke' }],
+  ['MÓL',    ['MÓL'],        { MÓL: 'step:o-acute' }],
+  ['CIOCIA', ['CIO', 'CIA'], { CIO: 'step:ci' }],
+  ['LAĆMA',  ['LAĆ', 'MA'],  { LAĆ: 'step:c-acute' }],
+];
+
+/** CONTENT followed by steps like those of levels 6 and 7. */
+export const LATER_CONTENT: Content = {
+  ...CONTENT,
+  letters: [
+    ...LETTERS,
+    ...LATER_STEPS.flatMap(([slug, level, def]): LetterDef[] => {
+      if (def === null) return [];
+      const [glyph, phoneme, continuant] = def;
+      const base = letter(glyph, level, null);
+      return [{ ...base, phoneme, continuant, vowel: glyph === 'Ó', step: `step:${slug}` }];
+    }),
+  ],
+  syllables: [
+    ...SYLLABLES,
+    ...LATER_STEPS.flatMap(([slug, level, , , syllables]) =>
+      syllables.map(([text, first, second]): SyllableDef => ({
+        id: `syl:${lower(text)}`,
+        text,
+        graphemes: toGraphemes(text),
+        kind: /[AEIOUYĄĘÓ]$/u.test(text) ? 'open' : 'closed',
+        blend: [first, second],
+        level,
+        step: `step:${slug}`,
+      })),
+    ),
+  ],
+  looseSyllables: LATER_WORDS.flatMap(([, , loose]) =>
+    Object.entries(loose).map(([text, after]) => ({
+      id: `syl:${lower(text)}` as const,
+      text,
+      graphemes: toGraphemes(text),
+      after,
+    })),
+  ),
+  words: [
+    ...WORDS,
+    cue('czapka', 'CZAPKA', 'cz', '7'),
+    ...LATER_WORDS.map(([text, parts]) =>
+      reading(asciiSlug(text), parts, '7', 'sg', true, asciiSlug(text)),
+    ),
+  ],
+  steps: [
+    ...STEPS,
+    ...LATER_STEPS.map(([slug, level, def, teaches, syllables]): StepDef => ({
+      id: `step:${slug}`,
+      level,
+      letter: def === null ? null : `letter:${lower(def[0])}`,
+      syllables: syllables.map(([text]): SyllableId => `syl:${lower(text)}`),
+      teaches,
+    })),
+  ],
+  visualPairs: [
+    ['C', 'G'],
+    ['L', 'Ł'],
+    ['O', 'Ó'],
+    ['C', 'CZ'],
+  ],
+};
+
+export const LATER_INDEX: ContentIndex = indexContent(LATER_CONTENT);
 
 export const PARAMS: EngineParams = DEFAULT_ENGINE_PARAMS;
 

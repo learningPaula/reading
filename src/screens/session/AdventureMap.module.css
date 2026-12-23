@@ -47,6 +47,20 @@
   fill: #ffd84d;
 }
 
+/* The lands of levels 6 and 7: the same meaning (won is always gold), another shore. */
+.map[data-land='1'] .island:not([data-state='unknown']) .sand {
+  fill: #c3a6e8;
+}
+.map[data-land='1'] .island[data-state='open'] .top {
+  fill: #e8dcfb;
+}
+.map[data-land='2'] .island:not([data-state='unknown']) .sand {
+  fill: #f2a48b;
+}
+.map[data-land='2'] .island[data-state='open'] .top {
+  fill: #ffe0d4;
+}
+
 .island[data-state='open'] .label,
 .island[data-state='won'] .label {
   fill: var(--color-ink);

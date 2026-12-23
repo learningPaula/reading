@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useAudioServices } from '../../audio/audioServices';
 import { strings } from '../../content/strings.pl';
 import { loadAlbum, type Album } from '../../session/runner';
@@ -10,6 +10,8 @@ import styles from './AlbumScreen.module.css';
 
 /** Stickers on one page: 3 columns, 4 rows. */
 export const PAGE_SIZE = 12;
+/** All letters fit the left page: more of them need more columns, or their rows get too low. */
+const letterColumns = (letters: number): number => (letters > 30 ? 6 : 5);
 /** A tap this soon was the second one of a double tap on ▶ (Start). */
 const SETTLE_MS = 400;
 const WAVE_MS = 3500;
@@ -66,7 +68,11 @@ export function AlbumScreen({ onClose }: { onClose: () => void }) {
   return (
     <main className={styles.screen} data-testid="album-screen" data-ready={album !== null}>
       <div className={styles.book} aria-label={strings.album.title}>
-        <ul className={styles.letters} aria-label={strings.album.letters}>
+        <ul
+          className={styles.letters}
+          aria-label={strings.album.letters}
+          style={{ '--columns': letterColumns(totalLetters) } as CSSProperties}
+        >
           {Array.from({ length: totalLetters }, (_, i) => {
             const letter = letters[i];
             return (

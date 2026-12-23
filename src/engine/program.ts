@@ -32,9 +32,9 @@ import type {
 const introduced = (progress: ProgressMap, id: ItemId): boolean => progress[id] !== undefined;
 
 /**
- * Step status (§6.1). Vowel step: started = complete = letter introduced. Consonant step: started
- * once a family syllable is introduced (a parent-known letter alone does not start it), complete
- * with the letter and every syllable. Closed step: started / complete by its syllables.
+ * Step status (§6.1). A letter alone (the first vowels): started = complete = letter introduced. A
+ * step with syllables: started once one of them is introduced (a parent-known letter alone does not
+ * start it), complete with the letter, if it has one, and every syllable.
  */
 export function programStatus(index: ContentIndex, progress: ProgressMap): ProgramStatus {
   const steps: StepStatus[] = index.content.steps.map((step) => {
@@ -43,7 +43,7 @@ export function programStatus(index: ContentIndex, progress: ProgressMap): Progr
     return {
       step,
       complete: letterIn && introducedSyllables.length === step.syllables.length,
-      started: step.kind === 'vowel' ? letterIn : introducedSyllables.length > 0,
+      started: step.syllables.length === 0 ? letterIn : introducedSyllables.length > 0,
       introducedSyllables,
     };
   });
@@ -107,18 +107,26 @@ export function countBrakeItems(progress: ProgressMap, params: EngineParams): nu
   ).length;
 }
 
-/** Glyphs the child may see: the glyphs of introduced letters (13.4). */
+/**
+ * What the child may see (13.4): the graphemes of introduced letters, and the spelling a step teaches
+ * with its syllables (NI, SOFT_I) from the first of them on.
+ */
 export function introducedGlyphs(index: ContentIndex, progress: ProgressMap): ReadonlySet<string> {
   const glyphs = new Set<string>();
   for (const letter of index.content.letters) {
     if (introduced(progress, letter.id)) glyphs.add(letter.glyph);
   }
+  for (const step of index.content.steps) {
+    if (step.syllables.some((id) => introduced(progress, id))) {
+      for (const spelling of step.teaches) glyphs.add(spelling);
+    }
+  }
   return glyphs;
 }
 
 /**
- * G7: reading words whose every grapheme is an introduced letter and every part is introduced,
- * the latest of those introductions at least words.delayDays days before today.
+ * G7: reading words with everything they need introduced (index.wordNeeds: letters, parts, the step
+ * of a loose part), the latest of it at least words.delayDays days before today.
  */
 export function availableWords(
   index: ContentIndex,
@@ -127,27 +135,17 @@ export function availableWords(
   params: EngineParams,
 ): WordId[] {
   const out: WordId[] = [];
-  for (const word of index.content.words) {
-    if (word.role !== 'reading') continue;
-    const needed: ItemId[] = [...word.parts];
-    let known = true;
-    for (const grapheme of word.graphemes) {
-      const letter = index.lettersByGlyph.get(grapheme);
-      if (letter === undefined) known = false;
-      else needed.push(letter.id);
-    }
-    if (!known) continue;
+  for (const [word, needs] of index.wordNeeds) {
     let latest: LocalDate | null = null;
-    for (const id of needed) {
-      const p = progress[id];
-      if (p === undefined) {
-        known = false;
+    for (const id of needs) {
+      const day = progress[id]?.introducedAt;
+      if (day === undefined) {
+        latest = null;
         break;
       }
-      if (latest === null || p.introducedAt > latest) latest = p.introducedAt;
+      if (latest === null || day > latest) latest = day;
     }
-    if (!known || latest === null) continue;
-    if (daysBetween(latest, today) >= params.words.delayDays) out.push(word.id);
+    if (latest !== null && daysBetween(latest, today) >= params.words.delayDays) out.push(word);
   }
   return out;
 }
@@ -155,9 +153,9 @@ export function availableWords(
 type SoundCheck = Pick<CheckpointInput, 'index' | 'progress' | 'audio' | 'params'>;
 
 /**
- * What a step can introduce now: its letter, unless known, and the next syllables of the family
- * (at most `maxSyllables`). Null when a sound is missing for that: a consonant or closed step never
- * starts or continues on its letter alone.
+ * What a step can introduce now: its letter, unless known, and its next syllables (at most
+ * `maxSyllables`). Null when a sound is missing for that: a step with syllables never starts or
+ * continues on its letter alone.
  */
 function playableItems(
   { index, progress, audio, params }: SoundCheck,
@@ -182,7 +180,7 @@ function playableItems(
     items.push(id);
     syllables += 1;
   }
-  return items.length === 0 || (step.kind !== 'vowel' && syllables === 0) ? null : items;
+  return items.length === 0 || (step.syllables.length > 0 && syllables === 0) ? null : items;
 }
 
 /**
@@ -243,8 +241,8 @@ export function decideNewMaterial(input: CheckpointInput): CheckpointResult {
   const step = next.step;
   const pacing = params.pacing;
   const maxSyllables =
-    step.kind === 'closed'
-      ? pacing.closedPerSession[input.length]
+    step.letter === null
+      ? pacing.letterlessPerSession[input.length]
       : status.continuation
         ? pacing.familyLaterSession[input.length]
         : pacing.familyFirstSession[input.length];

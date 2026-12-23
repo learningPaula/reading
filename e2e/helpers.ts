@@ -34,12 +34,14 @@ export async function untilStored(page: Page): Promise<void> {
     .toBe(true);
 }
 
-/** Touches the right number in the open gate (G31). */
+/** Touches the right number in the open gate (G31): „trzy razy siedem” is 21. */
 export async function passGate(page: Page): Promise<void> {
-  const word = await page.getByTestId('gate-question').locator('strong').innerText();
-  const numeral = Object.entries(strings.gate.numerals).find(([, name]) => name === word);
-  if (!numeral) throw new Error(`no numeral ${word}`);
-  await page.getByRole('button', { name: numeral[0], exact: true }).tap();
+  const words = await page.getByTestId('gate-question').locator('strong').innerText();
+  const [a, b] = Object.entries(strings.gate.factors)
+    .filter(([, name]) => words.split(' ').includes(name))
+    .map(([n]) => Number(n));
+  if (a === undefined || b === undefined) throw new Error(`no product: ${words}`);
+  await page.getByRole('button', { name: String(a * b), exact: true }).tap();
   await expect(page.getByTestId('parent-screen')).toBeVisible();
 }
 

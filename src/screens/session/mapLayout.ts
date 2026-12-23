@@ -17,11 +17,20 @@ export interface MapLayout {
   path: string;
 }
 
+/** The neighbours of a land: the path comes in over the left edge and leaves over the right one. */
+export interface MapNeighbours {
+  from: boolean;
+  on: boolean;
+}
+
 /**
  * Islands in rows, every row from left to right (the direction the child learns to read in). The
  * first row ends early: the parent's lock is in the corner above it.
  */
-export function mapLayout(count: number): MapLayout {
+export function mapLayout(
+  count: number,
+  { from: comesIn, on: goesOn }: MapNeighbours = { from: false, on: false },
+): MapLayout {
   const rows = Math.max(1, Math.ceil(count / PER_ROW));
   const spacing = MAP_HEIGHT / rows;
   const radius = Math.min(44, spacing * 0.245);
@@ -40,7 +49,7 @@ export function mapLayout(count: number): MapLayout {
         y: y + (i % 2 === 0 ? -WOBBLE : WOBBLE),
       };
       const last = points.at(-1);
-      if (last === undefined) path = `M${at(p)}`;
+      if (last === undefined) path = comesIn ? `M${at({ ...p, x: -20 })}L${at(p)}` : `M${at(p)}`;
       else if (i > 0) path += `L${at(p)}`;
       else {
         // down between the rows, back to the left, and down to the next island
@@ -51,6 +60,8 @@ export function mapLayout(count: number): MapLayout {
       points.push(p);
     }
   }
+  const end = points.at(-1);
+  if (goesOn && end !== undefined) path += `L${at({ ...end, x: MAP_WIDTH + 20 })}`;
   return { points, radius, path };
 }
 

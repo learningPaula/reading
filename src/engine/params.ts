@@ -30,7 +30,7 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
     maxNewStepsPerDay: 1, // counts new AND continued steps
     familyFirstSession: { short: 2, normal: 3 },
     familyLaterSession: { short: 2, normal: 3 },
-    closedPerSession: { short: 2, normal: 2 },
+    letterlessPerSession: { short: 2, normal: 2 },
     practice: { vowel: 3, consonant: 2, syllable: 2 },
     blockMaxTasks: { short: 6, normal: 10 },
     minSlotsForNewStep: 3,

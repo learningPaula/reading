@@ -37,3 +37,8 @@
   font-weight: 700;
   line-height: 1;
 }
+
+/* SZ, DŻ: two letters on the place of one */
+.letter small {
+  font-size: 0.7em;
+}

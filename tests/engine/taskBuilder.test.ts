@@ -10,12 +10,15 @@ import type {
   BuildRequest,
   ExerciseId,
   ItemId,
+  LetterId,
   PlanningView,
   Task,
 } from '../../src/engine/types';
 import {
   CONTENT,
   INDEX,
+  LATER_CONTENT,
+  LATER_INDEX,
   L_FAMILY,
   M_FAMILY,
   PARAMS,
@@ -178,6 +181,23 @@ describe('buildTask: E2, E3, E5', () => {
     expect(task.image).toBe(INDEX.words.get(task.cueWord)?.image);
     expect(choice(task).correct).toBe('letter:l');
     expect(task.requiredAudio).toContainEqual({ key: 'ph:l', recordedOnly: true });
+  });
+
+  it('E3 never offers the first letter of the word next to its digraph: CZAPKA does begin with C', () => {
+    const all = [...LATER_CONTENT.letters, ...LATER_CONTENT.syllables].map(({ id }) => id);
+    const view = viewOf(progressOf(...all.map((id) => masteredItem(id))), { index: LATER_INDEX });
+    const options = (target: LetterId, exercise: ExerciseId) =>
+      new Set(
+        Array.from({ length: 40 }, (_, seed) => {
+          const task = buildTask(req(target, exercise), view, createRng(seed + 1));
+          return task === null ? [] : choice(task).items;
+        }).flat(),
+      );
+    expect(options('letter:cz', 'E3_FIRST_LETTER')).toContain('letter:cz');
+    expect(options('letter:cz', 'E3_FIRST_LETTER')).not.toContain('letter:c');
+    // by ear they are two sounds, and CYTRYNA does not begin with CZ
+    expect(options('letter:cz', 'E2_FIND_LETTER')).toContain('letter:c');
+    expect(options('letter:c', 'E3_FIRST_LETTER')).toContain('letter:cz');
   });
 
   it('E3 is not built when no cue word of the letter has audio', () => {

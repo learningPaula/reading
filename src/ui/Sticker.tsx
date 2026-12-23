@@ -20,7 +20,7 @@ export function Sticker({ n, className }: { n: number; className?: string }) {
   );
 }
 
-/** The sticker of a mastered letter (SPEC §3.4). */
+/** The sticker of a mastered letter or digraph (SPEC §3.4). */
 export function LetterSticker({ letter, className }: { letter: LetterDef; className?: string }) {
   return (
     <span
@@ -29,7 +29,7 @@ export function LetterSticker({ letter, className }: { letter: LetterDef; classN
       role="img"
       aria-label={strings.reward.mastered(letter.glyph)}
     >
-      {letter.glyph}
+      {letter.glyph.length > 1 ? <small>{letter.glyph}</small> : letter.glyph}
     </span>
   );
 }

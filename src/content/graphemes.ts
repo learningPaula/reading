@@ -5,7 +5,7 @@
 
 /**
  * Graphemes written with more than one letter, longest first: the G1 digraphs and trigraph plus
- * the G2 soft groups SI, ZI, CI, NI (one sound each). None of them is taught in the MVP.
+ * the G2 soft groups SI, ZI, CI, NI (one sound each). The program teaches them on levels 6 and 7.
  */
 export const MULTI_LETTER_GRAPHEMES: readonly string[] =
   'DZI DŹ DŻ DZ CH CZ RZ SZ SI ZI CI NI'.split(' ');
@@ -24,15 +24,86 @@ export function toGraphemes(text: string): string[] {
   return graphemes;
 }
 
+/** Vowel letters. Ą and Ę are one sound each for the child. */
+export const VOWELS: ReadonlySet<string> = new Set('AĄEĘIOÓUY');
+
+/** Soft groups: the I belongs to the consonant, and is a vowel too when no other vowel follows. */
+const SOFT_GROUPS: ReadonlySet<string> = new Set('SI ZI CI NI DZI'.split(' '));
+
+/** Graphemes that sound like another one, so the parent records the sound once. */
+const SOUND_OF: Readonly<Record<string, string>> = {
+  Ó: 'u',
+  CH: 'h',
+  RZ: 'ż',
+  SI: 'ś',
+  ZI: 'ź',
+  CI: 'ć',
+  NI: 'ń',
+  DZI: 'dź',
+};
+
+/** Phoneme symbol of a grapheme: "m" for M, "sz" for SZ, "u" for Ó. */
+export function phonemeOf(grapheme: string): string {
+  return SOUND_OF[grapheme] ?? grapheme.toLowerCase();
+}
+
+/** An I between a consonant and a vowel only softens the consonant: PIES, KWIAT, RAKIETA (G2). */
+const softensAt = (graphemes: readonly string[], i: number): boolean => {
+  const [before, letter, after] = graphemes.slice(i - 1, i + 2);
+  return (
+    letter === 'I' &&
+    before !== undefined &&
+    !VOWELS.has(before) &&
+    after !== undefined &&
+    after !== 'I' &&
+    VOWELS.has(after)
+  );
+};
+
+/** The text has an I that only softens (the I of SI, ZI, CI, NI and DZI belongs to them). */
+export function softens(text: string): boolean {
+  const graphemes = toGraphemes(text);
+  return graphemes.some((_, i) => i > 0 && softensAt(graphemes, i));
+}
+
+/** What a text sounds like, as phoneme symbols: GÓ and GU are both "g u", SIA is "ś a", NI "ń i". */
+export function soundsOf(text: string): string {
+  const graphemes = toGraphemes(text);
+  return graphemes
+    .flatMap((grapheme, i) => {
+      const next = graphemes[i + 1];
+      const syllabic = SOFT_GROUPS.has(grapheme) && (next === undefined || !VOWELS.has(next));
+      return syllabic ? [phonemeOf(grapheme), 'i'] : [phonemeOf(grapheme)];
+    })
+    .join(' ');
+}
+
+/** Glides held for a second, as the parent records a sound, turn into vowels: „uuu”, „iii”. */
+const HELD_GLIDES: Readonly<Record<string, string>> = { ł: 'u', j: 'i' };
+
+/** soundsOf() as it reaches the ear: ę at the end of a syllable is normally said e (ZĘ, ZE). */
+function heardAs(text: string): string {
+  const sounds = soundsOf(text);
+  return HELD_GLIDES[sounds] ?? sounds.replace(/ ę$/, ' e');
+}
+
+/** Two tiles that the child cannot tell apart by ear: never two answers of one task. */
+export function soundAlike(a: string, b: string): boolean {
+  return heardAs(a) === heardAs(b);
+}
+
 const POLISH_UPPERCASE: ReadonlySet<string> = new Set('AĄBCĆDEĘFGHIJKLŁMNŃOÓPRSŚTUWYZŹŻ');
-/** G2 rule 1: S, Z, C, N or DZ before I spell a soft sound (SIANO, ZIMA, KONIK). */
-const SOFT_BEFORE_I = /(?:S|Z|C|N|DZ)I/u;
-/** G2 rule 2: consonant + I + vowel, where the I only softens (PIES, NIEBO, RAKIETA). */
-const CONSONANT_I_VOWEL = /[BCDFGHJKLMNPRSTWZŁŃŚĆŹŻ]I[AĄEĘOÓUY]/u;
+
+/**
+ * What a child knows once the program has taught the I that only softens (PIES): a rule, not a
+ * grapheme, so it stands among the known graphemes under a name no text can contain.
+ */
+export const SOFT_I = 'soft I';
 
 /**
  * G1 + G2 hard rules: every reason why `text` cannot be shown to a child who knows exactly the
- * graphemes in `known` (uppercase). An empty list means the text is decodable.
+ * graphemes in `known` (uppercase; SOFT_I for the soft I). An empty list means the text is
+ * decodable.
  */
 export function decodingViolations(text: string, known: ReadonlySet<string>): string[] {
   const violations: string[] = [];
@@ -45,14 +116,15 @@ export function decodingViolations(text: string, known: ReadonlySet<string>): st
   for (const grapheme of new Set(toGraphemes(text))) {
     if (!known.has(grapheme)) violations.push(`grapheme ${grapheme} is not known yet`);
   }
-  if (SOFT_BEFORE_I.test(text)) violations.push('G2: S, Z, C, N or DZ before I (soft sound)');
-  if (CONSONANT_I_VOWEL.test(text)) violations.push('G2: consonant + I + vowel (I only softens)');
+  if (!known.has(SOFT_I) && softens(text)) {
+    violations.push('G2: consonant + I + vowel (I only softens)');
+  }
   return violations;
 }
 
 /**
  * Open syllables that G2 allows but the families leave out, with the reason (content notes,
- * appendix G). The soft SI, ZI, CI and NI are hard rules in decodingViolations instead.
+ * appendix G). SI, ZI, CI and NI are graphemes of their own (soft sounds).
  */
 export const UNUSUAL_OPEN_SYLLABLES: Readonly<Record<string, string>> = {
   KY: 'rare loanwords only (KYNOLOG); Polish writes KI',
@@ -103,17 +175,16 @@ export function pronunciationWarnings(text: string): string[] {
   return warnings;
 }
 
-/** Words whose first sound is softened by I + vowel (PIES): not usable for E0 or E3 (G3). */
-const SOFTENED_START = /^[BCDFGHJKLMNPRSTWZŁŃŚĆŹŻ]I[AĄEĘOÓUY]/u;
-
 /**
- * G3: phoneme of the first sound as a lowercase letter ("l" for LIS), or null when the word starts
- * with a multi-letter grapheme (CHOMIK, SIANO) or with consonant + I + vowel (PIES).
+ * G3: phoneme of the first sound ("l" for LIS, "sz" for SZALIK, "h" for CHOMIK), or null when it is
+ * not the sound of the first grapheme: an I softens it (PIES starts with neither the P of PALEC nor
+ * a sound of its own), or D or T melts with RZ (DRZEWO is said "dżewo").
  */
 export function firstSoundOf(text: string): string | null {
-  const first = toGraphemes(text)[0];
-  if (first === undefined || first.length !== 1 || SOFTENED_START.test(text)) return null;
-  return first.toLowerCase();
+  const graphemes = toGraphemes(text);
+  const [first, second] = graphemes;
+  if (first === undefined || softensAt(graphemes, 1)) return null;
+  return (first === 'D' || first === 'T') && second === 'RZ' ? null : phonemeOf(first);
 }
 
 const ASCII_FOLD: Readonly<Record<string, string>> = {

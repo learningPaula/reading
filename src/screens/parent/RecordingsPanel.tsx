@@ -388,7 +388,11 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
       <h3>{s.syllablesTitle}</h3>
       {LIST.syllables.map((group) => (
         <div key={group.step}>
-          <h4>{group.letter === null ? s.closedTitle : s.familyTitle(group.letter)}</h4>
+          <h4>
+            {typeof group.title === 'string'
+              ? s.groupTitles[group.title]
+              : s.familyTitle(group.title.letter)}
+          </h4>
           <ul className={styles.list}>
             {group.entries.map((entry) => row(entry.key, entry.label, null))}
           </ul>

@@ -115,7 +115,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
   const days: DayReport[] = [];
   const stepDays = new Map<StepId, number>();
   const violations: string[] = [];
-  const watch: MapWatch = { here: 0, won: new Set() };
+  const watch: MapWatch = { land: 0, here: 0, won: new Set() };
 
   for (let day = 1; day <= (options.days ?? SIMULATION_DAYS); day++) {
     const today = addDays(SIMULATION_START, day - 1);
@@ -248,7 +248,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
 /** UWAGI at 85%: at least the vowels and M and L introduced (their steps started) by day 30. */
 export function meetsProgressCriterion(index: ContentIndex, result: SimulationResult): boolean {
   return index.content.steps
-    .filter((s) => s.kind === 'vowel' || s.letter === 'letter:m' || s.letter === 'letter:l')
+    .filter((s) => s.level === '1' || s.letter === 'letter:m' || s.letter === 'letter:l')
     .every((step) => result.stepDays.has(step.id));
 }
 

@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../src/app/App';
-import { toGraphemes } from '../../src/content/graphemes';
-import { curriculum } from '../../src/content/curriculum';
-import { strings } from '../../src/content/strings.pl';
 import { createRng } from '../../src/engine/rng';
 import { GATE_IDLE_MS, GATE_LOCK_MS } from '../../src/screens/parent/ParentGate';
 import { gateQuestion } from '../../src/screens/parent/gateQuestion';
-import { gateAnswer, passGate } from '../gate.helper';
+import { gateAnswer, passGate, productOf } from '../gate.helper';
 
 describe('gateQuestion', () => {
-  it('asks for one of six different numbers, in order, never the same twice in a row', () => {
+  it('asks for a product: six different numbers, in order, never the same twice in a row', () => {
     const rng = createRng(7);
     const random = () => rng.next();
     let previous: number | undefined;
@@ -20,7 +17,7 @@ describe('gateQuestion', () => {
       expect(new Set(q.options).size).toBe(6);
       expect([...q.options].sort((a, b) => a - b)).toEqual(q.options);
       expect(q.options).toContain(q.answer);
-      expect(strings.gate.numerals).toHaveProperty(String(q.answer), q.word);
+      expect(productOf(q.text)).toBe(q.answer);
       expect(q.answer).not.toBe(previous);
       places.add(q.options.indexOf(q.answer));
       previous = q.answer;
@@ -28,15 +25,18 @@ describe('gateQuestion', () => {
     expect(places.size).toBe(6);
   });
 
-  it('every numeral has a letter that the program does not teach', () => {
-    const taught = new Set(curriculum.letters.map((l) => l.glyph));
-    for (const word of Object.values(strings.gate.numerals)) {
-      const letters = toGraphemes(word.toUpperCase());
-      expect(
-        letters.some((g) => g.length === 1 && !taught.has(g)),
-        word,
-      ).toBe(true);
+  it('every number on a button could be the answer: none of them can be left out unread', () => {
+    const rng = createRng(3);
+    const asked = new Set<number>();
+    const shown = new Set<number>();
+    for (let i = 0; i < 400; i++) {
+      const q = gateQuestion(() => rng.next());
+      asked.add(q.answer);
+      for (const n of q.options) shown.add(n);
     }
+    expect([...shown].sort()).toEqual([...asked].sort());
+    // above what a child can count on fingers
+    expect(Math.min(...asked)).toBeGreaterThan(10);
   });
 });
 

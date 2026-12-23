@@ -18,8 +18,10 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { audioFilePath } from '../src/audio/audioFiles';
 import { curriculum } from '../src/content/curriculum';
 import { PHRASES } from '../src/content/phrases';
+import type { AudioKey } from '../src/content/types';
 import { audioJobs, manifestJson, planGeneration, reviewHtml, type Manifest } from './audio/jobs';
 import { TTS_OVERRIDES } from './audio/overrides';
 
@@ -77,8 +79,8 @@ export function main(args: readonly string[]): void {
     if (entry) files[job.key] = entry;
   }
   for (const key of plan.remove) {
-    const path = jobs.find((j) => j.key === key)?.path;
-    if (path !== undefined) rmSync(join(PUBLIC, path), { force: true });
+    const path = audioFilePath(key as AudioKey);
+    if (path !== null) rmSync(join(PUBLIC, path), { force: true });
   }
 
   if (plan.generate.length > 0) {

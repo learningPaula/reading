@@ -1,3 +1,4 @@
+import { soundAlike } from '../content/graphemes';
 import { isLetterId, isPhonemeId, isSyllableId, itemText } from './ids';
 import { itemState } from './leitner';
 import { availableWords } from './program';
@@ -15,20 +16,30 @@ import type {
 
 const NO_ITEMS: ReadonlySet<ItemId> = new Set<ItemId>();
 
-/** G12: C/G (content visualPairs) and syllables differing only by C/G look alike. */
+/** Graphemes of a tile with text (a letter or a syllable). */
+function graphemesOf(view: PlanningView, id: ItemId): readonly string[] {
+  if (isSyllableId(id)) return view.index.tiles.get(id)?.graphemes ?? [];
+  const text = isLetterId(id) ? itemText(view.index, id) : null;
+  return text === null ? [] : [text];
+}
+
+/** G12: letters of a visual pair (C/G, O/Ó) and syllables that differ only by such letters. */
 function lookAlike(view: PlanningView, a: ItemId, b: ItemId): boolean {
-  if (isLetterId(a) && isLetterId(b)) {
-    return view.index.content.visualPairs.some(
-      ([x, y]) => (x === a && y === b) || (x === b && y === a),
-    );
-  }
-  if (isSyllableId(a) && isSyllableId(b)) {
-    const ta = itemText(view.index, a);
-    const tb = itemText(view.index, b);
-    if (ta === null || tb === null || ta === tb) return false;
-    return ta.replaceAll('C', 'G') === tb.replaceAll('C', 'G');
-  }
-  return false;
+  const [one, other] = [graphemesOf(view, a), graphemesOf(view, b)];
+  return (
+    one.length === other.length &&
+    one.some((grapheme, i) => grapheme !== other[i]) &&
+    one.every((grapheme, i) => {
+      const match = other[i] ?? '';
+      return grapheme === match || view.index.lookAlikes.get(grapheme)?.has(match) === true;
+    })
+  );
+}
+
+/** Two tiles that are said the same (Ó and U, RZA and ŻA): the child cannot tell which is meant. */
+function saidAlike(view: PlanningView, a: ItemId, b: ItemId): boolean {
+  const [one, other] = [itemText(view.index, a), itemText(view.index, b)];
+  return one !== null && other !== null && soundAlike(one, other);
 }
 
 /** Look-alike items never appear together until both are mastered (G12). */
@@ -36,13 +47,6 @@ function visualConflict(view: PlanningView, a: ItemId, b: ItemId): boolean {
   if (!lookAlike(view, a, b)) return false;
   const mastered = (id: ItemId) => itemState(view.progress[id], view.params) === 'mastered';
   return !(mastered(a) && mastered(b));
-}
-
-/** First grapheme of a word part: the glyph of a letter, the first grapheme of a syllable. */
-function firstGrapheme(view: PlanningView, part: ItemId): string | undefined {
-  if (isLetterId(part)) return view.index.letters.get(part)?.glyph;
-  if (isSyllableId(part)) return view.index.syllables.get(part)?.graphemes[0];
-  return undefined;
 }
 
 /** Syllables sharing the consonant or the vowel (the blend parts) are harder to tell apart. */
@@ -53,9 +57,9 @@ function sharesPart(a: SyllableDef, b: SyllableDef): boolean {
 /**
  * Options for E0 / E2 / E3 / E5 and the E4 question, the target first; null when no valid
  * distractor exists (then the exercise is not planned, G8). Pool: introduced items of the
- * target's kind (E0: every recorded phoneme). Never the same text, never look-alikes unless both
- * are mastered (G12), at most one item introduced today among all options counting the target
- * (§4; E0 exempt: its options are sounds). Ranking: confused partners when preferConfused
+ * target's kind (E0: every recorded phoneme). Never the same text or sound, never look-alikes
+ * unless both are mastered (G12), at most one item introduced today among all options counting the
+ * target (§4; E0 exempt: its options are sounds). Ranking: confused partners when preferConfused
  * (§5.3), then syllables sharing a part, then random.
  */
 export function chooseDistractors(
@@ -79,13 +83,12 @@ export function chooseDistractors(
   }
   const exempt = isPhonemeId(target);
   const noNew = !exempt && (req.noNewOptions || view.newToday.has(target));
-  const targetText = itemText(index, target);
   pool = pool.filter(
     (id) =>
       id !== target &&
       !req.exclude.has(id) &&
       !(noNew && view.newToday.has(id)) &&
-      (exempt || itemText(index, id) !== targetText) &&
+      !saidAlike(view, target, id) &&
       !visualConflict(view, target, id),
   );
   const confused = req.preferConfused && !noNew ? view.confusions.get(target) : undefined;
@@ -135,8 +138,9 @@ export function placeCorrect<T>(
 
 /**
  * G29: the extra (wrong) E6 tile from word box e6ExtraTileFromBox on: an introduced open syllable
- * that is not new today, not one of the word's parts and not excluded; syllables starting like
- * one of the parts are preferred. None when the word's own parts already fill e6MaxTiles.
+ * that is not new today, not excluded, and neither sounds nor looks like one of the word's parts;
+ * syllables starting like one of them are preferred. None when the word's own parts already fill
+ * e6MaxTiles.
  */
 export function chooseExtraTile(
   word: WordId,
@@ -149,15 +153,14 @@ export function chooseExtraTile(
   if (progress === undefined || def === undefined) return null;
   if (progress.box < view.params.words.e6ExtraTileFromBox) return null;
   if (def.parts.length >= view.params.words.e6MaxTiles) return null;
-  const partTexts = new Set(def.parts.map((p) => itemText(view.index, p)));
-  const partStarts = new Set(def.parts.map((p) => firstGrapheme(view, p)));
+  const partStarts = new Set(def.parts.map((part) => graphemesOf(view, part)[0]));
   const pool = view.index.content.syllables.filter(
     (s) =>
       s.kind === 'open' &&
       view.progress[s.id] !== undefined &&
       !view.newToday.has(s.id) &&
       !exclude.has(s.id) &&
-      !partTexts.has(s.text),
+      !def.parts.some((part) => saidAlike(view, part, s.id) || visualConflict(view, part, s.id)),
   );
   const similar = pool.filter((s) => partStarts.has(s.graphemes[0]));
   const list = similar.length > 0 ? similar : pool;

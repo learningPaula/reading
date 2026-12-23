@@ -8,10 +8,19 @@
  * Identifiers, dates, keys
  * ------------------------------------------------------------------------------------------- */
 
-/** Program levels (SPEC §6 "etapy"); "0" is the E0 side path. Order: LEVEL_ORDER. */
-export type LevelId = '0' | '1' | '2' | '2b' | '3' | '3b' | '4' | '5';
+/**
+ * Program levels (SPEC §6 "etapy"); "0" is the E0 side path. Order: LEVEL_ORDER. The gate waits for
+ * everything on the current level, so the long SPEC levels 6 and 7 are split into short ones.
+ */
+export type LevelId =
+  | ('0' | '1' | '2' | '2b' | '3' | '3b' | '4' | '5')
+  | ('6' | '6b' | '6c' | '6d' | '6e')
+  | ('7' | '7b' | '7c' | '7d' | '7e' | '7f' | '7g');
 
-/** `letter:<lower>`, e.g. `letter:m`. One item per letter (MVP: uppercase glyph only, D4). */
+/**
+ * `letter:<lower>`, e.g. `letter:m`, `letter:ł`, `letter:sz`: one item per letter or digraph that
+ * stands for one sound (uppercase glyph only, D4).
+ */
 export type LetterId = `letter:${string}`;
 /** `syl:<lower>`, e.g. `syl:ma`; closed syllables too, e.g. `syl:kot`. */
 export type SyllableId = `syl:${string}`;
@@ -22,7 +31,7 @@ export type PhonemeId = `phon:${string}`;
 export type ItemId = LetterId | SyllableId | WordId | PhonemeId;
 export type ItemKind = 'letter' | 'syllable' | 'word' | 'phoneme';
 
-/** `step:<slug>`, e.g. `step:a`, `step:m`, `step:closed-1`: one entry of introductionSequence. */
+/** `step:<slug>`, e.g. `step:a`, `step:l-stroke`, `step:closed-1`: one entry of introductionSequence. */
 export type StepId = `step:${string}`;
 /** OpenMoji hexcode of the picture, e.g. `1F98A`. */
 export type ImageId = string;
@@ -48,16 +57,22 @@ export type Box = 0 | 1 | 2 | 3 | 4 | 5;
 
 export interface LetterDef {
   id: LetterId;
-  /** Uppercase NFC glyph shown to the child, e.g. "M". */
+  /** Uppercase NFC grapheme shown to the child, e.g. "M", "Ł", "SZ". */
   glyph: string;
-  /** Lowercase phoneme symbol; the audio key is `ph:${phoneme}`. */
+  /**
+   * Lowercase phoneme symbol; the audio key is `ph:${phoneme}`. Two spellings of one sound share it
+   * (U and Ó, Ż and RZ, H and CH), so the parent records it once.
+   */
   phoneme: string;
   vowel: boolean;
   /** G10: stretchable ("mmm") - vowels and M L S W Z F R N J H. E4 plays the phoneme only then. */
   continuant: boolean;
   level: LevelId;
   step: StepId;
-  /** E1 "Mmm jak miś": a word whose first sound is this phoneme; null when none (Y). */
+  /**
+   * E1 "Mmm jak miś": a word that starts with this letter, or one that only contains it when no word
+   * starts with it (Ń: KOŃ); null when there is none.
+   */
   cueWord: WordId | null;
 }
 
@@ -67,14 +82,29 @@ export interface SyllableDef {
   text: string;
   /** toGraphemes(text). */
   graphemes: readonly string[];
+  /** Open: ends in a vowel. */
   kind: 'open' | 'closed';
   /**
-   * E4 blend parts, left to right: open = [consonant letter, vowel letter];
-   * closed = [open syllable, final consonant letter], e.g. KOT = [syl:ko, letter:t].
+   * What slides together in E4, left to right: MA = M + A, KOT = KO + T, KRO = K + RO, PIE = PI + E.
+   * The parts need not join into the text: SIA = Ś + A shows how the soft sound is written.
    */
   blend: readonly [ItemId, ItemId];
   level: LevelId;
   step: StepId;
+}
+
+/**
+ * A syllable that stands only inside words (the DYL of KROKODYL): an E6 tile and an E7 hint. The
+ * child sees it and hears its generated file, but it is no item of the program: never asked for,
+ * never recorded by the parent, never in the way of the gate.
+ */
+export interface LooseSyllableDef {
+  id: SyllableId;
+  text: string;
+  /** toGraphemes(text). */
+  graphemes: readonly string[];
+  /** The last step the child needs to read it: a word with it waits until this step is complete. */
+  after: StepId;
 }
 
 /** A syllable slot of a reading word: a syllable item, or the vowel's letter item (G11: O in O-KO). */
@@ -109,28 +139,40 @@ export interface PhonemeDef {
   cueWords: readonly WordId[];
 }
 
-/** One entry of introductionSequence (G7, D5): a vowel, a consonant with its family, or closed syllables. */
+/**
+ * One entry of introductionSequence (G7, D5): a letter alone (the first vowels), a letter with
+ * syllables, or only syllables built from known letters.
+ */
 export interface StepDef {
   id: StepId;
   level: LevelId;
-  kind: 'vowel' | 'consonant' | 'closed';
-  /** The letter introduced by E1; null for closed-syllable steps. */
+  /** The letter introduced by E1; null for a step of syllables. */
   letter: LetterId | null;
-  /** Family syllables in introduction order ([] for vowels). */
+  /** Syllables in introduction order; [] for a letter alone. */
   syllables: readonly SyllableId[];
+  /**
+   * Spelling that the syllables themselves teach, known from the first of them on: a soft group that
+   * is no letter (NI: KO-NIE) or a rule (SOFT_I: PIES). Mostly [].
+   */
+  teaches: readonly string[];
 }
 
 export interface Content {
   levelOrder: readonly LevelId[];
   letters: readonly LetterDef[];
   syllables: readonly SyllableDef[];
+  /** Syllables seen only inside words; `syllables` are the ones the program teaches. */
+  looseSyllables: readonly LooseSyllableDef[];
   words: readonly WordDef[];
   /** E0 side path (level 0). */
   phonemes: readonly PhonemeDef[];
   /** introductionSequence: the engine always takes the first incomplete step. */
   steps: readonly StepDef[];
-  /** G12 visually similar letters (C/G): never distractors for each other until both mastered. */
-  visualPairs: readonly (readonly [LetterId, LetterId])[];
+  /**
+   * G12 graphemes that look alike (C/G, O/Ó, SZ/S): they, and syllables that differ only by them,
+   * are never distractors for each other until both are mastered.
+   */
+  visualPairs: readonly (readonly [string, string])[];
   /**
    * G13/G14 reading words whose pictures could both answer either word (a shark is a fish):
    * never two pictures of one E7 task.
@@ -152,6 +194,21 @@ export interface ContentIndex {
   stepOrder: ReadonlyMap<StepId, number>;
   /** E3 cue candidates per letter: words whose firstSound is the letter's phoneme and text starts with its glyph. */
   e3CueWords: ReadonlyMap<LetterId, readonly WordId[]>;
+  /** Every syllable a tile can show: taught or loose. */
+  tiles: ReadonlyMap<SyllableId, Pick<SyllableDef, 'text' | 'graphemes'>>;
+  /**
+   * Audio key of every tile. Syllables that sound the same share the key of the one taught first
+   * (GÓ is heard as GU), so the parent records a sound once.
+   */
+  syllableAudio: ReadonlyMap<SyllableId, SyllableAudioKey>;
+  /**
+   * G7, 13.4: everything the child must have met before a reading word is shown, the latest first: its
+   * letters, its taught parts and, for a loose part, the whole step it waits for. No entry: some
+   * grapheme is never taught.
+   */
+  wordNeeds: ReadonlyMap<WordId, readonly (LetterId | SyllableId)[]>;
+  /** visualPairs in both directions: grapheme -> graphemes that look like it. */
+  lookAlikes: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /**

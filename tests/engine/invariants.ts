@@ -4,7 +4,7 @@
  * session kind and what the child knows.
  */
 import { decodingViolations } from '../../src/content/graphemes';
-import { isWordId } from '../../src/engine/ids';
+import { isSyllableId, isWordId } from '../../src/engine/ids';
 import type {
   ContentIndex,
   EngineParams,
@@ -18,7 +18,7 @@ import type {
 export interface InvariantContext {
   index: ContentIndex;
   params: EngineParams;
-  /** Glyphs of the letters introduced before the task (the E1 glyph is added here). */
+  /** What the child knew before the task (glyphsOf); what the task introduces is added here. */
   knownGlyphs: ReadonlySet<string>;
   /** Tasks planned earlier in the same session, in order. */
   previous: readonly Task[];
@@ -44,11 +44,22 @@ export function correctPosition(task: Task): number | null {
   return null;
 }
 
-/** Glyphs of the introduced letters. */
+/** Graphemes of the introduced letters, and what the steps already begun teach with syllables. */
 export function glyphsOf(index: ContentIndex, progress: ProgressMap): Set<string> {
-  return new Set(
-    index.content.letters.filter((l) => progress[l.id] !== undefined).map((l) => l.glyph),
-  );
+  const { letters, steps } = index.content;
+  return new Set([
+    ...letters.filter((l) => progress[l.id] !== undefined).map((l) => l.glyph),
+    ...steps
+      .filter((s) => s.syllables.some((id) => progress[id] !== undefined))
+      .flatMap((s) => s.teaches),
+  ]);
+}
+
+/** The E4 that introduces the first syllable of a step shows the spelling the step teaches (NI, PIE). */
+export function spellingTaughtBy(index: ContentIndex, task: Task): readonly string[] {
+  const id = task.introduces;
+  const step = id !== null && isSyllableId(id) ? index.syllables.get(id)?.step : undefined;
+  return step === undefined ? [] : (index.steps.get(step)?.teaches ?? []);
 }
 
 /** Items introduced today by the engine (parent-known letters are never new). */
@@ -70,6 +81,7 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
   // 13.4 + G1/G2: every displayed text is decodable with the letters introduced so far
   const glyphs = new Set(ctx.knownGlyphs);
   if (task.exercise === 'E1_INTRO_LETTER') glyphs.add(task.glyph);
+  for (const spelling of spellingTaughtBy(ctx.index, task)) glyphs.add(spelling);
   for (const text of task.display) {
     for (const v of decodingViolations(text, glyphs)) out.push(`13.4 ${at}: "${text}" ${v}`);
   }

@@ -3,14 +3,18 @@ import openmojiJson from 'openmoji/data/openmoji.json';
 import { describe, expect, it } from 'vitest';
 import { curriculum, wordPictures } from '../../src/content/curriculum';
 import {
+  SOFT_I,
   UNUSUAL_OPEN_SYLLABLES,
+  VOWELS,
   asciiSlug,
   decodingViolations,
+  phonemeOf,
   pronunciationWarnings,
+  soundsOf,
   toGraphemes,
 } from '../../src/content/graphemes';
 import { LEVEL_ORDER, indexContent, itemKindOf, levelIndex } from '../../src/content/index';
-import type { ItemId, LevelId, StepId, WordDef, WordId } from '../../src/content/types';
+import type { ItemId, LevelId, StepDef, StepId, WordDef, WordId } from '../../src/content/types';
 
 /*
  * Every test collects all violations and compares the list with [], so a failure prints each
@@ -26,15 +30,15 @@ interface OpenMojiEntry {
 }
 const openmoji = new Map((openmojiJson as OpenMojiEntry[]).map((entry) => [entry.hexcode, entry]));
 
-/** SPEC §6: the letters of each level. Only a SPEC change may change this table. */
+/** SPEC §6: the letters and digraphs of each level. Only a SPEC change may change this table. */
 const SPEC_LETTERS_BY_LEVEL: readonly (readonly [LevelId, string])[] = [
-  ['1', 'AOUIEY'],
-  ['2', 'ML'],
-  ['2b', 'TP'],
-  ['3', 'DW'],
-  ['3b', 'KS'],
-  ['4', 'BNR'],
-  ['5', 'GZJCHF'],
+  ['1', 'A O U I E Y'],
+  ['2', 'M L'],
+  ['2b', 'T P'],
+  ['3', 'D W'],
+  ['3b', 'K S'],
+  ['4', 'B N R'],
+  ['5', 'G Z J C H F'],
 ];
 /** SPEC §6: visually similar letters that never share a level. */
 const SIMILAR_LETTERS: readonly (readonly [string, string])[] = [
@@ -61,14 +65,14 @@ const SINGULAR_PLURAL: readonly (readonly [string, string])[] = [
   ['GORYL', 'GORYLE'],
 ];
 
-const { letters, syllables, words, phonemes, steps } = curriculum;
+const { letters, syllables, looseSyllables, words, phonemes, steps } = curriculum;
 const index = indexContent(curriculum);
 const readingWords = words.filter((word) => word.role === 'reading');
 const cueWords = words.filter((word) => word.role === 'cue');
 const wordByText = new Map(words.map((word) => [word.text, word]));
 const textOfItem = new Map<ItemId, string>([
   ...letters.map((letter): [ItemId, string] => [letter.id, letter.glyph]),
-  ...syllables.map((syllable): [ItemId, string] => [syllable.id, syllable.text]),
+  ...[...syllables, ...looseSyllables].map(({ id, text }): [ItemId, string] => [id, text]),
 ]);
 const levelOfItem = new Map<ItemId, LevelId>([
   ...letters.map((letter): [ItemId, LevelId] => [letter.id, letter.level]),
@@ -81,8 +85,20 @@ const stepOfItem = new Map<ItemId, StepId>([
 const vowelIds = new Set<ItemId>(letters.filter((letter) => letter.vowel).map((l) => l.id));
 
 const upTo = (level: LevelId, limit: LevelId): boolean => levelIndex(level) <= levelIndex(limit);
+/** Graphemes of a step's letter, and spelling that its syllables teach (NI, the soft I). */
+const taughtBy = (step: StepDef): string[] => {
+  const glyph = step.letter === null ? undefined : index.letters.get(step.letter)?.glyph;
+  return [...(glyph === undefined ? [] : [glyph]), ...step.teaches];
+};
 const glyphsUpTo = (limit: LevelId): Set<string> =>
-  new Set(letters.filter((letter) => upTo(letter.level, limit)).map((letter) => letter.glyph));
+  new Set(steps.filter((step) => upTo(step.level, limit)).flatMap(taughtBy));
+/** Pronunciation that differs from the spelling: from level 6 on the child meets it in words. */
+const warningsOn = (text: string, level: LevelId): string[] =>
+  pronunciationWarnings(text).filter(
+    (warning) =>
+      levelIndex(level) < levelIndex('6') ||
+      !/^(final devoicing|voicing assimilation|N before)/.test(warning),
+  );
 const highest = (levels: readonly LevelId[]): LevelId =>
   levels.reduce((a, b) => (levelIndex(b) > levelIndex(a) ? b : a), LEVEL_ORDER[0] ?? '0');
 const lowest = (levels: readonly LevelId[]): LevelId =>
@@ -112,16 +128,18 @@ describe('the curriculum as a whole', () => {
 
   it('builds every id from its text, once', () => {
     const violations: string[] = [];
-    const ids = [...letters, ...syllables, ...words, ...phonemes, ...steps].map((item) => item.id);
+    const ids = [...letters, ...syllables, ...looseSyllables, ...words, ...phonemes, ...steps].map(
+      (item) => item.id,
+    );
     for (const id of new Set(ids)) {
       const count = ids.filter((other) => other === id).length;
       if (count > 1) violations.push(`${id}: used ${count} times`);
     }
     for (const letter of letters) {
       if (letter.id !== `letter:${letter.glyph.toLowerCase()}`) violations.push(`${letter.id}: id`);
-      if (letter.phoneme !== letter.glyph.toLowerCase()) violations.push(`${letter.id}: phoneme`);
+      if (letter.phoneme !== phonemeOf(letter.glyph)) violations.push(`${letter.id}: phoneme`);
     }
-    for (const syllable of syllables) {
+    for (const syllable of [...syllables, ...looseSyllables]) {
       if (syllable.id !== `syl:${syllable.text.toLowerCase()}`) {
         violations.push(`${syllable.id}: id`);
       }
@@ -150,9 +168,9 @@ describe('the curriculum as a whole', () => {
 });
 
 describe('letters and steps (SPEC §6, G7, G10, G12)', () => {
-  it('teaches the 23 MVP letters on their SPEC §6 levels', () => {
+  it('teaches the letters and digraphs on their SPEC §6 levels', () => {
     const expected = SPEC_LETTERS_BY_LEVEL.flatMap(([level, glyphs]) =>
-      Array.from(glyphs, (glyph) => `${glyph} on ${level}`),
+      glyphs.split(' ').map((glyph) => `${glyph} on ${level}`),
     );
     const actual = letters.map((letter) => `${letter.glyph} on ${letter.level}`);
     expect(actual.sort()).toEqual(expected.sort());
@@ -168,42 +186,24 @@ describe('letters and steps (SPEC §6, G7, G10, G12)', () => {
     expect(glyphs((_, continuant) => continuant)).toEqual([...'AEFHIJLMNORSUWYZ']);
   });
 
-  it('introduces every letter in exactly one step, vowels first, levels never going down', () => {
+  it('introduces every letter in exactly one step, the vowels of level 1 alone, levels never going down', () => {
     const violations: string[] = [];
-    const firstNonVowel = steps.findIndex((step) => step.kind !== 'vowel');
     steps.forEach((step, position) => {
       const previous = steps[position - 1];
       if (previous !== undefined && levelIndex(step.level) < levelIndex(previous.level)) {
         violations.push(`${step.id}: level ${step.level} after ${previous.level}`);
       }
-      if (step.kind === 'vowel' && position > firstNonVowel) {
-        violations.push(`${step.id}: vowel step after a consonant or closed step`);
+      const alone = step.syllables.length === 0;
+      if (alone !== (step.level === '1')) {
+        violations.push(`${step.id}: ${alone ? 'no' : 'has'} syllables on level ${step.level}`);
       }
-      if (step.kind === 'closed') {
-        if (step.letter !== null) violations.push(`${step.id}: a closed step introduces a letter`);
-        if (step.syllables.length === 0) violations.push(`${step.id}: no syllables`);
-        return;
+      if (step.letter === null) return;
+      if (step.teaches.length > 0) violations.push(`${step.id}: a letter and ${step.teaches[0]}`);
+      const letter = index.letters.get(step.letter);
+      if (letter?.step !== step.id || letter.level !== step.level) {
+        violations.push(`${step.id}: ${step.letter} is not its letter`);
       }
-      const letter = step.letter === null ? undefined : index.letters.get(step.letter);
-      if (letter === undefined) {
-        violations.push(`${step.id}: no letter`);
-        return;
-      }
-      if (letter.step !== step.id) {
-        violations.push(`${step.id}: ${letter.id} points to ${letter.step}`);
-      }
-      if (letter.level !== step.level) {
-        violations.push(`${step.id}: level differs from ${letter.id}`);
-      }
-      if (letter.vowel !== (step.kind === 'vowel')) {
-        violations.push(`${step.id}: kind ${step.kind}`);
-      }
-      if (step.kind === 'vowel' && step.syllables.length > 0) {
-        violations.push(`${step.id}: a vowel step has syllables`);
-      }
-      if (step.kind === 'consonant' && step.syllables.length === 0) {
-        violations.push(`${step.id}: a consonant step without a syllable family`);
-      }
+      if (step.level === '1' && letter?.vowel !== true) violations.push(`${step.id}: no vowel`);
     });
     for (const letter of letters) {
       const count = steps.filter((step) => step.letter === letter.id).length;
@@ -221,15 +221,15 @@ describe('letters and steps (SPEC §6, G7, G10, G12)', () => {
     expect(violations).toEqual([]);
   });
 
-  it('never introduces visually similar letters in adjacent steps (G12: C and G)', () => {
-    expect(curriculum.visualPairs).toContainEqual(['letter:c', 'letter:g']);
+  it('never introduces look-alikes in adjacent steps (G12: C and G)', () => {
+    expect(curriculum.visualPairs).toContainEqual(['C', 'G']);
+    const stepOf = (grapheme: string) =>
+      steps.findIndex((step) => taughtBy(step).includes(grapheme));
     const violations = curriculum.visualPairs.flatMap(([a, b]) => {
-      const stepA = index.letters.get(a)?.step;
-      const stepB = index.letters.get(b)?.step;
-      const positionA = stepA === undefined ? undefined : index.stepOrder.get(stepA);
-      const positionB = stepB === undefined ? undefined : index.stepOrder.get(stepB);
-      if (positionA === undefined || positionB === undefined) return [`${a}/${b}: no step`];
-      return Math.abs(positionA - positionB) <= 1 ? [`${a}/${b}: ${stepA} next to ${stepB}`] : [];
+      const [one, other] = [stepOf(a), stepOf(b)];
+      if (one < 0 || other < 0) return [`${a}/${b}: no step`];
+      const near = Math.abs(one - other) <= 1;
+      return near ? [`${a}/${b}: ${steps[one]?.id} next to ${steps[other]?.id}`] : [];
     });
     expect(violations).toEqual([]);
   });
@@ -255,33 +255,49 @@ describe('syllables (G2, G7, G11, M5)', () => {
     expect(violations).toEqual([]);
   });
 
-  it('builds open syllables as consonant + vowel and closed ones as open syllable + final letter', () => {
+  it('slides two parts that together sound like the syllable (E4), and are written like it', () => {
     const violations: string[] = [];
-    for (const syllable of syllables) {
-      const step = index.steps.get(syllable.step);
-      const lower = syllable.graphemes.map((grapheme) => grapheme.toLowerCase());
-      const shape = syllable.graphemes
-        .map((grapheme) => (index.lettersByGlyph.get(grapheme)?.vowel === true ? 'V' : 'C'))
-        .join('');
-      const [first, second] = syllable.blend;
-      if (syllable.kind === 'open') {
-        if (shape !== 'CV') violations.push(`${syllable.text}: open syllable of shape ${shape}`);
-        if (step?.kind !== 'consonant' || step.letter !== first) {
-          violations.push(`${syllable.text}: not in the family of its consonant`);
-        }
-        if (first !== `letter:${lower[0]}` || second !== `letter:${lower[1]}`) {
-          violations.push(`${syllable.text}: blend ${first} + ${second}`);
-        }
-      } else {
-        if (shape !== 'CVC') violations.push(`${syllable.text}: closed syllable of shape ${shape}`);
-        if (step?.kind !== 'closed') violations.push(`${syllable.text}: not in a closed step`);
-        if (syllable.level !== '5') violations.push(`${syllable.text}: closed before level 5`);
-        if (first !== `syl:${lower[0]}${lower[1]}` || second !== `letter:${lower[2]}`) {
-          violations.push(`${syllable.text}: blend ${first} + ${second}`);
+    for (const { text, kind, blend, step } of syllables) {
+      const parts = blend.map((part) => textOfItem.get(part) ?? '?');
+      const sounds = parts.map(soundsOf).join(' ');
+      if (sounds !== soundsOf(text))
+        violations.push(`${text}: ${parts.join(' + ')} is "${sounds}"`);
+      // SIA from Ś + A: only a step that teaches this very spelling may show another one
+      if (parts.join('') !== text) {
+        const taught = index.steps.get(step)?.teaches ?? [];
+        if (!taught.some((spelling) => text.startsWith(spelling))) {
+          violations.push(`${text}: written from ${parts.join(' + ')}`);
         }
       }
-      for (const warning of pronunciationWarnings(syllable.text)) {
-        violations.push(`${syllable.text}: ${warning}`);
+      if ((kind === 'open') !== VOWELS.has(text.slice(-1))) violations.push(`${text}: ${kind}`);
+      // a taught syllable is said as it is written
+      for (const warning of pronunciationWarnings(text)) violations.push(`${text}: ${warning}`);
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('keeps to consonant + vowel before level 5, and to three letters before level 6', () => {
+    const shapeOf = (graphemes: readonly string[]) =>
+      graphemes.map((grapheme) => (VOWELS.has(grapheme) ? 'V' : 'C')).join('');
+    const allowed = (level: LevelId): readonly string[] =>
+      upTo(level, '4') ? ['CV'] : upTo(level, '5') ? ['CV', 'CVC'] : ['CV', 'CVC', 'CCV'];
+    const violations = syllables
+      .filter(({ level, graphemes }) => !allowed(level).includes(shapeOf(graphemes)))
+      .map(({ text, level, graphemes }) => `${text} (level ${level}): ${shapeOf(graphemes)}`);
+    expect(violations).toEqual([]);
+  });
+
+  it('puts syllables with a new letter in its own step', () => {
+    const violations: string[] = [];
+    for (const step of steps) {
+      const letter = step.letter === null ? undefined : index.letters.get(step.letter);
+      for (const id of step.syllables) {
+        const syllable = index.syllables.get(id);
+        const own = letter?.glyph ?? step.teaches[0];
+        if (own === undefined || own === SOFT_I || syllable?.graphemes.includes(own) === true) {
+          continue;
+        }
+        violations.push(`${step.id}: ${syllable?.text ?? id} without ${own}`);
       }
     }
     expect(violations).toEqual([]);
@@ -307,11 +323,11 @@ describe('syllables (G2, G7, G11, M5)', () => {
     expect(violations).toEqual([]);
   });
 
-  it('leaves an open syllable out of a family only for a recorded reason (G2, G7)', () => {
+  it('leaves an open syllable out of a family only for a recorded reason, levels 2-5 (G2, G7)', () => {
     const violations: string[] = [];
-    const allGlyphs = new Set(letters.map((letter) => letter.glyph));
-    const vowels = letters.filter((letter) => letter.vowel);
-    for (const step of steps.filter((s) => s.kind === 'consonant')) {
+    const allGlyphs = glyphsUpTo('5');
+    const vowels = letters.filter((letter) => letter.vowel && letter.level === '1');
+    for (const step of steps.filter((s) => upTo(s.level, '5') && s.level !== '1')) {
       const consonant = step.letter === null ? undefined : index.letters.get(step.letter);
       if (consonant === undefined) continue;
       for (const vowel of vowels) {
@@ -331,9 +347,10 @@ describe('syllables (G2, G7, G11, M5)', () => {
 });
 
 describe('reading words (G1, G2, G11)', () => {
-  it('has 60-100 reading words (SPEC §6), from level 2 on', () => {
-    expect(readingWords.length).toBeGreaterThanOrEqual(60);
-    expect(readingWords.length).toBeLessThanOrEqual(100);
+  it('has 60-100 reading words on levels 2-5 (SPEC §6), none earlier', () => {
+    const mvp = readingWords.filter((word) => upTo(word.level, '5'));
+    expect(mvp.length).toBeGreaterThanOrEqual(60);
+    expect(mvp.length).toBeLessThanOrEqual(100);
     const early = readingWords.filter((word) => levelIndex(word.level) < levelIndex('2'));
     expect(early.map((word) => word.text)).toEqual([]);
   });
@@ -350,19 +367,10 @@ describe('reading words (G1, G2, G11)', () => {
   it('puts every reading word on the first level where its letters and parts are known', () => {
     const violations: string[] = [];
     for (const word of readingWords) {
-      const levels: LevelId[] = [];
-      for (const item of [
-        ...word.graphemes.map((grapheme) => index.lettersByGlyph.get(grapheme)?.id),
-        ...word.parts,
-      ]) {
-        const level = item === undefined ? undefined : levelOfItem.get(item);
-        if (level === undefined) {
-          violations.push(`${word.text}: ${item ?? 'a grapheme'} is unknown`);
-        } else {
-          levels.push(level);
-        }
-      }
-      const first = highest(levels);
+      const levels = (index.wordNeeds.get(word.id) ?? []).map((item) => levelOfItem.get(item));
+      if (levels.length === 0) violations.push(`${word.text}: has a grapheme nobody teaches`);
+      if (levels.includes(undefined)) violations.push(`${word.text}: needs an unknown item`);
+      const first = highest(levels.filter((level) => level !== undefined));
       if (first !== word.level) {
         violations.push(`${word.text}: level ${word.level}, readable on ${first}`);
       }
@@ -384,23 +392,28 @@ describe('reading words (G1, G2, G11)', () => {
     expect(violations).toEqual([]);
   });
 
-  it('uses only syllables from the level lists, introduced by the word level', () => {
-    const violations: string[] = [];
-    for (const word of readingWords) {
-      for (const part of word.parts) {
-        const level = levelOfItem.get(part);
-        if (level === undefined) violations.push(`${word.text}: ${part} is in no level list`);
-        else if (!upTo(level, word.level)) {
-          violations.push(`${word.text} (level ${word.level}): ${part} is on level ${level}`);
-        }
-      }
-    }
+  it('teaches every part of the words up to level 5; later ones may have loose syllables', () => {
+    const loose = new Set<ItemId>(looseSyllables.map(({ id }) => id));
+    const violations = readingWords
+      .filter((word) => upTo(word.level, '5'))
+      .flatMap((word) =>
+        word.parts.filter((part) => loose.has(part)).map((part) => `${word.text}: ${part}`),
+      );
     expect(violations).toEqual([]);
   });
 
-  it('has no pronunciation traps (G2: none needs a justification today)', () => {
+  it('has every loose syllable in a word, and never one that the program teaches', () => {
+    const used = new Set<ItemId>(readingWords.flatMap((word) => word.parts));
+    const violations = looseSyllables.flatMap(({ id, text }) => [
+      ...(used.has(id) ? [] : [`${text}: in no word`]),
+      ...(index.syllables.has(id) ? [`${text}: taught too`] : []),
+    ]);
+    expect(violations).toEqual([]);
+  });
+
+  it('has no pronunciation traps (G2); from level 6 on a consonant may sound other than written', () => {
     const violations = readingWords.flatMap((word) =>
-      pronunciationWarnings(word.text).map((warning) => `${word.text}: ${warning}`),
+      warningsOn(word.text, word.level).map((warning) => `${word.text}: ${warning}`),
     );
     expect(violations).toEqual([]);
   });

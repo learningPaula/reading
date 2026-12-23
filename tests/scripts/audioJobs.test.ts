@@ -8,14 +8,17 @@ import {
   type Manifest,
 } from '../../scripts/audio/jobs';
 import { curriculum } from '../../src/content/curriculum';
+import { indexContent } from '../../src/content/index';
 import { PHRASES } from '../../src/content/phrases';
 
 describe('audioJobs', () => {
   const jobs = audioJobs(curriculum, PHRASES, {});
 
   it('has every phrase, syllable and word, and never a phoneme', () => {
+    // syllables that sound the same (GU, GÓ) share one file
+    const syllables = new Set(indexContent(curriculum).syllableAudio.values());
     expect(jobs).toHaveLength(
-      Object.keys(PHRASES).length + curriculum.syllables.length + curriculum.words.length,
+      Object.keys(PHRASES).length + syllables.size + curriculum.words.length,
     );
     expect(jobs.some((j) => j.key.startsWith('ph:'))).toBe(false);
     expect(new Set(jobs.map((j) => j.path)).size).toBe(jobs.length);

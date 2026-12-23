@@ -158,11 +158,13 @@
   gap: clamp(32px, 6vw, 96px);
 }
 
+/* A digraph (SZ) is as big as a letter: its tile is wider. */
 .bigLetter {
   display: grid;
   place-items: center;
-  width: clamp(200px, 40vh, 340px);
+  min-width: clamp(200px, 40vh, 340px);
   height: clamp(200px, 40vh, 340px);
+  padding: 0 clamp(20px, 4vh, 36px);
   border: none;
   border-radius: 48px;
   background: var(--color-surface);

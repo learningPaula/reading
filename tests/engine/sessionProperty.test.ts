@@ -8,6 +8,7 @@ import { answerTask, nextTask, startSession } from '../../src/engine/session';
 import type {
   AttemptLog,
   Box,
+  ContentIndex,
   ItemId,
   ItemProgress,
   ProgressMap,
@@ -19,9 +20,9 @@ import type {
 } from '../../src/engine/types';
 import { attemptsFor } from './drive';
 import {
-  CONTENT,
   EARLIER,
   INDEX,
+  LATER_INDEX,
   PARAMS,
   TODAY,
   YESTERDAY,
@@ -58,9 +59,10 @@ function randomRecord(id: ItemId, rng: Rng): ItemProgress {
 }
 
 /** Follows the program: the first k steps (the last one maybe partly), some words, some phonemes. */
-function randomProgress(rng: Rng): ProgressMap {
+function randomProgress(index: ContentIndex, rng: Rng): ProgressMap {
+  const { content } = index;
   const records: Partial<Record<ItemId, ItemProgress>> = {};
-  const steps = CONTENT.steps.slice(0, rng.int(CONTENT.steps.length + 1));
+  const steps = content.steps.slice(0, rng.int(content.steps.length + 1));
   steps.forEach((step, n) => {
     const count =
       n === steps.length - 1 ? rng.int(step.syllables.length + 1) : step.syllables.length;
@@ -68,10 +70,10 @@ function randomProgress(rng: Rng): ProgressMap {
     ids.push(...step.syllables.slice(0, count));
     for (const id of ids) records[id] = randomRecord(id, rng);
   });
-  for (const word of availableWords(INDEX, records, TODAY, PARAMS)) {
+  for (const word of availableWords(index, records, TODAY, PARAMS)) {
     if (rng.next() < 0.4) records[word] = randomRecord(word, rng);
   }
-  for (const phoneme of CONTENT.phonemes) {
+  for (const phoneme of content.phonemes) {
     if (rng.next() < 0.5) records[phoneme.id] = randomRecord(phoneme.id, rng);
   }
   return records;
@@ -93,10 +95,15 @@ function randomConfusions(progress: ProgressMap, rng: Rng): AttemptLog[] {
   return out;
 }
 
-function violationsOfRun(stateSeed: number, sessionSeed: number, length: SessionLength): string[] {
+function violationsOfRun(
+  index: ContentIndex,
+  stateSeed: number,
+  sessionSeed: number,
+  length: SessionLength,
+): string[] {
   const rng = createRng(stateSeed);
-  const progress = randomProgress(rng);
-  const ctx = ctxOf();
+  const progress = randomProgress(index, rng);
+  const ctx = { ...ctxOf(), index };
   const kind: SessionKind = rng.next() < 0.2 ? 'extra' : 'regular';
   let state = startSession(ctx, {
     id: `p${stateSeed}`,
@@ -125,9 +132,9 @@ function violationsOfRun(stateSeed: number, sessionSeed: number, length: Session
     }
     const task = next.task;
     const violations = taskInvariantViolations(task, {
-      index: INDEX,
+      index,
       params: PARAMS,
-      knownGlyphs: glyphsOf(INDEX, state.progress),
+      knownGlyphs: glyphsOf(index, state.progress),
       previous: planned,
       newToday: newTodayOf(state.progress, TODAY),
       kind,
@@ -141,16 +148,22 @@ function violationsOfRun(stateSeed: number, sessionSeed: number, length: Session
   return [...out, `state ${stateSeed} seed ${sessionSeed}: the session did not end`];
 }
 
-describe('session property: every planned task is valid (13.4, §4, §5.1, G13, G15, G16)', () => {
-  for (const length of ['normal', 'short'] as const) {
-    it(`holds for 200 random progress states x 5 seeds (${length})`, () => {
-      const violations: string[] = [];
-      for (let stateSeed = 1; stateSeed <= 200; stateSeed++) {
-        for (let seed = 1; seed <= 5; seed++) {
-          violations.push(...violationsOfRun(stateSeed, seed, length));
+describe.each([
+  ['levels 1-5', INDEX],
+  ['levels 1-7', LATER_INDEX],
+])(
+  'session property: every planned task is valid (13.4, §4, §5.1, G13, G15, G16), %s',
+  (_, index) => {
+    for (const length of ['normal', 'short'] as const) {
+      it(`holds for 200 random progress states x 5 seeds (${length})`, () => {
+        const violations: string[] = [];
+        for (let stateSeed = 1; stateSeed <= 200; stateSeed++) {
+          for (let seed = 1; seed <= 5; seed++) {
+            violations.push(...violationsOfRun(index, stateSeed, seed, length));
+          }
         }
-      }
-      expect(violations.slice(0, 10)).toEqual([]);
-    }, 60_000);
-  }
-});
+        expect(violations.slice(0, 10)).toEqual([]);
+      }, 60_000);
+    }
+  },
+);

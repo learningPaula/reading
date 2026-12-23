@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { audioFilePath } from '../../src/audio/audioFiles';
 import { BUNDLED_AUDIO, BUNDLED_MANIFEST } from '../../src/audio/bundled';
 import { curriculum } from '../../src/content/curriculum';
+import { indexContent } from '../../src/content/index';
 import { PHRASES } from '../../src/content/phrases';
 import type { AudioKey } from '../../src/content/types';
 
@@ -27,7 +28,7 @@ describe('bundled audio manifest', () => {
   it('has a file for every phrase, syllable and word of the content (G21, 13.7)', () => {
     const keys: AudioKey[] = [
       ...(Object.keys(PHRASES) as AudioKey[]),
-      ...curriculum.syllables.map((s) => s.id),
+      ...indexContent(curriculum).syllableAudio.values(),
       ...curriculum.words.map((w) => w.id),
     ];
     expect(keys.filter((key) => !BUNDLED_AUDIO.has(key))).toEqual([]);

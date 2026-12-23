@@ -46,24 +46,19 @@ export const strings = {
   /** The second step of the parent gate (G31): not for the child, so nothing is spoken. */
   gate: {
     title: 'Panel rodzica',
-    question: 'Dotknij liczby:',
-    /** Each one has letters outside the MVP (Ę, Ś, Ć), in small letters, which are not taught. */
-    numerals: {
+    question: 'Dotknij wyniku:',
+    /** A smaller and a bigger one: a child who can read them still cannot multiply. */
+    factors: {
+      3: 'trzy',
+      4: 'cztery',
       5: 'pięć',
       6: 'sześć',
+      7: 'siedem',
+      8: 'osiem',
       9: 'dziewięć',
-      10: 'dziesięć',
-      11: 'jedenaście',
-      12: 'dwanaście',
-      13: 'trzynaście',
-      14: 'czternaście',
-      15: 'piętnaście',
-      16: 'szesnaście',
-      17: 'siedemnaście',
-      18: 'osiemnaście',
-      19: 'dziewiętnaście',
     },
-    locked: (seconds: number) => `To nie ta liczba. Nowe pytanie za ${String(seconds)} s.`,
+    product: (a: string, b: string) => `${a} razy ${b}`,
+    locked: (seconds: number) => `To nie ten wynik. Nowe pytanie za ${String(seconds)} s.`,
     close: 'Wróć na początek',
   },
   progress: {
@@ -346,7 +341,11 @@ export const strings = {
     phonemesTitle: 'Głoski',
     syllablesTitle: 'Sylaby',
     familyTitle: (letter: string) => `Sylaby z ${letter}`,
-    closedTitle: 'Sylaby zamknięte',
+    groupTitles: {
+      closed: 'Sylaby zamknięte',
+      cluster: 'Sylaby z dwiema spółgłoskami',
+      softI: 'Sylaby z „i”, które tylko zmiękcza',
+    },
     hints: {
       stretch: 'przeciągnij ok. 1 s',
       short: 'krótko, bez „y”',

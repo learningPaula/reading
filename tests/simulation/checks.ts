@@ -32,11 +32,18 @@ import { choiceItems, correctChoiceIndex, isWordId } from './childModel';
 export const GATE_FREE_LETTERS = 3;
 export const MAX_SAME_POSITION_IN_ROW = 2;
 
-/** Glyphs of the letters the child has been introduced to (by the program or the parent). */
+/**
+ * Graphemes of the letters the child has been introduced to (by the program or the parent), and the
+ * spelling taught by the syllables of a step that has begun.
+ */
 export function introducedGlyphSet(index: ContentIndex, progress: ProgressMap): Set<string> {
   const glyphs = new Set<string>();
   for (const letter of index.content.letters) {
     if (progress[letter.id]) glyphs.add(letter.glyph);
+  }
+  for (const syllable of index.content.syllables) {
+    if (!progress[syllable.id]) continue;
+    for (const spelling of index.steps.get(syllable.step)?.teaches ?? []) glyphs.add(spelling);
   }
   return glyphs;
 }
@@ -50,6 +57,7 @@ function displayableTexts(index: ContentIndex): ReadonlySet<string> {
     texts = new Set([
       ...index.content.letters.map((letter) => letter.glyph),
       ...index.content.syllables.map((syllable) => syllable.text),
+      ...index.content.looseSyllables.map((syllable) => syllable.text),
       ...index.content.words.filter((word) => word.role === 'reading').map((word) => word.text),
     ]);
     displayableCache.set(index, texts);
@@ -79,7 +87,7 @@ export function shownTexts(task: Task): string[] {
 
 /**
  * 13.4 with G1, G2 and G3: every string shown is a letter, syllable or reading word, lists in
- * task.display, and is decodable with the introduced letters (plus the letter an E1 introduces).
+ * task.display, and is decodable with what the child knows (plus what the task itself introduces).
  * `progress` is the progress when the task was planned.
  */
 export function displayViolations(
@@ -89,6 +97,11 @@ export function displayViolations(
 ): string[] {
   const known = introducedGlyphSet(index, progress);
   if (task.exercise === 'E1_INTRO_LETTER') known.add(task.glyph);
+  // the first syllable of a step brings the spelling the step teaches (NI, the soft I of PIE)
+  const step = [...index.steps.values()].find((s) =>
+    s.syllables.some((id) => id === task.introduces),
+  );
+  for (const spelling of step?.teaches ?? []) known.add(spelling);
   const violations: string[] = [];
   for (const text of shownTexts(task)) {
     if (!task.display.includes(text)) {
@@ -195,6 +208,7 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
 
 /** What the map showed so far: it never takes anything back. */
 export interface MapWatch {
+  land: number;
   here: number;
   won: Set<StepId>;
 }
@@ -218,7 +232,10 @@ export function mapViolations(
     else if (watch.won.has(step)) violations.push(`map ${step}: lost its sticker`);
   }
   const here = map.here ?? map.islands.length;
-  if (here < watch.here) violations.push(`map: walked back to island ${String(here)}`);
+  if (map.land < watch.land || (map.land === watch.land && here < watch.here)) {
+    violations.push(`map: walked back to island ${String(here)} of land ${String(map.land)}`);
+  }
+  watch.land = map.land;
   watch.here = here;
   return violations;
 }
@@ -236,7 +253,7 @@ export function stepStates(index: ContentIndex, progress: ProgressMap): StepStat
     const syllablesIn = step.syllables.filter((id) => progress[id] !== undefined).length;
     return {
       step,
-      started: step.kind === 'vowel' ? letterIn : syllablesIn > 0,
+      started: step.syllables.length === 0 ? letterIn : syllablesIn > 0,
       complete: letterIn && syllablesIn === step.syllables.length,
     };
   });

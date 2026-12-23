@@ -34,10 +34,10 @@ export function itemExists(index: ContentIndex, id: ItemId): boolean {
   return index.phonemes.has(id);
 }
 
-/** Text shown on a tile: glyph, syllable or word text; null for phonemes and unknown items. */
+/** Text shown on a tile: glyph, syllable (also a loose one) or word; null for phonemes and unknown items. */
 export function itemText(index: ContentIndex, id: ItemId): string | null {
   if (isLetterId(id)) return index.letters.get(id)?.glyph ?? null;
-  if (isSyllableId(id)) return index.syllables.get(id)?.text ?? null;
+  if (isSyllableId(id)) return index.tiles.get(id)?.text ?? null;
   if (isWordId(id)) return index.words.get(id)?.text ?? null;
   return null;
 }

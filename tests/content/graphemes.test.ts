@@ -3,10 +3,14 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   MULTI_LETTER_GRAPHEMES,
+  SOFT_I,
   asciiSlug,
   decodingViolations,
   firstSoundOf,
   pronunciationWarnings,
+  softens,
+  soundAlike,
+  soundsOf,
   toGraphemes,
 } from '../../src/content/graphemes';
 
@@ -77,10 +81,22 @@ describe('decodingViolations (G1, G2)', () => {
     expect(decodingViolations('PIES', LEVEL_5)).toEqual([
       'G2: consonant + I + vowel (I only softens)',
     ]);
-    expect(decodingViolations('ZIMA', LEVEL_5)).toEqual([
-      'grapheme ZI is not known yet',
-      'G2: S, Z, C, N or DZ before I (soft sound)',
-    ]);
+    // ZI is one grapheme: the soft sound needs no reason of its own
+    expect(decodingViolations('ZIMA', LEVEL_5)).toEqual(['grapheme ZI is not known yet']);
+    expect(decodingViolations('SIANO', LEVEL_5)).toEqual(['grapheme SI is not known yet']);
+  });
+
+  it('accepts digraphs and the soft I once the program has taught them (levels 6 and 7)', () => {
+    const knows = (...more: string[]) => new Set([...LEVEL_5, ...more]);
+    expect(decodingViolations('SZAFA', knows('SZ'))).toEqual([]);
+    expect(decodingViolations('SZCZUR', knows('SZ', 'CZ'))).toEqual([]);
+    expect(decodingViolations('SZCZUR', knows('SZ'))).toEqual(['grapheme CZ is not known yet']);
+    expect(decodingViolations('PIES', knows(SOFT_I))).toEqual([]);
+    expect(decodingViolations('CHIŃCZYK', knows('CH', 'CZ', 'Ń'))).toEqual([]);
+    expect(decodingViolations('KONIE', knows('NI'))).toEqual([]);
+    // knowing the letter Ń says nothing about NI, and NI nothing about the I of PIES
+    expect(decodingViolations('KONIE', knows('Ń'))).toEqual(['grapheme NI is not known yet']);
+    expect(decodingViolations('PIES', knows('NI', 'SI'))).toHaveLength(1);
   });
 
   it('depends on what the child knows', () => {
@@ -134,11 +150,98 @@ describe('firstSoundOf (G3)', () => {
     expect(firstSoundOf('MIŚ')).toBe('m');
   });
 
-  it('is null when the first sound is not a single letter of the word', () => {
-    expect(firstSoundOf('CHOMIK')).toBeNull();
-    expect(firstSoundOf('SIANO')).toBeNull();
+  it('gives the sound of a digraph and of a second spelling', () => {
+    expect(firstSoundOf('SZALIK')).toBe('sz');
+    expect(firstSoundOf('DŹWIG')).toBe('dź');
+    expect(firstSoundOf('CHOMIK')).toBe('h');
+    expect(firstSoundOf('RZEKA')).toBe('ż');
+    expect(firstSoundOf('ÓSEMKA')).toBe('u');
+    expect(firstSoundOf('SIANO')).toBe('ś');
+    expect(firstSoundOf('DZIK')).toBe('dź');
+  });
+
+  it('is null when the first sound is softened by I (PIES), or there is none', () => {
     expect(firstSoundOf('PIES')).toBeNull();
+    expect(firstSoundOf('MIASTO')).toBeNull();
     expect(firstSoundOf('')).toBeNull();
+  });
+
+  it('is null when D or T melts with RZ: DRZEWO is heard as „dżewo”, TRZY as „czszy”', () => {
+    expect(firstSoundOf('DRZEWO')).toBeNull();
+    expect(firstSoundOf('TRZY')).toBeNull();
+    expect(firstSoundOf('DRABINA')).toBe('d');
+    expect(firstSoundOf('GRZYB')).toBe('g');
+    expect(firstSoundOf('KRZESŁO')).toBe('k');
+  });
+});
+
+describe('soundsOf: what a tile sounds like', () => {
+  it.each([
+    ['GÓ', 'GU'],
+    ['RZE', 'ŻE'],
+    ['CHA', 'HA'],
+    ['Ó', 'U'],
+  ])('%s sounds like %s', (a, b) => {
+    expect(soundsOf(a)).toBe(soundsOf(b));
+  });
+
+  it.each([
+    ['SZA', 'SA'],
+    ['SIA', 'SA'],
+    ['CZA', 'CA'],
+    ['ZĄ', 'ZO'],
+    ['PIE', 'PE'],
+    ['NI', 'NIE'],
+    ['KRO', 'KOR'],
+  ])('%s does not sound like %s', (a, b) => {
+    expect(soundsOf(a)).not.toBe(soundsOf(b));
+  });
+
+  it('names the sounds with the symbols of the recordings', () => {
+    expect(soundsOf('KRO')).toBe('k r o');
+    expect(soundsOf('SIA')).toBe('ś a');
+    expect(soundsOf('NI')).toBe('ń i');
+    expect(soundsOf('DZIEŃ')).toBe('dź e ń');
+  });
+});
+
+describe('soundAlike: two tiles that no question by ear can tell apart', () => {
+  it.each([
+    ['GÓ', 'GU'],
+    // ę at the end is normally said e: „Gdzie jest zę?” has two answers when ZE stands next to it
+    ['ZĘ', 'ZE'],
+    ['KRĘ', 'KRE'],
+    // held for a second, as the parent records them, Ł turns into „uuu” and J into „iii”
+    ['Ł', 'U'],
+    ['Ł', 'Ó'],
+    ['J', 'I'],
+  ])('%s and %s', (a, b) => {
+    expect(soundAlike(a, b)).toBe(true);
+    expect(soundAlike(b, a)).toBe(true);
+  });
+
+  it.each([
+    ['Ę', 'E'],
+    ['ZĄ', 'ZO'],
+    ['ŁA', 'LA'],
+    ['ŁA', 'UA'],
+    ['BĘB', 'BEB'],
+  ])('but not %s and %s', (a, b) => {
+    expect(soundAlike(a, b)).toBe(false);
+  });
+});
+
+describe('softens', () => {
+  it('finds the I that only softens the consonant before it', () => {
+    expect(['PIES', 'KWIAT', 'MIÓD', 'PIĘ', 'KIE'].map(softens)).toEqual(Array(5).fill(true));
+    // KIWI has a real I; in KONIE and SIANO the I belongs to the graphemes NI and SI
+    expect(['KIWI', 'PIŁA', 'KONIE', 'SIANO', 'ZIEMIA'].map(softens)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
   });
 });
 

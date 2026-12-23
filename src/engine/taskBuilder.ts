@@ -85,12 +85,12 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
     requiredAudio: [],
     display: [],
   };
-  const choose = (noNewOptions: boolean, count: number, preferConfused: boolean) =>
-    chooseDistractors(
-      { target: item, noNewOptions, count, preferConfused, exclude: req.exclude },
-      view,
-      rng,
-    );
+  const choose = (
+    noNewOptions: boolean,
+    count: number,
+    preferConfused: boolean,
+    exclude: ReadonlySet<ItemId> = req.exclude,
+  ) => chooseDistractors({ target: item, noNewOptions, count, preferConfused, exclude }, view, rng);
 
   let task: Task;
   switch (req.exercise) {
@@ -139,7 +139,12 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       if (!isLetterId(item)) return null;
       const cue = playableCue(index.e3CueWords.get(item) ?? [], view, rng);
       if (cue === undefined) return null;
-      const ids = choose(req.isNew, optionCount(req, view), !req.isNew);
+      // SZALIK does begin with the letter S: never an answer that is right and marked wrong
+      const alsoRight = index.content.letters.filter(
+        (letter) => letter.id !== item && cue.text.startsWith(letter.glyph),
+      );
+      const exclude = new Set([...req.exclude, ...alsoRight.map((letter) => letter.id)]);
+      const ids = choose(req.isNew, optionCount(req, view), !req.isNew, exclude);
       if (ids === null) return null;
       const { list, correctIndex } = placeCorrect(item, ids.slice(1), req.blockedCorrectIndex, rng);
       const options = list.map((id) => textOption(view, id));
@@ -167,7 +172,7 @@ export function buildTask(req: BuildRequest, view: PlanningView, rng: Rng): Task
       if (ids !== null) {
         const placed = placeCorrect(item, ids.slice(1), req.blockedCorrectIndex, rng);
         question = {
-          prompt: findPrompt(syllable.id),
+          prompt: findPrompt(itemAudioKey(syllable.id, index)),
           options: placed.list.map((id) => textOption(view, id)),
           correctIndex: placed.correctIndex,
         };

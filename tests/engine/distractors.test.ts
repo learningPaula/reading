@@ -14,10 +14,13 @@ import type {
   ItemProgress,
   OptionRequest,
   PlanningView,
+  WordId,
 } from '../../src/engine/types';
 import {
   CONTENT,
   INDEX,
+  LATER_CONTENT,
+  LATER_INDEX,
   M_FAMILY,
   PARAMS,
   VOWEL_IDS,
@@ -162,6 +165,60 @@ describe('chooseDistractors: look-alikes (G12)', () => {
     }
     const mastered = view(...others, masteredItem('syl:ca'), masteredItem('syl:ga'));
     expect(pick(request('syl:ca', { count: 4 }), mastered)).toContain('syl:ga');
+  });
+});
+
+describe('levels 6 and 7: the same sound, look-alikes of more letters', () => {
+  const all = [...LATER_CONTENT.letters, ...LATER_CONTENT.syllables].map(({ id }) => id);
+  const later = (...items: ItemProgress[]) => viewOf(progressOf(...items), { index: LATER_INDEX });
+  const everyOption = (target: ItemId, v: PlanningView) =>
+    new Set(SEEDS.flatMap((seed) => pick(request(target, { count: 4 }), v, seed) ?? []));
+
+  it('never offers two spellings of one sound: the child could not tell which is meant', () => {
+    const mastered = later(...all.map((id) => masteredItem(id)));
+    expect(everyOption('letter:ó', mastered)).not.toContain('letter:u');
+    expect(everyOption('letter:u', mastered)).not.toContain('letter:ó');
+    expect(everyOption('syl:mó', mastered)).not.toContain('syl:mu');
+    expect(everyOption('syl:lu', mastered)).not.toContain('syl:ló');
+    // another vowel is a fair question
+    expect(everyOption('syl:mó', mastered)).toContain('syl:mo');
+    // a held Ł is „uuu”
+    expect(everyOption('letter:ł', mastered)).not.toContain('letter:u');
+    expect(everyOption('letter:u', mastered)).not.toContain('letter:ł');
+  });
+
+  it('keeps look-alikes apart until both are mastered: Ł and L, CZ and C, ŁA and LA', () => {
+    const learning = later(...learned(...all));
+    const mastered = later(...all.map((id) => masteredItem(id)));
+    const pairs: [ItemId, ItemId][] = [
+      ['letter:ł', 'letter:l'],
+      ['letter:c', 'letter:cz'],
+      ['syl:ła', 'syl:la'],
+      ['syl:cza', 'syl:ca'],
+      ['syl:mo', 'syl:mó'],
+    ];
+    for (const [a, b] of pairs) {
+      expect(everyOption(a, learning), `${a} with ${b}`).not.toContain(b);
+      expect(everyOption(a, mastered), `${a} with ${b}`).toContain(b);
+    }
+  });
+
+  it('gives no extra E6 tile that sounds like a part, or looks like one before both are mastered', () => {
+    const tiles = (word: WordId, ...items: ItemProgress[]) =>
+      new Set(
+        SEEDS.map((seed) =>
+          chooseExtraTile(word, later(...items, item(word, { box: 2 })), createRng(seed)),
+        ),
+      );
+    const others = [masteredItem('syl:ma'), masteredItem('syl:mu'), masteredItem('syl:mó')];
+    // E-MU: MÓ is said like MU
+    expect(tiles('word:emu', ...others)).toEqual(new Set(['syl:ma']));
+    // MO-TY-LE: MÓ looks like MO
+    const learning = item('syl:mo', { box: 2 });
+    expect(tiles('word:motyle', ...others, learning)).toEqual(new Set(['syl:ma', 'syl:mu']));
+    expect(tiles('word:motyle', ...others, masteredItem('syl:mo'))).toEqual(
+      new Set(['syl:ma', 'syl:mu', 'syl:mó']),
+    );
   });
 });
 

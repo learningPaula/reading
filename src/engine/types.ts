@@ -98,8 +98,8 @@ export interface EngineParams {
     familyFirstSession: PerLength<number>;
     /** Family syllables introduced per later session (continuation, not a new step). */
     familyLaterSession: PerLength<number>;
-    /** Closed-syllable step: syllables per session. */
-    closedPerSession: PerLength<number>;
+    /** Syllables per session in a step without a letter: closed, with a cluster, or soft. */
+    letterlessPerSession: PerLength<number>;
     /** Practice tasks per new item after its intro, by item kind (cap: session.maxAppearancesNew - 1). */
     practice: { vowel: number; consonant: number; syllable: number };
     /** Cap on intro + practice tasks of new items in one session. */

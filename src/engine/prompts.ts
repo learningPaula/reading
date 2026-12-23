@@ -1,5 +1,5 @@
 import type { EnginePhraseKey } from '../content/phrases';
-import { isLetterId, isPhonemeId, isSyllableId } from './ids';
+import { isLetterId, isPhonemeId, isSyllableId, itemText } from './ids';
 import type {
   AudioAvailability,
   AudioKey,
@@ -20,7 +20,10 @@ import type {
 export { phraseTextViolations } from '../content/phrases';
 export type { EnginePhraseKey } from '../content/phrases';
 
-/** Audio key of an item's own sound: letter / phoneme -> ph:x, syllable -> syl:x, word -> word:x. */
+/**
+ * Audio key of an item's own sound: letter / phoneme -> ph:x, syllable -> syl:x (GÓ -> syl:gu, the
+ * same sound), word -> word:x.
+ */
 export function itemAudioKey(item: ItemId, index: ContentIndex): AudioKey {
   if (isLetterId(item)) {
     const letter = index.letters.get(item);
@@ -32,30 +35,27 @@ export function itemAudioKey(item: ItemId, index: ContentIndex): AudioKey {
     if (phoneme === undefined) throw new Error(`unknown phoneme ${item}`);
     return `ph:${phoneme.phoneme}`;
   }
-  return item;
+  return isSyllableId(item) ? (index.syllableAudio.get(item) ?? item) : item;
 }
 
 /**
- * E4 demo (G10). Open syllable with a continuant consonant: ph:c, ph:v, syl:cv. With a stop
- * (P T K B D G C): syl:cv only. Closed syllable: syl:open, ph:final (continuant final only),
- * syl:closed.
+ * E4 demo (G10): the parts that have a sound of their own, left to right, then the syllable. A stop
+ * (P T K B D G C CZ…) has none: „p” alone would be heard as „py”. Two letters sound both or not at
+ * all (MA: m, a, ma; TA: ta); next to a syllable the letter that can sound does (KO + T: ko, kot;
+ * TA + M: ta, m, tam; K + RO: ro, kro). Parts that are written in another way inside the syllable
+ * (Ć + A is CIA) always sound, also a short one: only the ear tells what CI stands for.
  */
 export function e4Demo(syllable: SyllableDef, index: ContentIndex): AudioKey[] {
-  const [first, second] = syllable.blend;
-  const keys: AudioKey[] = [];
-  if (syllable.kind === 'open') {
-    const consonant = isLetterId(first) ? index.letters.get(first) : undefined;
-    const vowel = isLetterId(second) ? index.letters.get(second) : undefined;
-    if (consonant?.continuant === true && vowel !== undefined) {
-      keys.push(`ph:${consonant.phoneme}`, `ph:${vowel.phoneme}`);
-    }
-  } else {
-    if (isSyllableId(first)) keys.push(first);
-    const final = isLetterId(second) ? index.letters.get(second) : undefined;
-    if (final?.continuant === true) keys.push(`ph:${final.phoneme}`);
-  }
-  keys.push(syllable.id);
-  return keys;
+  const { blend } = syllable;
+  const all = blend.map((part) => itemAudioKey(part, index));
+  const whole = itemAudioKey(syllable.id, index);
+  const respelled = blend.map((part) => itemText(index, part)).join('') !== syllable.text;
+  if (respelled) return [...all, whole];
+  const heard = all.filter((_, i) => {
+    const part = blend[i];
+    return part === undefined || !isLetterId(part) || index.letters.get(part)?.continuant === true;
+  });
+  return blend.every(isLetterId) && heard.length < all.length ? [whole] : [...heard, whole];
 }
 
 const thisIs = (word: WordDef): EnginePhraseKey =>

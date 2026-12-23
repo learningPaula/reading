@@ -29,7 +29,16 @@ import type {
   TaskOption,
   WordDef,
 } from '../../src/engine/types';
-import { INDEX, PARAMS, allAudio, e0Task, e2Task, noAudio, recordedOnlyPhonemes } from './fixtures';
+import {
+  INDEX,
+  LATER_INDEX,
+  PARAMS,
+  allAudio,
+  e0Task,
+  e2Task,
+  noAudio,
+  recordedOnlyPhonemes,
+} from './fixtures';
 
 const letter = (id: `letter:${string}`): LetterDef => {
   const def = INDEX.letters.get(id);
@@ -98,6 +107,12 @@ describe('itemAudioKey', () => {
     expect(itemAudioKey('word:mis', INDEX)).toBe('word:mis');
   });
 
+  it('plays the recording of MU for MÓ: one sound, one recording', () => {
+    expect(itemAudioKey('syl:mó', LATER_INDEX)).toBe('syl:mu');
+    expect(itemAudioKey('syl:mu', LATER_INDEX)).toBe('syl:mu');
+    expect(itemAudioKey('letter:ó', LATER_INDEX)).toBe('ph:u');
+  });
+
   it('throws for an unknown letter or phoneme', () => {
     expect(() => itemAudioKey('letter:q', INDEX)).toThrow(/unknown letter/);
     expect(() => itemAudioKey('phon:q', INDEX)).toThrow(/unknown phoneme/);
@@ -113,6 +128,28 @@ describe('e4Demo (G10)', () => {
   it('builds a closed syllable from its open part and final letter (M5)', () => {
     expect(e4Demo(syllable('syl:lot'), INDEX)).toEqual(['syl:lo', 'syl:lot']);
     expect(e4Demo(syllable('syl:tam'), INDEX)).toEqual(['syl:ta', 'ph:m', 'syl:tam']);
+  });
+
+  it('lets every part that has a sound be heard when a syllable is one of them', () => {
+    const demo = (id: `syl:${string}`) => {
+      const def = LATER_INDEX.syllables.get(id);
+      return def === undefined ? null : e4Demo(def, LATER_INDEX);
+    };
+    // G + LO, MA + Ł: a stop and a glide have no sound of their own; MI + A has both
+    expect(demo('syl:glo')).toEqual(['syl:lo', 'syl:glo']);
+    expect(demo('syl:mia')).toEqual(['syl:mi', 'ph:a', 'syl:mia']);
+    expect(demo('syl:mał')).toEqual(['syl:ma', 'syl:mał']);
+    // M + Ó: Ó is heard as the parent's U, MÓ as MU; CZ + A: only the whole
+    expect(demo('syl:mó')).toEqual(['ph:m', 'ph:u', 'syl:mu']);
+    expect(demo('syl:cza')).toEqual(['syl:cza']);
+  });
+
+  it('lets both parts be heard when they are written in another way: Ć + A is CIA', () => {
+    const cia = LATER_INDEX.syllables.get('syl:cia');
+    const ci = LATER_INDEX.syllables.get('syl:ci');
+    if (cia === undefined || ci === undefined) throw new Error('fixtures');
+    expect(e4Demo(cia, LATER_INDEX)).toEqual(['ph:ć', 'ph:a', 'syl:cia']);
+    expect(e4Demo(ci, LATER_INDEX)).toEqual(['ph:ć', 'ph:i', 'syl:ci']);
   });
 });
 
