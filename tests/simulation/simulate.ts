@@ -6,7 +6,7 @@
 import { curriculum } from '../../src/content/curriculum';
 import { indexContent, itemKindOf, levelIndex } from '../../src/content/index';
 import { adventureMap } from '../../src/engine/adventureMap';
-import { addDays } from '../../src/engine/dates';
+import { addDays, daysBetween } from '../../src/engine/dates';
 import { progressRecords } from '../../src/engine/leitner';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
 import { createRng } from '../../src/engine/rng';
@@ -76,6 +76,8 @@ export interface DayReport {
   date: LocalDate;
   /** Items due when the session starts. */
   due: number;
+  /** For how many days the longest-waiting letter, syllable or word in learning has been due. */
+  longestWait: number;
   tasks: number;
   graded: number;
   correct: number;
@@ -92,6 +94,8 @@ export interface SimulationResult {
   days: DayReport[];
   /** Day on which each step started. */
   stepDays: ReadonlyMap<StepId, number>;
+  /** After the last day. */
+  progress: ProgressMap;
   violations: string[];
 }
 
@@ -149,6 +153,17 @@ export function knownBefore(level: LevelId, params: EngineParams): ProgressMap {
       },
     ]),
   );
+}
+
+function longestWait(
+  records: readonly ItemProgress[],
+  today: LocalDate,
+  { mastery }: EngineParams,
+): number {
+  const waits = records
+    .filter(({ kind, box }) => kind !== 'phoneme' && box < mastery.minBox)
+    .map(({ dueDate }) => daysBetween(dueDate, today));
+  return Math.max(0, ...waits);
 }
 
 export async function simulate(options: SimulationOptions): Promise<SimulationResult> {
@@ -299,6 +314,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
       day,
       date: today,
       due: snapshot.progress.filter((record) => record.dueDate <= today).length,
+      longestWait: longestWait(snapshot.progress, today, params),
       tasks: record.tasks,
       graded: record.graded,
       correct: record.correct,
@@ -308,7 +324,8 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
       decision: decisionOf(record),
     });
   }
-  return { seed: options.seed, days, stepDays, violations };
+  const { progress } = await repository.loadSnapshot(SIMULATION_START);
+  return { seed: options.seed, days, stepDays, progress: progressMapOf(progress), violations };
 }
 
 /** UWAGI at 85%: at least the vowels and M and L introduced (their steps started) by day 30. */

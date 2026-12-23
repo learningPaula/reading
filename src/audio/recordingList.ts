@@ -1,5 +1,5 @@
 import { SOFT_I } from '../content/graphemes';
-import { LAND_LEVELS, indexContent, levelIndex } from '../content/index';
+import { LAND_LEVELS, indexContent, landOf } from '../content/index';
 import type {
   Content,
   LetterDef,
@@ -96,13 +96,8 @@ export function recordingList(content: Content): RecordingList {
     return first !== undefined && syllables.get(first)?.kind === 'open' ? 'cluster' : 'closed';
   };
 
-  const parts = LAND_LEVELS.flatMap((from, land): RecordingPart[] => {
-    const next = LAND_LEVELS[land + 1];
-    const steps = content.steps.filter(
-      ({ level }) =>
-        levelIndex(level) >= levelIndex(from) &&
-        (next === undefined || levelIndex(level) < levelIndex(next)),
-    );
+  const parts = LAND_LEVELS.flatMap((_, land): RecordingPart[] => {
+    const steps = content.steps.filter(({ level }) => landOf(level) === land);
     const sounds = steps.flatMap(({ letter }) => {
       const def = letter === null ? undefined : letters.get(letter);
       return def === undefined ? [] : phonemeOf(def);

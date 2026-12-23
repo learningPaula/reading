@@ -158,30 +158,32 @@ export function availableWords(
   return out;
 }
 
+/** Position of the step after which a word can be read (the last of index.wordNeeds). */
+export function stepOfWord(index: ContentIndex, word: WordId): number {
+  const [last] = index.wordNeeds.get(word) ?? [];
+  if (last === undefined) return -1;
+  const def = isLetterId(last) ? index.letters.get(last) : index.syllables.get(last);
+  return def === undefined ? -1 : (index.stepOrder.get(def.step) ?? -1);
+}
+
 type SoundCheck = Pick<CheckpointInput, 'index' | 'progress' | 'audio' | 'params'>;
 
 /**
- * How many words of the step before the next one the child has yet to meet (unlock.wordsOfLastStep).
- * Only words that a session can bring today count (E6 with every sound): the program never waits for
- * a word that cannot come.
+ * How many words of the step before the next one (after the last step: of that one) the child has
+ * yet to meet (unlock.wordsOfLastStep). Only words that a session can bring today count (E6 with
+ * every sound): the program never waits for a word that cannot come.
  */
 export function wordsToMeet(
   { index, progress, audio, params }: SoundCheck,
   today: LocalDate,
 ): number {
-  const { nextStep } = programStatus(index, progress);
-  const before =
-    nextStep === null
-      ? undefined
-      : index.content.steps[(index.stepOrder.get(nextStep.step.id) ?? 0) - 1];
-  if (before === undefined) return 0;
+  const { nextStep, steps } = programStatus(index, progress);
+  const next = nextStep === null ? steps.length : steps.indexOf(nextStep);
   const words = availableWords(index, progress, today, params).filter((id) => {
-    const [last] = index.wordNeeds.get(id) ?? [];
     const word = index.words.get(id);
     return (
-      last !== undefined &&
-      (last === before.letter || before.syllables.some((syllable) => syllable === last)) &&
       word !== undefined &&
+      stepOfWord(index, id) === next - 1 &&
       word.parts.length >= 2 &&
       word.parts.length <= params.words.e6MaxTiles &&
       canPlay(wordIntroNeeds(word, index), audio)

@@ -1,4 +1,5 @@
 import { soundAlike, withoutSoftI } from '../content/graphemes';
+import { landOf } from '../content/index';
 import { isLetterId, isPhonemeId, isSyllableId, itemText } from './ids';
 import { itemState } from './leitner';
 import { availableWords } from './program';
@@ -58,10 +59,10 @@ function sharesPart(a: SyllableDef, b: SyllableDef): boolean {
 /**
  * Options for E0 / E2 / E3 / E5 and the E4 question, the target first; null when no valid
  * distractor exists (then the exercise is not planned, G8). Pool: introduced items of the
- * target's kind (E0: every recorded phoneme). Never the same text or sound, never similar ones
- * until both are mastered (G12), at most one item introduced today among all options counting the
- * target (§4; E0 exempt: its options are sounds). Ranking: confused partners when preferConfused
- * (§5.3), then similar items (now the best exercise), then syllables sharing a part, then random.
+ * target's kind (E0: every recorded phoneme). No two options have the same text or sound, or are
+ * similar before both are mastered (G12); at most one was introduced today, counting the target
+ * (§4; E0 exempt: its options are sounds). Ranking: confused partners when preferConfused (§5.3),
+ * then similar items (now the best exercise), then syllables sharing a part, then random.
  */
 export function chooseDistractors(
   req: OptionRequest,
@@ -85,12 +86,7 @@ export function chooseDistractors(
   const exempt = isPhonemeId(target);
   const noNew = !exempt && (req.noNewOptions || view.newToday.has(target));
   pool = pool.filter(
-    (id) =>
-      id !== target &&
-      !req.exclude.has(id) &&
-      !(noNew && view.newToday.has(id)) &&
-      !saidAlike(view, target, id) &&
-      !tooSimilar(view, target, id),
+    (id) => id !== target && !req.exclude.has(id) && !(noNew && view.newToday.has(id)),
   );
   const confused = req.preferConfused && !noNew ? view.confusions.get(target) : undefined;
   const targetSyllable = isSyllableId(target) ? index.syllables.get(target) : undefined;
@@ -110,6 +106,7 @@ export function chooseDistractors(
   let newUsed = noNew;
   for (const { id } of ranked) {
     if (out.length >= req.count) break;
+    if (out.some((other) => saidAlike(view, other, id) || tooSimilar(view, other, id))) continue;
     if (!exempt && view.newToday.has(id)) {
       if (newUsed) continue;
       newUsed = true;
@@ -182,9 +179,9 @@ function pictureConflict(view: PlanningView, a: WordId, b: WordId): boolean {
  * today. Candidates: available e7Eligible words with another picture and another stem than the
  * target and each other, no picture conflict (G14), not excluded, at most one of all options
  * introduced today (§4). Ranked by same first part (+2) and same first grapheme (+1). At least
- * words.e7MinMatchingDistractors of them must match, but only when another e7Eligible word of the
- * curriculum matches the target; a target that no word matches (DOM, JAJO, HIPOPOTAM, ...) takes
- * the best non-matching ones (G13: "gdzie to możliwe").
+ * words.e7MinMatchingDistractors of them must match, but only when another e7Eligible word matches
+ * the target and comes no later than its land; a target that no such word matches (DOM, JAJO,
+ * HIPOPOTAM, ...) takes the best non-matching ones (G13: "gdzie to możliwe").
  */
 export function chooseE7Distractors(
   word: WordId,
@@ -220,7 +217,12 @@ export function chooseE7Distractors(
   }
   if (picked.length < count) return null;
   const canMatch = view.index.content.words.some(
-    (w) => w.role === 'reading' && w.e7Eligible && apart(target, w) && matchScore(w) > 0,
+    (w) =>
+      w.role === 'reading' &&
+      w.e7Eligible &&
+      landOf(w.level) <= landOf(target.level) &&
+      apart(target, w) &&
+      matchScore(w) > 0,
   );
   const required = canMatch ? view.params.words.e7MinMatchingDistractors : 0;
   if (picked.filter((w) => matchScore(w) > 0).length < required) return null;

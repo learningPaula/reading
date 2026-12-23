@@ -156,6 +156,19 @@ describe('applyAnswer (G5 day ledger)', () => {
     expect([3, 14, 28, 56].map(dueAfter)).toEqual([14, 28, 56, 60].map((n) => addDays(D, n)));
   });
 
+  it.each(['secondTry', 'hinted'] as const)(
+    'box 5: after a miss (%s) the breaks start again from 14 days',
+    (miss) => {
+      const known = item('letter:m', { box: 5, correctDays: [addDays(D, -28)] });
+      const missed = answer(known, [miss]);
+      expect(missed).toMatchObject({ box: 5, dueDate: TOMORROW });
+      const right = answer(missed, ['correct'], TOMORROW);
+      expect(right).toMatchObject({ box: 5, dueDate: addDays(TOMORROW, 14) });
+      const again = answer(right, ['correct'], right.dueDate);
+      expect(again.dueDate).toBe(addDays(right.dueDate, 28));
+    },
+  );
+
   it('a never-graded intro stays due; box 0 is never due again the same day', () => {
     const intro = newProgress('syl:ma', 'syllable', D, 'engine', PARAMS);
     expect(isDue(intro, D)).toBe(true);

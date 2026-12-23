@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { levelIndex } from '../../src/content/index';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
 import type { ItemId, StepId } from '../../src/engine/types';
+import { isWordId } from './childModel';
 import { knownBefore, simulate, simulationIndex as index } from './simulate';
 
 const DAYS = 100;
@@ -29,10 +30,11 @@ const stepOfWord = new Map<ItemId, StepId | undefined>(
 // SPEC §4: after level 5 the program goes on. Reviews of what the child already knows must leave
 // room for the new letters, and for words made of them.
 describe('levels 6 and 7: 100 days of a child who has mastered levels 1-5', () => {
+  const known = knownBefore('6', DEFAULT_ENGINE_PARAMS);
+
   it.each([1, 2])(
     'seed %i: every step comes, its first words soon after it; no violations',
     async (seed) => {
-      const known = knownBefore('6', DEFAULT_ENGINE_PARAMS);
       const result = await simulate({ p: 0.9, length: 'normal', seed, days: DAYS, known });
       expect(result.violations.slice(0, 10)).toEqual([]);
       const { stepDays, days } = result;
@@ -50,4 +52,13 @@ describe('levels 6 and 7: 100 days of a child who has mastered levels 1-5', () =
     },
     120_000,
   );
+
+  // 12 tasks a day cannot hold every review: new words must not push the others back for weeks
+  it('short sessions, 80% right: new words come, and nothing in learning waits over 10 days', async () => {
+    const result = await simulate({ p: 0.8, length: 'short', seed: 1, days: 160, known });
+    expect(result.violations.slice(0, 10)).toEqual([]);
+    expect(Math.max(...result.days.map(({ longestWait }) => longestWait))).toBeLessThanOrEqual(10);
+    const words = result.days.flatMap(({ introduced }) => introduced.filter(isWordId));
+    expect(words.length).toBeGreaterThan(90);
+  }, 120_000);
 });

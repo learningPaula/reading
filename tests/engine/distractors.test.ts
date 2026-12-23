@@ -12,6 +12,7 @@ import type {
   EngineParams,
   ItemId,
   ItemProgress,
+  LevelId,
   OptionRequest,
   PlanningView,
   WordId,
@@ -203,6 +204,20 @@ describe('levels 6 and 7: the same sound, look-alikes of more letters', () => {
     }
   });
 
+  it('never offers two wrong answers that sound alike, or look alike before both are mastered', () => {
+    const options = (v: PlanningView) =>
+      SEEDS.map((seed) => pick(request('letter:a', { count: 4 }), v, seed) ?? []);
+    const both = (v: PlanningView, a: ItemId, b: ItemId) =>
+      options(v).filter((ids) => ids.includes(a) && ids.includes(b)).length;
+    const mastered = later(...all.map((id) => masteredItem(id)));
+    expect(both(mastered, 'letter:u', 'letter:ó')).toBe(0);
+    const few = ['letter:a', 'letter:l', 'letter:ł', 'letter:m', 'letter:t'] as const;
+    expect(both(later(...learned(...few)), 'letter:l', 'letter:ł')).toBe(0);
+    expect(both(later(...few.map((id) => masteredItem(id))), 'letter:l', 'letter:ł')).not.toBe(0);
+    // the question still has as many answers as the pool allows
+    expect(options(mastered).every((ids) => ids.length === 4)).toBe(true);
+  });
+
   it('gives no extra E6 tile that sounds like a part, or looks like one before both are mastered', () => {
     const tiles = (word: WordId, ...items: ItemProgress[]) =>
       new Set(
@@ -386,6 +401,35 @@ describe('chooseE7Distractors (G13)', () => {
       expect(picked).toHaveLength(2);
       for (const id of picked) expect(INDEX.words.get(id)?.text.startsWith('E')).toBe(false);
     }
+  });
+
+  it('waits for a matching word of this land, not of a later one: that is months away', () => {
+    const emu = CONTENT.words.find(({ id }) => id === 'word:emu');
+    if (emu === undefined) throw new Error('no EMU');
+    const other = {
+      text: 'EGA',
+      parts: ['letter:e', 'syl:ga'],
+      graphemes: ['E', 'G', 'A'],
+    } as const;
+    const picked = (level: LevelId) => {
+      const match = {
+        ...emu,
+        ...other,
+        id: 'word:ega',
+        image: 'IMG_EGA',
+        stem: 'ega',
+        level,
+      } as const;
+      const index = indexContent({ ...CONTENT, words: [...CONTENT.words, match] });
+      return chooseE7Distractors(
+        'word:emu',
+        viewOf(progressOf(...READING), { index }),
+        createRng(1),
+      );
+    };
+    expect(picked('5')).toBeNull();
+    expect(picked('6')).toHaveLength(2);
+    expect(picked('7')).toHaveLength(2);
   });
 
   it('never puts two words of a picture conflict in one task (G14)', () => {

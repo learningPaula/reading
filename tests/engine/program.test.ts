@@ -9,6 +9,7 @@ import {
   missingAudioForNextSteps,
   programStatus,
   waitsForRecordings,
+  wordsToMeet,
 } from '../../src/engine/program';
 import type { CheckpointInput, ItemProgress, ProgressMap } from '../../src/engine/types';
 import { SOFT_I } from '../../src/content/graphemes';
@@ -665,6 +666,20 @@ describe('levels 6 and 7: steps without a letter, soft groups, loose syllables',
       'step:soft-i': ['word:tlomia', 'word:mol', 'word:maly'],
       'step:c-acute': ['word:ciocia', 'word:lacma', 'word:tlomia', 'word:mol', 'word:maly'],
     });
+  });
+
+  it('counts the words of the last step still to meet, also when no step comes after it', () => {
+    const left = (id: string, ...met: ItemProgress[]) =>
+      wordsToMeet(
+        { index: LATER_INDEX, progress: upTo(id, ...met), audio: allAudio, params: PARAMS },
+        TODAY,
+      );
+    expect(left('step:cz')).toBe(0);
+    expect(left('step:soft-i')).toBe(1);
+    expect(left('step:soft-i', item('word:tlomia'))).toBe(0);
+    expect(left('step:c-acute')).toBe(2);
+    expect(left('step:c-acute', item('word:ciocia'), item('word:maly'))).toBe(1);
+    expect(left('step:c-acute', item('word:ciocia'), item('word:lacma'))).toBe(0);
   });
 
   it('never shows a word with a grapheme that no step teaches', () => {

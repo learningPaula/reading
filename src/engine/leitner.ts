@@ -26,7 +26,8 @@ export function intervalDays(box: Box, params: EngineParams): number {
 /**
  * Days until the next review of an item that has just risen to `box`. In the last box the breaks
  * grow with every further correct answer (14, 28, 56, 60 days): a child who still knows M after a
- * month need not be asked about it every two weeks, and new letters and words get the time.
+ * month need not be asked about it every two weeks, and new letters and words get the time. A miss
+ * since the last correct day starts them again from 14 days.
  */
 function nextInterval(
   progress: ItemProgress,
@@ -38,6 +39,7 @@ function nextInterval(
   const interval = intervalDays(box, params);
   const last = progress.correctDays.findLast((day) => day < today);
   if (startBox !== 5 || last === undefined) return interval;
+  if (progress.recent.some(({ date, correct }) => !correct && date > last)) return interval;
   const { factor, maxDays } = params.leitner.settled;
   return Math.max(interval, Math.min(maxDays, factor * daysBetween(last, today)));
 }

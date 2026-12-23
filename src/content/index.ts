@@ -30,6 +30,11 @@ export function levelIndex(level: LevelId): number {
   return LEVEL_ORDER.indexOf(level);
 }
 
+/** The land (its index in LAND_LEVELS) a level belongs to. */
+export function landOf(level: LevelId): number {
+  return LAND_LEVELS.filter((first) => levelIndex(first) <= levelIndex(level)).length - 1;
+}
+
 /** Kind of an item from its id prefix (`letter:`, `syl:`, `word:`, `phon:`). */
 export function itemKindOf(id: ItemId): ItemKind {
   if (id.startsWith('letter:')) return 'letter';

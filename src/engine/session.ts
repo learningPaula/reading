@@ -7,6 +7,7 @@ import {
   firstWordCandidates,
   requeueCandidates,
   reviewCandidates,
+  wordsBeforeReviews,
 } from './candidates';
 import { makePlanner, planEasy, planEnding, planWarmup, tryCandidates } from './planner';
 import type { Planner } from './planner';
@@ -96,12 +97,10 @@ function planMain(pl: Planner): Task | null {
   const e0Spaced = lastE0 === undefined || pl.i - lastE0.task.index - 1 >= params.session.minGap;
   const e0 = e0Candidates(pl);
   const firstWords = firstWordCandidates(pl);
-  const met = pl.state.tasks.filter(({ task }) => task.source === 'firstWord').length;
-  const wordsAhead = met < params.session.firstWordsBeforeReviews[state.length];
   const other = tryCandidates(pl, [
     ...requeueCandidates(pl),
     ...(e0Spaced ? e0 : []),
-    ...(wordsAhead ? firstWords : []),
+    ...(wordsBeforeReviews(pl) ? firstWords : []),
     ...reviewCandidates(pl),
     ...firstWords,
     ...confusedCandidates(pl),

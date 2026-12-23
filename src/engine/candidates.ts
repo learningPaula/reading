@@ -2,7 +2,7 @@ import { isPhonemeId } from './ids';
 import { itemState, progressRecords } from './leitner';
 import { appearances, canAppear, settledItems, tryCandidates } from './planner';
 import type { Candidate, Planner } from './planner';
-import { availableWords, evaluateGate, programStatus } from './program';
+import { availableWords, evaluateGate, programStatus, stepOfWord, wordsToMeet } from './program';
 import { shuffle } from './rng';
 import type { ItemProgress, PhonemeDef, SessionState, Task } from './types';
 
@@ -14,15 +14,13 @@ export function requeueCandidates(pl: Planner): Candidate[] {
 }
 
 /**
- * Reviews, in turns (session.reviewMix): due items in learning (box below mastery.minBox, the lowest
- * box first), gate items (consolidateCandidates), due items with a high box (the most overdue
- * first). So no kind waits for the others to run out: late in the program more items are due every
- * day than a session can hold, and the next step waits for the gate items. An empty turn goes to
- * the others. Due items: scheduled at the start, not new today, without a graded answer today.
+ * Items still to review today: scheduled at the start, not new today, without a graded answer today.
+ * `learning`: box below mastery.minBox, those just missed (box 0) first, then the most overdue.
+ * `high`: the other boxes, the most overdue first.
  */
-export function reviewCandidates(pl: Planner): Candidate[] {
-  const { params } = pl.ctx;
-  const pending = progressRecords(pl.state.progress).filter(
+function dueItems(pl: Planner): { learning: ItemProgress[]; high: ItemProgress[] } {
+  const { minBox } = pl.ctx.params.mastery;
+  const due = progressRecords(pl.state.progress).filter(
     (p) =>
       p.kind !== 'phoneme' &&
       pl.scheduled.has(p.id) &&
@@ -30,17 +28,30 @@ export function reviewCandidates(pl: Planner): Candidate[] {
       p.day?.date !== pl.state.date &&
       canAppear(pl, p.id),
   );
+  const missed = (p: ItemProgress): number => (p.box === 0 ? 0 : 1);
+  return {
+    learning: due
+      .filter((p) => p.box < minBox)
+      .sort((a, b) => missed(a) - missed(b) || a.dueDate.localeCompare(b.dueDate) || a.box - b.box),
+    high: due
+      .filter((p) => p.box >= minBox)
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.box - a.box),
+  };
+}
+
+/**
+ * Reviews, in turns (session.reviewMix): due items in learning, gate items (consolidateCandidates),
+ * due items with a high box. So no kind waits for the others to run out: late in the program more
+ * items are due every day than a session can hold, and the next step waits for the gate items. An
+ * empty turn goes to the others.
+ */
+export function reviewCandidates(pl: Planner): Candidate[] {
+  const due = dueItems(pl);
   const review = (p: ItemProgress): Candidate => ({ item: p.id, source: 'review' });
-  const learning = pending
-    .filter((p) => p.box < params.mastery.minBox)
-    .sort((a, b) => a.box - b.box || a.dueDate.localeCompare(b.dueDate))
-    .map(review);
-  const high = pending
-    .filter((p) => p.box >= params.mastery.minBox)
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.box - a.box)
-    .map(review);
+  const learning = due.learning.map(review);
+  const high = due.high.map(review);
   const gate = consolidateCandidates(pl);
-  const mix = params.session.reviewMix;
+  const mix = pl.ctx.params.session.reviewMix;
   const reviews = pl.state.tasks.filter(
     ({ task }) => task.source === 'review' || task.source === 'consolidate',
   ).length;
@@ -87,8 +98,9 @@ export function e0Candidates(pl: Planner): Candidate[] {
 }
 
 /**
- * First words (G7): available words never seen, up to maxFirstWords, those of the newest step first:
- * the child reads the new letter in words right away. None in extra sessions, and none after a
+ * First words (G7): available words never seen, up to maxFirstWords. While the next step waits for
+ * words of the last one, those come first: the child reads the new letter in words right away. Then
+ * the words that have waited the longest have their turn. None in extra sessions, and none after a
  * checkpoint that found a weak day or the brake (G6: no new material that day, decision 27).
  */
 export function firstWordCandidates(pl: Planner): Candidate[] {
@@ -101,9 +113,29 @@ export function firstWordCandidates(pl: Planner): Candidate[] {
   }
   const used = state.tasks.filter(({ task }) => task.source === 'firstWord').length;
   if (used >= params.session.maxFirstWords[state.length]) return [];
-  return availableWords(index, state.progress, state.date, params)
-    .filter((w) => state.progress[w] === undefined && canAppear(pl, w))
-    .map((w) => ({ item: w, source: 'firstWord' }));
+  const words = availableWords(index, state.progress, state.date, params).filter(
+    (w) => state.progress[w] === undefined && canAppear(pl, w),
+  );
+  const { progress, date } = state;
+  if (wordsToMeet({ index, progress, audio: pl.ctx.audio, params }, date) === 0) {
+    words.sort((a, b) => stepOfWord(index, a) - stepOfWord(index, b));
+  }
+  return words.map((w) => ({ item: w, source: 'firstWord' }));
+}
+
+/**
+ * Whether a new word comes before the reviews (session.firstWordsBeforeReviews). Not when more
+ * items in learning are due than the session has tasks left: every new word would make them wait
+ * longer, in short sessions for weeks.
+ */
+export function wordsBeforeReviews(pl: Planner): boolean {
+  const { session } = pl.ctx.params;
+  const { length, tasks } = pl.state;
+  const met = tasks.filter(({ task }) => task.source === 'firstWord').length;
+  return (
+    met < session.firstWordsBeforeReviews[length] &&
+    dueItems(pl).learning.length <= session.length[length] - pl.i
+  );
 }
 
 /** Confusion pairs of the last confusionWindowDays days, the most confused item first (§5.3). */

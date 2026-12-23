@@ -1,6 +1,6 @@
-import { LAND_LEVELS, levelIndex } from '../content/index';
+import { landOf } from '../content/index';
 import { programStatus } from './program';
-import type { ContentIndex, ItemId, LevelId, ProgressMap, StepId, SyllableId } from './types';
+import type { ContentIndex, ItemId, ProgressMap, StepId, SyllableId } from './types';
 
 /** One island of the adventure map (SPEC §3.2): one program step. */
 export interface MapIsland {
@@ -23,9 +23,6 @@ export interface AdventureMap {
   /** Another land comes after this one. */
   more: boolean;
 }
-
-const landOf = (level: LevelId): number =>
-  LAND_LEVELS.filter((first) => levelIndex(first) <= levelIndex(level)).length - 1;
 
 /**
  * The map as it is before today's session. An island is won with `masteredAt` (never cleared), not

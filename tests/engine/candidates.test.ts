@@ -9,12 +9,14 @@ import {
   fillCandidates,
   firstWordCandidates,
   requeueCandidates,
+  wordsBeforeReviews,
 } from '../../src/engine/candidates';
 import { makePlanner } from '../../src/engine/planner';
 import type { Candidate, Planner } from '../../src/engine/planner';
 import { createRng } from '../../src/engine/rng';
 import type {
   ItemId,
+  ItemProgress,
   NewBlock,
   ProgressMap,
   SessionState,
@@ -22,6 +24,7 @@ import type {
   TaskSource,
 } from '../../src/engine/types';
 import {
+  CONTENT,
   EARLIER,
   M_FAMILY,
   TODAY,
@@ -96,6 +99,25 @@ describe('reviewCandidates (G15 review mix)', () => {
     expect(after('letter:y')).toEqual(['letter:e', ...learning, ...high]);
     expect(after('letter:y', 'letter:m')).toEqual([...high, ...learning, 'letter:e']);
   });
+
+  it('takes a missed item (box 0) first, then the most overdue: no box waits for the lower ones', () => {
+    const progress = progressOf(
+      item('letter:a', { box: 1, dueDate: TODAY }),
+      item('letter:o', { box: 1, dueDate: YESTERDAY }),
+      item('letter:u', { box: 2, dueDate: EARLIER }),
+      item('letter:i', { box: 2, dueDate: YESTERDAY }),
+      item('letter:e', { box: 0, dueDate: TODAY }),
+    );
+    const scheduledAtStart: ItemId[] = ['letter:a', 'letter:o', 'letter:u', 'letter:i', 'letter:e'];
+    const due = reviewCandidates(planner({ progress, scheduledAtStart }));
+    expect(items(due.filter((c) => c.source === 'review'))).toEqual([
+      'letter:e',
+      'letter:u',
+      'letter:o',
+      'letter:i',
+      'letter:a',
+    ]);
+  });
 });
 
 describe('consolidateCandidates', () => {
@@ -151,10 +173,57 @@ describe('firstWordCandidates (G7)', () => {
     expect(firstWordCandidates(planner({ progress, kind: 'extra' }))).toEqual([]);
   });
 
+  it('takes the words of the last step first while the next step waits, then the oldest', () => {
+    const upToT: ItemId[] = CONTENT.steps
+      .slice(0, CONTENT.steps.findIndex((step) => step.id === 'step:t') + 1)
+      .flatMap((step) => [...(step.letter === null ? [] : [step.letter]), ...step.syllables]);
+    const known = upToT.map((id) => item(id, { box: 2 }));
+    const words = (...met: ItemId[]) =>
+      items(
+        firstWordCandidates(
+          planner({ progress: progressOf(...known, ...met.map((id) => item(id))) }),
+        ),
+      );
+    const [ofM, ofL] = [
+      ['word:mama', 'word:emu'],
+      ['word:lama', 'word:lamy'],
+    ] as const;
+    const ofT = ['word:tata', 'word:mata', 'word:motyle', 'word:mamuty'] as const;
+    expect(words()).toEqual([...ofT, ...ofL, ...ofM]);
+    expect(words(ofT[0], ofT[1], ofT[2])).toEqual([ofT[3], ...ofL, ...ofM]);
+    // all four are met: step G no longer waits for words, so those left behind have their turn
+    expect(words(...ofT)).toEqual([...ofM, ...ofL]);
+  });
+
   it('stops at 2 first words in a normal session and 1 in a short one', () => {
     const tasks = history('firstWord', 'word:lama');
     expect(firstWordCandidates(planner({ progress, tasks }))).not.toEqual([]);
     expect(firstWordCandidates(planner({ progress, tasks, length: 'short' }))).toEqual([]);
+  });
+});
+
+describe('wordsBeforeReviews', () => {
+  const ids = [...CONTENT.letters, ...CONTENT.syllables].map(({ id }) => id);
+  /** A short session (12 tasks) after its warm-up, so 9 are left; `due` items wait for a review. */
+  const afterWarmup = (due: number, overrides: Partial<ItemProgress> = {}) => ({
+    length: 'short' as const,
+    progress: progressOf(...ids.map((id) => item(id, { box: 2, ...overrides }))),
+    scheduledAtStart: ids.slice(0, due),
+    tasks: history('warmup', 'word:lama', 'word:mata', 'word:emu'),
+  });
+
+  it('is true for one word a session', () => {
+    const state = afterWarmup(3);
+    expect(wordsBeforeReviews(planner(state))).toBe(true);
+    const tasks = [...state.tasks, ...history('firstWord', 'word:mama')];
+    expect(wordsBeforeReviews(planner({ ...state, tasks }))).toBe(false);
+  });
+
+  it('is false while more items in learning are due than the session has tasks left', () => {
+    expect(wordsBeforeReviews(planner(afterWarmup(9)))).toBe(true);
+    expect(wordsBeforeReviews(planner(afterWarmup(10)))).toBe(false);
+    // what the child already knows well does not hold a new word back
+    expect(wordsBeforeReviews(planner(afterWarmup(10, { box: 4 })))).toBe(true);
   });
 });
 

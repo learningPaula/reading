@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { curriculum } from '../../src/content/curriculum';
-import { indexContent } from '../../src/content/index';
+import { indexContent, levelIndex } from '../../src/content/index';
 import { exercisesFor } from '../../src/engine/eligibility';
 import { createRng } from '../../src/engine/rng';
 import { buildTask } from '../../src/engine/taskBuilder';
@@ -12,6 +12,7 @@ import type {
   ExerciseId,
   ItemId,
   LetterId,
+  LevelId,
   PlanningView,
   Task,
 } from '../../src/engine/types';
@@ -416,26 +417,32 @@ describe('buildTask: E7', () => {
   });
 });
 
-describe('buildTask: the MVP curriculum', () => {
-  it('builds a task for every reading word, E7 for every e7Eligible one (DOM has only E7)', () => {
-    const index = indexContent(curriculum);
-    const ids: ItemId[] = [
-      ...curriculum.letters.map((l) => l.id),
-      ...curriculum.syllables.map((s) => s.id),
-      ...curriculum.words.filter((w) => w.role === 'reading').map((w) => w.id),
-    ];
-    const view = viewOf(progressOf(...ids.map((id) => masteredItem(id))), { index });
-    const violations = curriculum.words
-      .filter((w) => w.role === 'reading')
-      .flatMap((w) => {
+describe('buildTask: the curriculum', () => {
+  // the last level of each land: words of a later land are months away
+  it.each(['5', '6e', '7d'] as const)(
+    'at the end of level %s: a task for every word so far, E7 for every e7Eligible one',
+    (level) => {
+      const index = indexContent(curriculum);
+      const sofar = <T extends { level: LevelId }>(all: readonly T[]) =>
+        all.filter((def) => levelIndex(def.level) <= levelIndex(level));
+      const words = sofar(curriculum.words).filter((w) => w.role === 'reading');
+      const ids: ItemId[] = [
+        ...sofar(curriculum.letters),
+        ...sofar(curriculum.syllables),
+        ...words,
+      ].map(({ id }) => id);
+      const view = viewOf(progressOf(...ids.map((id) => masteredItem(id))), { index });
+      const violations = words.flatMap((w) => {
         const built = exercisesFor(w.id, view, 'review').filter(
           (exercise) => build(req(w.id, exercise), view) !== null,
         );
         if (built.length === 0) return [`${w.text}: no exercise`];
         return w.e7Eligible && !built.includes('E7_READ_MATCH') ? [`${w.text}: no E7`] : [];
       });
-    expect(violations).toEqual([]);
-  });
+      expect(words.length).toBeGreaterThan(60);
+      expect(violations).toEqual([]);
+    },
+  );
 });
 
 describe('buildTask: E0', () => {
