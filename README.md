@@ -10,12 +10,13 @@ Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady
 
 Stan: MVP (SPEC §11, etapy 1–8) jest gotowe i działa pod stałym adresem; zostaje
 [odbiór na tablecie z dzieckiem](#odbiór-test-na-tablecie-z-dzieckiem). Po MVP doszły raport
-tygodniowy dla rodzica, małe litery, zdania oraz poziomy 6 i 7: polskie znaki, dwuznaki i miękkie „i”.
+tygodniowy dla rodzica, małe litery, zdania, pisanie liter palcem oraz poziomy 6 i 7: polskie znaki,
+dwuznaki i miękkie „i”.
 Co dalej: [docs/superpowers/plans/2026-12-23-po-mvp.md](docs/superpowers/plans/2026-12-23-po-mvp.md).
 
 Co jest w aplikacji:
 
-- codzienna sesja: powitanie, mapa przygody, zadania dziewięciu typów (E0–E8), podpowiedzi, naklejka
+- codzienna sesja: powitanie, mapa przygody, zadania dziesięciu typów (E0–E9), podpowiedzi, naklejka
   i „Do jutra”; jedna dziennie, przerwana wraca tego samego dnia;
 - program od samogłosek do słów w rodzaju NIEDŹWIEDŹ (51 kroków, 39 liter i dwuznaków, 252 słowa,
   126 krótkich zdań), z powtórkami Leitnera; najpierw wielkimi literami, po poziomie 5 także małymi;
@@ -375,6 +376,20 @@ miesiącu, potem najwyżej jedno w sesji.
 - [ ] Bez dotykania polecenie wraca dopiero po ok. 20 s. Czy dziecko zdąży przeczytać całe zdanie?
 - [ ] Po dobrym obrazku słychać całe zdanie. Czy głos jest dla dziecka zrozumiały?
 - [ ] Czy dziecko rozumie obrazek złożony z dwóch części („kot” i „ryba” to „Kot je rybę”)?
+
+## Jak sprawdzić pisanie palcem na tablecie
+
+Zadanie jest zaraz po „Poznaj literkę”, a w sesji bez nowej litery w jej połowie. Przeglądarkowe testy
+prowadzą kłębek „palcem” tylko w Chromium, więc iPada warto sprawdzić ręką.
+
+- [ ] Łapka kotka pokazuje, jak się pisze literę, potem „Teraz ty! Prowadź kłębek palcem.” Można zacząć,
+      zanim skończy.
+- [ ] Kłębek idzie za palcem i zostawia nitkę; po całej literze słychać Twoją głoskę.
+- [ ] Oderwij palec w połowie i dotknij obok litery: kłębek czeka i podskakuje. Po ok. 8 s łapka pokazuje
+      resztę.
+- [ ] Połóż na ekranie dłoń i prowadź kłębek palcem drugiej ręki: dalej idzie za palcem.
+- [ ] Czy kolejność kresek jest taka, jakiej dziecko uczy się w przedszkolu (np. „E”, „M”, „a”)?
+- [ ] „Ustawienia” → „Pisanie liter palcem”: po wyłączeniu w następnej nowej sesji nie ma pisania.
 
 ## Jak sprawdzić Etap 7 na tablecie
 

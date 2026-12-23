@@ -551,3 +551,16 @@ Dobór zdań i uzasadnienie: `docs/superpowers/plans/2026-12-23-zdania.md`.
 - **Rodzic nic nowego nie nagrywa.** Zdania i formy słów (RYBĘ, JEST) czyta ten sam głos co polecenia, a MA, JE, NA i TO brzmią jak sylaby, które dziecko zna, także z nagrania rodzica.
 - **W panelu rodzica** zdania są w raporcie tygodniowym. Osobnej listy w „Postępie” nie mają, tak jak słowa.
 - **Do sprawdzenia przez właściciela** (działa wariant domyślny): czy dziecko rozumie obrazek złożony z dwóch części, czy głos czyta zdania wyraźnie i czy jedno zdanie dziennie to dobra ilość.
+
+### Pisanie liter palcem
+
+Kolejność kresek, wygląd i uzasadnienie: `docs/superpowers/plans/2026-12-23-pisanie-palcem.md`.
+
+- **Nowe zadanie E9:** na literze leży kłębek włóczki, dziecko prowadzi go palcem po kreskach, a za nim zostaje nitka. Najpierw drogę pokazuje łapka kotka, a gdy dziecko się zatrzyma, po 8 s pokazuje resztę. SPEC wymienia tylko „rysowanie liter palcem”, bez szczegółów.
+- **Bez ocen i bez błędów.** Wolno oderwać palec i zjechać z litery: kłębek czeka. Zadanie nie zmienia pudełek ani raportu tygodniowego.
+- **Zaraz po „Poznaj literkę”** nowej litery (najwyżej dwa razy w normalnej i raz w krótkiej sesji), a w sesji bez nowej litery raz, z literą, którą dziecko ostatnio myliło albo się jej uczy.
+- **Dochodzi do zadań sesji:** z czytaniem jest ich tyle samo co przedtem (20 albo 12), więc program nie zwalnia, a sesja trwa ok. pół minuty dłużej. Kropek u góry jest wtedy o jedną albo dwie więcej.
+- **Wszystkie pojedyncze litery, wielkie i małe (64 kształty).** Dwuznaki nie: SZ to dwie litery, które dziecko już pisało.
+- **Litery drukowane, takie jak w zadaniach z czytaniem.** Pisanych dziecko nauczy się w szkole, a tu ruch ręki ma tylko pomóc zapamiętać kształt. Kto woli zostawić pisanie szkole, wyłącza je w „Ustawieniach” („Pisanie liter palcem”).
+- **Kopia zapasowa ma wersję formatu 4**, bo przerwana sesja może czekać na zadaniu, którego starsza aplikacja nie zna.
+- **Do sprawdzenia przez właściciela** (działa wariant domyślny): czy palec dziecka nie zsuwa się z kłębka, czy kolejność kresek zgadza się z tym, co dziecko zna z przedszkola, i czy pisanie ma być włączone od początku.
