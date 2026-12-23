@@ -803,6 +803,25 @@ describe('files that another page of the address deleted', () => {
     },
   );
 
+  /** Chromium answers that check only after the failure, without asking the server again. */
+  it.each([true, false])(
+    'a check during an update that breaks off starts it again too (Chromium: %o)',
+    async (isChromium) => {
+      const container = FakeContainer.installed('v1');
+      container.isChromium = isChromium;
+      const app = await launch(container);
+      container.registration.server = 'v2';
+      await app.updates.check();
+      await ask(app);
+      expect(app.state()).toBe('downloading');
+      await download(container, false);
+      expect(app.state()).toBe('downloading');
+      expect(app.seen).not.toContain('upToDate');
+      await download(container);
+      expect(app.state()).toBe('ready');
+    },
+  );
+
   it('a check during a download that breaks off starts it again and forgets the failure', async () => {
     const container = FakeContainer.installed('v1');
     container.files.clear();

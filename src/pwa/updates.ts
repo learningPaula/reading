@@ -221,6 +221,8 @@ export function createUpdates(
         // of the same address changes nothing, and it is answered only after that download.
         if (running && found.installing === running) {
           await container.register(address(isAgain(running)), { scope });
+          // It broke off, and that registration did not ask the server about the new version again.
+          if (running.state === 'redundant') await found.update();
         }
         // Still the same one: it is dead. WebKit ended it together with the process of a page
         // (little memory, a closed tab), and it would "install" until the app is ended too.
