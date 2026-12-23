@@ -182,14 +182,21 @@ function decodable<Id extends ItemId>(
   return out;
 }
 
-/** G7: the reading words that can be shown (index.wordNeeds: letters, parts, a loose part's step). */
+/**
+ * G7: the reading words that can be shown (index.wordNeeds: letters, parts, a loose part's step). A word
+ * of the parent waits until its letters are mastered (SPEC §6); a later mistake does not take it away.
+ */
 export function availableWords(
   index: ContentIndex,
   progress: ProgressMap,
   today: LocalDate,
   params: EngineParams,
 ): WordId[] {
-  return decodable(index.wordNeeds, progress, today, params);
+  const mastered = (id: ItemId): boolean => !isLetterId(id) || progress[id]?.masteredAt != null;
+  return decodable(index.wordNeeds, progress, today, params).filter(
+    (id) =>
+      index.words.get(id)?.own === undefined || index.wordNeeds.get(id)?.every(mastered) === true,
+  );
 }
 
 /**
@@ -220,7 +227,7 @@ type SoundCheck = Pick<CheckpointInput, 'index' | 'progress' | 'audio' | 'params
 /**
  * How many words of the step before the next one (after the last step: of that one) the child has
  * yet to meet (unlock.wordsOfLastStep). Only words that a session can bring today count (E6 with
- * every sound): the program never waits for a word that cannot come.
+ * every sound): the program never waits for a word that cannot come. Nor for a word of the parent.
  */
 export function wordsToMeet(
   { index, progress, audio, params }: SoundCheck,
@@ -232,6 +239,7 @@ export function wordsToMeet(
     const word = index.words.get(id);
     return (
       word !== undefined &&
+      word.own === undefined &&
       stepOfWord(index, id) === next - 1 &&
       word.parts.length >= 2 &&
       word.parts.length <= params.words.e6MaxTiles &&

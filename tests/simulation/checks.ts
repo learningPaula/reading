@@ -29,6 +29,7 @@ import type {
   TaskAnswer,
   TaskOption,
 } from '../../src/engine/types';
+import { withoutCapital } from '../personalWords.helper';
 import { choiceItems, correctChoiceIndex, isWordId } from './childModel';
 
 /**
@@ -153,13 +154,14 @@ export function displayViolations(
     known.add(spelling);
     for (const small of smallOf(progress, spelling)) known.add(small);
   }
-  const violations: string[] = [];
+  const { display, problems } = withoutCapital(index, task, known);
+  const violations = [...problems];
   for (const text of shownTexts(task)) {
     if (!task.display.includes(text)) {
       violations.push(`13.4 ${task.exercise}: "${text}" is shown but missing from display`);
     }
   }
-  for (const text of task.display) {
+  for (const text of display) {
     if (!displayableTexts(index).has(text)) {
       violations.push(`G3 ${task.exercise}: "${text}" is no letter, syllable, word or sentence`);
     }
@@ -168,7 +170,7 @@ export function displayViolations(
       violations.push(`13.4 ${task.exercise}: "${text}": ${reason}`);
     }
   }
-  const cases = new Set(task.display.map((text) => text === text.toUpperCase()));
+  const cases = new Set(display.map((text) => text === text.toUpperCase()));
   if (task.exercise !== 'E1_INTRO_LETTER' && cases.size > 1) {
     violations.push(`Z5 ${task.exercise}: two cases: ${task.display.join(', ')}`);
   }
@@ -315,6 +317,9 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
       ([a, b]) => items.includes(a) && items.includes(b),
     );
     if (conflict) violations.push(`G14 E7 picture conflict: ${conflict.join(',')}`);
+    if (words.some((word) => word.own) && !words.every((word) => word.own)) {
+      violations.push(`G30 E7 a photo among drawings: ${items.join(',')}`);
+    }
   }
   if (task.exercise === 'E8_READ_SENTENCE') {
     violations.push(...sceneViolations(task, ctx));

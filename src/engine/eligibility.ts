@@ -9,20 +9,26 @@ import type {
   PlanningView,
   SmallId,
   TaskSource,
+  WordDef,
   WordId,
 } from './types';
 
 /** Warm-up, easy and ending tasks: E2 / E5 only (SPEC §5.1: success first, easy end). */
 const EASY_SOURCES: ReadonlySet<TaskSource> = new Set(['warmup', 'easy', 'ending']);
 
-/** G4: number of distinct pictures among the available e7Eligible words. */
-export function e7PictureCount(view: PlanningView): number {
+/** G4: number of distinct pictures that can stand next to this word's: of available e7Eligible words. */
+export function e7PictureCount(view: PlanningView, { own }: Pick<WordDef, 'own'> = {}): number {
   const pictures = new Set<string>();
   for (const id of availableWords(view.index, view.progress, view.today, view.params)) {
     const word = view.index.words.get(id);
-    if (word?.e7Eligible === true) pictures.add(word.image);
+    if (word?.e7Eligible === true && sameKind(word, { own })) pictures.add(word.image);
   }
   return pictures.size;
+}
+
+/** Photos of the parent's words stand only next to each other: among drawings one would be the answer. */
+export function sameKind(a: Pick<WordDef, 'own'>, b: Pick<WordDef, 'own'>): boolean {
+  return (a.own === undefined) === (b.own === undefined);
 }
 
 /** E3 words of a letter; a small letter has those of its capital. */
@@ -63,7 +69,7 @@ export function exercisesFor(item: ItemId, view: PlanningView, purpose: TaskSour
   const e7 =
     word.e7Eligible &&
     (seenBefore || !buildable) &&
-    e7PictureCount(view) >= view.params.words.e7MinWords;
+    e7PictureCount(view, word) >= view.params.words.e7MinWords;
   const out: ExerciseId[] = [];
   const preferE7 = progress !== undefined && progress.box >= view.params.words.e7PreferredFromBox;
   if (e7 && preferE7) out.push('E7_READ_MATCH');

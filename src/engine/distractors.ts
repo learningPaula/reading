@@ -1,5 +1,6 @@
 import { asciiSlug, inSmall, soundAlike, withoutSoftI } from '../content/graphemes';
 import { landOf } from '../content/index';
+import { sameKind } from './eligibility';
 import { isLetterId, isPhonemeId, isSmallId, isSyllableId, itemText } from './ids';
 import { itemState } from './leitner';
 import { availableWords, knowsSmall } from './program';
@@ -232,7 +233,11 @@ function pictureConflict(view: PlanningView, a: WordId, b: WordId): boolean {
 /** Two words that can be answers side by side: other pictures and stems, no picture conflict (G14). */
 function apart(view: PlanningView, a: WordDef, b: WordDef): boolean {
   return (
-    a.id !== b.id && a.image !== b.image && a.stem !== b.stem && !pictureConflict(view, a.id, b.id)
+    a.id !== b.id &&
+    a.image !== b.image &&
+    a.stem !== b.stem &&
+    sameKind(a, b) &&
+    !pictureConflict(view, a.id, b.id)
   );
 }
 

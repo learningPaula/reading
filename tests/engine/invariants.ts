@@ -23,6 +23,7 @@ import type {
   SyllableId,
   Task,
 } from '../../src/engine/types';
+import { withoutCapital } from '../personalWords.helper';
 
 export interface InvariantContext {
   index: ContentIndex;
@@ -123,11 +124,13 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
   }
   for (const spelling of spellingTaughtBy(ctx.index, task)) glyphs.add(spelling);
   const decode = task.exercise === 'E8_READ_SENTENCE' ? sentenceViolations : decodingViolations;
-  for (const text of task.display) {
+  const { display, problems } = withoutCapital(ctx.index, task, glyphs);
+  out.push(...problems.map((problem) => `${problem} ${at}`));
+  for (const text of display) {
     for (const v of decode(text, glyphs)) out.push(`13.4 ${at}: "${text}" ${v}`);
   }
   // Z5: one task is written all in capitals or all in small letters; only E1 shows the pair „A a”
-  const cases = new Set(task.display.map((text) => text === text.toUpperCase()));
+  const cases = new Set(display.map((text) => text === text.toUpperCase()));
   if (task.exercise !== 'E1_INTRO_LETTER' && cases.size > 1) {
     out.push(`capitals next to small letters ${at}: ${task.display.join(',')}`);
   }
@@ -197,6 +200,9 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
     );
     if (new Set(words.map((w) => w?.image)).size !== words.length) out.push(`E7 images ${at}`);
     if (new Set(words.map((w) => w?.stem)).size !== words.length) out.push(`E7 stems ${at}`);
+    if (new Set(words.map((w) => w?.own === undefined)).size > 1) {
+      out.push(`E7 a photo among drawings ${at}`);
+    }
   }
   // E6: the solution rebuilds the word
   if (task.exercise === 'E6_BUILD_WORD') {

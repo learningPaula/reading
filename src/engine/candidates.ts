@@ -123,9 +123,10 @@ function mayReadNew({ ctx, state }: Planner): boolean {
 }
 
 /**
- * First words (G7): available words never seen, up to maxFirstWords. While the next step waits for
- * words of the last one, those come first: the child reads the new letter in words right away. Then
- * the words that have waited the longest have their turn.
+ * First words (G7): available words never seen, up to maxFirstWords. A word of the parent comes before
+ * all others, but only one in a session does: ten names must not hold up the program. While the next
+ * step waits for words of the last one, those come next: the child reads the new letter in words right
+ * away. Then the words that have waited the longest have their turn.
  */
 export function firstWordCandidates(pl: Planner): Candidate[] {
   const { index, params } = pl.ctx;
@@ -140,7 +141,14 @@ export function firstWordCandidates(pl: Planner): Candidate[] {
   if (wordsToMeet({ index, progress, audio: pl.ctx.audio, params }, date) === 0) {
     words.sort((a, b) => stepOfWord(index, a) - stepOfWord(index, b));
   }
-  return words.map((w) => ({ item: w, source: 'firstWord' }));
+  const own = index.content.words.filter((w) => w.own !== undefined).map((w) => w.id);
+  const ofParent = own.filter((w) => words.includes(w));
+  const ofProgram = words.filter((w) => !own.includes(w));
+  const hadOwn = state.tasks.some(
+    ({ task }) => task.source === 'firstWord' && own.some((w) => w === task.target),
+  );
+  const order = hadOwn ? [...ofProgram, ...ofParent] : [...ofParent, ...ofProgram];
+  return order.map((w) => ({ item: w, source: 'firstWord' }));
 }
 
 /**

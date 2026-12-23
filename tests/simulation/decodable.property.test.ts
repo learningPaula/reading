@@ -1,11 +1,12 @@
 // @vitest-environment node
 // SPEC 13.4: no string shown to the child (word, syllable tile, distractor, personal word) contains
 // a grapheme the child has not been introduced to. Property-based, on random progress states,
-// with the grapheme split and the soft-I rules (G1, G2). Personal words come in Etap 3.
+// with the grapheme split and the soft-I rules (G1, G2) and words the parent may have added (G30).
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { curriculum } from '../../src/content/curriculum';
 import { capitalsOnly, indexContent, itemKindOf } from '../../src/content/index';
+import { isPersonalWord, withPersonalWords } from '../../src/content/personalWords';
 import { addDays, daysBetween } from '../../src/engine/dates';
 import { applyKnownLetters, newProgress } from '../../src/engine/leitner';
 import { DEFAULT_ENGINE_PARAMS as params } from '../../src/engine/params';
@@ -14,6 +15,7 @@ import { answerTask, nextTask, startSession } from '../../src/engine/session';
 import type {
   AttemptLog,
   Box,
+  ContentIndex,
   EngineContext,
   FirstAttempt,
   ItemId,
@@ -29,12 +31,25 @@ import type {
   StepDef,
   Task,
 } from '../../src/engine/types';
+import { DRAWING, PHOTO, own } from '../personalWords.helper';
 import { answerAsChild } from './childModel';
 import { displayViolations } from './checks';
 
 const index = indexContent(curriculum);
-const contextOf = ({ letterCase, tracing }: StateShape): EngineContext => ({
-  index: letterCase === 'upper' ? capitalsOnly(index) : index,
+/** The program with the words of the parent; one that breaks a rule is left out, as in the app. */
+const indexOf = ({ own: words }: StateShape): ContentIndex =>
+  words.length === 0
+    ? index
+    : indexContent(
+        withPersonalWords(
+          curriculum,
+          words.map(({ parts, name, photo }) =>
+            own(parts.join(''), { parts, name, picture: photo ? PHOTO : DRAWING }),
+          ),
+        ),
+      );
+const contextOf = ({ letterCase, tracing }: StateShape, all: ContentIndex): EngineContext => ({
+  index: letterCase === 'upper' ? capitalsOnly(all) : all,
   params,
   audio: { has: () => true, isRecorded: () => true },
   letterCase,
@@ -81,7 +96,13 @@ interface StateShape {
   accuracy: number;
   length: SessionLength;
   kind: SessionKind;
+  /** Words the parent added, in tiles. */
+  own: { parts: string[]; name: boolean; photo: boolean }[];
 }
+
+/** Tiles a parent can make words of: taught syllables and others, letters, clusters, soft I, digraphs. */
+const TILES =
+  'MA LA TA ZO SIA KA JA GO NIA RIA PIO PIE BIA DAM NEK KRZYŚ STA MAŁ SZEK CZE DŹ RZE ĘT CHA A O N K Ś SZ';
 
 const FIRST_SMALL = index.content.steps.findIndex((step) => step.small.length > 0);
 
@@ -116,6 +137,14 @@ const shapes: fc.Arbitrary<StateShape> = fc.record({
   kind: fc.oneof(
     { weight: 4, arbitrary: fc.constant<SessionKind>('regular') },
     { weight: 1, arbitrary: fc.constant<SessionKind>('extra') },
+  ),
+  own: fc.array(
+    fc.record({
+      parts: fc.array(fc.constantFrom(...TILES.split(' ')), { minLength: 2, maxLength: 4 }),
+      name: fc.boolean(),
+      photo: fc.boolean(),
+    }),
+    { maxLength: 15 },
   ),
 });
 
@@ -159,16 +188,24 @@ function randomRecord(id: ItemId, rng: Rng, learned: boolean): ItemProgress {
     correctDays,
     recent,
     gradedCount: recent.length + rng.int(5),
-    masteredAt: box >= 3 && correctDays.length >= 2 ? (correctDays.at(-1) ?? null) : null,
+    // a mistake after that lowers only the box
+    masteredAt: correctDays.length >= 2 ? (correctDays.at(-1) ?? null) : null,
   };
 }
 
-function buildState(shape: StateShape): { progress: ProgressMap; attempts: AttemptLog[] } {
+function buildState(
+  shape: StateShape,
+  { content, wordNeeds }: ContentIndex,
+): { progress: ProgressMap; attempts: AttemptLog[] } {
   const rng = createRng(shape.seed);
   const ids = introducedIds(shape);
-  const parts = new Set<ItemId>(ids);
-  const words = index.content.words
-    .filter((word) => word.role === 'reading' && word.parts.every((part) => parts.has(part)))
+  const met = new Set<ItemId>(ids);
+  const words = content.words
+    .filter(({ id, own: ofParent, parts, role }) =>
+      ofParent === undefined
+        ? role === 'reading' && parts.every((part) => met.has(part))
+        : wordNeeds.get(id)?.every((need) => met.has(need)),
+    )
     .filter(() => rng.int(100) < shape.wordPercent)
     .map((word) => word.id);
   const phonemes = index.content.phonemes.slice(0, shape.phonemes).map((phoneme) => phoneme.id);
@@ -191,6 +228,11 @@ function buildState(shape: StateShape): { progress: ProgressMap; attempts: Attem
     const [record] = records.splice(rng.int(records.length), 1);
     if (record === undefined) continue;
     progress[record.id] = { ...record, dueDate: addDays(TODAY, -rng.int(4)) };
+  }
+  // few among hundreds: due, or a session would hardly ever come to them
+  for (const id of words.filter(isPersonalWord)) {
+    const record = progress[id];
+    if (record !== undefined) progress[id] = { ...record, dueDate: TODAY };
   }
   // box 0 holds answered letters and syllables, due today (interval 0)
   const box0 = [...ids];
@@ -232,8 +274,9 @@ function buildState(shape: StateShape): { progress: ProgressMap; attempts: Attem
 
 /** Plays one whole session on the state: every 13.4 violation of its tasks, and the tasks. */
 function play(shape: StateShape): { violations: string[]; tasks: Task[] } {
-  const ctx = contextOf(shape);
-  const { progress, attempts } = buildState(shape);
+  const all = indexOf(shape);
+  const ctx = contextOf(shape, all);
+  const { progress, attempts } = buildState(shape, all);
   const sessionId = `${TODAY}#1`;
   let state = startSession(ctx, {
     id: sessionId,
@@ -255,10 +298,10 @@ function play(shape: StateShape): { violations: string[]; tasks: Task[] } {
     if (next.kind === 'end') return { violations, tasks };
     const task = next.task;
     tasks.push(task);
-    violations.push(...displayViolations(task, index, state.progress));
+    violations.push(...displayViolations(task, all, state.progress));
     const at = NOW + n * 25_000;
     const { answer, attempts: logged } = answerAsChild(task, shape.accuracy / 100, child, {
-      index,
+      index: all,
       sessionId,
       date: TODAY,
       at,
@@ -280,7 +323,7 @@ describe('13.4: only introduced graphemes on screen (property-based)', () => {
 
   it('the generator reaches the whole program, parent-known letters and words', () => {
     const samples = fc.sample(shapes, { seed: SEED, numRuns: RUNS });
-    const states = samples.map((shape) => buildState(shape).progress);
+    const states = samples.map((shape) => buildState(shape, indexOf(shape)).progress);
     const count = (test: (progress: ProgressMap) => boolean) => states.filter(test).length;
     expect(count((progress) => progress['letter:f'] !== undefined)).toBeGreaterThan(20);
     expect(
@@ -308,5 +351,10 @@ describe('13.4: only introduced graphemes on screen (property-based)', () => {
     expect(runsWith(reads)).toBeGreaterThan(20);
     expect(runsWith((task) => reads(task) && task.introduces !== null)).toBeGreaterThan(5);
     expect(runsWith((task) => reads(task) && task.display.every(isSmall))).toBeGreaterThan(3);
+    // words of the parent, names in small letters too
+    const isOwn = ({ target }: Task) => isPersonalWord(target);
+    const isName = (text: string) => /^[A-ZŁŚŻŹĆŃÓ][a-ząćęłńóśźż]+$/.test(text);
+    expect(runsWith(isOwn)).toBeGreaterThan(20);
+    expect(runsWith((task) => isOwn(task) && task.display.some(isName))).toBeGreaterThan(3);
   }, 120_000);
 });

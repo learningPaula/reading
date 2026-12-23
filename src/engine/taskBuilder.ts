@@ -84,6 +84,10 @@ function textCases(item: ItemId, view: PlanningView, rng: Rng): readonly TextCas
 const written = (text: string, textCase: TextCase): string =>
   textCase === 'lower' ? inSmall(text) : text;
 
+/** The same for a word, or for its first tile: a name keeps its capital („Zosia”, „Zo”). */
+const writtenWord = (word: WordDef, text: string, textCase: TextCase): string =>
+  textCase === 'lower' && word.own?.name === true ? inSentenceCase(text) : written(text, textCase);
+
 /** A tile with the item's text (letters, syllables); sound only where the option must play it. */
 function textOption(
   view: PlanningView,
@@ -295,11 +299,14 @@ function buildIn(textCase: TextCase, req: BuildRequest, view: PlanningView, rng:
       const word = isWordId(item) ? index.words.get(item) : undefined;
       if (word === undefined || word.parts.length < 2) return null;
       if (word.parts.length > params.words.e6MaxTiles) return null;
-      // „ja” next to „jo”: until the child has mastered a and o, the word is built in capitals
+      // „ja” next to „jo”: until the child has mastered a and o, the word is built in capitals; and so
+      // is MIMI, whose tiles „Mi” and „mi” would be the same answer
+      const [first, ...others] = word.parts;
       const alike = word.parts.some((part, i) =>
         word.parts.slice(0, i).some((other) => tooSimilar(view, part, other, textCase)),
       );
-      if (textCase === 'lower' && alike) return null;
+      const twoCases = word.own?.name === true && others.some((part) => part === first);
+      if (textCase === 'lower' && (alike || twoCases)) return null;
       const extra = chooseExtraTile(word.id, view, rng, textCase, req.exclude);
       const tileIds: ItemId[] = extra === null ? [...word.parts] : [...word.parts, extra];
       const order = shuffle(
@@ -308,7 +315,9 @@ function buildIn(textCase: TextCase, req: BuildRequest, view: PlanningView, rng:
       );
       const tiles = order.map((i) => {
         const id = tileIds[i] ?? item;
-        return textOption(view, id, textCase, itemAudioKey(id, index));
+        const tile = textOption(view, id, textCase, itemAudioKey(id, index));
+        const text = itemText(index, id);
+        return i > 0 || text === null ? tile : { ...tile, text: writtenWord(word, text, textCase) };
       });
       task = {
         ...base,
@@ -335,7 +344,7 @@ function buildIn(textCase: TextCase, req: BuildRequest, view: PlanningView, rng:
       task = {
         ...base,
         exercise: 'E7_READ_MATCH',
-        text: written(word.text, textCase),
+        text: writtenWord(word, word.text, textCase),
         options: list.map((id) => ({
           item: id,
           text: null,
@@ -346,7 +355,7 @@ function buildIn(textCase: TextCase, req: BuildRequest, view: PlanningView, rng:
         hint: word.parts.map((part) => itemAudioKey(part, index)),
         reward: [word.id],
         prompt: [...E7_PROMPT],
-        display: [written(word.text, textCase)],
+        display: [writtenWord(word, word.text, textCase)],
       };
       break;
     }

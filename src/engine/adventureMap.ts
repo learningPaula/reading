@@ -68,6 +68,10 @@ function stepLabel(
   const [first] = introduced;
   if (first !== undefined && isSmallId(first)) return itemText(index, first);
   const texts = introduced.flatMap((id) => itemText(index, id) ?? []);
-  const words = new Set(index.content.words.filter((w) => w.role === 'reading').map((w) => w.text));
+  const words = new Set(
+    index.content.words
+      .filter((w) => w.role === 'reading' && w.own === undefined)
+      .map((w) => w.text),
+  );
   return texts.find((text) => words.has(text)) ?? texts[0] ?? null;
 }

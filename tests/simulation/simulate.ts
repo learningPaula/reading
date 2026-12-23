@@ -5,6 +5,7 @@
  */
 import { curriculum } from '../../src/content/curriculum';
 import { capitalsOnly, indexContent, itemKindOf, levelIndex } from '../../src/content/index';
+import { withPersonalWords, type PersonalWord } from '../../src/content/personalWords';
 import { adventureMap } from '../../src/engine/adventureMap';
 import { addDays, daysBetween } from '../../src/engine/dates';
 import { progressRecords } from '../../src/engine/leitner';
@@ -76,6 +77,8 @@ export interface SimulationOptions {
   bulb?: number;
   /** The child writes with a finger (E9); true when left out, as in the app. */
   tracing?: boolean;
+  /** Words the parent added on the first day (G30). */
+  own?: readonly PersonalWord[];
 }
 
 export interface DayReport {
@@ -174,7 +177,11 @@ function longestWait(
 export async function simulate(options: SimulationOptions): Promise<SimulationResult> {
   const params = options.params ?? DEFAULT_ENGINE_PARAMS;
   const letterCase = options.letterCase ?? 'lower';
-  const index = letterCase === 'upper' ? capitalsOnly(simulationIndex) : simulationIndex;
+  const all =
+    options.own === undefined
+      ? simulationIndex
+      : indexContent(withPersonalWords(curriculum, options.own));
+  const index = letterCase === 'upper' ? capitalsOnly(all) : all;
   const audio = { has: () => true, isRecorded: () => true };
   const { tracing = true } = options;
   const ctx: EngineContext = { index, params, audio, letterCase, tracing };

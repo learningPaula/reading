@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { curriculum } from '../../src/content/curriculum';
+import { indexContent } from '../../src/content/index';
+import { withPersonalWords } from '../../src/content/personalWords';
 import { addDays } from '../../src/engine/dates';
 import { makePlanner, planEnding } from '../../src/engine/planner';
 import { availableWords } from '../../src/engine/program';
@@ -19,6 +22,7 @@ import type {
   Task,
   TaskGrade,
 } from '../../src/engine/types';
+import { FAMILY } from '../personalWords.helper';
 import { attemptsFor } from './drive';
 import {
   EARLIER,
@@ -35,6 +39,14 @@ import {
 } from './fixtures';
 import { glyphsOf, newTodayOf, taskInvariantViolations } from './invariants';
 
+/** The program's own words would leave little room for those of the parent. */
+const ONLY_OWN = indexContent(
+  withPersonalWords(
+    { ...curriculum, sentences: [], words: curriculum.words.filter(({ role }) => role === 'cue') },
+    FAMILY,
+  ),
+);
+
 const BOXES: readonly Box[] = [0, 1, 2, 3, 4, 5];
 const GRADES: readonly TaskGrade[] = [
   'correct',
@@ -45,18 +57,20 @@ const GRADES: readonly TaskGrade[] = [
   'wrong',
 ];
 
-function randomRecord(id: ItemId, rng: Rng): ItemProgress {
+function randomRecord(id: ItemId, rng: Rng, metToday: number): ItemProgress {
   const answers = rng.int(6);
   const pattern = Array.from({ length: answers }, () => (rng.next() < 0.8 ? '1' : '0')).join('');
   const parent = /^(letter|small):/.test(id) && rng.next() < 0.1;
   return item(id, {
     box: BOXES[rng.int(BOXES.length)] ?? 0,
     dueDate: addDays(TODAY, rng.int(7) - 3),
-    introducedAt: !parent && rng.next() < 0.15 ? TODAY : EARLIER,
+    introducedAt: !parent && rng.next() < metToday ? TODAY : EARLIER,
     introducedBy: parent ? 'parent' : 'engine',
     correctDays: [EARLIER, YESTERDAY].filter(() => rng.next() < 0.6),
     recent: recentOf(pattern),
     gradedCount: answers,
+    // mastered once, whatever came later: words of the parent need it
+    masteredAt: YESTERDAY,
   });
 }
 
@@ -66,6 +80,8 @@ function randomRecord(id: ItemId, rng: Rng): ItemProgress {
  */
 function randomProgress(index: ContentIndex, rng: Rng): ProgressMap {
   const { content } = index;
+  // a word waits a day for everything in it, and names have many steps to wait for
+  const metToday = index === ONLY_OWN ? 0.01 : 0.15;
   const records: Partial<Record<ItemId, ItemProgress>> = {};
   const steps = content.steps.slice(0, rng.int(content.steps.length + 1));
   const updated = content.smallLetters.length > 0 && rng.next() < 0.2;
@@ -75,13 +91,13 @@ function randomProgress(index: ContentIndex, rng: Rng): ProgressMap {
     const count = n === steps.length - 1 ? rng.int(others.length + 1) : others.length;
     const ids: ItemId[] = [...(step.letter === null ? [] : [step.letter])];
     ids.push(...others.slice(0, count));
-    for (const id of ids) records[id] = randomRecord(id, rng);
+    for (const id of ids) records[id] = randomRecord(id, rng, metToday);
   });
   for (const word of availableWords(index, records, TODAY, PARAMS)) {
-    if (rng.next() < 0.4) records[word] = randomRecord(word, rng);
+    if (rng.next() < 0.4) records[word] = randomRecord(word, rng, metToday);
   }
   for (const phoneme of content.phonemes) {
-    if (rng.next() < 0.5) records[phoneme.id] = randomRecord(phoneme.id, rng);
+    if (rng.next() < 0.5) records[phoneme.id] = randomRecord(phoneme.id, rng, metToday);
   }
   return records;
 }
@@ -166,6 +182,7 @@ describe.each([
   ['levels 1-5', INDEX],
   ['levels 1-7', LATER_INDEX],
   ['levels 1-7 with small letters', SMALL_INDEX],
+  ['the whole program, all words to read added by the parent', ONLY_OWN],
 ])(
   'session property: every planned task is valid (13.4, §4, §5.1, G13, G15, G16), %s',
   (_, index) => {
