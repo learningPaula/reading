@@ -352,7 +352,7 @@ export const strings = {
   words: {
     title: 'Własne słowa',
     intro:
-      'Dopisz imię dziecka, kogoś bliskiego albo psa i nagraj je. Najpierw dziecko będzie je słyszeć w zadaniach o pierwszej literze, a gdy opanuje wszystkie litery, samo je ułoży i przeczyta. Słowa, zdjęcia i nagrania zostają na tym tablecie i w kopii zapasowej.',
+      'Dopisz imię dziecka, kogoś bliskiego albo psa i nagraj je. Najpierw dziecko będzie je słyszeć w zadaniach o pierwszej literze (chyba że słowo zaczyna się miękko, jak Piotr albo Nina), a gdy opanuje wszystkie litery, samo je ułoży i przeczyta. Słowa, zdjęcia i nagrania zostają na tym tablecie i w kopii zapasowej.',
     none: 'Nie ma tu jeszcze żadnego słowa.',
     unavailable:
       'Nie udało się odczytać słów. To nie znaczy, że zniknęły: uruchom aplikację ponownie i sprawdź „Baza danych” w zakładce „O aplikacji”.',
@@ -366,8 +366,8 @@ export const strings = {
     cancel: 'Anuluj',
     removeFailed: (error: string) => `Nie udało się usunąć słowa (${error}).`,
     stages: {
-      later: (level: number, letters: readonly string[]) =>
-        `${letters.length === 0 ? 'Litery już opanowane' : `Czeka na ${letters.length === 1 ? 'literę' : 'litery'}: ${letters.join(', ')}`}. Dostępne od poziomu ${String(level)} z 7.`,
+      later: (letters: readonly string[], level: number, now: number) =>
+        `${letters.length === 0 ? 'Litery już opanowane' : `Czeka na ${letters.length === 1 ? 'literę' : 'litery'}: ${letters.join(', ')}`}. Dostępne od poziomu ${String(level)} z 7 (dziecko jest na poziomie ${String(now)}).`,
       ready: 'Wszystkie litery opanowane: słowo pojawi się w jednej z najbliższych sesji.',
       learning: 'W nauce.',
       mastered: 'Opanowane.',
@@ -379,18 +379,19 @@ export const strings = {
     toRecord: (sounds: string) =>
       `Nagraj jeszcze: ${sounds}. Bez tego słowo nie pojawi się w zabawie.`,
     phonemesToRecord: (letters: string) =>
-      `Brakuje głoski: ${letters}. Nagraj ją w zakładce „Nagrania”.`,
+      `Brakuje nagrań głosek: ${letters}. Zrobisz je w zakładce „Nagrania”.`,
     wordHint: 'całe słowo, normalnym głosem',
     form: {
       title: 'Nowe słowo',
       text: 'Słowo',
       textHint:
-        'Jedno słowo, np. Zosia. Potem nie da się go poprawić, tylko usunąć i dodać od nowa.',
+        'Jedno słowo, które czyta się tak, jak się je pisze po polsku: Zosia albo Reksio, ale nie Charlie. Potem nie da się go poprawić, tylko usunąć i dodać od nowa.',
       name: 'To imię albo nazwa: także wśród małych liter zaczyna się od wielkiej',
       problems: {
         empty: '',
         foreign: 'Liter Q, V i X nie ma w polskich słowach, więc dziecko ich tu nie pozna.',
-        letters: 'Wpisz jedno słowo z samych liter: bez spacji, cyfr i kresek.',
+        letters:
+          'Wpisz jedno słowo z samych polskich liter: bez spacji, cyfr, kresek i znaków takich jak é albo ü.',
         length: 'Słowo musi mieć od 2 do 12 liter.',
         noVowel: 'W słowie musi być samogłoska.',
         inProgram: 'Program sam uczy tego słowa.',
@@ -409,7 +410,7 @@ export const strings = {
       numbers: { sg: 'To jest…', pl: 'To są…' },
       picture: 'Obrazek',
       pictureHint:
-        'Najlepiej zdjęcie jednej osoby albo rzeczy. Gdy zdjęcia ma co najmniej trzy słowa, dziecko będzie też czytać słowo i wskazywać zdjęcie.',
+        'Najlepiej zdjęcie jednej osoby albo rzeczy, przy każdym słowie innej. Gdy co najmniej trzy słowa mają zdjęcia, dziecko będzie też czytać słowo i wskazywać jego zdjęcie.',
       choosePhoto: 'Wybierz zdjęcie',
       chooseDrawing: 'Wybierz rysunek z aplikacji',
       photoFailed: 'Nie udało się odczytać tego zdjęcia. Wybierz inne, najlepiej w formacie JPG.',

@@ -123,17 +123,20 @@ function mayReadNew({ ctx, state }: Planner): boolean {
 }
 
 /**
- * First words (G7): available words never seen, up to maxFirstWords. A word of the parent comes before
- * all others, but only one in a session does: ten names must not hold up the program. While the next
- * step waits for words of the last one, those come next: the child reads the new letter in words right
- * away. Then the words that have waited the longest have their turn.
+ * First words (G7): available words never seen, `limit` in a session. A word of the parent comes before
+ * all others, once a session and on top of the words of the program: ten names must not hold it up. A
+ * second one needs a place, and none of the program that could come. While the next step waits for words
+ * of the last one, those come next: the child reads the new letter in words right away. Then the words
+ * that have waited the longest have their turn.
  */
-export function firstWordCandidates(pl: Planner): Candidate[] {
+function newWords(pl: Planner, limit: number): Candidate[] {
   const { index, params } = pl.ctx;
   const state = pl.state;
-  if (!mayReadNew(pl)) return [];
-  const used = state.tasks.filter(({ task }) => task.source === 'firstWord').length;
-  if (used >= params.session.maxFirstWords[state.length]) return [];
+  const met = state.tasks.filter(({ task }) => task.source === 'firstWord');
+  const own = index.content.words.filter((w) => w.own !== undefined).map((w) => w.id);
+  const hadOwn = own.some((w) => met.some(({ task }) => task.target === w));
+  const places = limit - met.length;
+  if (!mayReadNew(pl) || places + Number(hadOwn) <= 0) return [];
   const words = availableWords(index, state.progress, state.date, params).filter(
     (w) => state.progress[w] === undefined && canAppear(pl, w),
   );
@@ -141,14 +144,15 @@ export function firstWordCandidates(pl: Planner): Candidate[] {
   if (wordsToMeet({ index, progress, audio: pl.ctx.audio, params }, date) === 0) {
     words.sort((a, b) => stepOfWord(index, a) - stepOfWord(index, b));
   }
-  const own = index.content.words.filter((w) => w.own !== undefined).map((w) => w.id);
-  const ofParent = own.filter((w) => words.includes(w));
   const ofProgram = words.filter((w) => !own.includes(w));
-  const hadOwn = state.tasks.some(
-    ({ task }) => task.source === 'firstWord' && own.some((w) => w === task.target),
-  );
+  const ofParent = places > 0 ? own.filter((w) => words.includes(w)) : [];
   const order = hadOwn ? [...ofProgram, ...ofParent] : [...ofParent, ...ofProgram];
   return order.map((w) => ({ item: w, source: 'firstWord' }));
+}
+
+/** New words that wait for a place after the reviews: up to session.maxFirstWords. */
+export function firstWordCandidates(pl: Planner): Candidate[] {
+  return newWords(pl, pl.ctx.params.session.maxFirstWords[pl.state.length]);
 }
 
 /**
@@ -159,11 +163,10 @@ export function readingBeforeReviews(pl: Planner): boolean {
   return dueItems(pl).learning.length <= sessionTasks(pl.ctx.params, pl.state) - pl.i;
 }
 
-/** Whether a new word comes before the reviews (session.firstWordsBeforeReviews). */
-export function wordsBeforeReviews(pl: Planner): boolean {
-  const { length, tasks } = pl.state;
-  const met = tasks.filter(({ task }) => task.source === 'firstWord').length;
-  return met < pl.ctx.params.session.firstWordsBeforeReviews[length] && readingBeforeReviews(pl);
+/** New words that come before the reviews: up to session.firstWordsBeforeReviews. */
+export function wordsBeforeReviews(pl: Planner): Candidate[] {
+  const limit = pl.ctx.params.session.firstWordsBeforeReviews[pl.state.length];
+  return readingBeforeReviews(pl) ? newWords(pl, limit) : [];
 }
 
 /**

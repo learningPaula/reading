@@ -114,10 +114,11 @@ function sentenceNeeds(content: Content): ReadonlyMap<SentenceId, readonly Need[
 function syllableAudio(content: Content): ReadonlyMap<SyllableId, SyllableAudioKey> {
   const first = new Map<string, SyllableAudioKey>();
   return new Map(
-    [...content.syllables, ...content.looseSyllables].map(({ id, text }) => {
+    [...content.syllables, ...content.looseSyllables].map((syllable) => {
+      const { id, text } = syllable;
       const sounds = soundsOf(text);
       const key = first.get(sounds) ?? id;
-      first.set(sounds, key);
+      if (!('own' in syllable)) first.set(sounds, key);
       return [id, key];
     }),
   );

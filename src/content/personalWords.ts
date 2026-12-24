@@ -14,6 +14,7 @@ import {
   softens,
   toGraphemes,
 } from './graphemes';
+import { splitWord } from './syllables';
 import type {
   Content,
   EpochMs,
@@ -51,6 +52,8 @@ export const MAX_LETTERS = 12;
 export const MAX_PARTS = 4;
 /** The longest syllable of the program: DŹWIEDŹ. */
 const MAX_PART_LETTERS = 7;
+/** Words of the program that are also first names. A child called so has its own, with its photo. */
+const NAMES_TOO: ReadonlySet<string> = new Set(['MIKOŁAJ', 'RÓŻA']);
 
 export type TextProblem =
   'empty' | 'foreign' | 'letters' | 'length' | 'noVowel' | 'inProgram' | 'twice';
@@ -81,9 +84,8 @@ export function textProblem(
   if (!/^[A-ZĄĆĘŁŃÓŚŹŻ]+$/u.test(text)) return 'letters';
   if (text.length < 2 || text.length > MAX_LETTERS) return 'length';
   if (!hasVowel(text)) return 'noVowel';
-  if (content.words.some((w) => w.role === 'reading' && w.own === undefined && w.text === text)) {
-    return 'inProgram';
-  }
+  const taught = content.words.some((w) => w.role === 'reading' && !w.own && w.text === text);
+  if (taught && !NAMES_TOO.has(text)) return 'inProgram';
   return others.some((word) => word.text === text) ? 'twice' : null;
 }
 
@@ -112,6 +114,21 @@ function isUsable(word: PersonalWord, content: Content, others: readonly Persona
 }
 
 const DRAWINGS: ReadonlySet<ImageId> = new Set([...wordPictures.values()].map((p) => p.hexcode));
+
+function sameBytes(a: ArrayBuffer, b: ArrayBuffer): boolean {
+  if (a.byteLength !== b.byteLength) return false;
+  const [one, other] = [new Uint8Array(a), new Uint8Array(b)];
+  return one.every((byte, i) => byte === other[i]);
+}
+
+/** One photo given to two words is one image: E7 never shows the same picture twice. */
+function imageOf({ id, picture }: PersonalWord, words: readonly PersonalWord[]): ImageId {
+  if (picture.kind === 'drawing') return picture.hexcode;
+  const first = words.find(
+    (word) => word.picture.kind === 'photo' && sameBytes(word.picture.bytes, picture.bytes),
+  );
+  return first?.id ?? id;
+}
 
 const CLOSED: StepId = 'step:closed-1';
 const CLUSTERS: StepId = 'step:clusters';
@@ -152,14 +169,21 @@ export function withPersonalWords(content: Content, words: readonly PersonalWord
   };
 
   const isLetter = (part: string): LetterDef | undefined => letters.get(part);
+  /** What the child reads, however the parent cut it: the syllables, TOM as one and not as TO + M. */
+  const syllablesOf = (text: string): readonly string[] => {
+    const syllables = splitWord(text);
+    return syllables.some((part) => isLetter(part)?.vowel === false) ? [text] : syllables;
+  };
   const defOf = (word: PersonalWord): WordDef => {
     const { id, text, name, number, picture } = word;
-    const untaught = word.parts.filter((part) => !isLetter(part) && !taught.has(part));
+    const untaught = [...word.parts, ...syllablesOf(text)].filter(
+      (part) => !isLetter(part) && !taught.has(part),
+    );
     // MA-RI-A: no tile shows it, but the whole word has the I that only softens
     const softI = softens(text) ? stepWith(SOFT_I) : [];
     const waits = [...new Set([...untaught.flatMap(waitsFor), ...softI])];
-    const parts = word.parts.flatMap((part) => taught.get(part) ?? []);
-    const photo = picture.kind === 'photo';
+    // PAN is a syllable of the program: like KOT it comes with its step
+    const parts = [text, ...word.parts].flatMap((part) => taught.get(part) ?? []);
     return {
       id,
       text,
@@ -169,11 +193,11 @@ export function withPersonalWords(content: Content, words: readonly PersonalWord
       ),
       graphemes: toGraphemes(text),
       number,
-      image: photo ? id : picture.hexcode,
+      image: imageOf(word, added),
       firstSound: firstSoundOf(text),
       level: last([...stepsOf(text), ...parts, ...waits])?.level ?? '7d',
       // a drawing the parent picks can fit other words too: a dog is AZOR and PIES
-      e7Eligible: photo,
+      e7Eligible: picture.kind === 'photo',
       stem: asciiSlug(text),
       own: { name, waitsFor: waits },
     };
@@ -187,6 +211,7 @@ export function withPersonalWords(content: Content, words: readonly PersonalWord
       text: part,
       graphemes: toGraphemes(part),
       after,
+      own: true,
     };
     loose.set(part, def);
   }

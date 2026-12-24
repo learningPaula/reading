@@ -44,7 +44,9 @@ function soundsOf(index: ContentIndex, { id, text }: PersonalWord): Sound[] {
 }
 
 function stageText(stage: WordStage): string {
-  return stage.kind === 'later' ? s.stages.later(stage.level, stage.letters) : s.stages[stage.kind];
+  return stage.kind === 'later'
+    ? s.stages.later(stage.letters, stage.level, stage.now)
+    : s.stages[stage.kind];
 }
 
 /** "Słowa": the names and other words the parent adds, with pictures and recordings (G30). */
@@ -185,7 +187,7 @@ function WordEntry({ word, index, progress, today, takes, onEdit, onRemove }: Wo
         {asking ? (
           <div className={styles.asking}>
             <p>{s.confirmRemove}</p>
-            <button type="button" className={parentStyles.primary} onClick={remove}>
+            <button type="button" className={parentStyles.primary} disabled={busy} onClick={remove}>
               {s.removeYes}
             </button>
             <button type="button" className={parentStyles.button} onClick={() => setAsking(false)}>

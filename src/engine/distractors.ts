@@ -252,8 +252,9 @@ function beginAlike(a: WordDef, b: WordDef): number {
  * target and each other, no picture conflict (G14), not excluded, at most one of all options
  * introduced today (§4). Ranked by same first part (+2) and same first grapheme (+1). At least
  * words.e7MinMatchingDistractors of them must match, but only when another e7Eligible word matches
- * the target and comes no later than its land; a target that no such word matches (DOM, JAJO,
- * HIPOPOTAM, ...) takes the best non-matching ones (G13: "gdzie to możliwe").
+ * the target and comes no later than its land (one of the parent: when the child can read it already);
+ * a target that no such word matches (DOM, JAJO, HIPOPOTAM, ...) takes the best non-matching ones
+ * (G13: "gdzie to możliwe").
  */
 export function chooseE7Distractors(
   word: WordId,
@@ -266,7 +267,8 @@ export function chooseE7Distractors(
   const count = view.params.options.e7 - 1;
   const targetNew = view.newToday.has(word) || view.progress[word] === undefined;
   const matchScore = (w: WordDef): number => beginAlike(w, target);
-  const candidates = availableWords(view.index, view.progress, view.today, view.params)
+  const available = availableWords(view.index, view.progress, view.today, view.params);
+  const candidates = available
     .map((id) => view.index.words.get(id))
     .filter(
       (w): w is WordDef =>
@@ -289,6 +291,8 @@ export function chooseE7Distractors(
     (w) =>
       w.role === 'reading' &&
       w.e7Eligible &&
+      // the program brings its words soon; a name of the parent may have to wait for months
+      (w.own === undefined || available.includes(w.id)) &&
       landOf(w.level) <= landOf(target.level) &&
       apart(view, target, w) &&
       matchScore(w) > 0,

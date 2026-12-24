@@ -1,7 +1,7 @@
 import { isLetterId } from './ids';
 import { addDays } from './dates';
 import { itemState } from './leitner';
-import { availableWords } from './program';
+import { availableWords, programStatus } from './program';
 import type {
   ContentIndex,
   EngineParams,
@@ -13,8 +13,8 @@ import type {
 
 /** How far the child is with a word of the parent (G30), for the list of these words in the panel. */
 export type WordStage =
-  /** Its spelling comes later: the level of the program, and the letters not mastered yet. */
-  | { kind: 'later'; level: number; letters: readonly string[] }
+  /** Its spelling comes later: the letters not mastered yet, the level of the program, and the child's. */
+  | { kind: 'later'; letters: readonly string[]; level: number; now: number }
   /** One of the next sessions brings it, once it is recorded. */
   | { kind: 'ready' }
   | { kind: Exclude<ItemState, 'new'> };
@@ -34,15 +34,19 @@ export function stageOfWord(
   // what the child met today can be read tomorrow
   const soon = addDays(today, params.words.delayDays);
   if (availableWords(index, progress, soon, params).includes(id)) return { kind: 'ready' };
-  const waiting = new Set(
-    index.wordNeeds
-      .get(id)
-      ?.filter((need) => isLetterId(need) && progress[need]?.masteredAt == null)
-      .map((need) => index.letters.get(need as `letter:${string}`)?.glyph),
+  // as the parent spells it: the NI of ANIA is N and I
+  const spelled = word.graphemes
+    .flatMap((sign) => (index.lettersByGlyph.has(sign) ? [sign] : [...sign]))
+    .flatMap((glyph) => index.lettersByGlyph.get(glyph)?.id ?? []);
+  // SI comes with Ś: the word has no such letter, but waits for it once the child is learning it
+  const met = (index.wordNeeds.get(id) ?? []).filter(isLetterId).filter((need) => progress[need]);
+  const waiting = [...new Set([...spelled, ...met])].filter(
+    (letter) => progress[letter]?.masteredAt == null,
   );
   return {
     kind: 'later',
+    letters: waiting.flatMap((letter) => index.letters.get(letter)?.glyph ?? []),
     level: Number.parseInt(word.level, 10),
-    letters: [...new Set(word.graphemes)].filter((grapheme) => waiting.has(grapheme)),
+    now: Number.parseInt(programStatus(index, progress).currentLevel ?? '1', 10),
   };
 }

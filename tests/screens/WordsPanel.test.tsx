@@ -15,7 +15,7 @@ import { RepositoryContext } from '../../src/storage/repositoryContext';
 import type { RecordingKey } from '../../src/storage/types';
 import { DB_LIMIT_MS } from '../../src/storage/withLimit';
 import { item, masteredItem, TODAY } from '../engine/fixtures';
-import { DRAWING, own, PHOTO } from '../personalWords.helper';
+import { DRAWING, own } from '../personalWords.helper';
 import { recordingServices, WAV } from './recordingServices.helper';
 
 const ZOSIA = own('ZOSIA', { createdAt: 1 });
@@ -46,6 +46,10 @@ async function setup({ words = [], progress = [], recorded = [] }: Stored = {}) 
   await screen.findByTestId('words-panel');
   return { repository, store, ...services };
 }
+
+/** The bytes of the photos: Vitest takes any two ArrayBuffers for equal. */
+const photosOf = (words: readonly PersonalWord[]) =>
+  words.map(({ picture }) => (picture.kind === 'photo' ? [...new Uint8Array(picture.bytes)] : []));
 
 const button = (name: RegExp | string) => screen.getByRole('button', { name });
 const tap = (name: RegExp | string) => fireEvent.click(button(name));
@@ -110,7 +114,8 @@ describe('WordsPanel', () => {
 
   it.each([
     ['Max', /Liter Q, V i X nie ma/],
-    ['Babcia Ola', /jedno słowo z samych liter/],
+    ['Babcia Ola', /jedno słowo z samych polskich liter/],
+    ['René', /takich jak é/],
     ['A', /od 2 do 12 liter/],
     ['mama', /Program sam uczy tego słowa/],
     ['zosia', /już na liście/],
@@ -141,7 +146,81 @@ describe('WordsPanel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Nie udało się odczytać');
     tap('Zapisz słowo');
     await screen.findByTestId(`own-${ZOSIA.id}`);
-    expect(store.getWords()).toMatchObject([{ picture: { kind: 'photo', ...small } }]);
+    expect(store.getWords()).toMatchObject([{ picture: { mimeType: 'image/jpeg' } }]);
+    expect(photosOf(store.getWords())).toEqual([[7]]);
+  });
+
+  describe('the picture chosen last is the one that stays', () => {
+    const small = (byte: number) => ({
+      bytes: new Uint8Array([byte]).buffer,
+      mimeType: 'image/jpeg',
+    });
+    type Photo = Awaited<ReturnType<typeof shrinkPhoto>>;
+    /** Photos that take their time: each call of the list finishes one. */
+    const slowPhotos = () => {
+      const finish: ((photo: Photo) => void)[] = [];
+      vi.mocked(shrinkPhoto).mockImplementation(
+        () => new Promise((resolve) => finish.push(resolve)),
+      );
+      return (i: number, photo: Photo) =>
+        act(async () => {
+          finish[i]?.(photo);
+          await Promise.resolve();
+        });
+    };
+    const pickDog = () => {
+      tap('Wybierz rysunek z aplikacji');
+      tap('pies');
+    };
+
+    it('a drawing, over a photo that is still being made smaller', async () => {
+      const { store } = await setup();
+      const finish = slowPhotos();
+      tap('Dodaj słowo');
+      type('Zosia');
+      choosePhoto();
+      expect(button('Zapisz słowo')).toBeDisabled();
+      pickDog();
+      expect(button('Zapisz słowo')).toBeEnabled();
+      await finish(0, small(1));
+      tap('Zapisz słowo');
+      await screen.findByTestId(`own-${ZOSIA.id}`);
+      expect(store.getWords()).toMatchObject([{ picture: DRAWING }]);
+    });
+
+    it('the second photo, over a slower first one', async () => {
+      const { store } = await setup();
+      const finish = slowPhotos();
+      tap('Dodaj słowo');
+      type('Zosia');
+      choosePhoto('IMG_1.jpg');
+      choosePhoto('IMG_2.jpg');
+      await finish(1, small(2));
+      await finish(0, small(1));
+      tap('Zapisz słowo');
+      await screen.findByTestId(`own-${ZOSIA.id}`);
+      expect(photosOf(store.getWords())).toEqual([[2]]);
+    });
+
+    it('a drawing instead of a photo that cannot be read: nothing is wrong any more', async () => {
+      await setup();
+      tap('Dodaj słowo');
+      type('Zosia');
+      vi.mocked(shrinkPhoto).mockResolvedValueOnce(null);
+      choosePhoto('IMG_1.heic');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nie udało się odczytać');
+      pickDog();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(button('Zapisz słowo')).toBeEnabled();
+    });
+  });
+
+  it('takes the name of a child called Mikołaj, though the program teaches this word', async () => {
+    await setup();
+    tap('Dodaj słowo');
+    type('Mikołaj');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(tiles()).toEqual(['MI', 'KO', 'ŁAJ']);
   });
 
   it('changes everything but the spelling', async () => {
@@ -196,16 +275,16 @@ describe('WordsPanel', () => {
     });
     const stages: [PersonalWord, RegExp][] = [
       [ALA, /pojawi się w jednej z najbliższych sesji/],
-      [OLA, /Czeka na literę: O\. Dostępne od poziomu 2 z 7\./],
+      [OLA, /Czeka na literę: O\. Dostępne od poziomu 2 z 7 \(dziecko jest na poziomie 1\)\./],
       [LILA, /W nauce\./],
       [LOLA, /Opanowane\./],
-      [BRUNO, /Czeka na litery: B, R, U, N, O\. Dostępne od poziomu 6 z 7\./],
+      [BRUNO, /Czeka na litery: B, R, U, N, O\. Dostępne od poziomu 6 z 7 \(/],
     ];
     for (const [word, stage] of stages) expect(entry(word).getByText(stage)).toBeInTheDocument();
     expect(entry(ALA).queryByText(/Nagraj jeszcze/)).toBeNull();
     // the tile A is a letter of the program, recorded in the other tab; O has time
-    expect(entry(ALA).getByText(/Brakuje głoski: A\./)).toBeInTheDocument();
-    expect(entry(OLA).queryByText(/Brakuje głoski/)).toBeNull();
+    expect(entry(ALA).getByText(/Brakuje nagrań głosek: A\./)).toBeInTheDocument();
+    expect(entry(OLA).queryByText(/Brakuje nagrań/)).toBeNull();
   });
 
   it('a word the program teaches by now, or a damaged one, says so and can be deleted', async () => {
@@ -222,7 +301,8 @@ describe('WordsPanel', () => {
   });
 
   it('records the word right there; meanwhile it can be neither changed nor deleted', async () => {
-    const { repository, record, player } = await setup({ words: [ZOSIA] });
+    const { repository, record, player } = await setup({ words: [ZOSIA, BRUNO] });
+    fireEvent.click(entry(BRUNO).getByRole('button', { name: 'Usuń słowo' }));
     let finish: () => void = () => undefined;
     record.mockImplementationOnce(async ({ beforeStart }) => {
       await beforeStart();
@@ -234,6 +314,8 @@ describe('WordsPanel', () => {
     expect(entry(ZOSIA).getByRole('button', { name: 'Zmień' })).toBeDisabled();
     expect(entry(ZOSIA).getByRole('button', { name: 'Usuń słowo' })).toBeDisabled();
     expect(button('Dodaj słowo')).toBeDisabled();
+    // the question was asked before: the take of a deleted word would be stored after it
+    expect(button('Tak, usuń')).toBeDisabled();
     act(() => finish());
     expect(await recordingRow(ZOSIA.id).findByText('Zapisano.')).toBeInTheDocument();
     expect(player.play).toHaveBeenCalledWith(ZOSIA.id);
@@ -279,11 +361,12 @@ describe('WordsPanel', () => {
   });
 
   it('keeps a photo until another one is chosen', async () => {
-    const { store } = await setup({ words: [{ ...ZOSIA, picture: PHOTO }] });
+    const { store } = await setup({ words: [ZOSIA] });
     fireEvent.click(entry(ZOSIA).getByRole('button', { name: 'Zmień' }));
     tap('To są…');
     tap('Zapisz słowo');
     await screen.findByTestId(`own-${ZOSIA.id}`);
-    expect(store.getWords()).toMatchObject([{ number: 'pl', picture: PHOTO }]);
+    expect(store.getWords()).toEqual([{ ...ZOSIA, number: 'pl' }]);
+    expect(photosOf(store.getWords())).toEqual(photosOf([ZOSIA]));
   });
 });

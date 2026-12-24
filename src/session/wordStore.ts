@@ -46,6 +46,13 @@ export function createWordStore(
   const refresh = async (): Promise<void> => {
     setWords(await repository.listWords());
   };
+  /** One change after another: what a deletion takes along depends on the words that stay. */
+  let last: Promise<void> = Promise.resolve();
+  const inTurn = (change: () => Promise<void>): Promise<void> => {
+    const turn = last.then(change);
+    last = turn.catch(() => undefined);
+    return turn;
+  };
 
   return {
     getWords: () => words,
@@ -64,21 +71,23 @@ export function createWordStore(
       return loaded;
     },
     refresh,
-    async save(word) {
-      await repository.putWord(word);
-      setWords([...words.filter(({ id }) => id !== word.id), word].sort(compareWords));
-    },
-    async remove({ id }) {
-      const left = words.filter((word) => word.id !== id);
-      const { tiles } = indexWith(left);
-      // a syllable of an earlier division too: no list shows its recording any more
-      const orphans = [...recordings.getKeys()].filter(
-        (key) => key === id || (key.startsWith('syl:') && !tiles.has(key as `syl:${string}`)),
-      );
-      await repository.deleteWord(id, orphans);
-      recordings.dropped(orphans);
-      setWords(left);
-    },
+    save: (word) =>
+      inTurn(async () => {
+        await repository.putWord(word);
+        setWords([...words.filter(({ id }) => id !== word.id), word].sort(compareWords));
+      }),
+    remove: ({ id }) =>
+      inTurn(async () => {
+        const others = () => words.filter((word) => word.id !== id);
+        const { tiles } = indexWith(others());
+        // a syllable of an earlier division too: no list shows its recording any more
+        const orphans = [...recordings.getKeys()].filter(
+          (key) => key === id || (key.startsWith('syl:') && !tiles.has(key as `syl:${string}`)),
+        );
+        await repository.deleteWord(id, orphans);
+        recordings.dropped(orphans);
+        setWords(others());
+      }),
   };
 }
 

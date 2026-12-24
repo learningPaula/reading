@@ -108,16 +108,15 @@ function planMain(pl: Planner): Task | null {
   const lastE0 = pl.state.tasks.findLast(({ task }) => task.exercise === 'E0_FIRST_SOUND_PIC');
   const e0Spaced = lastE0 === undefined || pl.i - lastE0.task.index - 1 >= params.session.minGap;
   const e0 = e0Candidates(pl);
-  const firstWords = firstWordCandidates(pl);
   const sentences = sentenceCandidates(pl);
   const other = tryCandidates(pl, [
     ...requeueCandidates(pl),
     ...traceCandidates(pl),
     ...(e0Spaced ? e0 : []),
-    ...(wordsBeforeReviews(pl) ? firstWords : []),
+    ...wordsBeforeReviews(pl),
     ...(readingBeforeReviews(pl) ? sentences : []),
     ...reviewCandidates(pl),
-    ...firstWords,
+    ...firstWordCandidates(pl),
     ...sentences,
     ...confusedCandidates(pl),
     ...fillCandidates(pl),

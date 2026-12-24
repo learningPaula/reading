@@ -139,6 +139,8 @@ export interface LooseSyllableDef {
   graphemes: readonly string[];
   /** The last step the child needs to read it: a word with it waits until this step is complete. */
   after: StepId;
+  /** Only in words of the parent, who records it (G30). */
+  own?: true;
 }
 
 /** A tile of a reading word: a syllable, or a letter's item (G11: the O of O-KO, the T of KO + T). */
@@ -275,7 +277,8 @@ export interface ContentIndex {
   tiles: ReadonlyMap<SyllableId, Pick<SyllableDef, 'text' | 'graphemes'>>;
   /**
    * Audio key of every tile. Syllables that sound the same share the key of the one taught first
-   * (GÓ is heard as GU), so the parent records a sound once.
+   * (GÓ is heard as GU), so the parent records a sound once. RZYN and ŻYN, which only words of the
+   * parent have, do not: when one of these words is deleted, the other keeps its recording.
    */
   syllableAudio: ReadonlyMap<SyllableId, SyllableAudioKey>;
   /**

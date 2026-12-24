@@ -1,4 +1,4 @@
-import { Fragment, useState, type ChangeEvent, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { curriculum } from '../../content/curriculum';
 import { toGraphemes } from '../../content/graphemes';
 import {
@@ -54,8 +54,12 @@ export function WordForm({ word, others, onSave, onClose }: WordFormProps) {
   const [number, setNumber] = useState(word?.number ?? 'sg');
   const [picture, setPicture] = useState<PersonalPicture | null>(word?.picture ?? null);
   const [drawings, setDrawings] = useState(false);
-  const [busy, setBusy] = useState(false);
+  /** A photo is being made smaller. */
+  const [waiting, setWaiting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** How many pictures were chosen: the last one stays, also when an earlier photo is ready later. */
+  const choice = useRef(0);
 
   const problemOf = (text: string) =>
     word === null ? textProblem(text, curriculum, others) : null;
@@ -73,24 +77,34 @@ export function WordForm({ word, others, onSave, onClose }: WordFormProps) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    setBusy(true);
+    const mine = ++choice.current;
+    setWaiting(true);
     setError(null);
     void shrinkPhoto(file).then((photo) => {
-      setBusy(false);
+      if (mine !== choice.current) return;
+      setWaiting(false);
       if (photo === null) setError(s.form.photoFailed);
       else setPicture({ kind: 'photo', ...photo });
     });
   }
 
+  function onDrawing(hexcode: string) {
+    choice.current += 1;
+    setWaiting(false);
+    setError(null);
+    setPicture({ kind: 'drawing', hexcode });
+    setDrawings(false);
+  }
+
   function save() {
     if (picture === null) return;
-    setBusy(true);
+    setSaving(true);
     setError(null);
     const createdAt = word?.createdAt ?? Date.now();
     onSave({ id: personalWordId(text), text, parts, name, number, picture, createdAt }).then(
       onClose,
       (reason: unknown) => {
-        setBusy(false);
+        setSaving(false);
         setError(s.form.failed(errorName(reason)));
       },
     );
@@ -185,14 +199,7 @@ export function WordForm({ word, others, onSave, onClose }: WordFormProps) {
       {drawings && (
         <div className={styles.drawings} ref={intoView} data-testid="word-drawings">
           {DRAWINGS.map(({ hexcode, name: label }) => (
-            <button
-              key={hexcode}
-              type="button"
-              onClick={() => {
-                setPicture({ kind: 'drawing', hexcode });
-                setDrawings(false);
-              }}
-            >
+            <button key={hexcode} type="button" onClick={() => onDrawing(hexcode)}>
               <img src={picturePath(hexcode)} alt="" loading="lazy" draggable={false} />
               {label}
             </button>
@@ -208,7 +215,7 @@ export function WordForm({ word, others, onSave, onClose }: WordFormProps) {
         <button
           type="button"
           className={parentStyles.primary}
-          disabled={problem !== null || badParts !== null || picture === null || busy}
+          disabled={problem !== null || badParts !== null || picture === null || waiting || saving}
           onClick={save}
         >
           {s.form.save}

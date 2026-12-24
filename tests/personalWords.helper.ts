@@ -8,13 +8,14 @@ import type { ContentIndex, Task } from '../src/engine/types';
 
 /** The picture of PIES. */
 export const DRAWING: PersonalPicture = { kind: 'drawing', hexcode: '1F436' };
-export const PHOTO: PersonalPicture = {
+/** Another photo for every text: words with the same one never stand side by side. */
+export const photoOf = (text: string): PersonalPicture => ({
   kind: 'photo',
-  bytes: new ArrayBuffer(8),
+  bytes: Uint16Array.from([...text], (sign) => sign.charCodeAt(0)).buffer,
   mimeType: 'image/jpeg',
-};
+});
 
-/** A word as the parent adds it: a name with a photo, divided by the app. */
+/** A word as the parent adds it: a name with a photo of its own, divided by the app. */
 export function own(text: string, fields: Partial<PersonalWord> = {}): PersonalWord {
   return {
     id: personalWordId(text),
@@ -22,7 +23,7 @@ export function own(text: string, fields: Partial<PersonalWord> = {}): PersonalW
     parts: splitWord(text),
     name: true,
     number: 'sg',
-    picture: PHOTO,
+    picture: photoOf(text),
     createdAt: 1,
     ...fields,
   };

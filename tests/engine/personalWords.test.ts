@@ -4,9 +4,13 @@
 import { describe, expect, it } from 'vitest';
 import { curriculum } from '../../src/content/curriculum';
 import { indexContent } from '../../src/content/index';
-import { withPersonalWords, type PersonalWord } from '../../src/content/personalWords';
+import {
+  isPersonalWord,
+  withPersonalWords,
+  type PersonalWord,
+} from '../../src/content/personalWords';
 import type { ContentIndex, StepId, WordId } from '../../src/content/types';
-import { firstWordCandidates } from '../../src/engine/candidates';
+import { firstWordCandidates, wordsBeforeReviews } from '../../src/engine/candidates';
 import { exercisesFor } from '../../src/engine/eligibility';
 import { stageOfWord } from '../../src/engine/ownWords';
 import { makePlanner } from '../../src/engine/planner';
@@ -20,6 +24,7 @@ import type {
   ItemProgress,
   PlanningView,
   ProgressMap,
+  SessionLength,
   Task,
 } from '../../src/engine/types';
 import {
@@ -36,7 +41,7 @@ import {
   sessionState,
   viewOf,
 } from './fixtures';
-import { DRAWING, own } from '../personalWords.helper';
+import { DRAWING, own, photoOf } from '../personalWords.helper';
 
 const indexWith = (...words: readonly PersonalWord[]): ContentIndex =>
   indexContent(withPersonalWords(curriculum, words));
@@ -111,25 +116,38 @@ describe('availableWords: a word of the parent (SPEC §6)', () => {
 });
 
 describe('stageOfWord: what the parent is told', () => {
-  const [ala, zosia] = [own('ALA'), own('ZOSIA')];
-  const index = indexWith(ala, zosia);
+  const [ala, zosia, ania] = [own('ALA'), own('ZOSIA'), own('ANIA')];
+  const index = indexWith(ala, zosia, ania);
   const stage = (word: PersonalWord, ...known: ItemProgress[]) =>
     stageOfWord(index, word.id, progressOf(...known), TODAY, PARAMS);
   const base = taughtUntil('step:l');
 
   it('the letters it waits for, in its own order, and the level', () => {
-    expect(stage(ala)).toEqual({ kind: 'later', level: 2, letters: ['A', 'L'] });
+    expect(stage(ala)).toEqual({ kind: 'later', level: 2, now: 1, letters: ['A', 'L'] });
     const learning = [
       ...base.filter(({ id }) => id !== 'letter:l'),
       item('letter:l', { box: 2, masteredAt: null }),
     ];
-    expect(stage(ala, ...learning)).toEqual({ kind: 'later', level: 2, letters: ['L'] });
+    expect(stage(ala, ...learning)).toEqual({ kind: 'later', level: 2, now: 2, letters: ['L'] });
+  });
+
+  it('also the letters of NI and SI, which are signs of their own (G1)', () => {
+    expect(stage(ania)).toMatchObject({ letters: ['A', 'N', 'I'] });
+    expect(stage(ania, masteredItem('letter:a'))).toMatchObject({ letters: ['N', 'I'] });
+    expect(stage(zosia, ...base)).toMatchObject({ letters: ['Z', 'S'] });
   });
 
   it('only the level, when the letters are known and the spelling is not (SI comes with Ś)', () => {
     const level5 = taughtUntil('step:small-8');
-    expect(stage(zosia, ...level5)).toEqual({ kind: 'later', level: 7, letters: [] });
+    expect(stage(zosia, ...level5)).toEqual({ kind: 'later', level: 7, now: 5, letters: [] });
     expect(stage(zosia, ...taughtUntil(ALL))).toEqual({ kind: 'ready' });
+  });
+
+  it('Ś itself, once the child is learning it', () => {
+    const learning = taughtUntil('step:s-acute').map((record) =>
+      record.id === 'letter:ś' ? item('letter:ś', { box: 2, masteredAt: null }) : record,
+    );
+    expect(stage(zosia, ...learning)).toEqual({ kind: 'later', level: 7, now: 7, letters: ['Ś'] });
   });
 
   it('is ready the same day: the next session may bring it', () => {
@@ -173,27 +191,55 @@ describe('wordsToMeet: words of the parent', () => {
 describe('firstWordCandidates: a word of the parent', () => {
   const [ala, ola, lila] = [own('ALA'), own('OLA'), own('LILA')];
   const index = indexWith(ola, ala, lila);
-  const progress = progressOf(...taughtUntil('step:t'));
-  const candidates = (...met: ItemId[]): ItemId[] => {
+  const learned = taughtUntil('step:t');
+  /** New words after those of the session so far: before the reviews, and in all. */
+  const next = (length: SessionLength, met: readonly WordId[], known: readonly WordId[] = []) => {
     const tasks = met.map((target, i) => ({
       task: e2Task({ index: i, target, source: 'firstWord' }),
       result: null,
     }));
-    const state = sessionState({ progress, tasks });
-    const ctx = { index, params: PARAMS, audio: allAudio, letterCase: 'lower', tracing: false };
+    const progress = progressOf(...learned, ...[...known, ...met].map((id) => passingItem(id)));
+    const state = sessionState({ progress, tasks, length });
+    const ctx = { index, params: PARAMS, audio: allAudio, tracing: false };
     const planner = makePlanner({ ...ctx, letterCase: 'lower' }, state, createRng(1));
-    return firstWordCandidates(planner).map((c) => c.item);
+    const ids = (candidates: ReturnType<typeof firstWordCandidates>) =>
+      candidates.map((c) => c.item as WordId);
+    return { early: ids(wordsBeforeReviews(planner)), all: ids(firstWordCandidates(planner)) };
   };
+  const LENGTHS = ['short', 'normal'] as const;
 
-  it('comes before the other new words, in the order the parent added them', () => {
-    expect(candidates().slice(0, 3)).toEqual([ola.id, ala.id, lila.id]);
-    expect(candidates()).toContain('word:lama');
+  it.each(LENGTHS)('comes before the other new words, in the order they were added (%s)', (l) => {
+    const { early, all } = next(l, []);
+    expect(early.slice(0, 3)).toEqual([ola.id, ala.id, lila.id]);
+    expect(early).toContain('word:lama');
+    expect(all).toEqual(early);
   });
 
-  it('leaves the second new word of a session to the program', () => {
-    const second = candidates(ola.id);
-    expect(second[0]).toMatch(/^word:(?!my-)/);
-    expect(second.slice(-2)).toEqual([ala.id, lila.id]);
+  it.each(LENGTHS)('takes no place from the words of the program (%s)', (length) => {
+    const { early, all } = next(length, [ola.id]);
+    expect(early[0]).toMatch(/^word:(?!my-)/);
+    // the other names only when nothing else can come, and they do need a place
+    expect(early.filter(isPersonalWord)).toEqual([]);
+    expect(all.filter(isPersonalWord)).toEqual(length === 'short' ? [] : [ala.id, lila.id]);
+  });
+
+  it('one name a session, then as many words of the program as without it', () => {
+    expect(next('short', [ola.id, 'word:mama']).all).toEqual([]);
+    expect(next('normal', [ola.id, 'word:mama']).early).toEqual([]);
+    expect(next('normal', [ola.id, 'word:mama']).all.filter(isPersonalWord)).toEqual([]);
+    expect(next('normal', [ola.id, 'word:mama']).all).toContain('word:tata');
+    expect(next('normal', [ola.id, 'word:mama', 'word:tata']).all).toEqual([]);
+  });
+
+  it('a second name comes when the program has no word left, after the reviews', () => {
+    const rest = availableWords(index, progressOf(...learned), TODAY, PARAMS).filter(
+      (id) => !isPersonalWord(id),
+    );
+    const { early, all } = next('normal', [ola.id], rest);
+    expect(early).toEqual([]);
+    expect(all).toEqual([ala.id, lila.id]);
+    expect(next('normal', [ola.id, ala.id], rest).all).toEqual([]);
+    expect(next('short', [ola.id], rest).all).toEqual([]);
   });
 });
 
@@ -265,6 +311,36 @@ describe('tasks with a word of the parent', () => {
     expect(exercisesFor(zosia.id, viewWith(reviewed, { index: two }), 'review')).toEqual([
       'E6_BUILD_WORD',
     ]);
+  });
+
+  it('E7 needs three different photos: two words can have the same one', () => {
+    const twin = own('NOWAK', { picture: photoOf('ZOSIA') });
+    const reviewed = words(zosia.id, twin.id, kasia.id, tomek.id);
+    const withTwin = (...others: PersonalWord[]) =>
+      viewWith(reviewed, { index: indexWith(zosia, twin, ...others) });
+    expect(exercisesFor(zosia.id, withTwin(kasia), 'review')).toEqual(['E6_BUILD_WORD']);
+    const view = withTwin(kasia, tomek);
+    for (let seed = 1; seed <= 30; seed++) {
+      const task = build(zosia.id, 'E7_READ_MATCH', view, seed);
+      if (task.exercise !== 'E7_READ_MATCH') throw new Error('no E7');
+      expect(task.options.map((option) => option.item)).not.toContain(twin.id);
+    }
+  });
+
+  it('E7 does not wait for a photo that begins alike when its word cannot be read yet', () => {
+    const [ala, ola, lila, adam] = [own('ALA'), own('OLA'), own('LILA'), own('ADAM')];
+    const own4 = indexWith(ala, ola, lila, adam);
+    const e7 = (last: StepId, seed: number) => {
+      const reviewed = words(ala.id, ola.id, lila.id);
+      const view = viewOf(progressOf(...taughtUntil(last), ...reviewed), { index: own4 });
+      const task = build(ala.id, 'E7_READ_MATCH', view, seed);
+      return task.exercise === 'E7_READ_MATCH' ? task.options.map((option) => option.item) : [];
+    };
+    for (let seed = 1; seed <= 20; seed++) {
+      expect(e7('step:t', seed).toSorted()).toEqual([ala.id, lila.id, ola.id]);
+      // then it is there every time: the child must read more than the first letter
+      expect(e7('step:closed-1', seed)).toContain(adam.id);
+    }
   });
 
   it('E7 shows photos next to photos and drawings next to drawings', () => {

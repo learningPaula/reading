@@ -13,7 +13,7 @@ import {
 } from '../../src/content/personalWords';
 import type { StepId } from '../../src/content/types';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
-import { DRAWING, own } from '../personalWords.helper';
+import { DRAWING, own, photoOf } from '../personalWords.helper';
 
 const indexWith = (...words: PersonalWord[]) => indexContent(withPersonalWords(curriculum, words));
 const defOf = (added: PersonalWord) => indexWith(added).words.get(added.id);
@@ -50,6 +50,11 @@ describe('textProblem', () => {
     ['MAMA', 'inProgram'],
   ])('refuses "%s": %s', (text, reason) => {
     expect(problem(text)).toBe(reason);
+  });
+
+  it.each(['MIKOŁAJ', 'RÓŻA'])('accepts %s, a word of the program that is also a name', (text) => {
+    expect(curriculum.words.map((word) => word.text)).toContain(text);
+    expect(problem(text)).toBeNull();
   });
 
   it('lets the parent add a word that the program only says aloud (LEW), but none twice', () => {
@@ -108,6 +113,26 @@ describe('withPersonalWords', () => {
     expect(defOf(azor)).toMatchObject({ image: '1F436', e7Eligible: false });
   });
 
+  it('one photo of two words is one picture, so they are never two answers of a task', () => {
+    const [zosia, nowak, basia] = [
+      own('ZOSIA'),
+      own('NOWAK', { picture: photoOf('ZOSIA') }),
+      own('BASIA', { picture: photoOf('ZOSIE') }),
+    ];
+    const { words } = indexWith(zosia, nowak, basia);
+    const [first, same, other] = [zosia, nowak, basia].map(({ id }) => words.get(id)?.image);
+    expect(same).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
+  it('a child called Mikołaj has its own name next to the word with Santa Claus', () => {
+    const mikolaj = own('MIKOŁAJ');
+    const { words, wordNeeds } = indexWith(mikolaj);
+    expect(words.get('word:mikolaj')).toMatchObject({ text: 'MIKOŁAJ', image: '1F385' });
+    expect(words.get(mikolaj.id)).toMatchObject({ text: 'MIKOŁAJ', image: mikolaj.id });
+    expect(wordNeeds.has(mikolaj.id)).toBe(true);
+  });
+
   it('keeps Polish letters in the id, so two words never share a recording', () => {
     expect(personalWordId('JAŚ')).toBe('word:my-jaś');
     expect(personalWordId('JAS')).toBe('word:my-jas');
@@ -135,6 +160,13 @@ describe('withPersonalWords', () => {
     ['ANTEK', ['step:closed-1'], '5'],
     ['KAROL', ['step:closed-1'], '5'],
     ['JUREK', ['step:closed-1'], '5'],
+    // one closed syllable: its tiles TO + M alone would let it in on level 2
+    ['TOM', ['step:closed-1'], '5'],
+    ['AS', ['step:closed-1'], '5'],
+    ['MAKS', ['step:closed-1', 'step:clusters'], '6'],
+    ['JAŚ', ['step:s-acute'], '7'],
+    // a syllable that the program teaches: with its step
+    ['PAN', [], '5'],
     // two consonants side by side in one tile
     ['BRUNO', ['step:clusters'], '6'],
     // the I that only softens
@@ -151,6 +183,14 @@ describe('withPersonalWords', () => {
   it('waits for the I that only softens also when the parent cuts the word right after it', () => {
     const maria = own('MARIA', { parts: ['MA', 'RI', 'A'] });
     expect(defOf(maria)?.own?.waitsFor).toContain('step:soft-i');
+  });
+
+  it('waits for its closed syllable and its clusters also when the parent cuts them', () => {
+    const waitsFor = (text: string, parts: string[]) => defOf(own(text, { parts }))?.own?.waitsFor;
+    expect(waitsFor('TOMEK', ['TO', 'ME', 'K'])).toEqual(['step:closed-1']);
+    expect(waitsFor('ADAM', ['A', 'DA', 'M'])).toEqual(['step:closed-1']);
+    expect(waitsFor('ANTEK', ['AN', 'TE', 'K'])).toEqual(['step:closed-1']);
+    expect(waitsFor('KLARA', ['K', 'LA', 'RA'])).toEqual(['step:clusters']);
   });
 
   it('can always be read one day: every spelling of Polish has its step', () => {
@@ -174,13 +214,31 @@ describe('withPersonalWords', () => {
     const content = withPersonalWords(curriculum, [own('ADAM'), own('MADAM'), own('MALA')]);
     const added = content.looseSyllables.slice(curriculum.looseSyllables.length);
     expect(added).toEqual([
-      { id: 'syl:dam', text: 'DAM', graphemes: ['D', 'A', 'M'], after: 'step:closed-1' },
+      {
+        id: 'syl:dam',
+        text: 'DAM',
+        graphemes: ['D', 'A', 'M'],
+        after: 'step:closed-1',
+        own: true,
+      },
     ]);
     // TEK is a syllable of the program that waits for level 6 there; ANTEK need not
     const tek = indexWith(own('ANTEK'));
     expect(tek.content.looseSyllables.filter(({ id }) => id === 'syl:tek')).toEqual(
       curriculum.looseSyllables.filter(({ id }) => id === 'syl:tek'),
     );
+  });
+
+  it('shares a recording only with the program, never with another word of the parent', () => {
+    const words = [own('KATARZYNKA'), own('GRAŻYNKA'), own('JÓZEK')];
+    for (const added of [words, words.toReversed(), words.slice(1)]) {
+      const { syllableAudio } = indexWith(...added);
+      // either word can be deleted, and its recordings with it
+      expect(syllableAudio.get('syl:żyn')).toBe('syl:żyn');
+      if (added.length === 3) expect(syllableAudio.get('syl:rzyn')).toBe('syl:rzyn');
+      // these two the program says: it has files for them
+      expect(syllableAudio.get('syl:jó')).toBe('syl:ju');
+    }
   });
 
   it('leaves out what breaks a rule instead of breaking a session', () => {

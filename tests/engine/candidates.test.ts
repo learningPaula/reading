@@ -212,18 +212,21 @@ describe('wordsBeforeReviews', () => {
     tasks: history('warmup', 'word:lama', 'word:mata', 'word:emu'),
   });
 
-  it('is true for one word a session', () => {
+  const before = (state: Partial<SessionState>) => items(wordsBeforeReviews(planner(state)));
+
+  it('brings one word a session', () => {
     const state = afterWarmup(3);
-    expect(wordsBeforeReviews(planner(state))).toBe(true);
+    expect(before(state)).toEqual(items(firstWordCandidates(planner(state))));
+    expect(before(state)).toContain('word:mama');
     const tasks = [...state.tasks, ...history('firstWord', 'word:mama')];
-    expect(wordsBeforeReviews(planner({ ...state, tasks }))).toBe(false);
+    expect(before({ ...state, tasks })).toEqual([]);
   });
 
-  it('is false while more items in learning are due than the session has tasks left', () => {
-    expect(wordsBeforeReviews(planner(afterWarmup(9)))).toBe(true);
-    expect(wordsBeforeReviews(planner(afterWarmup(10)))).toBe(false);
+  it('brings none while more items in learning are due than the session has tasks left', () => {
+    expect(before(afterWarmup(9))).not.toEqual([]);
+    expect(before(afterWarmup(10))).toEqual([]);
     // what the child already knows well does not hold a new word back
-    expect(wordsBeforeReviews(planner(afterWarmup(10, { box: 4 })))).toBe(true);
+    expect(before(afterWarmup(10, { box: 4 }))).not.toEqual([]);
   });
 });
 

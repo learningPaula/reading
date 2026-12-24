@@ -1,13 +1,19 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { createRecordingStore } from '../../src/audio/recordingStore';
+import type { PersonalWord } from '../../src/content/personalWords';
+import { progressRecords } from '../../src/engine/leitner';
+import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
+import { itemAudioKey } from '../../src/engine/prompts';
 import { CONTENT_INDEX, createAppRunnerDeps } from '../../src/session/runnerDeps';
 import { openSession, todaySession } from '../../src/session/runner';
-import { createWordStore } from '../../src/session/wordStore';
+import { createWordStore, type WordStore } from '../../src/session/wordStore';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import type { RecordingKey } from '../../src/storage/types';
 import { DRAWING, own } from '../personalWords.helper';
+import { SIMULATION_START, knownBefore } from '../simulation/simulate';
 import { recordingRecord } from '../storage/fixtures';
+import { answerLikeScreen } from './answerTask.helper';
 
 const ZOSIA = own('ZOSIA', { createdAt: 1 });
 const BRUNO = own('BRUNO', { createdAt: 2 });
@@ -96,18 +102,95 @@ describe('the words of the parent (G30)', () => {
     await words.remove(BRUNO);
     expect([...recordings.getKeys()]).toEqual(['syl:bru']);
   });
+
+  it('so does one that another word only says the same (RZYN and ŻYN)', async () => {
+    const [kasia, grazyna] = [
+      own('KATARZYNKA', { createdAt: 1 }),
+      own('GRAŻYNKA', { createdAt: 2 }),
+    ];
+    const { recordings, words } = await setup(['syl:rzyn', 'syl:żyn', 'syl:gra']);
+    await words.save(kasia);
+    await words.save(grazyna);
+    await words.remove(kasia);
+    expect([...recordings.getKeys()].sort()).toEqual(['syl:gra', 'syl:żyn']);
+    const index = words.getIndex();
+    const parts = index.words.get(grazyna.id)?.parts ?? [];
+    expect(parts.map((part) => itemAudioKey(part, index))).toEqual([
+      'syl:gra',
+      'syl:żyn',
+      'syl:ka',
+    ]);
+  });
+
+  describe('changes one right after the other', () => {
+    const BRUNA = own('BRUNA', { createdAt: 3 });
+    const texts = (list: readonly PersonalWord[]) => list.map(({ text }) => text);
+
+    it('two deletions leave neither the words nor the syllable that they shared', async () => {
+      const { repository, recordings, words } = await setup([BRUNO.id, BRUNA.id, 'syl:bru']);
+      for (const word of [ZOSIA, BRUNO, BRUNA]) await words.save(word);
+      await Promise.all([words.remove(BRUNO), words.remove(BRUNA)]);
+      expect(texts(words.getWords())).toEqual(['ZOSIA']);
+      expect(texts(await repository.listWords())).toEqual(['ZOSIA']);
+      expect([...recordings.getKeys()]).toEqual([]);
+    });
+
+    it('a word saved just before a deletion stays on the list', async () => {
+      const { repository, words } = await setup();
+      for (const word of [ZOSIA, BRUNO]) await words.save(word);
+      await Promise.all([words.save(BRUNA), words.remove(BRUNO)]);
+      expect(texts(words.getWords())).toEqual(['ZOSIA', 'BRUNA']);
+      expect(texts(await repository.listWords())).toEqual(['ZOSIA', 'BRUNA']);
+    });
+
+    it('one that fails does not stop the next', async () => {
+      const { repository, words } = await setup();
+      await words.save(BRUNO);
+      vi.spyOn(repository, 'putWord').mockRejectedValueOnce(new Error('full'));
+      const [saved, removed] = await Promise.allSettled([words.save(ZOSIA), words.remove(BRUNO)]);
+      expect([saved.status, removed.status]).toEqual(['rejected', 'fulfilled']);
+      expect(words.getWords()).toEqual([]);
+    });
+  });
 });
 
 describe('the runner of the app', () => {
-  it('▶ waits for the words: without them a session with one would not be resumed', async () => {
-    const { repository, recordings, words } = await setup();
+  it('▶ waits for the words: a session interrupted at one of them goes on with it', async () => {
+    const phonemes = CONTENT_INDEX.content.letters.map(({ id }) => itemAudioKey(id, CONTENT_INDEX));
+    const { repository, recordings, words } = await setup([
+      ...(phonemes as RecordingKey[]),
+      ZOSIA.id,
+      'syl:sia',
+    ]);
     await repository.putWord(ZOSIA);
-    const deps = createAppRunnerDeps(repository, recordings, words);
-    expect(deps.ctx.index).toBe(CONTENT_INDEX);
-    const which = todaySession(deps);
-    await openSession(deps);
-    expect(deps.ctx.index.words.has(ZOSIA.id)).toBe(true);
-    expect(await which).toBe('regular');
+    const progress = progressRecords(knownBefore('7d', DEFAULT_ENGINE_PARAMS));
+    await repository.commit({ progress });
+    const depsWith = (store: WordStore) => ({
+      ...createAppRunnerDeps(repository, recordings, store),
+      today: () => SIMULATION_START,
+    });
+    const session = await openSession(depsWith(words));
+    if (session === null) throw new Error('no session');
+    let at = 0;
+    let step = await session.next(at);
+    while (step.kind === 'task' && step.task.target !== ZOSIA.id) {
+      at += 4000;
+      await session.answer(answerLikeScreen(step.task, session.id, SIMULATION_START, at));
+      step = await session.next(at);
+    }
+    expect(step).toMatchObject({ kind: 'task', task: { exercise: 'E6_BUILD_WORD' } });
+
+    // the app starts again, and everything else is read before the words
+    const list = repository.listWords.bind(repository);
+    repository.listWords = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return list();
+    };
+    const deps = depsWith(createWordStore(repository, CONTENT_INDEX, recordings));
+    expect(await todaySession(deps)).toBe('resume');
+    const again = await openSession(deps);
+    expect(again?.id).toBe(session.id);
+    expect(await again?.next(at)).toEqual(step);
   });
 
   it('an unreadable database stops ▶, as it does without words', async () => {
