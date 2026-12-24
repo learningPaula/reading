@@ -143,11 +143,9 @@
 .exercise[data-small] :is(.option[data-variant='text'], .part, .merged, .slot) {
   align-content: center;
 }
-.exercise[data-small] .readWord {
-  padding-top: 2px;
-}
-.exercise[data-small] .sentence {
-  padding-top: 0.22em; /* as much room above the stroke of Ś as below j */
+/* as much room above the stroke of Ś as below j */
+.exercise[data-small] :is(.readWord, .sentence) {
+  padding-top: 0.22em;
 }
 
 /* E0 sound buttons differ by colour (G29) */

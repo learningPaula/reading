@@ -100,10 +100,11 @@ function recordsFor(seeded: SeededTask) {
       planningView(ctx, state),
       createRng(seed),
     );
+  let built = build(3);
   const says = (task: Task | null) => task?.exercise === 'E3_FIRST_LETTER' && task.cueWord === cue;
-  const seed = Array.from({ length: 200 }, (_, i) => i + 3).find((i) => says(build(i)));
-  const built = cue !== undefined && seed === undefined ? null : build(seed ?? 3);
-  if (built === null) throw new Error(`cannot build ${exercise} for ${target}`);
+  for (let i = 4; cue !== undefined && !says(built) && i < 300; i++) built = build(i);
+  if (built === null || (cue !== undefined && !says(built)))
+    throw new Error(`cannot build ${exercise} for ${target}`);
   const task = options === undefined ? built : withOptions(built, options, small);
   const withTask = { ...state, tasks: [{ task, result: null }] };
   return {
@@ -112,12 +113,16 @@ function recordsFor(seeded: SeededTask) {
     sessionState: withTask,
     sessions: [sessionRecordOf(withTask, null)],
     attempts: [],
-    own: own.map(({ picture, ...word }) => ({
-      ...word,
-      picture: picture.kind === 'photo' ? null : picture,
-    })),
+    own: withoutPhotos(own),
   };
 }
+
+/** The page paints the photos: bytes do not travel into it. */
+const withoutPhotos = (own: readonly PersonalWord[]) =>
+  own.map(({ picture, ...word }) => ({
+    ...word,
+    picture: picture.kind === 'photo' ? null : picture,
+  }));
 
 export interface SeededHistory {
   /** Finished sessions, one a day, the last one yesterday (or today). */
@@ -129,10 +134,15 @@ export interface SeededHistory {
   doneToday?: boolean;
   /** Tries stored for each session, every fifth one wrong; without them no try is stored. */
   tries?: number;
+  /** Words of the parent, recorded. */
+  own?: readonly PersonalWord[];
+  /** Nothing waits for a review today, so a session begins with what is new. */
+  reviewed?: boolean;
 }
 
 /** Records of a child who has been playing for a while. */
-function historyFor({ sessions, steps, won, doneToday = false, tries = 0 }: SeededHistory) {
+function historyFor(history: SeededHistory) {
+  const { sessions, steps, won, doneToday = false, tries = 0, own = [], reviewed } = history;
   const today = localToday();
   const last = doneToday ? today : addDays(today, -1);
   const known = curriculum.steps.slice(0, steps);
@@ -141,6 +151,7 @@ function historyFor({ sessions, steps, won, doneToday = false, tries = 0 }: Seed
   const progress = [...letters, ...known.flatMap((s) => s.syllables)].map((id) => ({
     ...newProgress(id, itemKindOf(id), day, 'engine', program.params),
     masteredAt: letters.slice(0, won).includes(id) ? day : null,
+    ...(reviewed === true && { box: 4, dueDate: addDays(today, 3) }),
   }));
   const records = Array.from({ length: sessions }, (_, i) => {
     const date = addDays(last, i + 1 - sessions);
@@ -180,7 +191,14 @@ function historyFor({ sessions, steps, won, doneToday = false, tries = 0 }: Seed
       };
     }),
   );
-  return { task: null, progress, sessionState: null, sessions: records, attempts, own: [] };
+  return {
+    task: null,
+    progress,
+    sessionState: null,
+    sessions: records,
+    attempts,
+    own: withoutPhotos(own),
+  };
 }
 
 function withOptions(task: Task, ids: readonly ItemId[], small: boolean): Task {

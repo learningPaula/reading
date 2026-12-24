@@ -297,8 +297,8 @@ test('the widths of the letters hold for every syllable a parent can write', asy
   const capitals = [...'AĄBCĆDEĘFGHIJKLŁMNŃOÓPRSŚTUWYZŹŻ'];
   const all = [...capitals, ...capitals.map((letter) => letter.toLowerCase())];
   const pairs = all.flatMap((a) => all.map((b) => a + b));
-  // f and t stand a little closer to the next letter than side by side
-  expect(await misjudged(page, [...all, ...pairs], 0.03)).toEqual([]);
+  // ff is one sign, narrower than two of them
+  expect(await misjudged(page, [...all, ...pairs], 0.05)).toEqual([]);
 });
 
 test('the table of widths (fit.ts) has room for every tile of the program', async ({ page }) => {

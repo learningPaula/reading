@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { DRAWING, own } from '../tests/personalWords.helper';
 import { openParentPanel } from './helpers';
 import { seedHistory } from './seed';
 
@@ -27,8 +28,11 @@ async function problems(page: Page): Promise<string[]> {
 test('every tab of the panel fits the tablet', async ({ page }) => {
   await page.addInitScript(() => {
     Element.prototype.requestFullscreen = () => Promise.reject(new Error('off in this test'));
+    // an iPad adds words and records only in the app opened from the home screen
+    Object.defineProperty(navigator, 'standalone', { value: true });
   });
-  await seedHistory(page, { sessions: 24, steps: 12, won: 6, tries: 14 });
+  const words = [own('ŚWIĘTOJAŃSKI'), own('AZOR', { picture: DRAWING })];
+  await seedHistory(page, { sessions: 24, steps: 12, won: 6, tries: 14, own: words });
   await openParentPanel(page);
   await expect(page.getByTestId('progress-panel')).toBeVisible();
   // the weekly report comes first; the earlier weeks are one touch away each
@@ -48,15 +52,28 @@ test('every tab of the panel fits the tablet', async ({ page }) => {
   await expect(page.getByTestId('progress-letter:a')).toBeVisible();
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
-    for (const tab of ['Postęp', 'Nagrania', 'Ustawienia', 'Kopia zapasowa', 'O aplikacji']) {
-      await page.getByRole('button', { name: tab, exact: true }).tap();
-      const shown = `${tab} ${String(viewport.width)}`;
+    const look = async (what: string) => {
+      const shown = `${what} ${String(viewport.width)}`;
       expect(await problems(page), shown).toEqual([]);
       if (process.env.SHOTS !== undefined) {
         await page.waitForTimeout(200);
         await page.screenshot({ path: `${process.env.SHOTS}/${shown.replaceAll(' ', '-')}.png` });
       }
+    };
+    for (const tab of ['Postęp', 'Nagrania', 'Ustawienia', 'Kopia zapasowa', 'O aplikacji']) {
+      await page.getByRole('button', { name: tab, exact: true }).tap();
+      await look(tab);
     }
+    await page.getByRole('button', { name: 'Słowa', exact: true }).tap();
+    await expect(page.getByTestId('own-word:my-świętojański')).toBeVisible();
+    await look('Słowa');
+    await page.getByRole('button', { name: 'Dodaj słowo' }).tap();
+    await page.getByLabel('Słowo', { exact: true }).fill('Małgorzatkowo');
+    await page.getByRole('button', { name: 'Wybierz rysunek z aplikacji' }).tap();
+    await look('za długie słowo');
+    await page.getByLabel('Słowo', { exact: true }).fill('Wmawmawmawma');
+    await look('najszersze słowo');
+    await page.getByRole('button', { name: 'Anuluj' }).tap();
   }
 });
 
