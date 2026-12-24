@@ -397,17 +397,17 @@ prowadzą kłębek „palcem” tylko w Chromium, więc iPada warto sprawdzić r
 
 Słowo, które dodasz i nagrasz, dziecko najpierw tylko słyszy: „Na jaką literkę zaczyna się…?”.
 Pierwszy raz w jednej z najbliższych sesji (a gdy nie zna jeszcze pierwszej litery, zaraz po jej
-wprowadzeniu), potem mniej więcej co dwa tygodnie. W sesji jest najwyżej jedno takie słowo. Słów, które
-zaczynają się miękko, jak Piotr albo Nina, w tym zadaniu nie ma. Układać słowo dziecko zacznie dopiero,
-gdy opanuje wszystkie litery.
+wprowadzeniu), potem mniej więcej co dwa tygodnie. W sesji jest zwykle jedno takie słowo. Słów, które
+zaczynają się inną głoską, niż mówi litera (miękko, jak Piotr albo Nina, albo od Y), w tym zadaniu nie
+ma. Układać słowo dziecko zacznie dopiero, gdy opanuje wszystkie litery.
 
 - [ ] Panel rodzica → „Słowa” → „Dodaj słowo”: wpisz imię dziecka. Czy kafelki dzielą je tak, jak je
       mówicie? Podział zmienia dotknięcie miejsca między literami.
 - [ ] „Wybierz zdjęcie”: zrób zdjęcie tabletem albo wybierz je z galerii. Na podglądzie widać je całe
       i nie jest obrócone.
 - [ ] Nagraj słowo i sylaby, o które prosi panel, tak jak mówisz na co dzień.
-- [ ] Panel mówi, na jakie litery słowo czeka, od którego poziomu będzie dostępne i na którym jest
-      dziecko.
+- [ ] Panel mówi, na jakie litery słowo czeka, a gdy słowo jest z wyższego poziomu niż dziecko, także
+      od którego poziomu będzie dostępne i na którym jest dziecko.
 - [ ] W jednej z najbliższych sesji, gdy dziecko zna już „Z”: „To jest… Zosia. Na jaką literkę zaczyna
       się to słowo?” z Twoim zdjęciem i głosem.
 - [ ] Gdy panel napisze „Wszystkie litery opanowane”: słowo jest w „Ułóż słowo”, ze zdjęciem.
