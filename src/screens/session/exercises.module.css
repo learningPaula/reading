@@ -106,8 +106,12 @@
   --tile-cap: 230px;
 }
 .options[data-variant='picture'] .option {
-  width: clamp(150px, 20vw, 230px);
-  height: clamp(150px, 20vw, 230px);
+  /* on a low screen (iPad mini) the word and the hint need the height */
+  --side: clamp(150px, min(20vw, 28vh), 230px);
+  /* a cell as high as the tile, or an upright photo would make it higher */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: var(--side);
+  height: var(--side);
   padding: 16px;
 }
 

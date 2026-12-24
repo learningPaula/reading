@@ -9,11 +9,15 @@ import { openTask, type SeededTask } from './seed';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-/** SPEC §9: iPad 1024x768 and 1180x820, Android 1280x800. */
-const VIEWPORTS = [
+/** SPEC §9: iPad 1024x768 and 1180x820, Android 1280x800; then two lower ones. */
+const TABLETS = [
   { width: 1024, height: 768 },
   { width: 1180, height: 820 },
   { width: 1280, height: 800 },
+  // iPad mini, with its status bar and home indicator
+  { width: 1133, height: 744, insets: { top: 24, bottom: 20 } },
+  // Galaxy Tab S
+  { width: 1138, height: 712 },
 ];
 
 /** Everything that breaks SPEC §9 on the screen now, as readable messages. */
@@ -54,6 +58,23 @@ async function layoutProblems(page: Page): Promise<string[]> {
       const free = gap(r, repeat.getBoundingClientRect());
       if (free < 24) problems.push(`${name(el)}: ${round(free)} px from 🔊`);
       if (gap(r, lock.getBoundingClientRect()) < 24) problems.push(`${name(el)} next to the lock`);
+    }
+    // a picture stays on its own tile, and one above the tiles beside them
+    for (const img of document.querySelectorAll('[data-testid="exercise"] img')) {
+      const r = img.getBoundingClientRect();
+      for (const el of boxes) {
+        const box = el.getBoundingClientRect();
+        const sides = [
+          r.left - box.left,
+          r.top - box.top,
+          box.right - r.right,
+          box.bottom - r.bottom,
+        ];
+        if (el.contains(img) ? Math.min(...sides) < 8 : gap(r, box) < 0) {
+          const size = `${String(round(r.width))}x${String(round(r.height))}`;
+          problems.push(`a picture of ${size} px does not fit ${name(el)}`);
+        }
+      }
     }
     // SPEC §9: single letters of at least 120 px (Andika's capitals are 0.713 em high). Next to a
     // syllable a letter is smaller: all tiles of a task are equal. Small letters have the size of
@@ -245,21 +266,24 @@ for (const { name, ...seeded } of [
   ...OWN.map((task) => ({ ...task, own: FAMILY })),
   ...OWN_SMALL.map((task) => ({ ...task, own: FAMILY, small: true })),
 ]) {
-  test(`fits every tablet: ${name}`, async ({ page }) => {
+  test(`fits every tablet: ${name}`, async ({ page, browserName }) => {
     // a full-screen window cannot be resized
     await page.addInitScript(() => {
       Element.prototype.requestFullscreen = () => Promise.reject(new Error('off in this test'));
     });
     await openTask(page, seeded);
-    for (const viewport of VIEWPORTS) {
-      await page.setViewportSize(viewport);
-      const label = `${String(viewport.width)}x${String(viewport.height)}`;
+    // the bars of the system can be emulated only in Chromium
+    const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+    for (const { width, height, insets = {} } of TABLETS) {
+      await cdp?.send('Emulation.setSafeAreaInsetsOverride', { insets });
+      await page.setViewportSize({ width, height });
+      const label = `${String(width)}x${String(height)}`;
       // the letter to write is drawn in units of its own: strokes.spec.ts
       const cramped =
         seeded.exercise === 'E9_TRACE_LETTER'
           ? []
           : await inkProblems(page, '[data-testid="exercise"]', 8);
-      expect([...(await layoutProblems(page)), ...cramped], label).toEqual([]);
+      expect.soft([...(await layoutProblems(page)), ...cramped], label).toEqual([]);
     }
   });
 }
