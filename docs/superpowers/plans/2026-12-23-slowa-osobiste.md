@@ -15,17 +15,20 @@ da się jeszcze przeczytać – „dostępne od poziomu X”.
    (MARIA, ZOSIA) i dwuznaki po swoim kroku. Sylaba, której program nie uczy, czeka na ostatni krok swoich
    liter, zamknięta (DAM, NEK) co najmniej na pierwszy krok sylab zamkniętych (poziom 5), a z dwiema
    spółgłoskami obok siebie – na zbitki (poziom 6). Liczą się sylaby słowa, nie tylko kafelki: TOM z
-   kafelków TO + M czeka na poziom 5 tak jak KOT. Panel mówi, na jakie litery słowo czeka, od którego
+   kafelków TO + M czeka na poziom 5 tak jak KOT, a WE + R + KA na krok sylaby WER. Panel mówi, na jakie litery słowo czeka, od którego
    poziomu będzie dostępne i na którym jest dziecko.
-3. **Pierwszą głoskę dziecko usłyszy wcześniej.** Po nagraniu słowo trafia do zadań o pierwszej literze
-   (E3), gdy tylko program tę literę wprowadzi: „To jest Zosia. Na jaką literkę zaczyna się to słowo?”.
-   Tam słowo jest tylko słyszane i na obrazku, jak każde słowo `cue` (G3). Nie dotyczy to słów, które
-   zaczynają się miękko (Piotr, Nina): na początku słychać co innego, niż mówi litera.
-4. **Nowe słowo rodzica idzie przed innymi nowymi słowami**, jedno w sesji, i nie zajmuje im miejsca:
-   po nim przychodzi tyle nowych słów programu, ile bez niego. Następne słowo rodzica dopiero, gdy nie
-   czeka żadne słowo programu. Dziecko ma zobaczyć swoje imię następnego dnia, a program nie może
-   zwolnić, gdy rodzic dopisze dziesięć słów naraz. Pilnuje tego symulacja: kroki programu przychodzą w
-   te same dni, a w krótkich sesjach najwyżej kilka dni później.
+3. **Pierwszą głoskę dziecko usłyszy wcześniej**, w zadaniu o pierwszej literze (E3): „To jest Zosia. Na
+   jaką literkę zaczyna się to słowo?”. Tam słowo jest tylko słyszane i na obrazku, jak każde słowo `cue`
+   (G3). Nie dotyczy to słów, które zaczynają się miękko (Piotr, Nina): na początku słychać co innego, niż
+   mówi litera. Sesja podaje jedno takie słowo, przed powtórkami: najpierw to, którego dziecko jeszcze nie
+   słyszało, a potem każde po 14 dniach, dopóki dziecko go nie przeczyta. Losowanie nie wystarczało: imię
+   dodane kilka dni po swojej literze zwykle nie padało w symulacji przez miesiąc.
+4. **Nowe słowo rodzica idzie przed innymi nowymi słowami** i ponad ich limit: po nim przychodzi tyle
+   nowych słów programu, ile bez niego. Następne słowo rodzica dopiero, gdy nie czeka żadne słowo programu.
+   Dziecko ma zobaczyć swoje imię następnego dnia, a program nie może zwolnić, gdy rodzic dopisze dziesięć
+   słów naraz. W symulacji (dwa miesiące) trzy imiona nie zmieniają tempa, dziesięć opóźnia nowe kroki
+   średnio o dzień lub dwa, a osiemnaście w krótkich sesjach dziecka z poziomu 6 o ok. 5 dni: w krótkiej
+   sesji z wieloma powtórkami słowo programu może poczekać do następnego dnia.
 5. **Obrazek: zdjęcie albo rysunek z aplikacji.** Zdjęcie jest zmniejszane do 512 px i zapisywane od nowa
    jako JPEG, więc bez miejsca i daty z aparatu; na ekranie widać je całe. Zadanie „przeczytaj i pokaż
    obrazek” (E7) porównuje tylko zdjęcia ze zdjęciami, od trzech dostępnych słów z różnymi zdjęciami: jedno
@@ -75,4 +78,4 @@ da się jeszcze przeczytać – „dostępne od poziomu X”.
 - [x] Słowa w aplikacji: magazyn słów, runner, obrazki.
 - [x] Panel: zakładka „Słowa” z formularzem, zdjęciem, nagrywaniem i stanem każdego słowa.
 - [x] E2e na obu urządzeniach, układ, aktualizacja z poprzedniej wersji (baza 1 → 2).
-- [ ] Dokumentacja, przegląd, publikacja.
+- [x] Dokumentacja, przegląd, publikacja.

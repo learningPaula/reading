@@ -230,7 +230,7 @@ przez 3 sekundy, dotknij wyniku mnożenia i wybierz „O aplikacji”):
 ## Jak sprawdzić Etap 2 na tablecie
 
 - [ ] W zainstalowanej aplikacji panel rodzica (zakładka „O aplikacji”)
-      pokazuje „Baza danych: działa (wersja 1)” (na iPadzie
+      pokazuje „Baza danych: działa (wersja 2)” (na iPadzie
       sprawdź też po ponownym uruchomieniu z ikony).
 
 ## Jak sprawdzić Etap 3 na tablecie
@@ -250,8 +250,8 @@ zablokowane: dane karty i aplikacji są oddzielne).
 - [ ] Tryb samolotowy: „▶ Odsłuchaj” przy MA nadal działa (pliki są w pamięci offline).
 - [ ] „Kopia zapasowa” → „Przygotuj kopię” → „Udostępnij lub zapisz plik”: na iPadzie otwiera się
       arkusz udostępniania (np. „Zachowaj w Plikach”), na Androidzie plik trafia do pobranych plików.
-- [ ] „Wybierz plik kopii” z zapisanym plikiem pokazuje podsumowanie; po „Zastąp postęp i dołącz
-      nagrania” nagrania z kopii są na liście.
+- [ ] „Wybierz plik kopii” z zapisanym plikiem pokazuje podsumowanie; po „Zastąp postęp, dołącz
+      nagrania i słowa” nagrania z kopii są na liście.
 
 ## Jak sprawdzić Etap 4 na tablecie
 
@@ -395,9 +395,11 @@ prowadzą kłębek „palcem” tylko w Chromium, więc iPada warto sprawdzić r
 
 ## Jak sprawdzić własne słowa na tablecie
 
-Słowo, które dodasz, najpierw słychać w „Na jaką literkę zaczyna się…?”, gdy tylko program wprowadzi
-jego pierwszą literę (oprócz słów, które zaczynają się miękko, jak Piotr albo Nina). Układać je dziecko
-zacznie dopiero, gdy opanuje wszystkie litery.
+Słowo, które dodasz i nagrasz, dziecko najpierw tylko słyszy: „Na jaką literkę zaczyna się…?”.
+Pierwszy raz w jednej z najbliższych sesji (a gdy nie zna jeszcze pierwszej litery, zaraz po jej
+wprowadzeniu), potem mniej więcej co dwa tygodnie. W sesji jest najwyżej jedno takie słowo. Słów, które
+zaczynają się miękko, jak Piotr albo Nina, w tym zadaniu nie ma. Układać słowo dziecko zacznie dopiero,
+gdy opanuje wszystkie litery.
 
 - [ ] Panel rodzica → „Słowa” → „Dodaj słowo”: wpisz imię dziecka. Czy kafelki dzielą je tak, jak je
       mówicie? Podział zmienia dotknięcie miejsca między literami.
@@ -406,8 +408,8 @@ zacznie dopiero, gdy opanuje wszystkie litery.
 - [ ] Nagraj słowo i sylaby, o które prosi panel, tak jak mówisz na co dzień.
 - [ ] Panel mówi, na jakie litery słowo czeka, od którego poziomu będzie dostępne i na którym jest
       dziecko.
-- [ ] W jednej z następnych sesji: „To jest… Zosia. Na jaką literkę zaczyna się to słowo?” z Twoim
-      zdjęciem i głosem.
+- [ ] W jednej z najbliższych sesji, gdy dziecko zna już „Z”: „To jest… Zosia. Na jaką literkę zaczyna
+      się to słowo?” z Twoim zdjęciem i głosem.
 - [ ] Gdy panel napisze „Wszystkie litery opanowane”: słowo jest w „Ułóż słowo”, ze zdjęciem.
 - [ ] Zrób kopię zapasową: w podsumowaniu przy wczytywaniu są „dodane słowa”.
 
