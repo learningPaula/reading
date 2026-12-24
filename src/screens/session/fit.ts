@@ -8,12 +8,13 @@ const LETTERS = new Map(
     'a62 b60 c50 d62 e55 f40 g58 h61 i32 j33 k56 l32 ł42 m86 n61 o57 p61 r49 s51 t44 u61 w77 y54 z52 .35'
   )
     .split(' ')
-    .map((entry) => [entry.charAt(0), Number(entry.slice(1)) / 100]),
+    .map((entry) => [entry.charAt(0), Number(entry.slice(1))]),
 );
 
-/** The letters of a text side by side, in em. */
+/** The letters of a text side by side, in em. Adds whole hundredths: as fractions A + F < AF. */
 export function lettersEm(text: string): number {
-  return [...text.normalize('NFD')].reduce((sum, letter) => sum + (LETTERS.get(letter) ?? 0), 0);
+  const letters = [...text.normalize('NFD')];
+  return letters.reduce((sum, letter) => sum + (LETTERS.get(letter) ?? 0), 0) / 100;
 }
 
 /**
