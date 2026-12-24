@@ -7,7 +7,7 @@ import { BuildWord } from './BuildWord';
 import { ChoiceExercise } from './ChoiceExercise';
 import styles from './exercises.module.css';
 import { IntroLetter } from './IntroLetter';
-import { fitSentence } from './fit';
+import { fitSentence, fitWord } from './fit';
 import { useSessionUi } from './sessionUi';
 import { TraceLetter } from './TraceLetter';
 
@@ -77,7 +77,7 @@ export function Exercise({ task, onDone }: ExerciseProps) {
           correctIndex={task.correctIndex}
           variant="picture"
           header={
-            <span className={styles.readWord} data-testid="read-word">
+            <span className={styles.readWord} style={fitWord(task.text)} data-testid="read-word">
               {task.text}
             </span>
           }

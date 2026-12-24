@@ -3,6 +3,7 @@ import { curriculum } from '../src/content/curriculum';
 import { inSentenceCase, inSmall } from '../src/content/graphemes';
 import { indexContent } from '../src/content/index';
 import { lettersEm, widthEm } from '../src/screens/session/fit';
+import { own } from '../tests/personalWords.helper';
 import { inkProblems } from './helpers';
 import { openTask, type SeededTask } from './seed';
 
@@ -193,9 +194,56 @@ const SMALL: readonly Case[] = [
   { name: 'writing below the line', exercise: 'E9_TRACE_LETTER', target: 'small:j' },
 ];
 
+/** Words of the parent, some as wide as the form allows. */
+const FAMILY = [
+  own('WMAWMAWMAWMA', { parts: ['WMA', 'WMA', 'WMA', 'WMA'] }),
+  own('SZMARAGDOWA', { parts: ['SZMARAG', 'DOWA'] }),
+  ...['MAKSYMILIAN', 'GRAŻYNA', 'ŚWIĘTOJAŃSKI', 'JAGÓDKA'].map((text) => own(text)),
+];
+const OWN: readonly Case[] = [
+  {
+    name: 'the widest tiles of a parent',
+    exercise: 'E6_BUILD_WORD',
+    target: 'word:my-wmawmawmawma',
+  },
+  {
+    name: 'the longest tile of a parent',
+    exercise: 'E6_BUILD_WORD',
+    target: 'word:my-szmaragdowa',
+  },
+  {
+    name: 'the longest word of a parent',
+    exercise: 'E7_READ_MATCH',
+    target: 'word:my-wmawmawmawma',
+  },
+  {
+    name: 'a photo and four letters',
+    exercise: 'E3_FIRST_LETTER',
+    target: 'letter:m',
+    cue: 'word:my-maksymilian',
+    options: ['letter:w', 'letter:m', 'letter:n', 'letter:h'],
+  },
+];
+const OWN_SMALL: readonly Case[] = [
+  { name: 'building a name', exercise: 'E6_BUILD_WORD', target: 'word:my-jagódka' },
+  {
+    name: 'building a name with a stroke',
+    exercise: 'E6_BUILD_WORD',
+    target: 'word:my-świętojański',
+  },
+  { name: 'reading a name', exercise: 'E7_READ_MATCH', target: 'word:my-grażyna' },
+  {
+    name: 'reading a name with a stroke',
+    exercise: 'E7_READ_MATCH',
+    target: 'word:my-świętojański',
+  },
+];
+
 for (const { name, ...seeded } of [
   ...CAPITALS,
   ...SMALL.map((task) => ({ ...task, small: true })),
+  ...OWN.map((task) => ({ ...task, own: FAMILY })),
+  ...OWN_SMALL.map((task) => ({ ...task, own: FAMILY, small: true })),
 ]) {
   test(`fits every tablet: ${name}`, async ({ page }) => {
     // a full-screen window cannot be resized
@@ -220,15 +268,21 @@ for (const { name, ...seeded } of [
 async function widthsOf(page: Page, texts: readonly string[]): Promise<number[]> {
   await page.goto('./');
   return page.evaluate(async (all) => {
-    const span = document.createElement('span');
-    span.style.cssText = 'position:absolute;white-space:nowrap;font:700 100px Andika';
-    document.body.append(span);
+    const canvas = document.createElement('canvas').getContext('2d');
+    if (canvas === null) throw new Error('no canvas');
     await document.fonts.load('700 100px Andika', 'AĄ');
-    return all.map((text) => {
-      span.textContent = text;
-      return span.getBoundingClientRect().width / 100;
-    });
+    canvas.font = '700 100px Andika';
+    return all.map((text) => canvas.measureText(text).width / 100);
   }, texts);
+}
+
+/** Texts for which there is not enough room, or more than `spare` em too much for a letter. */
+async function misjudged(page: Page, texts: readonly string[], spare: number): Promise<string[]> {
+  const measured = await widthsOf(page, texts);
+  return texts.filter((text, i) => {
+    const [room, needed] = [lettersEm(text), measured[i] ?? 99];
+    return room < needed || room > needed + text.length * spare;
+  });
 }
 
 test('a sentence has room on its line, and is not much smaller than it could be', async ({
@@ -236,12 +290,15 @@ test('a sentence has room on its line, and is not much smaller than it could be'
 }) => {
   const texts = curriculum.sentences.flatMap(({ text }) => [text, inSentenceCase(text)]);
   const letters = texts.map((text) => text.replaceAll(' ', ''));
-  const measured = await widthsOf(page, letters);
-  const wrong = texts.filter((text, i) => {
-    const [room, needed] = [lettersEm(text.split(' ')), measured[i] ?? 99];
-    return room < needed || room > needed * 1.3;
-  });
-  expect(wrong).toEqual([]);
+  expect(await misjudged(page, letters, 0.02)).toEqual([]);
+});
+
+test('the widths of the letters hold for every syllable a parent can write', async ({ page }) => {
+  const capitals = [...'AĄBCĆDEĘFGHIJKLŁMNŃOÓPRSŚTUWYZŹŻ'];
+  const all = [...capitals, ...capitals.map((letter) => letter.toLowerCase())];
+  const pairs = all.flatMap((a) => all.map((b) => a + b));
+  // f and t stand a little closer to the next letter than side by side
+  expect(await misjudged(page, [...all, ...pairs], 0.03)).toEqual([]);
 });
 
 test('the table of widths (fit.ts) has room for every tile of the program', async ({ page }) => {

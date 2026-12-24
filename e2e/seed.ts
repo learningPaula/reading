@@ -2,12 +2,21 @@ import { expect, type Page } from '@playwright/test';
 import { recordingList } from '../src/audio/recordingList';
 import { curriculum } from '../src/content/curriculum';
 import { indexContent, itemKindOf } from '../src/content/index';
+import { withPersonalWords, type PersonalWord } from '../src/content/personalWords';
 import { sessionRecordOf, startSession } from '../src/engine/session';
 import { DEFAULT_ENGINE_PARAMS } from '../src/engine/params';
 import { planningView } from '../src/engine/planner';
 import { createRng } from '../src/engine/rng';
 import { buildTask } from '../src/engine/taskBuilder';
-import type { AttemptLog, Box, EngineContext, ExerciseId, ItemId, Task } from '../src/engine/types';
+import type {
+  AttemptLog,
+  Box,
+  EngineContext,
+  ExerciseId,
+  ItemId,
+  Task,
+  WordId,
+} from '../src/engine/types';
 import { addDays } from '../src/engine/dates';
 import { newProgress } from '../src/engine/leitner';
 import { localToday } from '../src/platform/clock';
@@ -15,7 +24,7 @@ import { localToday } from '../src/platform/clock';
 /** Every key of the parent's recording list (phonemes, syllables, the name). */
 const RECORDED = recordingList(curriculum).allKeys;
 
-const ctx: EngineContext = {
+const program: EngineContext = {
   index: indexContent(curriculum),
   params: DEFAULT_ENGINE_PARAMS,
   audio: { has: () => true, isRecorded: () => true },
@@ -32,22 +41,31 @@ export interface SeededTask {
   options?: readonly ItemId[];
   /** The child knows the small letters too: syllables and words are written with them (Z5). */
   small?: boolean;
+  /** Words of the parent, recorded; the page paints a photo for each that has one. */
+  own?: readonly PersonalWord[];
+  /** The word that E3 says. */
+  cue?: WordId;
 }
 
 /** Records for IndexedDB: everything introduced yesterday, today's session waiting in one task. */
-function recordsFor({ exercise, target, box = 3, options, small = false }: SeededTask) {
+function recordsFor(seeded: SeededTask) {
+  const { exercise, target, box = 3, options, small = false, own = [], cue } = seeded;
+  const content = withPersonalWords(curriculum, own);
+  const ctx = { ...program, index: indexContent(content) };
   const today = localToday();
   const yesterday = addDays(today, -1);
   const items: ItemId[] = [
     ...curriculum.letters.map((l) => l.id),
     ...curriculum.syllables.map((s) => s.id),
-    ...curriculum.words.filter((w) => w.role === 'reading').map((w) => w.id),
+    ...content.words.filter((w) => w.role === 'reading').map((w) => w.id),
     ...(small ? curriculum.smallLetters.map((s) => s.id) : []),
     // no beginner: three pictures to choose from (sentences.easyStart)
     ...(exercise === 'E8_READ_SENTENCE' ? curriculum.sentences.map((s) => s.id) : []),
   ];
   const progress = items.map((id) => ({
     ...newProgress(id, itemKindOf(id), yesterday, 'engine', ctx.params),
+    // a word of the parent waits until its letters are mastered
+    masteredAt: own.length > 0 ? yesterday : null,
     box,
     dueDate: today,
   }));
@@ -63,24 +81,28 @@ function recordsFor({ exercise, target, box = 3, options, small = false }: Seede
     attempts: [],
     sessions: [],
   });
-  const built = buildTask(
-    {
-      item: target,
-      exercise,
-      source: exercise === 'E9_TRACE_LETTER' ? 'trace' : 'review',
-      sessionId: state.id,
-      index: 0,
-      isNew: false,
-      introduces: null,
-      step: null,
-      scheduled: true,
-      optionCount: null,
-      blockedCorrectIndex: null,
-      exclude: new Set(),
-    },
-    planningView(ctx, state),
-    createRng(3),
-  );
+  const build = (seed: number) =>
+    buildTask(
+      {
+        item: target,
+        exercise,
+        source: exercise === 'E9_TRACE_LETTER' ? 'trace' : 'review',
+        sessionId: state.id,
+        index: 0,
+        isNew: false,
+        introduces: null,
+        step: null,
+        scheduled: true,
+        optionCount: null,
+        blockedCorrectIndex: null,
+        exclude: new Set(),
+      },
+      planningView(ctx, state),
+      createRng(seed),
+    );
+  const says = (task: Task | null) => task?.exercise === 'E3_FIRST_LETTER' && task.cueWord === cue;
+  const seed = Array.from({ length: 200 }, (_, i) => i + 3).find((i) => says(build(i)));
+  const built = cue !== undefined && seed === undefined ? null : build(seed ?? 3);
   if (built === null) throw new Error(`cannot build ${exercise} for ${target}`);
   const task = options === undefined ? built : withOptions(built, options, small);
   const withTask = { ...state, tasks: [{ task, result: null }] };
@@ -90,6 +112,10 @@ function recordsFor({ exercise, target, box = 3, options, small = false }: Seede
     sessionState: withTask,
     sessions: [sessionRecordOf(withTask, null)],
     attempts: [],
+    own: own.map(({ picture, ...word }) => ({
+      ...word,
+      picture: picture.kind === 'photo' ? null : picture,
+    })),
   };
 }
 
@@ -113,12 +139,12 @@ function historyFor({ sessions, steps, won, doneToday = false, tries = 0 }: Seed
   const letters = known.flatMap((s): ItemId[] => (s.letter === null ? [...s.small] : [s.letter]));
   const day = addDays(today, -10);
   const progress = [...letters, ...known.flatMap((s) => s.syllables)].map((id) => ({
-    ...newProgress(id, itemKindOf(id), day, 'engine', ctx.params),
+    ...newProgress(id, itemKindOf(id), day, 'engine', program.params),
     masteredAt: letters.slice(0, won).includes(id) ? day : null,
   }));
   const records = Array.from({ length: sessions }, (_, i) => {
     const date = addDays(last, i + 1 - sessions);
-    const state = startSession(ctx, {
+    const state = startSession(program, {
       id: `${date}#1`,
       kind: 'regular',
       today: date,
@@ -154,7 +180,7 @@ function historyFor({ sessions, steps, won, doneToday = false, tries = 0 }: Seed
       };
     }),
   );
-  return { task: null, progress, sessionState: null, sessions: records, attempts };
+  return { task: null, progress, sessionState: null, sessions: records, attempts, own: [] };
 }
 
 function withOptions(task: Task, ids: readonly ItemId[], small: boolean): Task {
@@ -222,16 +248,41 @@ async function store(
           true,
         );
       }
+      // a face on a ground of another colour for each word, upright and lying by turns
+      const paint = async (i: number): Promise<ArrayBuffer> => {
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = i % 2 === 0 ? [384, 512] : [512, 384];
+        const c = canvas.getContext('2d');
+        if (c === null) throw new Error('no canvas');
+        c.fillStyle = `hsl(${String(i * 77)} 60% 75%)`;
+        c.fillRect(0, 0, canvas.width, canvas.height);
+        c.fillStyle = '#7a4a2b';
+        c.arc(canvas.width / 2, canvas.height / 2, 120, 0, 7);
+        c.fill();
+        const jpeg = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg'));
+        return (jpeg ?? new Blob()).arrayBuffer();
+      };
+      const words = await Promise.all(
+        (records?.own ?? []).map(async (word, i) => ({
+          ...word,
+          picture: word.picture ?? { kind: 'photo', bytes: await paint(i), mimeType: 'image/jpeg' },
+        })),
+      );
+      const spoken = words.flatMap(({ id, parts }) => [
+        id,
+        ...parts.map((part) => `syl:${part.toLowerCase()}`),
+      ]);
       await new Promise<void>((resolve, reject) => {
         const open = indexedDB.open('czytam-z-sowka');
         open.onerror = () => reject(open.error ?? new Error('open'));
         open.onsuccess = () => {
           const db = open.result;
           const tx = db.transaction(
-            ['recordings', 'progress', 'sessions', 'sessionState', 'attempts'],
+            ['recordings', 'progress', 'sessions', 'sessionState', 'attempts', 'personalWords'],
             'readwrite',
           );
-          for (const key of keys) {
+          for (const word of words) tx.objectStore('personalWords').put(word);
+          for (const key of [...keys, ...spoken]) {
             tx.objectStore('recordings').put({
               key,
               bytes: buffer.slice(0),

@@ -32,12 +32,17 @@
   height: clamp(140px, 28vh, 260px);
 }
 
+/* E7: --em (the width of the word) comes from fitWord() */
 .readWord {
-  font-size: clamp(64px, 14vh, 128px);
+  --side: 40px;
+  font-size: min(
+    clamp(64px, 14vh, 128px),
+    calc((100vw - 2 * var(--gap) - 2 * var(--side)) / var(--em))
+  );
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1;
-  padding: 12px 40px;
+  padding: 12px var(--side);
   border-radius: 28px;
   background: var(--color-surface);
   box-shadow: 0 6px 0 rgb(0 0 0 / 0.08);
