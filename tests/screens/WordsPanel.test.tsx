@@ -5,6 +5,7 @@ vi.mock('../../src/platform/photo', () => ({ shrinkPhoto: vi.fn() }));
 
 import { AudioServicesContext } from '../../src/audio/audioServices';
 import { shrinkPhoto } from '../../src/platform/photo';
+import { curriculum } from '../../src/content/curriculum';
 import type { PersonalWord } from '../../src/content/personalWords';
 import type { ItemId, ItemProgress } from '../../src/engine/types';
 import { WordsPanel } from '../../src/screens/parent/WordsPanel';
@@ -285,6 +286,29 @@ describe('WordsPanel', () => {
     // the tile A is a letter of the program, recorded in the other tab; O has time
     expect(entry(ALA).getByText(/Brakuje nagrań głosek: A\./)).toBeInTheDocument();
     expect(entry(OLA).queryByText(/Brakuje nagrań/)).toBeNull();
+  });
+
+  it('says what else a word waits for when the level is the one the child is on', async () => {
+    const [ANIA, KRYSTYNA] = [own('ANIA', { createdAt: 1 }), own('KRYSTYNA', { createdAt: 2 })];
+    // up to the first step of level 6: every letter of ANIA, but not its NI
+    const last = curriculum.steps.findIndex(({ id }) => id === 'step:clusters');
+    const taught = curriculum.steps
+      .slice(0, last + 1)
+      .flatMap((step): ItemId[] => [
+        ...(step.letter ? [step.letter] : []),
+        ...step.syllables,
+        ...step.small,
+      ]);
+    await setup({
+      words: [ANIA, KRYSTYNA],
+      progress: taught.map((id) =>
+        id === 'letter:r' ? item(id, { masteredAt: null }) : masteredItem(id),
+      ),
+    });
+    const said = (word: PersonalWord, text: RegExp) => entry(word).getByText(text);
+    expect(said(ANIA, /^Litery już opanowane\. .* na tym poziomie/)).toBeInTheDocument();
+    expect(entry(ANIA).queryByText(/Dostępne od poziomu/)).toBeNull();
+    expect(said(KRYSTYNA, /^Czeka na literę: R\.$/)).toBeInTheDocument();
   });
 
   it('a word the program teaches by now, or a damaged one, says so and can be deleted', async () => {

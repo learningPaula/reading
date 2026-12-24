@@ -352,7 +352,7 @@ export const strings = {
   words: {
     title: 'Własne słowa',
     intro:
-      'Dopisz imię dziecka, kogoś bliskiego albo psa i nagraj je. Najpierw dziecko będzie je słyszeć w zadaniach o pierwszej literze (chyba że słowo zaczyna się miękko, jak Piotr albo Nina), a gdy opanuje wszystkie litery, samo je ułoży i przeczyta. Słowa, zdjęcia i nagrania zostają na tym tablecie i w kopii zapasowej.',
+      'Dopisz imię dziecka, kogoś bliskiego albo psa i nagraj je. Gdy dziecko pozna pierwszą literę, będzie je słyszeć w zadaniu o niej (chyba że słowo zaczyna się miękko, jak Piotr albo Nina), a gdy opanuje wszystkie, samo je ułoży i przeczyta. Słowa, zdjęcia i nagrania zostają na tym tablecie i w kopii zapasowej.',
     none: 'Nie ma tu jeszcze żadnego słowa.',
     unavailable:
       'Nie udało się odczytać słów. To nie znaczy, że zniknęły: uruchom aplikację ponownie i sprawdź „Baza danych” w zakładce „O aplikacji”.',
@@ -366,8 +366,18 @@ export const strings = {
     cancel: 'Anuluj',
     removeFailed: (error: string) => `Nie udało się usunąć słowa (${error}).`,
     stages: {
-      later: (letters: readonly string[], level: number, now: number) =>
-        `${letters.length === 0 ? 'Litery już opanowane' : `Czeka na ${letters.length === 1 ? 'literę' : 'litery'}: ${letters.join(', ')}`}. Dostępne od poziomu ${String(level)} z 7 (dziecko jest na poziomie ${String(now)}).`,
+      later: (letters: readonly string[], level: number, now: number) => {
+        const waits =
+          letters.length === 0
+            ? 'Litery już opanowane.'
+            : `Czeka na ${letters.length === 1 ? 'literę' : 'litery'}: ${letters.join(', ')}.`;
+        if (level > now) {
+          return `${waits} Dostępne od poziomu ${String(level)} z 7 (dziecko jest na poziomie ${String(now)}).`;
+        }
+        return letters.length > 0
+          ? waits
+          : `${waits} Słowo dojdzie jeszcze na tym poziomie, gdy program nauczy takich sylab.`;
+      },
       ready: 'Wszystkie litery opanowane: słowo pojawi się w jednej z najbliższych sesji.',
       learning: 'W nauce.',
       mastered: 'Opanowane.',
