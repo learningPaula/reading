@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AudioServicesContext, type AudioServices } from '../../src/audio/audioServices';
-import type { AudioPlayer } from '../../src/audio/player';
 import type { TakeResult } from '../../src/audio/recorder';
 import { isRecordingBlocked } from '../../src/audio/recordingPolicy';
-import { createRecordingStore } from '../../src/audio/recordingStore';
 import { curriculum } from '../../src/content/curriculum';
 import { levelIndex } from '../../src/content/index';
 import type { ItemProgress, LevelId } from '../../src/engine/types';
@@ -14,24 +12,10 @@ import { RepositoryContext } from '../../src/storage/repositoryContext';
 import { normalizeSettings, type Settings } from '../../src/storage/types';
 import { DB_LIMIT_MS } from '../../src/storage/withLimit';
 import { passingItem } from '../engine/fixtures';
-
-const WAV = { bytes: new ArrayBuffer(48), mimeType: 'audio/wav', durationMs: 400 };
-
-function fakePlayer(): AudioPlayer {
-  return {
-    play: vi.fn(() => Promise.resolve('ended' as const)),
-    playSequence: vi.fn(() => Promise.resolve('ended' as const)),
-    stopAll: vi.fn(),
-    preload: vi.fn(() => Promise.resolve()),
-    forget: vi.fn(),
-    setVolume: vi.fn(),
-    missingKeys: () => new Set(),
-    subscribeMissing: () => () => undefined,
-  };
-}
+import { recordingServices, WAV } from './recordingServices.helper';
 
 function setup(
-  result: TakeResult = { kind: 'saved', audio: WAV },
+  result?: TakeResult,
   answers = true,
   known: readonly ItemProgress[] = [],
   settings: Partial<Settings> = {},
@@ -39,16 +23,7 @@ function setup(
   const repository = createMemoryRepository();
   void repository.commit({ progress: known, settings: { ...normalizeSettings({}), ...settings } });
   if (!answers) repository.loadSnapshot = () => new Promise(() => undefined);
-  const player = fakePlayer();
-  const recordings = createRecordingStore(repository, (key) => {
-    player.forget(key);
-  });
-  const record = vi.fn(async (hooks: Parameters<AudioServices['record']>[0]) => {
-    await hooks.beforeStart();
-    hooks.onLevel(-20);
-    return result;
-  });
-  const services: AudioServices = { player, recordings, record };
+  const services = recordingServices(repository, result);
   const view = render(
     <RepositoryContext.Provider value={repository}>
       <AudioServicesContext.Provider value={services}>
@@ -56,7 +31,7 @@ function setup(
       </AudioServicesContext.Provider>
     </RepositoryContext.Provider>,
   );
-  return { repository, player, record, recordings, unmount: view.unmount };
+  return { repository, ...services, unmount: view.unmount };
 }
 
 /**
@@ -381,6 +356,17 @@ describe('RecordingsPanel', () => {
       expect(await t.repository.getRecording('ph:a')).toBeUndefined();
     }, SLOW);
     expect(await rowOf('ph:a').findByText('brak', undefined, SLOW)).toBeInTheDocument();
+  });
+
+  it('names the sounds that were missing, also those of the words the parent added', () => {
+    const services = recordingServices(createMemoryRepository());
+    services.player.missingKeys = () => new Set(['ph:m', 'syl:ma', 'syl:zor', 'word:my-azor']);
+    render(
+      <AudioServicesContext.Provider value={services}>
+        <RecordingsPanel countdownMs={0} />
+      </AudioServicesContext.Provider>,
+    );
+    expect(screen.getByText(/zabrakło w trakcie/)).toHaveTextContent(/: M, MA, ZOR, AZOR$/);
   });
 
   it("records the child's name in its own slot", async () => {

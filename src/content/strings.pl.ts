@@ -147,7 +147,7 @@ export const strings = {
     childTitle: 'Dziecko',
     childName: 'Imię dziecka',
     childNameHint:
-      'Tylko do nagłówka w tym panelu; zostaje na tablecie i w kopii zapasowej. Żeby kotek witał dziecko po imieniu, nagraj je w zakładce „Nagrania”.',
+      'Tylko do nagłówka w tym panelu; zostaje na tablecie i w kopii zapasowej. Żeby kotek witał dziecko po imieniu, nagraj je w zakładce „Nagrania”, a żeby dziecko nauczyło się je czytać, dodaj je w zakładce „Słowa”.',
     lengthTitle: 'Długość sesji',
     lengths: {
       short: (tasks: number) => `Krótka – ${String(tasks)} zadań, zwykle 2–3 minuty`,
@@ -281,6 +281,7 @@ export const strings = {
     tabs: {
       progress: 'Postęp',
       recordings: 'Nagrania',
+      words: 'Słowa',
       settings: 'Ustawienia',
       backup: 'Kopia zapasowa',
       about: 'O aplikacji',
@@ -345,6 +346,75 @@ export const strings = {
       invalid: 'Plik kopii jest uszkodzony.',
       failed: (error: string) => `Nie udało się (${error}).`,
       noDatabase: 'Baza danych nie działa – sprawdź wiersz „Baza danych” w zakładce „O aplikacji”.',
+    },
+  },
+  /** The words the parent adds (SPEC §6, G30). */
+  words: {
+    title: 'Własne słowa',
+    intro:
+      'Dopisz imię dziecka, kogoś bliskiego albo psa i nagraj je. Najpierw dziecko będzie je słyszeć w zadaniach o pierwszej literze, a gdy opanuje wszystkie litery, samo je ułoży i przeczyta. Słowa, zdjęcia i nagrania zostają na tym tablecie i w kopii zapasowej.',
+    none: 'Nie ma tu jeszcze żadnego słowa.',
+    unavailable:
+      'Nie udało się odczytać słów. To nie znaczy, że zniknęły: uruchom aplikację ponownie i sprawdź „Baza danych” w zakładce „O aplikacji”.',
+    iosBrowserBlocked:
+      'Na iPadzie dodawaj słowa tylko w aplikacji uruchomionej z ikony na ekranie początkowym. Słowa z karty Safari nie trafią do aplikacji.',
+    add: 'Dodaj słowo',
+    edit: 'Zmień',
+    remove: 'Usuń słowo',
+    confirmRemove: 'Usunąć słowo, jego obrazek i nagranie?',
+    removeYes: 'Tak, usuń',
+    cancel: 'Anuluj',
+    removeFailed: (error: string) => `Nie udało się usunąć słowa (${error}).`,
+    stages: {
+      later: (level: number, letters: readonly string[]) =>
+        `${letters.length === 0 ? 'Litery już opanowane' : `Czeka na ${letters.length === 1 ? 'literę' : 'litery'}: ${letters.join(', ')}`}. Dostępne od poziomu ${String(level)} z 7.`,
+      ready: 'Wszystkie litery opanowane: słowo pojawi się w jednej z najbliższych sesji.',
+      learning: 'W nauce.',
+      mastered: 'Opanowane.',
+    },
+    inProgram:
+      'Program sam uczy już tego słowa, więc ten wpis nie jest potrzebny. Możesz go usunąć.',
+    damaged:
+      'Zapis tego słowa jest uszkodzony, więc nie ma go w zabawie. Usuń je i dodaj jeszcze raz.',
+    toRecord: (sounds: string) =>
+      `Nagraj jeszcze: ${sounds}. Bez tego słowo nie pojawi się w zabawie.`,
+    phonemesToRecord: (letters: string) =>
+      `Brakuje głoski: ${letters}. Nagraj ją w zakładce „Nagrania”.`,
+    wordHint: 'całe słowo, normalnym głosem',
+    form: {
+      title: 'Nowe słowo',
+      text: 'Słowo',
+      textHint:
+        'Jedno słowo, np. Zosia. Potem nie da się go poprawić, tylko usunąć i dodać od nowa.',
+      name: 'To imię albo nazwa: także wśród małych liter zaczyna się od wielkiej',
+      problems: {
+        empty: '',
+        foreign: 'Liter Q, V i X nie ma w polskich słowach, więc dziecko ich tu nie pozna.',
+        letters: 'Wpisz jedno słowo z samych liter: bez spacji, cyfr i kresek.',
+        length: 'Słowo musi mieć od 2 do 12 liter.',
+        noVowel: 'W słowie musi być samogłoska.',
+        inProgram: 'Program sam uczy tego słowa.',
+        twice: 'To słowo jest już na liście.',
+      },
+      partsProblems: {
+        tooFew: 'Podziel słowo co najmniej na dwa kafelki.',
+        tooMany: 'Kafelków może być najwyżej cztery.',
+        noVowel: 'Kafelek z kilkoma literami musi mieć samogłoskę.',
+        tooLong: 'Na kafelku zmieści się najwyżej 7 liter.',
+      },
+      parts: 'Kafelki, z których dziecko ułoży słowo',
+      partsHint: 'Dotknij miejsca między literami, żeby podzielić słowo albo połączyć kafelki.',
+      gap: (left: string, right: string) => `Podział między ${left} i ${right}`,
+      number: 'Aplikacja powie',
+      numbers: { sg: 'To jest…', pl: 'To są…' },
+      picture: 'Obrazek',
+      pictureHint:
+        'Najlepiej zdjęcie jednej osoby albo rzeczy. Gdy zdjęcia ma co najmniej trzy słowa, dziecko będzie też czytać słowo i wskazywać zdjęcie.',
+      choosePhoto: 'Wybierz zdjęcie',
+      chooseDrawing: 'Wybierz rysunek z aplikacji',
+      photoFailed: 'Nie udało się odczytać tego zdjęcia. Wybierz inne, najlepiej w formacie JPG.',
+      save: 'Zapisz słowo',
+      failed: (error: string) => `Nie udało się zapisać słowa (${error}).`,
     },
   },
   recordings: {

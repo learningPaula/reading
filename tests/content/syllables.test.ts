@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { curriculum } from '../../src/content/curriculum';
 import { indexContent } from '../../src/content/index';
-import { splitWord } from '../../src/content/syllables';
+import { cutsOf, recut, splitWord } from '../../src/content/syllables';
 import { itemText } from '../../src/engine/ids';
 
 const index = indexContent(curriculum);
@@ -89,5 +89,20 @@ describe('splitWord', () => {
   it('never cuts a digraph and always joins back to the word', () => {
     for (const { text } of curriculum.words) expect(splitWord(text).join('')).toBe(text);
     expect(splitWord('DŻDŻOWNICA').join('')).toBe('DŻDŻOWNICA');
+  });
+});
+
+describe('the parent moves the cuts', () => {
+  it('a cut stands behind so many graphemes, never inside one', () => {
+    expect(cutsOf(['ZO', 'SIA'])).toEqual([2]);
+    expect(cutsOf(['KRZYSZ', 'TOF'])).toEqual([4]); // K RZ Y SZ
+    expect(cutsOf(['A'])).toEqual([]);
+  });
+
+  it('a tap divides a tile, or joins two', () => {
+    expect(recut(['ZUZAN', 'NA'], 2)).toEqual(['ZU', 'ZAN', 'NA']);
+    expect(recut(['ZU', 'ZAN', 'NA'], 5)).toEqual(['ZU', 'ZANNA']);
+    expect(recut(['OS', 'KAR'], 1)).toEqual(['O', 'S', 'KAR']);
+    expect(recut(recut(['MI', 'CHAŁ'], 3), 3)).toEqual(['MI', 'CHAŁ']);
   });
 });

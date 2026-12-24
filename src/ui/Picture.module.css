@@ -15,6 +15,15 @@
   min-width: 0;
 }
 
+/* The whole photo, upright or lying, with round corners of its own. */
+.picture[data-photo] img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 16px;
+}
+
 .picture[data-copies='2'] img,
 .picture[data-copies='3'] img {
   width: 50%;

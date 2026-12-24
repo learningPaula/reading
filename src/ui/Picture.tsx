@@ -27,15 +27,22 @@ interface ImagesProps {
   src: string;
   copies: number;
   testId: string;
+  photo?: boolean;
 }
 
 /**
  * Decorative for assistive technology: the child hears the word, and a cue word's text must never be
  * shown (G3), not even as alt text.
  */
-function Images({ src, copies, testId }: ImagesProps) {
+function Images({ src, copies, testId, photo }: ImagesProps) {
   return (
-    <span className={styles.picture} data-copies={copies} data-testid={testId} aria-hidden="true">
+    <span
+      className={styles.picture}
+      data-copies={copies}
+      data-photo={photo}
+      data-testid={testId}
+      aria-hidden="true"
+    >
       {Array.from({ length: copies }, (_, i) => (
         <img key={i} src={src} alt="" draggable={false} />
       ))}
@@ -49,8 +56,9 @@ interface OwnPictureProps extends Pick<PersonalWord, 'picture' | 'number'> {
 
 /** What the parent chose for a word: a photo, or a drawing of the app. */
 export function OwnPicture({ picture, number, testId }: OwnPictureProps) {
-  if (picture.kind === 'photo')
-    return <Images src={photoUrl(picture)} copies={1} testId={testId} />;
+  if (picture.kind === 'photo') {
+    return <Images src={photoUrl(picture)} copies={1} testId={testId} photo />;
+  }
   const { hexcode } = picture;
   const copies = number === 'sg' ? 1 : (PLURALS.get(hexcode) ?? COPIES);
   return <Images src={picturePath(hexcode)} copies={copies} testId={testId} />;

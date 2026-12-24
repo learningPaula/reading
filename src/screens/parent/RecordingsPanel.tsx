@@ -1,32 +1,29 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useAudioServices, useRecordedKeys } from '../../audio/audioServices';
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useAudioServices } from '../../audio/audioServices';
 import { createAudioAvailability } from '../../audio/availability';
 import { BUNDLED_AUDIO } from '../../audio/bundled';
-import type { TakeResult } from '../../audio/recorder';
 import {
   CHILD_NAME_KEY,
   recordingList,
   type PhonemeEntry,
   type RecordingPart,
 } from '../../audio/recordingList';
-import { isRecordingBlocked } from '../../audio/recordingPolicy';
 import { curriculum } from '../../content/curriculum';
 import { indexContent } from '../../content/index';
 import { strings } from '../../content/strings.pl';
-import type { AudioKey } from '../../content/types';
 import { DEFAULT_ENGINE_PARAMS } from '../../engine/params';
 import { missingAudioForNextSteps } from '../../engine/program';
 import { itemAudioKey } from '../../engine/prompts';
 import { e0Status } from '../../engine/stats';
 import type { ContentIndex, ProgressMap } from '../../engine/types';
 import { localToday } from '../../platform/clock';
-import { getDisplayMode } from '../../platform/display';
-import { detectPlatform } from '../../platform/platform';
 import { programFor, withKnownLetters } from '../../session/runner';
 import { RepositoryContext } from '../../storage/repositoryContext';
-import { errorName, progressMapOf, type RecordingKey } from '../../storage/types';
+import { progressMapOf, type RecordingKey } from '../../storage/types';
 import { withLimit } from '../../storage/withLimit';
+import { RecordingRow } from './RecordingRow';
 import styles from './RecordingsPanel.module.css';
+import { COUNTDOWN_MS, useTakes } from './useTakes';
 
 const s = strings.recordings;
 const LIST = recordingList(curriculum);
@@ -43,93 +40,39 @@ const LABELS = new Map<RecordingKey, string>([
     .flatMap((part) => [...part.phonemes, ...part.syllables.flatMap((group) => group.entries)])
     .map(({ key, label }): [RecordingKey, string] => [key, label]),
 ]);
+/** Also of the syllables and words that only the parent's words have: they are not on this list. */
+const labelOf = (key: RecordingKey): string =>
+  LABELS.get(key) ?? key.replace(/^(syl:|word:(my-)?)/u, '').toUpperCase();
 /** What to start with, and what the child gets to after some months (levels 6 and 7). */
 const [FIRST, ...LATER] = LIST.parts;
 /** The sounds of the later parts need more than "long" or "short". */
 const TIPS: Partial<Record<RecordingKey, string>> = s.tips;
 
-type Phase =
-  | { kind: 'opening' }
-  | { kind: 'countdown'; count: number }
-  | { kind: 'speak' }
-  | { kind: 'processing' };
-
-interface ActiveTake {
-  key: RecordingKey;
-  phase: Phase;
-}
-
 /** `index`: the program the parent chose, with small letters or without. */
 type ProgressInfo =
   { index: ContentIndex; progress: ProgressMap; e0Done: boolean } | 'error' | null;
 
-const wait = (ms: number) =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
-
-function resultMessage(result: TakeResult): string | null {
-  switch (result.kind) {
-    case 'cancelled':
-      return null;
-    case 'undecodable':
-      return s.results.undecodable;
-    case 'saved':
-      return s.results.saved;
-    case 'nothing':
-      return s.results.nothing;
-    case 'denied':
-      return s.results.denied;
-    case 'unsupported':
-      return s.results.unsupported;
-    case 'failed':
-      return s.results.failed(result.error);
-  }
-}
-
-function phaseText(phase: Phase): string {
-  switch (phase.kind) {
-    case 'opening':
-      return s.opening;
-    case 'countdown':
-      return s.countdown(phase.count);
-    case 'speak':
-      return s.speakNow;
-    case 'processing':
-      return s.processing;
-  }
-}
-
 interface RecordingsPanelProps {
-  /** One countdown step (3, 2, 1); tests pass 0. */
+  /** Tests pass 0. */
   countdownMs?: number;
 }
 
 /** SPEC §3.5 "Nagrania": the parent records phonemes, syllables and the child's name. */
-export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
-  const { player, recordings, record } = useAudioServices();
-  const recorded = useRecordedKeys();
+export function RecordingsPanel({ countdownMs = COUNTDOWN_MS }: RecordingsPanelProps) {
+  const { player, recordings } = useAudioServices();
+  const takes = useTakes(countdownMs);
+  const { recorded, blocked, active } = takes;
   const repository = useContext(RepositoryContext);
   const [progress, setProgress] = useState<ProgressInfo>(null);
-  const [active, setActive] = useState<ActiveTake | null>(null);
-  const takeRef = useRef<AbortController | null>(null);
-  const [level, setLevel] = useState(-Infinity);
-  const [messages, setMessages] = useState<ReadonlyMap<RecordingKey, string>>(new Map());
-  const [confirmKey, setConfirmKey] = useState<RecordingKey | null>(null);
   const [missingLog, setMissingLog] = useState<ReadonlySet<RecordingKey>>(() =>
     player.missingKeys(),
   );
-  const blocked = isRecordingBlocked(detectPlatform(), getDisplayMode(), import.meta.env.DEV);
 
   useEffect(() => {
     return player.subscribeMissing(() => {
       setMissingLog(player.missingKeys());
     });
   }, [player]);
-
-  // Leaving the tab or the panel ends a running take, like leaving the app (onRecord) or folding its
-  // part away: it must not replace a good recording with the sounds of the room.
-  useEffect(() => () => takeRef.current?.abort(), []);
 
   useEffect(() => {
     let alive = true;
@@ -182,180 +125,9 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
   const counter = ({ keys }: RecordingPart) =>
     s.counter(keys.filter((key) => recorded.has(key)).length, keys.length);
 
-  function setMessage(key: RecordingKey, message: string | null) {
-    setMessages((previous) => {
-      const next = new Map(previous);
-      if (message === null) next.delete(key);
-      else next.set(key, message);
-      return next;
-    });
-  }
-
-  function onRecord(key: RecordingKey) {
-    // Visual reaction first (CLAUDE.md), then the microphone request inside this tap.
-    setActive({ key, phase: { kind: 'opening' } });
-    setMessage(key, null);
-    setConfirmKey(null);
-    setLevel(-Infinity);
-    const controller = new AbortController();
-    const { signal } = controller;
-    takeRef.current = controller;
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') controller.abort();
-    };
-    const take = record({
-      beforeStart: async () => {
-        // only from here on: the system's question about the microphone may hide the page
-        document.addEventListener('visibilitychange', onVisibility);
-        onVisibility();
-        for (const count of [3, 2, 1]) {
-          if (signal.aborted) return;
-          setActive({ key, phase: { kind: 'countdown', count } });
-          await wait(countdownMs);
-        }
-        if (!signal.aborted) setActive({ key, phase: { kind: 'speak' } });
-      },
-      onLevel: setLevel,
-      signal,
-    });
-    void (async () => {
-      try {
-        const result = await take;
-        if (result.kind === 'saved' && !signal.aborted) {
-          setActive({ key, phase: { kind: 'processing' } });
-          await withLimit(recordings.save(key, result.audio, Date.now()));
-          if (!signal.aborted) void player.play(key);
-        }
-        setMessage(key, signal.aborted ? null : resultMessage(result));
-      } catch (error) {
-        setMessage(key, s.results.failed(errorName(error)));
-      } finally {
-        document.removeEventListener('visibilitychange', onVisibility);
-        setActive(null);
-      }
-    })();
-  }
-
-  function onPlay(key: RecordingKey) {
-    void player.play(key);
-  }
-
-  function onRemove(key: RecordingKey) {
-    setConfirmKey(null);
-    withLimit(recordings.remove(key)).then(
-      () => {
-        setMessage(key, null);
-      },
-      (error: unknown) => {
-        setMessage(key, s.results.removeFailed(errorName(error)));
-      },
-    );
-  }
-
-  function row(key: RecordingKey, label: string, hint: string | null) {
-    const isRecorded = recorded.has(key);
-    const isGenerated = !isRecorded && BUNDLED_AUDIO.has(key as AudioKey);
-    let status: string = s.status.missing;
-    if (isRecorded) status = s.status.recorded;
-    else if (isGenerated) status = s.status.generated;
-    const isActive = active?.key === key;
-    const message = messages.get(key);
-    return (
-      <li key={key} className={styles.row} data-testid={`rec-${key}`}>
-        <span className={styles.label}>{label}</span>
-        <span className={styles.meta}>
-          {hint !== null && <span className={styles.hint}>{hint}</span>}
-          <span className={isRecorded ? styles.done : styles.status}>{status}</span>
-          {isActive && (
-            <span className={styles.live} role="status">
-              {phaseText(active.phase)}
-              {active.phase.kind === 'speak' && (
-                <span className={styles.meter} aria-hidden="true">
-                  <span
-                    style={{
-                      width: `${String(Math.max(0, Math.min(100, ((level + 60) / 60) * 100)))}%`,
-                    }}
-                  />
-                </span>
-              )}
-            </span>
-          )}
-          {isActive && active.phase.kind !== 'processing' && (
-            // not in the place of „Nagraj”: a double tap there would cancel the take or start one
-            <button
-              type="button"
-              className={styles.cancel}
-              onClick={() => takeRef.current?.abort()}
-            >
-              {s.cancel}
-            </button>
-          )}
-          {message !== undefined && !isActive && (
-            <span className={styles.message} role="status">
-              {message}
-            </span>
-          )}
-        </span>
-        <span className={styles.buttons}>
-          <button
-            type="button"
-            className={styles.record}
-            disabled={blocked || active !== null}
-            onClick={() => {
-              onRecord(key);
-            }}
-          >
-            ● {isRecorded ? s.rerecord : s.record}
-          </button>
-          {/* not during a take: the microphone would record the loudspeaker */}
-          <button
-            type="button"
-            className={styles.button}
-            disabled={(!isRecorded && !isGenerated) || active !== null}
-            onClick={() => {
-              onPlay(key);
-            }}
-          >
-            ▶ {s.play}
-          </button>
-          {confirmKey === key ? (
-            <>
-              <button
-                type="button"
-                className={styles.danger}
-                onClick={() => {
-                  onRemove(key);
-                }}
-              >
-                {s.confirmRemove}
-              </button>
-              <button
-                type="button"
-                className={styles.button}
-                onClick={() => {
-                  setConfirmKey(null);
-                }}
-              >
-                {s.cancel}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className={styles.button}
-              disabled={!isRecorded || active !== null}
-              onClick={() => {
-                setConfirmKey(key);
-              }}
-            >
-              🗑 {s.remove}
-            </button>
-          )}
-        </span>
-      </li>
-    );
-  }
-
+  const row = (key: RecordingKey, label: string, hint: string | null) => (
+    <RecordingRow key={key} takes={takes} id={key} label={label} hint={hint} />
+  );
   const phonemeRow = (p: PhonemeEntry) => row(p.key, p.label, TIPS[p.key] ?? s.hints[p.hint]);
 
   function lists(part: RecordingPart) {
@@ -403,7 +175,7 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
           <p className={styles.chips}>
             {needed.map((key) => (
               <span key={key} className={styles.chip}>
-                {LABELS.get(key) ?? key}
+                {labelOf(key)}
               </span>
             ))}
           </p>
@@ -411,7 +183,7 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
       </div>
       {missingLog.size > 0 && (
         <p className={styles.warning} role="note">
-          {s.missingTitle} {[...missingLog].map((key) => LABELS.get(key) ?? key).join(', ')}
+          {s.missingTitle} {[...missingLog].map(labelOf).join(', ')}
         </p>
       )}
       <details className={styles.instructions}>
@@ -432,7 +204,7 @@ export function RecordingsPanel({ countdownMs = 700 }: RecordingsPanelProps) {
           counter={counter(part)}
           due={part.keys.some((key) => needed.includes(key))}
           onFold={() => {
-            if (active !== null && part.keys.includes(active.key)) takeRef.current?.abort();
+            if (active !== null && part.keys.includes(active.key)) takes.cancel();
           }}
         >
           {() => lists(part)}

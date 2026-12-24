@@ -85,3 +85,18 @@ export function splitWord(text: string): string[] {
   });
   return parts;
 }
+
+/** Where the tiles part: how many graphemes stand before each cut. */
+export function cutsOf(parts: readonly string[]): number[] {
+  let before = 0;
+  return parts.slice(0, -1).map((part) => (before += toGraphemes(part).length));
+}
+
+/** The tiles after a tap on the gap behind `at` graphemes: one is divided there, or two are joined. */
+export function recut(parts: readonly string[], at: number): string[] {
+  const graphemes = toGraphemes(parts.join(''));
+  const cuts = cutsOf(parts);
+  const moved = cuts.includes(at) ? cuts.filter((cut) => cut !== at) : [...cuts, at];
+  const ends = [...moved.sort((a, b) => a - b), graphemes.length];
+  return ends.map((end, i) => graphemes.slice(ends[i - 1] ?? 0, end).join(''));
+}

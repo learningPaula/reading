@@ -13,6 +13,7 @@ import { RecordingsPanel } from './RecordingsPanel';
 import { SettingsPanel } from './SettingsPanel';
 import type { DbStatus } from '../../storage/types';
 import styles from './ParentScreen.module.css';
+import { WordsPanel } from './WordsPanel';
 
 const s = strings.parent;
 
@@ -47,8 +48,15 @@ function describeDb(status: DbStatus): string {
   }
 }
 
-export type ParentTab = 'progress' | 'recordings' | 'settings' | 'backup' | 'about';
-const TABS: readonly ParentTab[] = ['progress', 'recordings', 'settings', 'backup', 'about'];
+export type ParentTab = 'progress' | 'recordings' | 'words' | 'settings' | 'backup' | 'about';
+const TABS: readonly ParentTab[] = [
+  'progress',
+  'recordings',
+  'words',
+  'settings',
+  'backup',
+  'about',
+];
 
 interface ParentScreenProps {
   onClose: () => void;
@@ -95,6 +103,7 @@ export function ParentScreen({ onClose, initialTab = 'progress' }: ParentScreenP
       </header>
       {tab === 'progress' && <ProgressPanel />}
       {tab === 'recordings' && <RecordingsPanel />}
+      {tab === 'words' && <WordsPanel />}
       {tab === 'settings' && <SettingsPanel onOpenBackup={() => setTab('backup')} />}
       {tab === 'backup' && <BackupPanel />}
       {tab === 'about' && <AboutTab />}

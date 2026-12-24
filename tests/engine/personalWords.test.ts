@@ -8,6 +8,7 @@ import { withPersonalWords, type PersonalWord } from '../../src/content/personal
 import type { ContentIndex, StepId, WordId } from '../../src/content/types';
 import { firstWordCandidates } from '../../src/engine/candidates';
 import { exercisesFor } from '../../src/engine/eligibility';
+import { stageOfWord } from '../../src/engine/ownWords';
 import { makePlanner } from '../../src/engine/planner';
 import { availableWords, wordsToMeet } from '../../src/engine/program';
 import { createRng } from '../../src/engine/rng';
@@ -106,6 +107,48 @@ describe('availableWords: a word of the parent (SPEC §6)', () => {
       availableWords(indexWith(adam), progressOf(...taughtUntil(last)), TODAY, PARAMS);
     expect(words('step:r')).not.toContain(adam.id);
     expect(words('step:closed-1')).toContain(adam.id);
+  });
+});
+
+describe('stageOfWord: what the parent is told', () => {
+  const [ala, zosia] = [own('ALA'), own('ZOSIA')];
+  const index = indexWith(ala, zosia);
+  const stage = (word: PersonalWord, ...known: ItemProgress[]) =>
+    stageOfWord(index, word.id, progressOf(...known), TODAY, PARAMS);
+  const base = taughtUntil('step:l');
+
+  it('the letters it waits for, in its own order, and the level', () => {
+    expect(stage(ala)).toEqual({ kind: 'later', level: 2, letters: ['A', 'L'] });
+    const learning = [
+      ...base.filter(({ id }) => id !== 'letter:l'),
+      item('letter:l', { box: 2, masteredAt: null }),
+    ];
+    expect(stage(ala, ...learning)).toEqual({ kind: 'later', level: 2, letters: ['L'] });
+  });
+
+  it('only the level, when the letters are known and the spelling is not (SI comes with Ś)', () => {
+    const level5 = taughtUntil('step:small-8');
+    expect(stage(zosia, ...level5)).toEqual({ kind: 'later', level: 7, letters: [] });
+    expect(stage(zosia, ...taughtUntil(ALL))).toEqual({ kind: 'ready' });
+  });
+
+  it('is ready the same day: the next session may bring it', () => {
+    const today = base.map((record) =>
+      record.id === 'syl:la' ? { ...record, introducedAt: TODAY } : record,
+    );
+    expect(availableWords(index, progressOf(...today), TODAY, PARAMS)).not.toContain(ala.id);
+    expect(stage(ala, ...today)).toEqual({ kind: 'ready' });
+  });
+
+  it('then the child learns it, and knows it', () => {
+    expect(stage(ala, ...base, item(ala.id))).toEqual({ kind: 'learning' });
+    expect(stage(ala, ...base, masteredItem(ala.id))).toEqual({ kind: 'mastered' });
+    // it met the word before a letter was forgotten, or before a reset of the words
+    expect(stage(ala, item(ala.id))).toEqual({ kind: 'learning' });
+  });
+
+  it('nothing for a word that the content does not have', () => {
+    expect(stage(own('OLA'))).toBeNull();
   });
 });
 
