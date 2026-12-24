@@ -1,6 +1,9 @@
+import { isPersonalWord } from '../content/personalWords';
+import { addDays } from './dates';
 import { canBeWritten } from './eligibility';
 import { isPhonemeId } from './ids';
 import { itemState, progressRecords } from './leitner';
+import { wordsToHear } from './ownWords';
 import {
   appearances,
   canAppear,
@@ -19,7 +22,16 @@ import {
   wordsToMeet,
 } from './program';
 import { shuffle } from './rng';
-import type { ItemProgress, PhonemeDef, SentenceId, SessionState, Task } from './types';
+import type {
+  ItemProgress,
+  LocalDate,
+  PhonemeDef,
+  SentenceId,
+  SessionState,
+  SessionTaskEntry,
+  Task,
+  WordId,
+} from './types';
 
 /** Box-0 items answered non-correct earlier in this session ("box 0 = same session"). */
 export function requeueCandidates(pl: Planner): Candidate[] {
@@ -198,6 +210,34 @@ export function sentenceCandidates(pl: Planner): Candidate[] {
     return wentWrong(id) || (record?.box === 0 && record.gradedCount === 1);
   });
   return [...new Set([...missed, ...unseen, ...due])].map((item) => ({ item, source: 'sentence' }));
+}
+
+/** The words of the parent that these tasks said (E3). */
+export function heardWords(tasks: readonly SessionTaskEntry[]): WordId[] {
+  return tasks.flatMap(({ task }) =>
+    task.exercise === 'E3_FIRST_LETTER' && isPersonalWord(task.cueWord) ? [task.cueWord] : [],
+  );
+}
+
+/**
+ * A word of the parent that the child cannot read yet, to hear in the task about its first letter: one a
+ * session, first those never heard, then the one heard the longest ago, but not before
+ * own.hearAgainDays. Left to chance a name would hardly ever come: K has thirty words, and a letter the
+ * child knows comes back mostly in the warm-up, which has no words.
+ */
+export function wordToHearCandidates(pl: Planner): Candidate[] {
+  const { state, ctx, view } = pl;
+  if (heardWords(state.tasks).length > 0) return [];
+  const last = new Map<WordId, LocalDate>();
+  for (const { date, heard = [] } of state.sessions) {
+    for (const word of heard) if (date > (last.get(word) ?? '')) last.set(word, date);
+  }
+  const lastOf = (word: WordId): LocalDate => last.get(word) ?? '';
+  const again = addDays(state.date, -ctx.params.own.hearAgainDays);
+  return wordsToHear(view)
+    .filter(({ word, letter }) => lastOf(word) <= again && canAppear(pl, letter))
+    .sort((a, b) => lastOf(a.word).localeCompare(lastOf(b.word)))
+    .map(({ word, letter }) => ({ item: letter, source: 'ownWord', cue: word }));
 }
 
 /**

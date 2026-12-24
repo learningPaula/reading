@@ -10,12 +10,18 @@ import {
   type PersonalWord,
 } from '../../src/content/personalWords';
 import type { ContentIndex, StepId, WordId } from '../../src/content/types';
-import { firstWordCandidates, wordsBeforeReviews } from '../../src/engine/candidates';
+import {
+  firstWordCandidates,
+  wordToHearCandidates,
+  wordsBeforeReviews,
+} from '../../src/engine/candidates';
+import { addDays } from '../../src/engine/dates';
 import { exercisesFor } from '../../src/engine/eligibility';
 import { stageOfWord } from '../../src/engine/ownWords';
-import { makePlanner } from '../../src/engine/planner';
+import { makePlanner, tryCandidates } from '../../src/engine/planner';
 import { availableWords, wordsToMeet } from '../../src/engine/program';
 import { createRng } from '../../src/engine/rng';
+import { sessionRecordOf } from '../../src/engine/sessionAnswer';
 import { buildTask } from '../../src/engine/taskBuilder';
 import type {
   BuildRequest,
@@ -25,7 +31,9 @@ import type {
   PlanningView,
   ProgressMap,
   SessionLength,
+  SessionRecord,
   Task,
+  TaskResult,
 } from '../../src/engine/types';
 import {
   PARAMS,
@@ -38,6 +46,7 @@ import {
   masteredItem,
   passingItem,
   progressOf,
+  sessionRecord,
   sessionState,
   viewOf,
 } from './fixtures';
@@ -240,6 +249,91 @@ describe('firstWordCandidates: a word of the parent', () => {
     expect(all).toEqual([ala.id, lila.id]);
     expect(next('normal', [ola.id, ala.id], rest).all).toEqual([]);
     expect(next('short', [ola.id], rest).all).toEqual([]);
+  });
+});
+
+describe('a word of the parent is heard until the child can read it', () => {
+  const [kasia, krzys, nina] = [own('KASIA'), own('KRZYŚ'), own('NINA')];
+  const index = indexWith(kasia, krzys, nina);
+  const known = taughtUntil('step:small-8');
+  const again = PARAMS.own.hearAgainDays;
+  interface Case {
+    before?: readonly Task[];
+    records?: readonly ItemProgress[];
+    audio?: PlanningView['audio'];
+    sessions?: readonly SessionRecord[];
+  }
+  const planner = ({ before = [], records = known, audio = allAudio, sessions = [] }: Case = {}) =>
+    makePlanner(
+      { index, params: PARAMS, audio, tracing: false, letterCase: 'lower' },
+      sessionState({
+        progress: progressOf(...records),
+        sessions,
+        tasks: before.map((task) => ({ task, result: null })),
+      }),
+      createRng(1),
+    );
+  const toHear = (options?: Case) => wordToHearCandidates(planner(options)).map(({ cue }) => cue);
+  const daysAgo = (days: number, ...heard: WordId[]) =>
+    sessionRecord({ id: String(days), date: addDays(TODAY, -days), heard });
+  const task = (options?: Case): Task | null => {
+    const pl = planner(options);
+    return tryCandidates(pl, wordToHearCandidates(pl));
+  };
+
+  it('in the task about its first letter, also in a session with every other kind of practice', () => {
+    const view = viewOf(progressOf(...known), { index });
+    const busy = [
+      build('letter:a', 'E2_FIND_LETTER', view),
+      build('syl:ma', 'E5_FIND_SYLLABLE', view),
+      build('syl:mo', 'E4_BLEND', view),
+      build('word:mama', 'E6_BUILD_WORD', view),
+    ];
+    for (const before of [[], busy]) {
+      expect(task({ before })).toMatchObject({
+        exercise: 'E3_FIRST_LETTER',
+        target: 'letter:k',
+        cueWord: kasia.id,
+        introduces: null,
+      });
+    }
+  });
+
+  it('one a session, each again after own.hearAgainDays, the one heard the longest ago first', () => {
+    expect(toHear()).toEqual([kasia.id, krzys.id]);
+    expect(toHear({ sessions: [daysAgo(again - 1, kasia.id)] })).toEqual([krzys.id]);
+    expect(toHear({ sessions: [daysAgo(again, kasia.id)] })).toEqual([krzys.id, kasia.id]);
+    const both = [daysAgo(30, kasia.id), daysAgo(again + 1, krzys.id), daysAgo(again, kasia.id)];
+    expect(toHear({ sessions: both })).toEqual([krzys.id, kasia.id]);
+    const today = task();
+    expect(toHear({ before: today === null ? [] : [today] })).toEqual([]);
+  });
+
+  it('a session remembers which one it was, once the child has answered', () => {
+    const heard = task();
+    if (heard === null) throw new Error('no task');
+    const recordOf = (result: TaskResult | null) =>
+      sessionRecordOf(sessionState({ tasks: [{ task: heard, result }] }), null);
+    expect(recordOf(null).heard).toEqual([]);
+    const result: TaskResult = { taskId: heard.id, answer: 'correct', attempts: [], at: 1 };
+    expect(recordOf(result).heard).toEqual([kasia.id]);
+  });
+
+  it('not before the child knows the letter, not once it reads the word, not without a recording', () => {
+    const early = known.filter(({ id }) => id !== 'letter:k');
+    expect(toHear({ records: early })).toEqual([]);
+    expect(toHear({ records: [...known, item(kasia.id)] })).toEqual([krzys.id]);
+    expect(toHear({ audio: audioWithout(kasia.id) })).toEqual([krzys.id]);
+  });
+
+  it('not one that begins softly: NINA does not begin with the sound of N', () => {
+    expect(toHear()).not.toContain(nina.id);
+  });
+
+  it('not about a letter that had to leave the session', () => {
+    const pl = planner();
+    pl.state = { ...pl.state, removed: ['letter:k'] };
+    expect(wordToHearCandidates(pl)).toEqual([]);
   });
 });
 

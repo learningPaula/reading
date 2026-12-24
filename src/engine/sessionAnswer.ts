@@ -1,4 +1,5 @@
 import { itemKindOf } from '../content/index';
+import { heardWords } from './candidates';
 import { isSentenceId } from './ids';
 import { applyAnswer, newProgress } from './leitner';
 import { gradeFromAttempts } from './stats';
@@ -169,6 +170,7 @@ export function sessionRecordOf(state: SessionState, endedAt: EpochMs | null): S
     newStep: step('newStep'),
     continuedStep: step('continueStep'),
     introduced: answered.flatMap((e) => (e.task.introduces === null ? [] : [e.task.introduces])),
+    heard: heardWords(answered),
     e0: { total: e0Total, correct: e0Correct },
     checkpoint: state.checkpoint,
     mastered: state.masteredInSession,

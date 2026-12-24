@@ -196,6 +196,8 @@ export interface EngineParams {
   };
   /** With „na zmianę” (Z5) this share of the tasks that could be in small letters is in capitals. */
   both: { capitals: number };
+  /** A word of the parent that the child cannot read yet is heard again (E3) after so many days (G30). */
+  own: { hearAgainDays: number };
   /** E8 (SPEC §6, level 8): sentences of words the child has mastered. */
   sentences: {
     /** So many tasks per session: no step waits for sentences, they only take the place of a task. */
@@ -359,6 +361,8 @@ export interface SessionRecord {
   continuedStep: StepId | null;
   /** Items introduced in this session (letters, syllables, first words, phonemes). */
   introduced: readonly ItemId[];
+  /** Words of the parent (G30) heard in E3; sessions from before there were any do not have it. */
+  heard?: readonly WordId[];
   e0: { total: number; correct: number };
   checkpoint: CheckpointResult | null;
   /**
@@ -415,6 +419,7 @@ export type TaskSource =
   | 'consolidate'
   | 'firstWord'
   | 'sentence'
+  | 'ownWord'
   | 'trace'
   | 'confused'
   | 'fill'
@@ -777,4 +782,6 @@ export interface BuildRequest {
   /** G13: the position the correct answer must not take (see blockedCorrectIndex), or null. */
   blockedCorrectIndex: number | null;
   exclude: ReadonlySet<ItemId>;
+  /** E3 with this word; without it one of all words that begin with the letter. */
+  cue?: WordId;
 }

@@ -10,6 +10,7 @@ import {
   reviewCandidates,
   sentenceCandidates,
   traceCandidates,
+  wordToHearCandidates,
   wordsBeforeReviews,
 } from './candidates';
 import {
@@ -84,9 +85,9 @@ function runCheckpoint(pl: Planner): void {
  * Main planning (§11.3 step 9): up to weakDay.reviewsBeforeCheckpoint reviews, then the checkpoint
  * (and late-start re-checks while enough slots are left); then a block task, unless maxNewInRow
  * block tasks just ran; otherwise the first buildable of requeue, a letter to write (E9), E0 (spaced by
- * minGap), first words (firstWordsBeforeReviews), the sentence, reviews, more first words, the sentence that had to wait for
- * the reviews, confusions, fill and E0 as a last resort; finally a block task even after maxNewInRow in
- * a row.
+ * minGap), first words (firstWordsBeforeReviews), the sentence, a word of the parent to hear, reviews,
+ * more first words, the sentence that had to wait for the reviews, confusions, fill and E0 as a last
+ * resort; finally a block task even after maxNewInRow in a row.
  */
 function planMain(pl: Planner): Task | null {
   const { params } = pl.ctx;
@@ -115,6 +116,7 @@ function planMain(pl: Planner): Task | null {
     ...(e0Spaced ? e0 : []),
     ...wordsBeforeReviews(pl),
     ...(readingBeforeReviews(pl) ? sentences : []),
+    ...wordToHearCandidates(pl),
     ...reviewCandidates(pl),
     ...firstWordCandidates(pl),
     ...sentences,

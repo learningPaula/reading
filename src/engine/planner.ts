@@ -15,6 +15,7 @@ import type {
   StepId,
   Task,
   TaskSource,
+  WordId,
 } from './types';
 
 /**
@@ -42,6 +43,8 @@ export interface Candidate {
   step?: StepId | null;
   /** Options override (options.easy for warm-up, easy and ending tasks). */
   optionCount?: number | null;
+  /** Always E3, with this word. */
+  cue?: WordId;
 }
 
 /** Items introduced today by the engine are "new today" (parent-known letters are not, Z4). */
@@ -173,10 +176,18 @@ function buildCandidate(pl: Planner, candidate: Candidate, exercise: ExerciseId)
       optionCount: candidate.optionCount ?? null,
       blockedCorrectIndex: blockedCorrectIndex(pl.state, pl.ctx.params),
       exclude: new Set(pl.state.removed),
+      ...(candidate.cue !== undefined && { cue: candidate.cue }),
     },
     pl.view,
     pl.rng,
   );
+}
+
+function exercisesOf(pl: Planner, { item, source, introduces, cue }: Candidate): ExerciseId[] {
+  if (introduces === true) {
+    return [isLetterId(item) || isSmallId(item) ? 'E1_INTRO_LETTER' : 'E4_BLEND'];
+  }
+  return cue === undefined ? exercisesFor(item, pl.view, source) : ['E3_FIRST_LETTER'];
 }
 
 /**
@@ -198,10 +209,7 @@ export function tryCandidates(pl: Planner, candidates: readonly Candidate[]): Ta
     (capReached && !UNCAPPED.has(e) && !used.has(e) ? 1000 : 0) + (used.get(e) ?? 0);
   const deferred: { candidate: Candidate; exercise: ExerciseId }[] = [];
   for (const candidate of candidates) {
-    const exercises: readonly ExerciseId[] =
-      candidate.introduces === true
-        ? [isLetterId(candidate.item) || isSmallId(candidate.item) ? 'E1_INTRO_LETTER' : 'E4_BLEND']
-        : exercisesFor(candidate.item, pl.view, candidate.source);
+    const exercises = exercisesOf(pl, candidate);
     for (const exercise of [...exercises].sort((a, b) => rank(a) - rank(b))) {
       if (run.exercise === exercise && run.count >= s.maxSameExerciseInRow) {
         deferred.push({ candidate, exercise });

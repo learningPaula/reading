@@ -74,6 +74,7 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
     e7MinWords: 3,
   },
   both: { capitals: 0.5 },
+  own: { hearAgainDays: 14 }, // measured: every 7 days ten names slow short sessions down twice as much
   sentences: { perSession: { short: 1, normal: 1 }, options: 3, easyStart: 3 },
   exercises: { e1Touches: 3 },
   // every new letter: b, d and p come last among the small ones of a day

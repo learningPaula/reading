@@ -232,7 +232,8 @@ function buildIn(textCase: TextCase, req: BuildRequest, view: PlanningView, rng:
     }
     case 'E3_FIRST_LETTER': {
       if (!isLetterId(item) && !isSmallId(item)) return null;
-      const cue = playableCue(cueWordsOf(index, item), view, rng);
+      const cues = req.cue === undefined ? cueWordsOf(index, item) : [req.cue];
+      const cue = playableCue(cues, view, rng);
       if (cue === undefined) return null;
       // SZALIK does begin with the letter S: never an answer that is right and marked wrong
       const alsoRight = index.content.letters.filter(

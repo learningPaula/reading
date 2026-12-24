@@ -6,7 +6,9 @@ import type {
   ContentIndex,
   EngineParams,
   ItemState,
+  LetterId,
   LocalDate,
+  PlanningView,
   ProgressMap,
   WordId,
 } from './types';
@@ -49,4 +51,21 @@ export function stageOfWord(
     level: Number.parseInt(word.level, 10),
     now: Number.parseInt(programStatus(index, progress).currentLevel ?? '1', 10),
   };
+}
+
+/**
+ * What the child can hear of the words of the parent it does not read yet: those that begin with the
+ * sound of a letter it has met (never NINA, with the soft N).
+ */
+export function wordsToHear({ index, audio, progress }: PlanningView): {
+  word: WordId;
+  letter: LetterId;
+}[] {
+  return index.content.words.flatMap(({ id, own }) => {
+    if (own === undefined || progress[id] !== undefined || !audio.has(id)) return [];
+    const letter = index.content.letters.find((def) => index.e3CueWords.get(def.id)?.includes(id));
+    return letter === undefined || progress[letter.id] === undefined
+      ? []
+      : [{ word: id, letter: letter.id }];
+  });
 }

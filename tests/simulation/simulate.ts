@@ -33,6 +33,7 @@ import type {
   SessionRecord,
   StepId,
   Task,
+  WordId,
 } from '../../src/engine/types';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { progressMapOf } from '../../src/storage/types';
@@ -77,8 +78,9 @@ export interface SimulationOptions {
   bulb?: number;
   /** The child writes with a finger (E9); true when left out, as in the app. */
   tracing?: boolean;
-  /** Words the parent added on the first day (G30). */
+  /** Words the parent added (G30): before the first day, or before the day `ownFrom`. */
   own?: readonly PersonalWord[];
+  ownFrom?: number;
 }
 
 export interface DayReport {
@@ -95,6 +97,8 @@ export interface DayReport {
   stepsStarted: StepId[];
   continuedStep: StepId | null;
   introduced: readonly ItemId[];
+  /** Words of the parent the child heard in the task about their first letter (E3). */
+  heard: readonly WordId[];
   /** Checkpoint outcome: newStep, continueStep or the refusal (gate, brake, weakDay…). */
   decision: string;
 }
@@ -176,15 +180,15 @@ function longestWait(
 
 export async function simulate(options: SimulationOptions): Promise<SimulationResult> {
   const params = options.params ?? DEFAULT_ENGINE_PARAMS;
-  const letterCase = options.letterCase ?? 'lower';
-  const all =
-    options.own === undefined
-      ? simulationIndex
-      : indexContent(withPersonalWords(curriculum, options.own));
-  const index = letterCase === 'upper' ? capitalsOnly(all) : all;
+  const { letterCase = 'lower', tracing = true, own, ownFrom = 1 } = options;
   const audio = { has: () => true, isRecorded: () => true };
-  const { tracing = true } = options;
-  const ctx: EngineContext = { index, params, audio, letterCase, tracing };
+  const contextOf = (content: ContentIndex): EngineContext => {
+    const index = letterCase === 'upper' ? capitalsOnly(content) : content;
+    return { index, params, audio, letterCase, tracing };
+  };
+  const alone = contextOf(simulationIndex);
+  const withOwn =
+    own === undefined ? alone : contextOf(indexContent(withPersonalWords(curriculum, own)));
   const repository = createMemoryRepository();
   const child = createRng(options.seed * 7919 + 13);
   const leitner = createLeitnerWatch(params);
@@ -213,6 +217,8 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
   await repository.commit({ progress: progressRecords(options.known ?? {}) });
 
   for (let day = 1; day <= (options.days ?? SIMULATION_DAYS); day++) {
+    const ctx = day < ownFrom ? alone : withOwn;
+    const { index } = ctx;
     const today = addDays(SIMULATION_START, day - 1);
     const dayStart = START_MS + (day - 1) * DAY_MS;
     const report = (found: readonly string[]) => {
@@ -337,6 +343,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
       stepsStarted: started,
       continuedStep: record.continuedStep,
       introduced: record.introduced,
+      heard: record.heard ?? [],
       decision: decisionOf(record),
     });
   }
