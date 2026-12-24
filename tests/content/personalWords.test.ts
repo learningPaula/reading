@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { curriculum } from '../../src/content/curriculum';
+import { toGraphemes } from '../../src/content/graphemes';
 import { indexContent } from '../../src/content/index';
 import {
   MAX_PARTS,
@@ -11,8 +12,10 @@ import {
   withPersonalWords,
   type PersonalWord,
 } from '../../src/content/personalWords';
+import { splitWord } from '../../src/content/syllables';
 import type { StepId } from '../../src/content/types';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
+import { stepOfWord } from '../../src/engine/program';
 import { DRAWING, own, photoOf } from '../personalWords.helper';
 
 const indexWith = (...words: PersonalWord[]) => indexContent(withPersonalWords(curriculum, words));
@@ -191,6 +194,38 @@ describe('withPersonalWords', () => {
     expect(waitsFor('ADAM', ['A', 'DA', 'M'])).toEqual(['step:closed-1']);
     expect(waitsFor('ANTEK', ['AN', 'TE', 'K'])).toEqual(['step:closed-1']);
     expect(waitsFor('KLARA', ['K', 'LA', 'RA'])).toEqual(['step:clusters']);
+    // WER, BUT and DRA are syllables of the program, but no tile has them
+    expect(waitsFor('WERKA', ['WE', 'R', 'KA'])).toEqual(['step:closed-2']);
+    expect(waitsFor('BUTKI', ['BU', 'T', 'KI'])).toEqual(['step:closed-1']);
+    expect(waitsFor('SANDRA', ['SAN', 'D', 'RA'])).toEqual(['step:closed-1', 'step:clusters']);
+    expect(waitsFor('WERKA', ['WER', 'KA'])).toEqual([]);
+  });
+
+  it('comes at the same step or later, however the parent divides it', () => {
+    const stepOf = (text: string, parts: readonly string[]): number => {
+      const word = own(text, { parts });
+      return stepOfWord(indexWith(word), word.id);
+    };
+    /** Every way to cut a word between its signs that the form accepts. */
+    const divisions = (text: string): string[][] =>
+      toGraphemes(text)
+        .reduce<string[][]>(
+          (all, sign) =>
+            all.length === 0
+              ? [[sign]]
+              : all.flatMap((parts) => [
+                  [...parts, sign],
+                  [...parts.slice(0, -1), `${parts.at(-1) ?? ''}${sign}`],
+                ]),
+          [],
+        )
+        .filter((parts) => partsProblem(parts) === null);
+    const early = ['WERKA', 'BUTKI', 'SANDRA', 'TOMEK', 'KLARA', 'LENA'].flatMap((text) => {
+      const step = stepOf(text, splitWord(text));
+      expect(divisions(text).length).toBeGreaterThan(3);
+      return divisions(text).filter((parts) => stepOf(text, parts) < step);
+    });
+    expect(early.map((parts) => parts.join('-'))).toEqual([]);
   });
 
   it('can always be read one day: every spelling of Polish has its step', () => {

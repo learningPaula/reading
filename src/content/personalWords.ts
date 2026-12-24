@@ -176,12 +176,20 @@ export function withPersonalWords(content: Content, words: readonly PersonalWord
   };
   const defOf = (word: PersonalWord): WordDef => {
     const { id, text, name, number, picture } = word;
-    const untaught = [...word.parts, ...syllablesOf(text)].filter(
+    const syllables = syllablesOf(text);
+    const untaught = [...word.parts, ...syllables].filter(
       (part) => !isLetter(part) && !taught.has(part),
     );
+    // WE-R-KA: WER is a syllable of the program, but none of the tiles
+    const cut = syllables.filter((part) => part !== text && !word.parts.includes(part));
     // MA-RI-A: no tile shows it, but the whole word has the I that only softens
     const softI = softens(text) ? stepWith(SOFT_I) : [];
-    const waits = [...new Set([...untaught.flatMap(waitsFor), ...softI])];
+    const steps = [
+      ...untaught.flatMap(waitsFor),
+      ...cut.flatMap((part) => taught.get(part) ?? []),
+      ...softI,
+    ];
+    const waits = [...new Set(steps)];
     // PAN is a syllable of the program: like KOT it comes with its step
     const parts = [text, ...word.parts].flatMap((part) => taught.get(part) ?? []);
     return {
