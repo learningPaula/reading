@@ -14,21 +14,29 @@ da się jeszcze przeczytać – „dostępne od poziomu X”.
    nie odbiera), a zapis przeczytany w programie co najmniej dzień wcześniej (13.4, G1, G2): miękkie „i”
    (MARIA, ZOSIA) i dwuznaki po swoim kroku. Sylaba, której program nie uczy, czeka na ostatni krok swoich
    liter, zamknięta (DAM, NEK) co najmniej na pierwszy krok sylab zamkniętych (poziom 5), a z dwiema
-   spółgłoskami obok siebie – na zbitki (poziom 6). Panel mówi, na jakie litery słowo czeka i od którego
-   poziomu będzie dostępne.
+   spółgłoskami obok siebie – na zbitki (poziom 6). Liczą się sylaby słowa, nie tylko kafelki: TOM z
+   kafelków TO + M czeka na poziom 5 tak jak KOT. Panel mówi, na jakie litery słowo czeka, od którego
+   poziomu będzie dostępne i na którym jest dziecko.
 3. **Pierwszą głoskę dziecko usłyszy wcześniej.** Po nagraniu słowo trafia do zadań o pierwszej literze
    (E3), gdy tylko program tę literę wprowadzi: „To jest Zosia. Na jaką literkę zaczyna się to słowo?”.
-   Tam słowo jest tylko słyszane i na obrazku, jak każde słowo `cue` (G3).
-4. **Nowe słowo rodzica idzie przed innymi nowymi słowami**, ale tylko jedno w sesji; następne dopiero,
-   gdy nie czeka żadne słowo programu. Dziecko ma zobaczyć swoje imię następnego dnia, a program nie może
-   stanąć, gdy rodzic dopisze dziesięć słów naraz.
+   Tam słowo jest tylko słyszane i na obrazku, jak każde słowo `cue` (G3). Nie dotyczy to słów, które
+   zaczynają się miękko (Piotr, Nina): na początku słychać co innego, niż mówi litera.
+4. **Nowe słowo rodzica idzie przed innymi nowymi słowami**, jedno w sesji, i nie zajmuje im miejsca:
+   po nim przychodzi tyle nowych słów programu, ile bez niego. Następne słowo rodzica dopiero, gdy nie
+   czeka żadne słowo programu. Dziecko ma zobaczyć swoje imię następnego dnia, a program nie może
+   zwolnić, gdy rodzic dopisze dziesięć słów naraz. Pilnuje tego symulacja: kroki programu przychodzą w
+   te same dni, a w krótkich sesjach najwyżej kilka dni później.
 5. **Obrazek: zdjęcie albo rysunek z aplikacji.** Zdjęcie jest zmniejszane do 512 px i zapisywane od nowa
    jako JPEG, więc bez miejsca i daty z aparatu; na ekranie widać je całe. Zadanie „przeczytaj i pokaż
-   obrazek” (E7) porównuje tylko zdjęcia ze zdjęciami, od trzech dostępnych słów ze zdjęciem: jedno zdjęcie
-   wśród rysunków zdradzałoby odpowiedź. Słowo z rysunkiem dziecko tylko układa, bo rysunek psa pasuje i do
-   AZOR, i do PIES.
+   obrazek” (E7) porównuje tylko zdjęcia ze zdjęciami, od trzech dostępnych słów z różnymi zdjęciami: jedno
+   zdjęcie wśród rysunków zdradzałoby odpowiedź. To samo zdjęcie przy dwóch słowach (ZOSIA i NOWAK) nigdy
+   nie stoi obok siebie. Dwóch różnych zdjęć tej samej osoby aplikacja nie rozpozna, więc prosi rodzica o
+   inną osobę przy każdym słowie. Słowo z rysunkiem dziecko tylko układa, bo rysunek psa pasuje i do AZOR,
+   i do PIES.
 6. **Nagranie jest konieczne**, bo słowo rodzica nie ma pliku. Oprócz słowa rodzic nagrywa tylko te sylaby,
-   których nie ma ani w plikach, ani wśród jego nagrań.
+   których nie ma ani w plikach, ani wśród jego nagrań. Sylaby dwóch jego słów, które brzmią tak samo, a
+   piszą się inaczej (RZYN w KATARZYNKA i ŻYN w GRAŻYNKA), mają osobne nagrania: usunięcie jednego słowa
+   nie może zabrać dźwięku drugiemu.
 7. **Podział na kafelki robi aplikacja**, a rodzic poprawia go dotknięciem miejsca między literami. Dwuznaku
    nie da się przeciąć. Reguły: 2–4 części, każda z samogłoską albo jednoliterowa (JA + N, jak KO + T). Na
    252 słowach programu algorytm myli się tylko tam, gdzie dopuszczalne są oba podziały.
@@ -36,8 +44,11 @@ da się jeszcze przeczytać – „dostępne od poziomu X”.
    Zwykłe słowo zostaje małe („rower”). Imię, którego pierwsza sylaba się powtarza (MIMI), dziecko układa
    wielkimi literami, bo „Mi” i „mi” to ten sam kafelek.
 9. **Czego nie da się dopisać:** liter spoza polskiego alfabetu (Q, V, X), dwóch wyrazów, słów krótszych niż
-   2 i dłuższych niż 12 liter oraz słów, które już są w programie. Napisu nie da się potem zmienić (trzeba
-   usunąć i dodać), reszta jest do poprawienia w każdej chwili.
+   2 i dłuższych niż 12 liter oraz słów, które już są w programie. Wyjątkiem są MIKOŁAJ i RÓŻA, bo to też
+   imiona: program ma przy nich Świętego Mikołaja i kwiat, a dziecko o tym imieniu dostaje własne słowo ze
+   swoim zdjęciem. Słów, które czyta się inaczej, niż się pisze (Charlie), aplikacja nie rozpozna; mówi o
+   tym formularz. Napisu nie da się potem zmienić (trzeba usunąć i dodać), reszta jest do poprawienia w
+   każdej chwili.
 10. **Prywatność.** Słowa, zdjęcia i nagrania zostają na tablecie i w kopii zapasowej. Usunięcie słowa kasuje
     jego zdjęcie i nagranie; postęp zostaje, więc po ponownym dodaniu nauka idzie dalej. Reset postępu słów
     nie usuwa, a kopia je dołącza.
@@ -61,7 +72,7 @@ da się jeszcze przeczytać – „dostępne od poziomu X”.
 - [x] Silnik: dostępność, kolejność nowych słów, E3, E6, E7, imiona małymi literami; test 13.4 z losowymi
       słowami rodzica, symulacja.
 - [x] Baza w wersji 2, repozytorium, kopia zapasowa.
-- [ ] Słowa w aplikacji: magazyn słów, runner, obrazki.
-- [ ] Panel: zakładka „Słowa” z formularzem, zdjęciem, nagrywaniem i stanem każdego słowa.
-- [ ] E2e na obu urządzeniach, układ, aktualizacja z poprzedniej wersji (baza 1 → 2).
+- [x] Słowa w aplikacji: magazyn słów, runner, obrazki.
+- [x] Panel: zakładka „Słowa” z formularzem, zdjęciem, nagrywaniem i stanem każdego słowa.
+- [x] E2e na obu urządzeniach, układ, aktualizacja z poprzedniej wersji (baza 1 → 2).
 - [ ] Dokumentacja, przegląd, publikacja.

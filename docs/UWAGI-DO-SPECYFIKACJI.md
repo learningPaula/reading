@@ -126,7 +126,7 @@ Plan: `docs/superpowers/plans/2026-12-21-etap-7-panel-rodzica.md`.
 - **Głośność** ma dolną granicę 20%, bo dziecko nie przeczyta polecenia, którego nie słyszy.
 - **Reset** usuwa postęp, historię, album i mapę; zostają nagrania, ustawienia i znane litery. Potwierdzenie wymienia album i proponuje najpierw kopię.
 - **Imię dziecka** służy tylko do nagłówka w panelu; powitanie używa nagrania (G30).
-- **Ukryte:** przełącznik wielkości liter (Z5, decyzja 4). Słowa osobiste (G30) zostają na czas po MVP.
+- **Ukryte:** przełącznik wielkości liter (Z5, decyzja 4). Słowa osobiste (G30) zostają na czas po MVP (są od 2026-12-24: ostatni rozdział).
 
 ## Co zmieniono w Etapie 8
 
@@ -564,3 +564,18 @@ Kolejność kresek, wygląd i uzasadnienie: `docs/superpowers/plans/2026-12-23-p
 - **Litery drukowane, takie jak w zadaniach z czytaniem.** Pisanych dziecko nauczy się w szkole, a tu ruch ręki ma tylko pomóc zapamiętać kształt. Kto woli zostawić pisanie szkole, wyłącza je w „Ustawieniach” („Pisanie liter palcem”).
 - **Kopia zapasowa ma wersję formatu 4**, bo przerwana sesja może czekać na zadaniu, którego starsza aplikacja nie zna.
 - **Do sprawdzenia przez właściciela** (działa wariant domyślny): czy palec dziecka nie zsuwa się z kłębka, czy kolejność kresek zgadza się z tym, co dziecko zna z przedszkola, i czy pisanie ma być włączone od początku.
+
+### Słowa osobiste
+
+Reguły i uzasadnienie: `docs/superpowers/plans/2026-12-23-slowa-osobiste.md`.
+
+- **Zakładka „Słowa”** zamiast pola `personalWords` w ustawieniach (SPEC §6). Rodzic wpisuje słowo, poprawia podział na kafelki, daje zdjęcie albo rysunek z aplikacji i nagrywa: słowo i te jego sylaby, których nie ma w programie. Przy każdym słowie panel mówi, na jakie litery czeka, od którego poziomu będzie dostępne i na którym jest dziecko (G30).
+- **Dziecko układa słowo z kafelków dopiero, gdy opanuje wszystkie jego litery (SPEC §6)**, a pisownię zna co najmniej od wczoraj (13.4). Wcześniej słyszy je w zadaniu o pierwszej literze („To jest Zosia. Na jaką literkę…?”), od razu po wprowadzeniu tej litery. Tam nie ma napisu, więc reguły grafemów nie są naruszone (G3). Wyjątek to słowa, które zaczynają się miękko (Piotr, Nina): w nich nie słychać głoski tej litery.
+- **Program nigdy nie czeka na słowo rodzica.** Nowe słowo rodzica idzie przed nowymi słowami programu, jedno w sesji, i nie zajmuje im miejsca. W symulacji z osiemnastoma słowami dopisanymi naraz kroki programu przychodzą w te same dni, a w krótkich sesjach najwyżej kilka dni później. Tych słów nie ma na mapie ani w albumie; są w raporcie tygodniowym.
+- **„Przeczytaj i pokaż” (E7) porównuje zdjęcia tylko ze zdjęciami**, od trzech dostępnych słów z różnymi zdjęciami. Wśród rysunków zdjęcie samo zdradzałoby odpowiedź.
+- **Imię pisze się od wielkiej litery** także wtedy, gdy reszta zadania jest małymi („Zosia”, kafelek „Zo”).
+- **Zdjęcie jest zmniejszane do 512 px i zapisywane od nowa**, więc bez miejsca i daty, które dopisuje aparat. Słowa, zdjęcia i nagrania są tylko na tablecie i w kopii zapasowej. Reset postępu ich nie usuwa, a wczytanie kopii je dołącza.
+- **Pierwsza zmiana budowy bazy (wersja 2) i format kopii 5.** Aktualizacja z poprzedniej wersji zachowuje postęp, nagrania i przerwaną sesję (sprawdzone w obu przeglądarkach). Kopii z tej wersji starsza aplikacja nie wczyta.
+- **Rozmiar kafelków i słów liczy się z szerokości liter, a nie z ich liczby**, bo rodzic może wpisać dowolne słowo do 12 liter (WMAWMA jest o ponad połowę szersze niż ILITIL).
+- **Czego nie da się dopisać:** słów z Q, V, X, dwóch wyrazów naraz i słów, których uczy program, poza MIKOŁAJ i RÓŻA, bo to też imiona. Słowa, które czyta się inaczej, niż się pisze (Charlie), aplikacja przyjmie, ale uczyłaby ich źle, dlatego formularz przed nimi ostrzega.
+- **Do sprawdzenia przez właściciela** (działa wariant domyślny): czy podział imienia na kafelki zgadza się z tym, jak je wymawiacie, i czy dziecko poznaje zdjęcia w małym rozmiarze.

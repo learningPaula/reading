@@ -9,10 +9,10 @@ Specyfikacja: [SPEC.md](SPEC.md), uzasadnienie: [ANALIZA.md](ANALIZA.md), zasady
 [CLAUDE.md](CLAUDE.md).
 
 Stan: MVP (SPEC §11, etapy 1–8) jest gotowe i działa pod stałym adresem; zostaje
-[odbiór na tablecie z dzieckiem](#odbiór-test-na-tablecie-z-dzieckiem). Po MVP doszły raport
-tygodniowy dla rodzica, małe litery, zdania, pisanie liter palcem oraz poziomy 6 i 7: polskie znaki,
-dwuznaki i miękkie „i”.
-Co dalej: [docs/superpowers/plans/2026-12-23-po-mvp.md](docs/superpowers/plans/2026-12-23-po-mvp.md).
+[odbiór na tablecie z dzieckiem](#odbiór-test-na-tablecie-z-dzieckiem). Gotowa jest też cała lista
+„Po MVP”: raport tygodniowy dla rodzica, poziomy 6 i 7 (polskie znaki, dwuznaki, miękkie „i”), małe
+litery, zdania, pisanie liter palcem i własne słowa rodziny, np. imię dziecka
+([plan](docs/superpowers/plans/2026-12-23-po-mvp.md)).
 
 Co jest w aplikacji:
 
@@ -20,7 +20,8 @@ Co jest w aplikacji:
   i „Do jutra”; jedna dziennie, przerwana wraca tego samego dnia;
 - program od samogłosek do słów w rodzaju NIEDŹWIEDŹ (51 kroków, 39 liter i dwuznaków, 252 słowa,
   126 krótkich zdań), z powtórkami Leitnera; najpierw wielkimi literami, po poziomie 5 także małymi;
-- panel rodzica: postęp i raport tygodniowy, nagrania głosek i sylab, ustawienia, kopia zapasowa;
+- panel rodzica: postęp i raport tygodniowy, nagrania głosek i sylab, własne słowa ze zdjęciem,
+  ustawienia, kopia zapasowa;
 - praca bez internetu, bez kont, reklam i zbierania danych.
 
 ## Wymagania
@@ -391,6 +392,24 @@ prowadzą kłębek „palcem” tylko w Chromium, więc iPada warto sprawdzić r
 - [ ] Czy kolejność kresek jest taka, jakiej dziecko uczy się w przedszkolu (np. „E”, „M”, „a”)?
 - [ ] „Ustawienia” → „Pisanie liter palcem”: po wyłączeniu nie ma już pisania, także w przerwanej
       sesji.
+
+## Jak sprawdzić własne słowa na tablecie
+
+Słowo, które dodasz, najpierw słychać w „Na jaką literkę zaczyna się…?”, gdy tylko program wprowadzi
+jego pierwszą literę (oprócz słów, które zaczynają się miękko, jak Piotr albo Nina). Układać je dziecko
+zacznie dopiero, gdy opanuje wszystkie litery.
+
+- [ ] Panel rodzica → „Słowa” → „Dodaj słowo”: wpisz imię dziecka. Czy kafelki dzielą je tak, jak je
+      mówicie? Podział zmienia dotknięcie miejsca między literami.
+- [ ] „Wybierz zdjęcie”: zrób zdjęcie tabletem albo wybierz je z galerii. Na podglądzie widać je całe
+      i nie jest obrócone.
+- [ ] Nagraj słowo i sylaby, o które prosi panel, tak jak mówisz na co dzień.
+- [ ] Panel mówi, na jakie litery słowo czeka, od którego poziomu będzie dostępne i na którym jest
+      dziecko.
+- [ ] W jednej z następnych sesji: „To jest… Zosia. Na jaką literkę zaczyna się to słowo?” z Twoim
+      zdjęciem i głosem.
+- [ ] Gdy panel napisze „Wszystkie litery opanowane”: słowo jest w „Ułóż słowo”, ze zdjęciem.
+- [ ] Zrób kopię zapasową: w podsumowaniu przy wczytywaniu są „dodane słowa”.
 
 ## Jak sprawdzić Etap 7 na tablecie
 
