@@ -240,12 +240,13 @@ export function pronunciationWarnings(text: string): string[] {
 /**
  * G3: phoneme of the first sound ("l" for LIS, "sz" for SZALIK, "h" for CHOMIK), or null when it is
  * not the sound of the first grapheme: an I softens it (PIES starts with neither the P of PALEC nor
- * a sound of its own), or D or T melts with RZ (DRZEWO is said "dżewo").
+ * a sound of its own), D or T melts with RZ (DRZEWO is said "dżewo"), or it is a Y, which begins only
+ * foreign words and names and is said "j" there (YETI).
  */
 export function firstSoundOf(text: string): string | null {
   const graphemes = toGraphemes(text);
   const [first, second] = graphemes;
-  if (first === undefined || softensAt(graphemes, 1)) return null;
+  if (first === undefined || first === 'Y' || softensAt(graphemes, 1)) return null;
   return (first === 'D' || first === 'T') && second === 'RZ' ? null : phonemeOf(first);
 }
 

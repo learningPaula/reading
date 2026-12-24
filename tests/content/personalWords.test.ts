@@ -149,8 +149,16 @@ describe('withPersonalWords', () => {
   it('is heard in E3 once recorded, as a word of its first letter', () => {
     const zosia = own('ZOSIA');
     expect(indexWith(zosia).e3CueWords.get('letter:z')).toContain(zosia.id);
-    // PIOTR does not begin with the P of PALEC
-    expect(defOf(own('PIOTR'))?.firstSound).toBeNull();
+  });
+
+  it('is never asked about by a letter that says another sound than the word begins with', () => {
+    // PIOTR does not begin with the P of PALEC, and in YETI the child hears J
+    const [piotr, yeti] = [own('PIOTR'), own('YETI')];
+    expect(defOf(piotr)?.firstSound).toBeNull();
+    expect(defOf(yeti)?.firstSound).toBeNull();
+    const cues = [...indexWith(piotr, yeti).e3CueWords.values()].flat();
+    expect(cues).not.toContain(piotr.id);
+    expect(cues).not.toContain(yeti.id);
   });
 
   it.each<[string, readonly StepId[], string]>([

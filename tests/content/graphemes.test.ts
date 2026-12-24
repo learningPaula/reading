@@ -192,6 +192,11 @@ describe('firstSoundOf (G3)', () => {
     expect(firstSoundOf('GRZYB')).toBe('g');
     expect(firstSoundOf('KRZESŁO')).toBe('k');
   });
+
+  it('is null for a word that begins with Y: YETI is heard as „jeti”', () => {
+    expect(firstSoundOf('YETI')).toBeNull();
+    expect(firstSoundOf('RYBA')).toBe('r');
+  });
 });
 
 describe('soundsOf: what a tile sounds like', () => {

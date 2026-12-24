@@ -352,7 +352,7 @@ export const strings = {
   words: {
     title: 'Własne słowa',
     intro:
-      'Dopisz imię dziecka, kogoś bliskiego albo psa i nagraj je. Gdy dziecko pozna pierwszą literę, będzie je słyszeć w zadaniu o niej (chyba że słowo zaczyna się miękko, jak Piotr albo Nina), a gdy opanuje wszystkie, samo je ułoży i przeczyta. Słowa, zdjęcia i nagrania zostają na tym tablecie i w kopii zapasowej.',
+      'Dopisz imię dziecka, kogoś bliskiego albo psa i nagraj je. Gdy dziecko pozna pierwszą literę, będzie je słyszeć w zadaniu o niej (chyba że słowo zaczyna się inną głoską, niż mówi ta litera, jak Piotr albo Nina), a gdy opanuje wszystkie, samo je ułoży i przeczyta. Słowa, zdjęcia i nagrania zostają na tym tablecie i w kopii zapasowej.',
     none: 'Nie ma tu jeszcze żadnego słowa.',
     unavailable:
       'Nie udało się odczytać słów. To nie znaczy, że zniknęły: uruchom aplikację ponownie i sprawdź „Baza danych” w zakładce „O aplikacji”.',
