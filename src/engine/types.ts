@@ -75,7 +75,8 @@ export interface EngineParams {
     intervalDays: readonly [number, number, number, number, number, number];
     /**
      * An item right again in the last box waits `factor` times as long as since its last correct
-     * day, at least the box's interval and at most `maxDays`. Missed since that day: the interval.
+     * day, at least the box's interval and at most `maxDays`. Missed since that day, or later on it
+     * in another session: the interval.
      */
     settled: { factor: number; maxDays: number };
     /** Box change of the decisive answer: +up when correct. */

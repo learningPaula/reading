@@ -88,9 +88,9 @@ export function isDue(progress: ItemProgress, today: LocalDate): boolean {
  * down) at any time of the session and cancels that day's rise; "hinted" and "secondTry" leave
  * the box alone. Later answers and answers to unscheduled items can therefore only lower the box.
  *
- * `decided`: an earlier session of the day has graded the item. Now it is only practised: the box
- * and the due date stay. They could only fall, so the more sessions a child played in a day, the
- * less it would master.
+ * `decided`: an earlier session of the day has graded the item. Now it is only practised and the box
+ * stays. It could only fall, so the more sessions a child played in a day, the less it would master.
+ * The due date stays too, but a miss starts the long breaks of the last box again (`nextInterval`).
  */
 export function applyAnswer(
   progress: ItemProgress,
@@ -119,6 +119,9 @@ export function applyAnswer(
     rose = true;
   } else if (dueDate <= today) {
     dueDate = addDays(today, params.leitner.retryDueDays);
+  } else if (grade !== 'correct' && decided) {
+    const again = addDays(today, intervalDays(box, params));
+    if (again < dueDate) dueDate = again;
   }
   const correct = grade === 'correct';
   const correctDays = correct

@@ -27,6 +27,14 @@ function answer(
   );
 }
 
+/** Answers in a later session of the day: an earlier one has graded the item. */
+const practise = (p: ItemProgress, ...grades: TaskGrade[]): ItemProgress =>
+  grades.reduce(
+    (acc, grade) =>
+      applyAnswer(deepFreeze(acc), grade, { today: D, scheduled: false, decided: true }, PARAMS),
+    p,
+  );
+
 describe('newProgress', () => {
   it('starts an engine item in box 0, due today, with an empty history', () => {
     expect(newProgress('letter:m', 'letter', D, 'engine', PARAMS)).toEqual({
@@ -139,17 +147,6 @@ describe('applyAnswer (G5 day ledger)', () => {
   });
 
   it('in a later session of the day an answer is practice: box and due date stay', () => {
-    const practise = (p: ItemProgress, ...grades: TaskGrade[]) =>
-      grades.reduce(
-        (acc, grade) =>
-          applyAnswer(
-            deepFreeze(acc),
-            grade,
-            { today: D, scheduled: false, decided: true },
-            PARAMS,
-          ),
-        p,
-      );
     const risen = answer(item('letter:m', { box: 2 }), ['correct']);
     const later = practise(risen, 'wrong', 'secondTry', 'correct');
     expect(later).toMatchObject({ box: 3, dueDate: risen.dueDate });
@@ -192,6 +189,20 @@ describe('applyAnswer (G5 day ledger)', () => {
       expect(right).toMatchObject({ box: 5, dueDate: addDays(TOMORROW, 14) });
       const again = answer(right, ['correct'], right.dueDate);
       expect(again.dueDate).toBe(addDays(right.dueDate, 28));
+    },
+  );
+
+  it.each(['wrong', 'secondTry', 'hinted'] as const)(
+    'box 5: so do they after a miss (%s) in a later session of the day',
+    (miss) => {
+      const known = item('letter:m', { box: 5, correctDays: [addDays(D, -28)] });
+      const right = answer(known, ['correct']);
+      expect(right.dueDate).toBe(addDays(D, 56));
+      expect(practise(right, 'correct').dueDate).toBe(right.dueDate);
+      const missed = practise(right, miss, 'correct');
+      expect(missed).toMatchObject({ box: 5, dueDate: addDays(D, 14) });
+      const again = answer(missed, ['correct'], missed.dueDate);
+      expect(again.dueDate).toBe(addDays(missed.dueDate, 28));
     },
   );
 
