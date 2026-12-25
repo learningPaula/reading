@@ -16,8 +16,9 @@ litery, zdania, pisanie liter palcem i własne słowa rodziny, np. imię dziecka
 
 Co jest w aplikacji:
 
-- codzienna sesja: powitanie, mapa przygody, zadania dziesięciu typów (E0–E9), podpowiedzi, naklejka
-  i „Do jutra”; jedna dziennie, przerwana wraca tego samego dnia;
+- krótka sesja: powitanie, mapa przygody, zadania dziesięciu typów (E0–E9), podpowiedzi i naklejka;
+  ile razy dziennie dziecko chce (rodzic może ustawić jedną dziennie), a przerwana wraca tego samego
+  dnia;
 - program od samogłosek do słów w rodzaju NIEDŹWIEDŹ (51 kroków, 39 liter i dwuznaków, 252 słowa,
   126 krótkich zdań), z powtórkami Leitnera; najpierw wielkimi literami, po poziomie 5 także małymi;
 - panel rodzica: postęp i raport tygodniowy, nagrania głosek i sylab, własne słowa ze zdjęciem,
@@ -94,7 +95,8 @@ ze 100 symulowanych dzieci, gdy w piątym wierszu reguła słabego dnia ani razu
 którykolwiek przebieg narusza regułę: napis z niepoznanym grafemem (13.4), więcej niż jeden nowy
 krok dziennie, nowy materiał przed spełnieniem warunku odblokowania, mimo hamulca albo po słabym
 początku sesji (G6), pudełko Leitnera rosnące więcej niż raz dziennie albo dla elementu, który na
-początku sesji nie był do powtórki (G5), za dużo lub za gęsto powtórzeń jednego elementu w sesji
+początku sesji nie był do powtórki (G5), sesja bez żadnego zadania, za dużo lub za gęsto powtórzeń
+jednego elementu w sesji
 (G15), poprawna odpowiedź w tym samym miejscu więcej niż 2 razy z rzędu (G13), dwa obrazki
 pasujące do jednego słowa w E7 (G14). Komunikat błędu
 podaje pierwsze naruszenia z numerem ziarna i dnia. Liczby programu (próg 80%, okno 5 prób,
@@ -106,6 +108,11 @@ a dziecko musi poznać co najmniej 4 słowa z nowością w ciągu 10 dni. Małe 
 `tests/simulation/smallLetters.test.ts`: wszystkie osiem kroków zaczyna się w ciągu 21 dni (w krótkich
 sesjach: 30). Zdań pilnuje `tests/simulation/sentences.test.ts`: pierwsze przychodzi w drugim miesiącu,
 a liter dziecko uczy się przez nie najwyżej o dwa kroki wolniej w ciągu 60 dni.
+
+Wszystkie te symulacje mają jedną sesję dziennie. Kilka sprawdza `tests/simulation/manySessions.test.ts`
+(opcja `perDay`): trzy dziennie przez miesiąc i osiem dziennie od pierwszego dnia. Te same reguły
+obowiązują cały dzień, a nie w każdej sesji osobno, żadna sesja nie jest krótsza od pierwszej, a program
+idzie szybciej niż przy jednej dziennie.
 
 ## Generowanie dźwięków
 
@@ -257,8 +264,8 @@ zablokowane: dane karty i aplikacji są oddzielne).
 
 Pierwszy punkt sprawdź, zanim cokolwiek nagrasz, czyli przed listą Etapu 3 (albo po usunięciu nagrań
 przyciskiem „Usuń”). Potem nagraj w panelu rodzica co najmniej listę „Nagraj najpierw” (bez nagrań
-głosek nie da się zaplanować żadnego zadania). Drugą sesję tego samego dnia odblokowuje panel
-rodzica → „Ustawienia” → „Pozwól na dodatkową sesję dziś” (jedna dziennie, tylko powtórki).
+głosek nie da się zaplanować żadnego zadania). Po skończonej sesji ▶ zaczyna następną, także tego
+samego dnia.
 
 - [ ] Bez żadnych nagrań ▶ wraca na ekran startowy z komunikatem „Brakuje nagrań…”, a kotek mówi
       „Poproś rodzica o pomoc”.
@@ -281,9 +288,12 @@ rodzica → „Ustawienia” → „Pozwól na dodatkową sesję dziś” (jedna
 - [ ] Zostaw aplikację na noc na ekranie startowym: rano ▶ zaczyna nową sesję.
 - [ ] Zamknij aplikację w połowie sesji i otwórz ją z ikony: ▶ wraca do tego samego zadania.
 - [ ] Po ostatnim zadaniu: naklejka (i „Znasz już literkę …”, jeśli litera została opanowana),
-      „Do jutra!”, powrót na ekran startowy z księżycem „Dziś już ćwiczyliśmy”.
-- [ ] ▶ tego samego dnia mówi „Dziś już ćwiczyliśmy. Wróć jutro!” i pokazuje album; panel rodzica →
-      „Ustawienia” pokazuje „Dzisiejsza sesja: Zakończona”.
+      „Do zobaczenia!”, powrót na ekran startowy, a w jego prawym dolnym rogu album z tą naklejką.
+- [ ] ▶ tego samego dnia zaczyna następną sesję; zaraz po pierwszej jest w niej nowa literka U.
+- [ ] „Ustawienia” → „Sesje w ciągu dnia” → „Jedna dziennie”: na ekranie startowym jest księżyc „Dziś już
+      ćwiczyliśmy”, a ▶ mówi „Dziś już ćwiczyliśmy. Wróć jutro!” i pokazuje album. Jedną dodatkową
+      sesję, z samymi powtórkami, odblokowuje „Pozwól na dodatkową sesję dziś”. Na koniec wróć do „Bez
+      limitu”.
 - [ ] Obrazki i dźwięki działają w trybie samolotowym.
 - [ ] Gdy brakuje nagrań do następnej litery albo usuniesz nagranie litery, której dziecko się uczy,
       na ekranie startowym jest o tym zdanie dla rodzica, a „Postęp” mówi, że nowy materiał czeka na
@@ -291,16 +301,16 @@ rodzica → „Ustawienia” → „Pozwól na dodatkową sesję dziś” (jedna
 
 ## Jak sprawdzić Etap 5 na tablecie
 
-Na nowym profilu „Zjeżdżalnia” pojawia się zwykle ok. 11. dnia, „Ułóż słowo” ok. 14., a czytanie słów
-z obrazkami ok. 22. Szybciej:
+Na nowym profilu, przy jednej sesji dziennie, „Zjeżdżalnia” pojawia się zwykle ok. 11. dnia, „Ułóż
+słowo” ok. 14., a czytanie słów z obrazkami ok. 22. Szybciej:
 
 1. Zapisz kopię zapasową (panel rodzica → „Kopia zapasowa”). Jeśli była już choć jedna sesja, usuń
    potem postęp („Ustawienia” → „Usuń postęp…”): litery A nie da się już zaznaczyć, a sylaby czekają,
    aż dziecko ją opanuje.
 2. W „Ustawieniach” → „Litery, które dziecko już zna” zaznacz A, U, I, O, E, Y i M.
 3. Nagraj wszystko z listy „Nagraj najpierw”, także sylaby: „Zjeżdżalnia” gra tylko głosem rodzica.
-4. „Zjeżdżalnia” jest już w pierwszej sesji (w dodatkowej jej nie ma, to same powtórki), „Ułóż słowo”
-   ok. 4. dnia, a czytanie słów z obrazkami ok. 12. dnia (jedna sesja dziennie).
+4. „Zjeżdżalnia” jest już w pierwszej sesji, „Ułóż słowo” ok. 4. dnia, a czytanie słów z obrazkami
+   ok. 12. dnia (przy jednej sesji dziennie; przy kilku trochę wcześniej).
 5. Po próbach wczytaj kopię, żeby dziecko zaczęło od swojego miejsca. Nagrania zostaną.
 
 - [ ] „Zjeżdżalnia”: po dotknięciu strzałki (albo pierwszej litery) M zjeżdża, gdy słychać „mmm”,
@@ -334,15 +344,16 @@ w czasie testu, zostałyby w albumie dziecka.
 - [ ] Przerwana sesja po ▶ wraca prosto do zadania, bez mapy.
 - [ ] Po złej odpowiedzi kotek „myśli” (łapka przy pyszczku), nie jest smutny.
 - [ ] Nagroda: „Dostajesz naklejkę!”, naklejka wlatuje do albumu; za opanowaną literę druga naklejka
-      i „Znasz już literkę …” z Twoim nagraniem; potem kotek macha: „Do jutra!”.
+      i „Znasz już literkę …” z Twoim nagraniem; potem kotek macha: „Do zobaczenia!”.
 - [ ] Posłuchaj nowej frazy „Dostajesz naklejkę!” (głos z syntezatora).
-- [ ] ▶ po skończonej sesji otwiera album: po lewej litery, po prawej naklejki; strzałki przewracają
-      strony (od 13. naklejki), domek wraca na początek.
-- [ ] Czy dziecko po obejrzeniu albumu odkłada tablet bez próśb o „jeszcze”?
+- [ ] Książeczka w prawym dolnym rogu ekranu startowego otwiera album: po lewej litery, po prawej
+      naklejki; strzałki przewracają strony (od 13. naklejki), domek wraca na początek.
+- [ ] Po ilu sesjach dziecko samo odkłada tablet? Gdy trudno mu skończyć, ustaw „Jedna dziennie”.
 
 ## Jak sprawdzić poziomy 6 i 7 na tablecie
 
-Dziecko dojdzie do nich po ok. czterech miesiącach, więc od razu sprawdzisz tylko dwa pierwsze punkty.
+Dziecko dojdzie do nich po ok. czterech miesiącach (przy trzech sesjach dziennie po niecałych dwóch),
+więc od razu sprawdzisz tylko dwa pierwsze punkty.
 Zapisz przed nimi kopię zapasową, a potem ją wczytaj.
 
 - [ ] Panel rodzica → „Nagrania”: na dole są dwie zwinięte części „Na później”. Nagraj SZ, CZ, Ś i Ć
@@ -443,10 +454,9 @@ sprawdzą prawdziwego tabletu ani tego, czy dziecko rozumie polecenia. Zrób to 
       (`public/audio/words/`): duch, ucho, but, ges, nuty, ananasy, buty, kon, pedzel, dzwig, jajo,
       mucha. Źle wymówione popraw w `scripts/audio/overrides.ts` („Generowanie dźwięków”).
 - [ ] Włącz tryb samolotowy, zamknij aplikację i otwórz ją z ikony: ▶ zaczyna sesję, są obrazki
-      i dźwięk. Pierwsza sesja ma tylko 3 zadania: literę A i dwa zadania na słuch.
-- [ ] Posłuchaj poleceń: czy głos jest zrozumiały i nigdzie nie czyta nazwy litery. Pierwsza sesja
-      kończy dzień, więc do dalszych prób zaznacz znane litery („Jak sprawdzić Etap 5”) i wybierz
-      „Ustawienia” → „Pozwól na dodatkową sesję dziś”: będzie miała ok. 20 zadań.
+      i dźwięk. Pierwsza sesja ma tylko 3 zadania i pisanie: literę A i dwa zadania na słuch.
+- [ ] Posłuchaj poleceń: czy głos jest zrozumiały i nigdzie nie czyta nazwy litery. Następne sesje
+      możesz zacząć od razu; pełne 20 zadań mają, gdy zaznaczysz znane litery („Jak sprawdzić Etap 5”).
 - [ ] iPad z wyciszonym dzwonkiem: dźwięk nadal słychać. Jeśli nie, zapisz model i wersję systemu.
 - [ ] Obróć tablet pionowo: nakładka „Obróć tablet”. Szczypanie, przesuwanie i podwójne dotknięcie
       nie powiększają ekranu.
@@ -461,6 +471,7 @@ sprawdzą prawdziwego tabletu ani tego, czy dziecko rozumie polecenia. Zrób to 
 
 Siedź obok i milcz. Pomoc to każde słowo, gest albo dotknięcie; zapisz ich liczbę i miejsce.
 Pierwsze sesje są krótkie (3 zadania, potem ok. 7 i 13), bo dziecko poznaje dopiero pierwsze litery.
+Gdy dziecko chce jeszcze jedną tego samego dnia, może ją zrobić; w tabeli zapisz pierwszą.
 
 | Dzień | Pomoc (ile razy, gdzie) | Czas od ▶ do naklejki | Uwagi |
 | ----- | ----------------------- | --------------------- | ----- |
@@ -473,7 +484,8 @@ Pierwsze sesje są krótkie (3 zadania, potem ok. 7 i 13), bo dziecko poznaje do
 - [ ] Trafia palcem w kafelki i 🔊; dłoń oparta o ekran nic nie psuje.
 - [ ] Rozpoznaje obrazki (sam obrazek, bez słowa). Zapisz te, które nazywa inaczej.
 - [ ] Zły kafelek go nie smuci ani nie bawi bardziej niż dobry.
-- [ ] Nie prosi o „jeszcze” po „Do jutra” i nie przechodzi bramki rodzica.
+- [ ] Nie przechodzi bramki rodzica, a po jednej lub kilku sesjach samo odkłada tablet. Jeśli to
+      trudne, wybierz „Ustawienia” → „Sesje w ciągu dnia” → „Jedna dziennie”.
 
 **3. Po ok. 15 sesjach (13.3)**
 
@@ -483,7 +495,8 @@ Pierwsze sesje są krótkie (3 zadania, potem ok. 7 i 13), bo dziecko poznaje do
       zwiększ `session.length.normal` w `src/engine/params.ts` i uruchom `npm run simulate`.
 - [ ] „Ułóż słowo” (zwykle od trzeciego tygodnia): dziecko trafia klockiem w miejsce i wie, co ułożyć.
 - [ ] Czytanie słów z obrazkami (zwykle od czwartego tygodnia): samo czyta słowo i wybiera obrazek.
-- [ ] Stany liter w tabeli zgadzają się z tym, co dziecko umie; najwyżej jedna nowa litera na sesję.
+- [ ] Stany liter w tabeli zgadzają się z tym, co dziecko umie; najwyżej jedna nowa litera dziennie (poza
+      pierwszymi trzema).
 - [ ] Zrób nową kopię zapasową.
 
 ## Test na prawdziwym tablecie przed wdrożeniem
