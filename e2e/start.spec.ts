@@ -36,6 +36,8 @@ async function recordPlaces(page: Page): Promise<() => Promise<Record<string, st
   await page.addInitScript(() => {
     const places: Record<string, string[]> = { mascot: [], 'play-button': [] };
     const look = () => {
+      // WebKit starts the app before the stylesheet has come, but shows nothing until then
+      if (document.styleSheets.length === 0) return places;
       for (const [id, seen] of Object.entries(places)) {
         const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
         if (!box) continue;
