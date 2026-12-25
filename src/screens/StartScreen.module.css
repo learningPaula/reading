@@ -51,7 +51,7 @@
   gap: 10px;
   flex: none;
   width: max-content;
-  max-width: 52ch;
+  max-width: 42ch; /* beside the album on every tablet */
   margin: 0;
   padding: 8px 16px;
   border-radius: 16px;
@@ -108,11 +108,14 @@
   fill: #ffffff;
 }
 
-/* The closed album of the reward. Out of the flow: it waits for the database and moves nothing. */
+/*
+ * The closed album of the reward. Out of the flow: it waits for the database and moves nothing. On the
+ * left, like 🔊 in a task: a finger on ▶ has its hand below and beside it, and the palm rests there.
+ */
 .album {
   position: absolute;
-  right: calc(var(--gap) + env(safe-area-inset-right));
   bottom: calc(var(--gap) + env(safe-area-inset-bottom));
+  left: calc(var(--gap) + env(safe-area-inset-left));
   display: grid;
   place-items: center;
   width: clamp(108px, 11vw, 140px);

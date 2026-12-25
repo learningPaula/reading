@@ -165,6 +165,60 @@ describe('StartScreen', () => {
     }
   });
 
+  describe('a child that taps on and on after a tap brought it here', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.mocked(isAudioPrepared).mockReturnValue(true);
+    });
+    afterEach(() => {
+      cleanup();
+      vi.useRealTimers();
+    });
+
+    /** A touch on ▶ after `wait` ms; the click comes when the finger lifts. */
+    const touch = (wait: number, held = 80) => {
+      vi.advanceTimersByTime(wait);
+      const play = screen.getByRole('button', PLAY);
+      fireEvent.pointerDown(play);
+      vi.advanceTimersByTime(held);
+      fireEvent.pointerUp(play);
+      fireEvent.click(play);
+    };
+    const start = (afterTap: boolean) => {
+      const onPlay = vi.fn();
+      render(<StartScreen {...PROPS} onPlay={onPlay} afterTap={afterTap} />);
+      return onPlay;
+    };
+
+    it('a touch counts from the moment the finger came down: small children press long', () => {
+      const onPlay = start(true);
+      touch(150, 900);
+      expect(onPlay).not.toHaveBeenCalled();
+      touch(0);
+      expect(onPlay).toHaveBeenCalledTimes(1);
+    });
+
+    it('every early touch starts the wait again, but not for ever: ▶ must not look broken', () => {
+      const onPlay = start(true);
+      for (let i = 0; i < 2; i++) touch(220);
+      expect(onPlay).not.toHaveBeenCalled();
+      touch(320); // 400 ms after the last one came down
+      expect(onPlay).toHaveBeenCalledTimes(1);
+      cleanup();
+      const again = start(true);
+      for (let i = 0; i < 5; i++) touch(220);
+      expect(again).not.toHaveBeenCalled();
+      touch(220); // more than 1.5 s after the screen appeared
+      expect(again).toHaveBeenCalledTimes(1);
+    });
+
+    it('without such a tap the first touch counts at once', () => {
+      const onPlay = start(false);
+      touch(0);
+      expect(onPlay).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('▶ appears only once the audio context is prepared (SPEC §9: reaction < 100 ms)', () => {
     // The first `new AudioContext()` blocks the main thread (135+ ms in Chromium): a tap landing
     // on ▶ meanwhile would wait for it. It must run neither in the mount effect (that can precede

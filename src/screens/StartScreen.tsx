@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isAudioPrepared, prepareAudio, unlockAudio, useAudioState } from '../audio/audioContext';
 import { ParentLockButton } from '../app/ParentLockButton';
 import { screenWakeLock } from '../platform/wakeLock';
@@ -16,6 +16,8 @@ import styles from './StartScreen.module.css';
 const HAPPY_MS = 1500;
 /** ▶ appears at the latest this long after mounting, even when no frame has come. */
 const PLAY_FAILSAFE_MS = 1000;
+/** However fast the child goes on tapping, after this long its taps count: ▶ must not look broken. */
+const SETTLE_MAX_MS = 1500;
 
 /** What Start shows under the mascot: today's session is done, or something needs the parent. */
 export type StartNotice = 'doneForToday' | 'needsParent' | 'failed' | null;
@@ -30,7 +32,7 @@ interface StartScreenProps {
   onOpenAlbum: () => void;
   /** Stickers for sessions, once the database has told: with the first one the album appears. */
   stickers?: number;
-  /** The child's own tap led here: the second one of a double tap must not go on from here. */
+  /** The child's own tap led here: those that quickly follow it must not go on from here. */
   afterTap?: boolean;
   notice?: StartNotice;
   /** The next step waits for the parent's recordings; not shown next to a problem that ▶ met. */
@@ -92,9 +94,19 @@ export function StartScreen({
     return () => window.clearTimeout(timer);
   }, [mood]);
 
+  // The touches that quickly follow the tap that led here (SETTLE_MS) would begin a session nobody
+  // asked for. A touch counts from the moment the finger came down, as small children press long, and
+  // each early one starts the wait again: a child who taps on and on has not seen this screen yet.
   // Not Date.now(): Start stays open for days, and a clock set back meanwhile would turn ▶ off.
   const [shownAt] = useState(() => performance.now());
-  const tooSoon = () => afterTap && performance.now() - shownAt < SETTLE_MS;
+  const quietUntil = useRef(afterTap ? shownAt + SETTLE_MS : 0);
+  const early = useRef(false);
+  const handleDown = () => {
+    const now = performance.now();
+    early.current = now < quietUntil.current;
+    if (early.current) quietUntil.current = Math.min(now + SETTLE_MS, shownAt + SETTLE_MAX_MS);
+  };
+  const tooSoon = () => early.current || performance.now() < quietUntil.current;
 
   const handlePlay = () => {
     if (tooSoon()) return;
@@ -114,7 +126,12 @@ export function StartScreen({
   };
 
   return (
-    <main className={styles.screen} data-testid="start-screen" data-audio-state={audioState}>
+    <main
+      className={styles.screen}
+      data-testid="start-screen"
+      data-audio-state={audioState}
+      onPointerDownCapture={handleDown}
+    >
       <ParentLockButton onUnlock={onOpenParent} badge={update === 'ready'} />
       <div className={styles.stage}>
         <div className={styles.mascotColumn}>
