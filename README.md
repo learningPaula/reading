@@ -110,10 +110,11 @@ sesjach: 30). Zdań pilnuje `tests/simulation/sentences.test.ts`: pierwsze przyc
 a liter dziecko uczy się przez nie najwyżej o dwa kroki wolniej w ciągu 60 dni.
 
 Wszystkie te symulacje mają jedną sesję dziennie. Kilka sprawdza `tests/simulation/manySessions.test.ts`
-(opcja `perDay`): trzy dziennie przez miesiąc i osiem dziennie od pierwszego dnia. Jeden nowy krok
-i jedna zmiana pudełka na element obowiązują wtedy cały dzień, a pozostałe reguły każdą sesję osobno.
-Przy 85% poprawnych odpowiedzi żadna sesja nie jest krótsza od pierwszej, a program idzie szybciej niż
-przy jednej dziennie; przy 60% dziecko opanowuje co najmniej tyle samo liter.
+(opcja `perDay`): trzy dziennie przez miesiąc i osiem dziennie od pierwszego dnia. Nowy krok przychodzi
+wtedy nadal najwyżej raz dziennie, a pudełko elementu zmienia tylko pierwsza sesja dnia, która o niego
+pytała; pozostałych reguł pilnuje każda sesja osobno. Przy 85% poprawnych odpowiedzi żadna sesja nie jest
+krótsza od pierwszej, a program idzie szybciej niż przy jednej dziennie; przy 60% dziecko opanowuje co
+najmniej tyle samo liter.
 
 ## Generowanie dźwięków
 

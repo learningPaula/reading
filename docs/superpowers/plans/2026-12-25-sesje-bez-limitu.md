@@ -30,24 +30,28 @@ następny krok i tak czekał do jutra.
    naklejką w lewym dolnym rogu, od pierwszej ukończonej sesji, w obu ustawieniach. Z prawej strony opiera się
    dłoń, która naciska ▶: dwa przyciski pod jedną ręką odbierały sobie dotknięcia.
 7. **Szybkie stukanie** po nagrodzie albo po albumie nie zaczyna sesji: ekran startowy pomija dotknięcia, które
-   zaczęły się przez 400 ms od powrotu. Każde takie dotknięcie liczy ten czas od nowa, najwyżej do 1,5 s.
+   zaczęły się w ciągu 400 ms od powrotu. Każde takie dotknięcie liczy ten czas od nowa, najwyżej do 1,5 s.
 8. **Rozmiar danych.** Stan sesji zapisuje się po każdej odpowiedzi, więc niesie tylko błędne odpowiedzi z
    ostatnich dni (dobrych silnik z niego nie czyta), a rekord sesji tylko te elementy bramki, które jej nie
    przeszły.
 9. **Pudełko zmienia pierwsza sesja dnia, która pytała o element (G5).** Następne sesje tego dnia tylko go
-   ćwiczą. Wcześniej każda późniejsza pomyłka cofała poranny awans, więc dziecko z gorszymi wynikami umiało tym
-   mniej, im więcej grało. Opanowane litery po 60 dniach, średnia z ośmiu przebiegów (dawna reguła → nowa):
+   ćwiczą; pomyłka skraca w nich najwyżej długą przerwę ostatniego pudełka, znów do 14 dni. Wcześniej każda
+   późniejsza pomyłka cofała poranny awans, więc dziecko z gorszymi wynikami umiało tym mniej, im więcej grało.
+   Opanowane litery po 60 dniach, średnia z ośmiu przebiegów (dawna reguła → nowa):
 
    | Dobre odpowiedzi | 1 dziennie | 2 dziennie | 3 dziennie | 5 dziennie |
    | --- | --- | --- | --- | --- |
-   | 60% | 3,5 | 3,3 → 5,0 | 1,3 → 5,0 | 0,1 → 5,4 |
-   | 75% | 10,1 | 16,5 → 16,8 | 19,5 → 21,0 | 21,6 → 23,9 |
-   | 85% | 16,1 | 22,3 → 22,9 | 25,4 → 25,4 | 33,4 → 33,9 |
+   | 60% | 3,5 | 3,3 → 5,0 | 1,3 → 5,3 | 0,1 → 5,9 |
+   | 75% | 10,1 | 16,5 → 16,8 | 19,5 → 21,1 | 21,6 → 24,1 |
+   | 85% | 16,1 | 22,3 → 23,0 | 25,4 → 25,3 | 33,4 → 34,0 |
 
-10. **Sesja zaczyna się i kończy sukcesem:** to, na czym dziecko pomyliło się ostatnio we wcześniejszej sesji
-    dnia, idzie w rozgrzewce i w łatwych zadaniach na koniec kolejki.
-11. **„Nagraj najpierw” patrzy sześć kroków naprzód**, a nie cztery: przy kilku sesjach dziennie program
-    doganiał nagrania w dwa–trzy dni. Na początku to 11 nagrań zamiast 9 (dochodzą E i Y).
+10. **Sesja ma się zaczynać i kończyć sukcesem:** to, na czym dziecko pomyliło się ostatnio we wcześniejszej
+    sesji dnia, idzie w rozgrzewce i w łatwych zadaniach na koniec kolejki. Przychodzi wtedy tylko, gdy nic
+    innego nie ma albo nie mieści się już w limitach powtórzeń (G15).
+11. **„Nagraj najpierw” patrzy sześć kroków naprzód**, a nie cztery, bo przy kilku sesjach dziennie program
+    doganiał nagrania. Gdy rodzic zagląda tam raz w tygodniu, przez 45 dni program czeka na nagranie 0, 2 albo
+    5 razy przy jednej, dwóch albo trzech sesjach dziennie (przy czterech krokach 1, 6 albo 15 razy). Na
+    początku to 11 nagrań zamiast 9: dochodzą E i Y.
 
 ## Sprawdzenie
 
@@ -63,4 +67,5 @@ następny krok i tak czekał do jutra.
   | 5 | 31 | 40 | 53 | 64 |
 
 - Symulacja 30 dni z jedną sesją dziennie: wyniki takie jak przed zmianą.
+- Przegląd kodu przed publikacją: punkty 9–11, album po lewej stronie i szybkie stukanie to jego wyniki.
 - E2e: druga sesja zaraz po pierwszej, album z przycisku, ustawienie „Jedna dziennie” ze starym zachowaniem.
