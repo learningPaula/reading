@@ -159,4 +159,16 @@ describe('e0Status (G8 side path)', () => {
     ];
     expect(e0Status(sessions, PARAMS)).toEqual({ done: true, sessionsWithE0: 4, accuracy: 1 });
   });
+
+  it('of one day looks at the latest three: the store reads „#10” before „#7”', () => {
+    const at = (n: number, correct: number) =>
+      sessionRecord({
+        id: `${TODAY}#${String(n)}`,
+        date: TODAY,
+        startedAt: n,
+        e0: { total: 2, correct },
+      });
+    const read = [at(10, 2), at(7, 0), at(8, 2), at(9, 2)];
+    expect(e0Status(read, PARAMS)).toEqual({ done: true, sessionsWithE0: 4, accuracy: 1 });
+  });
 });

@@ -161,7 +161,7 @@ describe('sessionCalendar', () => {
         endedAt: n * 3_600_000 + minutes * 60_000,
       });
     // read by id: „#10” before „#2”
-    const read = [at(1, 20), at(10, 9), at(2, 20), at(6, 5), at(7, 6), at(8, 7), at(9, 8)];
+    const read = [at(1, 20), at(10, 9), at(2, 1), at(6, 5), at(7, 6), at(8, 7), at(9, 8)];
     expect(typicalSessionMinutes(read)).toBe(7);
   });
 });

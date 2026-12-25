@@ -130,9 +130,11 @@ describe('RecordingsPanel', () => {
     setup();
     const needed = within(screen.getByTestId('recordings-needed'));
     expect(await needed.findByText('A', undefined, SLOW)).toBeInTheDocument();
-    // four steps ahead: about a week of practice
-    for (const letter of ['U', 'I', 'O']) expect(needed.getByText(letter)).toBeInTheDocument();
-    expect(needed.queryByText('E')).toBeNull();
+    // six steps ahead: all vowels, before the first syllables
+    for (const letter of ['U', 'I', 'O', 'E', 'Y']) {
+      expect(needed.getByText(letter)).toBeInTheDocument();
+    }
+    expect(needed.queryByText('MA')).toBeNull();
   });
 
   it('records a take, saves it, plays it back and counts it', async () => {

@@ -52,6 +52,7 @@ export function TodayPanel({ version }: { version: number }) {
           extraUsed: which === 'doneForToday' && settings.extraSessionDate === today,
         });
         setUnreadable(false);
+        setError(null); // about a change before the one that led here
       },
       () => {
         if (alive) setUnreadable(true);

@@ -141,6 +141,24 @@ describe('SettingsPanel', () => {
     expect(await stored()).toMatchObject({ oneSessionADay: false, childName: 'Ola' });
   });
 
+  it('an extra session that could not be stored is no news once the limit is gone', async () => {
+    const { repository } = await setup('settings', async (deps) => {
+      await play(deps);
+      await updateSettings(deps.repository, { oneSessionADay: true });
+    });
+    const allow = await screen.findByTestId('allow-extra');
+    vi.spyOn(repository, 'commit').mockRejectedValueOnce(
+      new DOMException('full', 'QuotaExceededError'),
+    );
+    fireEvent.click(allow);
+    expect(await screen.findByRole('alert')).toHaveTextContent('QuotaExceededError');
+    fireEvent.click(screen.getByTestId('sessions-none'));
+    await waitFor(() =>
+      expect(screen.getByTestId('today-status')).toHaveAttribute('data-today', 'regular'),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('a letter already in the program cannot be marked', async () => {
     await setup('settings', async ({ repository }) => {
       const a = newProgress('letter:a', 'letter', TODAY, 'engine', DEFAULT_ENGINE_PARAMS);

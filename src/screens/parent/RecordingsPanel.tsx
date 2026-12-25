@@ -30,10 +30,11 @@ const LIST = recordingList(curriculum);
 const INDEX = indexContent(curriculum);
 const LIST_KEYS: ReadonlySet<RecordingKey> = new Set(LIST.allKeys);
 /**
- * Steps of the program on the "record first" list: about a week of practice. With a weekly look at
- * the panel the program then waits for a recording in about 1 session of 45 days (8 with two steps).
+ * Steps of the program on the "record first" list: at the start all vowels, later a week of practice
+ * or more. With a weekly look at the panel and one, two or three sessions a day the program then waits
+ * for a recording in 0, 2 or 5 sessions of 45 days (with four steps in 1, 6 or 15), and Start says so.
  */
-const STEPS_AHEAD = 4;
+const STEPS_AHEAD = 6;
 const LABELS = new Map<RecordingKey, string>([
   [CHILD_NAME_KEY, s.nameLabel],
   ...LIST.parts

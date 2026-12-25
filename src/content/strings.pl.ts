@@ -156,7 +156,7 @@ export const strings = {
     limitTitle: 'Sesje w ciągu dnia',
     limits: { none: 'Bez limitu', one: 'Jedna dziennie' },
     limitHint:
-      'Bez limitu ▶ po każdej sesji zaczyna następną. Nowy krok programu (np. kolejna litera) przychodzi i tak najwyżej raz dziennie, tylko pierwsze trzy litery mogą przyjść jednego dnia. Następne sesje to ćwiczenie tego, co dziecko już zna, i nowe słowa. Przy jednej dziennie ▶ po sesji otwiera album z naklejkami.',
+      'Bez limitu ▶ po każdej sesji zaczyna następną. Nowa litera albo inny krok programu przychodzi i tak najwyżej raz dziennie, niekoniecznie w pierwszej sesji; tylko pierwsze trzy litery mogą przyjść jednego dnia. W pozostałych sesjach są dalsze sylaby tej litery, nowe słowa i ćwiczenie tego, co dziecko już zna. Przy jednej dziennie ▶ po sesji otwiera album z naklejkami.',
     soundTitle: 'Głośność głosu',
     volume: (percent: number) => `${String(percent)}%`,
     volumeHint: 'Głośność całego tabletu ustaw przyciskami na obudowie.',
