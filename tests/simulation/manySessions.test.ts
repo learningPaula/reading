@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { progressRecords } from '../../src/engine/leitner';
 import { DEFAULT_ENGINE_PARAMS } from '../../src/engine/params';
 import { FAMILY } from '../personalWords.helper';
 import {
@@ -24,6 +25,9 @@ function expectEnoughToDo({ days }: SimulationResult) {
   expect(Math.min(...later)).toBeGreaterThanOrEqual(first ?? Infinity);
 }
 
+const masteredLetters = ({ progress }: SimulationResult): number =>
+  progressRecords(progress).filter((p) => p.kind === 'letter' && p.masteredAt !== null).length;
+
 // By default ▶ has another session after every one. One a day is what the other simulations play.
 describe('many sessions a day', () => {
   it.each([
@@ -41,11 +45,21 @@ describe('many sessions a day', () => {
     120_000,
   );
 
+  // Were a miss in a later session to lower the box, such a child would master next to nothing.
   it.each(['normal', 'short'] as const)(
-    'a child right 6 times in 10: more practice, but no way around the rules (%s)',
+    'a child right 6 times in 10: practice takes no letter away, nor is it a way around the rules (%s)',
     async (length) => {
-      const { stepDays } = await play({ p: 0.6, length, seed: 3, perDay: 3 });
-      expect(stepDays.size).toBeLessThan(8);
+      let one = 0;
+      let three = 0;
+      for (const seed of [1, 2, 3, 4]) {
+        one += masteredLetters(await play({ p: 0.6, length, seed }));
+        const result = await play({ p: 0.6, length, seed, perDay: 3 });
+        three += masteredLetters(result);
+        expect(result.stepDays.size).toBeLessThan(8);
+        // now and then a session is shorter than the first one, as with one a day
+        expect(Math.min(...result.days.map(({ tasks }) => tasks))).toBeGreaterThan(1);
+      }
+      expect(three).toBeGreaterThanOrEqual(one);
     },
     120_000,
   );

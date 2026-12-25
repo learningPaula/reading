@@ -288,7 +288,8 @@ export function confusedCandidates(pl: Planner): Candidate[] {
 export function fillCandidates(pl: Planner): Candidate[] {
   const { params } = pl.ctx;
   const items = settledItems(pl).filter((p) => canAppear(pl, p.id));
-  const asked = (a: ItemProgress, b: ItemProgress) => askedBefore(pl, a) - askedBefore(pl, b);
+  const asked = (a: ItemProgress, b: ItemProgress) =>
+    askedBefore(pl.state, a) - askedBefore(pl.state, b);
   const mastered = items.filter((p) => itemState(p, params) === 'mastered');
   const others = items
     .filter((p) => itemState(p, params) !== 'mastered')

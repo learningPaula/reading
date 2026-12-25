@@ -138,6 +138,32 @@ describe('applyAnswer (G5 day ledger)', () => {
     expect(answer(item('letter:m', { box: 4 }), ['wrong', 'wrong']).box).toBe(2);
   });
 
+  it('in a later session of the day an answer is practice: box and due date stay', () => {
+    const practise = (p: ItemProgress, ...grades: TaskGrade[]) =>
+      grades.reduce(
+        (acc, grade) =>
+          applyAnswer(
+            deepFreeze(acc),
+            grade,
+            { today: D, scheduled: false, decided: true },
+            PARAMS,
+          ),
+        p,
+      );
+    const risen = answer(item('letter:m', { box: 2 }), ['correct']);
+    const later = practise(risen, 'wrong', 'secondTry', 'correct');
+    expect(later).toMatchObject({ box: 3, dueDate: risen.dueDate });
+    expect(later.day).toEqual({ date: D, startBox: 2, graded: 4, rose: true, dropped: false });
+    // the gate of the next step still sees how it went
+    expect(later.recent.map(({ correct }) => correct)).toEqual([true, false, false, true]);
+    const missed = answer(item('letter:m', { box: 4 }), ['wrong']);
+    const again = practise(missed, 'correct', 'wrong');
+    expect(again).toMatchObject({ box: 2, dueDate: TOMORROW, correctDays: [D] });
+    // tomorrow the box moves again
+    expect(answer(again, ['correct'], TOMORROW).box).toBe(3);
+    expect(answer(again, ['wrong'], TOMORROW).box).toBe(0);
+  });
+
   it('a new day starts a new ledger', () => {
     const day1 = answer(item('letter:m', { box: 1 }), ['correct']);
     const day2 = answer({ ...day1, dueDate: TOMORROW }, ['correct'], TOMORROW);

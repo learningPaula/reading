@@ -665,7 +665,7 @@ export interface SessionState {
   tasks: readonly SessionTaskEntry[];
   /** Wrong taps per item in this session. */
   errors: Readonly<Partial<Record<ItemId, number>>>;
-  /** Left the session after maxErrorsPerItem errors (back tomorrow). */
+  /** Left the session after maxErrorsPerItem errors (back in the next one at the earliest). */
   removed: readonly ItemId[];
   /** Box-0 items to ask again later in this session ("box 0 = same session"). */
   requeue: readonly ItemId[];

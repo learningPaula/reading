@@ -159,6 +159,33 @@ describe('answerTask: introduction and grading', () => {
     expect(second.state.masteredInSession).toEqual(['letter:a']);
   });
 
+  it('a miss lowers the box in the session that decided about it, not in a later one', () => {
+    const risen = item('letter:a', {
+      box: 2,
+      dueDate: '2027-01-13',
+      day: { date: TODAY, startBox: 1, graded: 2, rose: true, dropped: false },
+    });
+    const miss = (...before: SessionTaskEntry[]) =>
+      answer(
+        deepFreeze(
+          sessionState({
+            progress: progressOf(risen),
+            tasks: [...before, pending(e2Task({ id: 's1#6', index: 6, scheduled: false }))],
+          }),
+        ),
+        'wrong',
+      );
+    const [first, second] = [e2Task(), e2Task({ id: 's1#3', index: 3 })].map((task) =>
+      done(task, 'correct'),
+    ) as [SessionTaskEntry, SessionTaskEntry];
+    expect(miss(first, second).changed[0]).toMatchObject({ box: 0, dueDate: TOMORROW });
+    // one or both of today's answers came before this session
+    for (const later of [miss(second), miss()]) {
+      expect(later.changed[0]).toMatchObject({ box: 2, dueDate: risen.dueDate });
+      expect(later.events).toEqual([{ type: 'leftSession', item: 'letter:a' }]);
+    }
+  });
+
   it('does not raise an item that was not scheduled', () => {
     const state = deepFreeze(
       sessionState({

@@ -2,6 +2,7 @@ import { itemKindOf } from '../content/index';
 import { heardWords } from './candidates';
 import { isSentenceId } from './ids';
 import { applyAnswer, newProgress } from './leitner';
+import { askedBefore } from './planner';
 import { gradeFromAttempts } from './stats';
 import type {
   AnswerResult,
@@ -34,7 +35,8 @@ export function hintGiven(state: SessionState): SessionState {
 
 /**
  * Applies the answer of the pending task. Introduces task.introduces (engine record), grades a
- * graded task with the G5 day ledger, counts in-session errors (G15): at maxErrorsPerItem the
+ * graded task with the G5 day ledger (in a later session of the day an item asked in an earlier one
+ * is only practised), counts in-session errors (G15): at maxErrorsPerItem the
  * item leaves the session and the next task is easy; a box-0 item answered non-correct comes
  * back later in the session (requeue); a correct answer takes it out of the requeue. A sentence
  * comes back another day: a few minutes later the child would know it by heart.
@@ -88,7 +90,11 @@ export function answerTask(
     const after = applyAnswer(
       before,
       result.answer,
-      { today: state.date, scheduled: task.scheduled },
+      {
+        today: state.date,
+        scheduled: task.scheduled,
+        decided: askedBefore(state, before) > 0,
+      },
       ctx.params,
     );
     progress[after.id] = after;

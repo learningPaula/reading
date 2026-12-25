@@ -568,6 +568,26 @@ describe('createLeitnerWatch (G5)', () => {
     ]);
   });
 
+  it('flags any change of the box in a later session of the day than the one that graded it', () => {
+    const watch = watchFrom();
+    const shown = { ...task, graded: false };
+    expect(watch.check(shown, 'ungraded', [], TODAY)).toEqual([]);
+    const later = { 'letter:m': record('letter:m', { dueDate: '2027-01-21' }) };
+    const practice = { ...task, scheduled: false };
+    // only shown before: the second session is the first one to grade it
+    watch.startSession({ 'letter:m': record('letter:m') }, TODAY);
+    expect(watch.check(task, 'correct', changed(3, 4), TODAY)).toEqual([]);
+    expect(watch.check(task, 'wrong', changed(4, 1), TODAY)).toEqual([]);
+    watch.startSession(later, TODAY);
+    expect(watch.check(practice, 'correct', [], TODAY)).toEqual([]);
+    expect(watch.check(practice, 'wrong', changed(1, 1), TODAY)).toEqual([
+      `G5 letter:m@${TODAY} changed box in a later session of the day`,
+    ]);
+    // the next day it may change again
+    watch.startSession(later, '2027-01-21');
+    expect(watch.check(task, 'correct', changed(1, 2), '2027-01-21')).toEqual([]);
+  });
+
   it('flags a rise on an answer that is not "correct", a second rise and another item\'s box', () => {
     const watch = watchFrom();
     expect(watch.check(task, 'hinted', changed(1, 2), TODAY)).toEqual([

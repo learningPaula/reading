@@ -242,22 +242,31 @@ export function settledItems(pl: Planner): ItemProgress[] {
 }
 
 /**
- * Answers to the item in earlier sessions of the day. The easiest items are the same all day: without
- * this every session of the day would begin and end alike.
+ * Graded answers to the item in earlier sessions of the day. The easiest items are the same all day:
+ * without this every session of the day would begin and end alike.
  */
-export function askedBefore({ state }: Planner, { id, day }: ItemProgress): number {
+export function askedBefore(state: SessionState, { id, day }: ItemProgress): number {
   if (day?.date !== state.date) return 0;
   const here = state.tasks.filter(({ task, result }) => task.target === id && result !== null);
   return day.graded - here.filter(({ task }) => task.graded).length;
 }
+
+/**
+ * The child has just missed it, in an earlier session of the day. Such an item often left that
+ * session after one answer, so it is among the least asked, but a session begins and ends with a
+ * success (SPEC §5.1): it goes last there.
+ */
+const justMissed = (pl: Planner, p: ItemProgress): boolean =>
+  askedBefore(pl.state, p) > 0 && p.recent.at(-1)?.correct === false;
 
 const isMastered = (pl: Planner, p: ItemProgress): boolean =>
   itemState(p, pl.ctx.params) === 'mastered';
 
 /**
  * Easy task after an item left the session, or the ending task (SPEC §5.1): a letter or syllable
- * with no error in this session, mastered first, then the least asked in earlier sessions of the day,
- * then the highest box, then the fewest appearances; 2 options with no new one (E2 / E5).
+ * with no error in this session, one just missed in an earlier session of the day last, mastered
+ * first, then the least asked in those sessions, then the highest box, then the fewest appearances;
+ * 2 options with no new one (E2 / E5).
  */
 export function planEasy(
   pl: Planner,
@@ -275,8 +284,9 @@ export function planEasy(
     )
     .sort(
       (a, b) =>
+        Number(justMissed(pl, a)) - Number(justMissed(pl, b)) ||
         Number(isMastered(pl, b)) - Number(isMastered(pl, a)) ||
-        askedBefore(pl, a) - askedBefore(pl, b) ||
+        askedBefore(pl.state, a) - askedBefore(pl.state, b) ||
         b.box - a.box ||
         appeared(a) - appeared(b),
     );
@@ -299,21 +309,26 @@ export function planEnding(pl: Planner): Task | null {
 
 /**
  * Warm-up (SPEC §5.1, G8, G15): mastered items first, the most overdue first; then the others,
- * the highest box first; in both those that earlier sessions of the day asked least go ahead.
- * 2 options with no new one. Null when nothing qualifies.
+ * the highest box first; in both those that earlier sessions of the day asked least go ahead. What
+ * the child has just missed in one of them comes last. 2 options with no new one. Null when nothing
+ * qualifies.
  */
 export function planWarmup(pl: Planner): Task | null {
   const items = settledItems(pl).filter((p) => p.kind !== 'word' && canAppear(pl, p.id));
-  const asked = (a: ItemProgress, b: ItemProgress) => askedBefore(pl, a) - askedBefore(pl, b);
+  const asked = (a: ItemProgress, b: ItemProgress) =>
+    askedBefore(pl.state, a) - askedBefore(pl.state, b);
   const mastered = items
     .filter((p) => isMastered(pl, p))
     .sort((a, b) => asked(a, b) || a.dueDate.localeCompare(b.dueDate) || b.box - a.box);
   const others = items
     .filter((p) => !isMastered(pl, p))
     .sort((a, b) => asked(a, b) || b.box - a.box || a.dueDate.localeCompare(b.dueDate));
+  const order = [...mastered, ...others].sort(
+    (a, b) => Number(justMissed(pl, a)) - Number(justMissed(pl, b)),
+  );
   return tryCandidates(
     pl,
-    [...mastered, ...others].map((p) => ({
+    order.map((p) => ({
       item: p.id,
       source: 'warmup',
       optionCount: pl.ctx.params.options.easy,

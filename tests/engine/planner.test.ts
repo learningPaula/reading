@@ -310,6 +310,48 @@ describe('planWarmup (SPEC §5.1, G8, G15)', () => {
   });
 });
 
+describe('a later session of the day begins and ends with what went well (SPEC §5.1)', () => {
+  const today = (graded: number, correct: boolean) => ({
+    dueDate: TOMORROW,
+    day: { date: TODAY, startBox: 1 as const, graded, rose: false, dropped: false },
+    recent: [{ date: TODAY, correct }],
+  });
+  // U and O left the last session after their first answer: the least asked, but no good start
+  const missed = [
+    item('letter:u', { box: 1, ...today(1, false) }),
+    masteredItem('letter:o', today(1, false)),
+  ];
+  const progress = progressOf(
+    ...missed,
+    item('letter:a', { box: 2, ...today(3, true) }),
+    item('letter:i', { box: 1, ...today(2, true) }),
+  );
+
+  it('the warm-up asks what the child has just missed last, also when it is mastered', () => {
+    const order = (removed: readonly ItemId[]): ItemId[] => {
+      const task = planWarmup(planner({ progress, removed }));
+      return task === null ? [] : [task.target, ...order([...removed, task.target])];
+    };
+    expect(order([])).toEqual(['letter:i', 'letter:a', 'letter:o']);
+  });
+
+  it('so do the easy task and the last one', () => {
+    expect(planEasy(planner({ progress }), 'easy')?.target).toBe('letter:i');
+    expect(planEnding(planner({ progress, errors: { 'letter:i': 1 } }))?.target).toBe('letter:a');
+    const fresh = progressOf(...missed, item('letter:y'));
+    expect(planEnding(planner({ progress: fresh }))?.target).toBe('letter:y');
+  });
+
+  it('in the first session of the day a hint changes nothing', () => {
+    const here = [past('letter:o', 'E2_FIND_LETTER', 0), ...targets('letter:e', 'letter:e')];
+    const known = progressOf(
+      masteredItem('letter:o', today(1, false)),
+      item('letter:a', { box: 2 }),
+    );
+    expect(planEasy(planner({ progress: known, tasks: here }), 'easy')?.target).toBe('letter:o');
+  });
+});
+
 describe('planEasy', () => {
   const progress = progressOf(
     item('letter:a', { box: 2 }),

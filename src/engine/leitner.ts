@@ -85,16 +85,20 @@ export function isDue(progress: ItemProgress, today: LocalDate): boolean {
 /**
  * G5 day ledger. The first graded answer of the day decides: "correct" on a scheduled item
  * raises the box by `up` (at most once a day); "wrong" sets it to max(0, start-of-day box -
- * down) at any time of the day and cancels that day's rise; "hinted" and "secondTry" leave the
- * box alone. Later answers and answers to unscheduled items can therefore only lower the box.
+ * down) at any time of the session and cancels that day's rise; "hinted" and "secondTry" leave
+ * the box alone. Later answers and answers to unscheduled items can therefore only lower the box.
+ *
+ * `decided`: an earlier session of the day has graded the item. Now it is only practised: the box
+ * and the due date stay. They could only fall, so the more sessions a child played in a day, the
+ * less it would master.
  */
 export function applyAnswer(
   progress: ItemProgress,
   grade: TaskGrade,
-  ctx: { today: LocalDate; scheduled: boolean },
+  ctx: { today: LocalDate; scheduled: boolean; decided?: boolean },
   params: EngineParams,
 ): ItemProgress {
-  const { today, scheduled } = ctx;
+  const { today, scheduled, decided = false } = ctx;
   const ledger: DayLedger =
     progress.day !== null && progress.day.date === today
       ? progress.day
@@ -104,7 +108,7 @@ export function applyAnswer(
   let dueDate = progress.dueDate;
   let rose = ledger.rose;
   let dropped = ledger.dropped;
-  if (grade === 'wrong') {
+  if (grade === 'wrong' && !decided) {
     box = toBox(ledger.startBox - params.leitner.down);
     dueDate = addDays(today, params.leitner.afterWrongDueDays);
     rose = false;
