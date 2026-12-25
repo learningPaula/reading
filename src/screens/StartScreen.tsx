@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { isAudioPrepared, prepareAudio, unlockAudio, useAudioState } from '../audio/audioContext';
 import { ParentLockButton } from '../app/ParentLockButton';
 import { screenWakeLock } from '../platform/wakeLock';
@@ -100,16 +100,21 @@ export function StartScreen({
   // Not Date.now(): Start stays open for days, and a clock set back meanwhile would turn ▶ off.
   const [shownAt] = useState(() => performance.now());
   const quietUntil = useRef(afterTap ? shownAt + SETTLE_MS : 0);
-  const early = useRef(false);
-  const handleDown = () => {
+  /** Whether the last touch on a button came too early; a palm beside it does not change that. */
+  const early = useRef(new Map<Element | null, boolean>());
+  const handleDown = ({ target }: PointerEvent<HTMLElement>) => {
     const now = performance.now();
-    early.current = now < quietUntil.current;
-    if (early.current) quietUntil.current = Math.min(now + SETTLE_MS, shownAt + SETTLE_MAX_MS);
+    const isEarly = now < quietUntil.current;
+    early.current.set((target as Element).closest('button'), isEarly);
+    if (isEarly) quietUntil.current = Math.min(now + SETTLE_MS, shownAt + SETTLE_MAX_MS);
   };
-  const tooSoon = () => early.current || performance.now() < quietUntil.current;
+  // a click from a keyboard (detail 0) ends no touch
+  const tooSoon = ({ currentTarget, detail }: MouseEvent<HTMLElement>) =>
+    performance.now() < quietUntil.current ||
+    (detail > 0 && early.current.get(currentTarget) === true);
 
-  const handlePlay = () => {
-    if (tooSoon()) return;
+  const handlePlay = (event: MouseEvent<HTMLElement>) => {
+    if (tooSoon(event)) return;
     // The visual reaction comes first and never waits for audio: resume() can take 100+ ms or
     // stall on iOS, and nothing failing below can stop it. A state update does not consume the
     // user activation, and React renders it only after this handler.
@@ -171,8 +176,8 @@ export function StartScreen({
         <button
           type="button"
           className={styles.album}
-          onClick={() => {
-            if (!tooSoon()) onOpenAlbum();
+          onClick={(event) => {
+            if (!tooSoon(event)) onOpenAlbum();
           }}
           aria-label={strings.album.title}
           data-testid="open-album"

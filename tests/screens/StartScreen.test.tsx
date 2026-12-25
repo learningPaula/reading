@@ -181,8 +181,11 @@ describe('StartScreen', () => {
       const play = screen.getByRole('button', PLAY);
       fireEvent.pointerDown(play);
       vi.advanceTimersByTime(held);
-      fireEvent.pointerUp(play);
-      fireEvent.click(play);
+      lift(play);
+    };
+    const lift = (button: HTMLElement) => {
+      fireEvent.pointerUp(button);
+      fireEvent.click(button, { detail: 1 });
     };
     const start = (afterTap: boolean) => {
       const onPlay = vi.fn();
@@ -195,6 +198,29 @@ describe('StartScreen', () => {
       touch(150, 900);
       expect(onPlay).not.toHaveBeenCalled();
       touch(0);
+      expect(onPlay).toHaveBeenCalledTimes(1);
+    });
+
+    it('also when a palm comes down before the finger lifts', () => {
+      const onPlay = start(true);
+      const play = screen.getByRole('button', PLAY);
+      vi.advanceTimersByTime(150);
+      fireEvent.pointerDown(play);
+      vi.advanceTimersByTime(600);
+      fireEvent.pointerDown(screen.getByTestId('start-screen'));
+      lift(play);
+      expect(onPlay).not.toHaveBeenCalled();
+      touch(0);
+      expect(onPlay).toHaveBeenCalledTimes(1);
+    });
+
+    it('a click without a touch, from a keyboard, only has to wait', () => {
+      const onPlay = start(true);
+      touch(150);
+      fireEvent.click(screen.getByRole('button', PLAY));
+      expect(onPlay).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(400);
+      fireEvent.click(screen.getByRole('button', PLAY));
       expect(onPlay).toHaveBeenCalledTimes(1);
     });
 
