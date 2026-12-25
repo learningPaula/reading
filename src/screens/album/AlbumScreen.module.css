@@ -21,7 +21,7 @@
   border-radius: 28px;
   background: linear-gradient(to right, #ffffff 46%, #eadfce 50%, #ffffff 54%);
   box-shadow:
-    0 0 0 8px #c98d5e,
+    0 0 0 8px var(--color-album),
     0 14px 24px rgb(0 0 0 / 0.18);
 }
 

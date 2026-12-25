@@ -5,6 +5,7 @@ import type {
   AnswerResult,
   AttemptLog,
   E1Task,
+  ItemId,
   SessionState,
   SessionTaskEntry,
   StartDecision,
@@ -276,6 +277,35 @@ describe('sessionRecordOf (§11.6)', () => {
     expect(sessionRecordOf(state, null)).toMatchObject({ endedAt: null, endReason: null });
     expect(sessionRecordOf(state, 99)).toMatchObject({ endedAt: 99, endReason: 'timeLimit' });
     expect(sessionRecordOf(sessionState(), 99).endReason).toBe('complete');
+  });
+
+  it('keeps of the gate only what held the next step back: every session leaves a record', () => {
+    const gateItem = (id: ItemId, pass: boolean) => ({
+      id,
+      firstAttempts: 5,
+      accuracy: 1,
+      correctDays: pass ? 2 : 1,
+      pass,
+    });
+    const gate = {
+      level: '2' as const,
+      passed: false,
+      bootstrap: false,
+      items: [gateItem('letter:m', true), gateItem('syl:ma', false)],
+    };
+    const checkpoint: SessionState['checkpoint'] = {
+      atTaskIndex: 5,
+      answers: 5,
+      correct: 5,
+      weakDay: false,
+      box0Items: 0,
+      gate,
+      decision: { kind: 'none', reason: 'gate' },
+    };
+    expect(sessionRecordOf(sessionState({ checkpoint }), 9).checkpoint).toEqual({
+      ...checkpoint,
+      gate: { ...gate, items: [gateItem('syl:ma', false)] },
+    });
   });
 
   it('copies the identity, the checkpoint and the items mastered in the session', () => {

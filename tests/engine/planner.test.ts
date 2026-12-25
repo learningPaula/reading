@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { addDays } from '../../src/engine/dates';
 import {
   blockedCorrectIndex,
   canAppear,
@@ -26,6 +27,7 @@ import {
   M_FAMILY,
   PARAMS,
   TODAY,
+  TOMORROW,
   VOWEL_IDS,
   attempt,
   ctxOf,
@@ -40,6 +42,8 @@ import {
   viewOf,
 } from './fixtures';
 
+const AFTER_TOMORROW = addDays(TOMORROW, 1);
+
 /** Vowels, M and its family learned long ago (box 2), MAMA seen before. */
 const LEARNED: readonly ItemProgress[] = [
   ...[...VOWEL_IDS, 'letter:m' as const, ...M_FAMILY].map((id) => item(id, { box: 2 })),
@@ -47,7 +51,12 @@ const LEARNED: readonly ItemProgress[] = [
 ];
 
 /** A real task of `exercise` on `target` at `index`, already answered "correct". */
-function past(target: ItemId, exercise: ExerciseId, index: number): SessionTaskEntry {
+function past(
+  target: ItemId,
+  exercise: ExerciseId,
+  index: number,
+  introduces: ItemId | null = null,
+): SessionTaskEntry {
   const task = buildTask(
     {
       item: target,
@@ -56,8 +65,8 @@ function past(target: ItemId, exercise: ExerciseId, index: number): SessionTaskE
       index,
       sessionId: 's1',
       scheduled: true,
-      isNew: false,
-      introduces: null,
+      isNew: introduces !== null,
+      introduces,
       step: null,
       optionCount: null,
       blockedCorrectIndex: null,
@@ -79,18 +88,22 @@ function planner(state: Partial<SessionState>, params: EngineParams = PARAMS, se
 }
 
 describe('planningView', () => {
-  it('marks engine items introduced today as new, not parent-known letters (Z4)', () => {
+  it('new is what this session introduced, not an earlier one today nor the parent (Z4)', () => {
+    const intro = past('letter:a', 'E1_INTRO_LETTER', 0, 'letter:a');
+    const pending = { ...past('letter:e', 'E1_INTRO_LETTER', 1, 'letter:e'), result: null };
     const view = planningView(
       ctxOf(),
       sessionState({
         progress: progressOf(
           item('letter:a', { introducedAt: TODAY }),
+          item('letter:i', { introducedAt: TODAY }),
           item('letter:o', { introducedAt: TODAY, introducedBy: 'parent' }),
           item('letter:u', { introducedAt: EARLIER }),
         ),
+        tasks: [intro, pending],
       }),
     );
-    expect([...view.newToday]).toEqual(['letter:a']);
+    expect([...view.newInSession]).toEqual(['letter:a']);
   });
 
   it('reads confusions from the attempts and the E0 status from earlier sessions', () => {
@@ -121,21 +134,13 @@ describe('canAppear (G15)', () => {
     expect(canAppear(planner({ removed: ['letter:i'] }), 'letter:i')).toBe(false);
   });
 
-  it('caps appearances at 3, and at 5 for an item new today', () => {
-    const tasks = targets(
-      'letter:a',
-      'letter:o',
-      'letter:u',
-      'letter:a',
-      'letter:o',
-      'letter:u',
-      'letter:a',
-      'letter:o',
-      'letter:u',
-    );
-    expect(canAppear(planner({ tasks }), 'letter:a')).toBe(false);
-    const fresh = progressOf(...LEARNED, item('letter:a', { introducedAt: TODAY }));
-    expect(canAppear(planner({ tasks, progress: fresh }), 'letter:a')).toBe(true);
+  it('caps appearances at 3, and at 5 for an item new in this session', () => {
+    const order: ItemId[] = ['letter:a', 'letter:o', 'letter:u'];
+    const again = targets(...order, ...order, ...order).slice(1);
+    const old = [past('letter:a', 'E2_FIND_LETTER', 0), ...again];
+    expect(canAppear(planner({ tasks: old }), 'letter:a')).toBe(false);
+    const fresh = [past('letter:a', 'E1_INTRO_LETTER', 0, 'letter:a'), ...again];
+    expect(canAppear(planner({ tasks: fresh }), 'letter:a')).toBe(true);
   });
 });
 
@@ -262,17 +267,46 @@ describe('planWarmup (SPEC §5.1, G8, G15)', () => {
     expect(planWarmup(planner({ progress: {} }))).toBeNull();
   });
 
-  it('never offers an item new today as an option', () => {
+  it('never offers a new item as an option', () => {
     const progress = progressOf(
       item('letter:a', { box: 2 }),
       item('letter:o', { box: 2 }),
       item('letter:u', { introducedAt: TODAY }),
     );
-    for (let seed = 1; seed <= 30; seed++) {
-      const task = planWarmup(planner({ progress }, PARAMS, seed));
-      const options = task !== null && 'options' in task ? task.options.map((o) => o.item) : [];
-      expect(options).not.toContain('letter:u');
-    }
+    const offered = (tasks: SessionTaskEntry[]) =>
+      Array.from({ length: 30 }, (_, seed) => {
+        const task = planWarmup(planner({ progress, tasks }, PARAMS, seed + 1));
+        return task !== null && 'options' in task ? task.options.map((o) => o.item) : [];
+      }).flat();
+    expect(offered([past('letter:u', 'E1_INTRO_LETTER', 0, 'letter:u')])).not.toContain('letter:u');
+    // met in an earlier session of the day
+    expect(offered([])).toContain('letter:u');
+  });
+
+  it('begins a later session of the day with what the earlier ones asked least', () => {
+    const asked = (graded: number) => ({
+      dueDate: TOMORROW,
+      day: { date: TODAY, startBox: 3 as const, graded, rose: false, dropped: false },
+    });
+    const progress = progressOf(
+      masteredItem('letter:a', asked(2)),
+      masteredItem('letter:o', asked(1)),
+      masteredItem('letter:u', { dueDate: AFTER_TOMORROW }),
+      item('letter:i', { box: 2, ...asked(1) }),
+      item('letter:e', { box: 1 }),
+    );
+    const order = (
+      state: Partial<SessionState> = {},
+      removed: readonly ItemId[] = [],
+    ): ItemId[] => {
+      const task = planWarmup(planner({ ...state, progress, removed }));
+      return task === null ? [] : [task.target, ...order(state, [...removed, task.target])];
+    };
+    // the fifth one has no wrong answer left next to it
+    expect(order()).toEqual(['letter:u', 'letter:o', 'letter:a', 'letter:e']);
+    // the answers of this session itself change nothing
+    const here = targets('letter:a', 'letter:o', 'letter:a', 'letter:i', 'letter:y', 'letter:y');
+    expect(order({ tasks: here })).toEqual(['letter:a', 'letter:o', 'letter:u', 'letter:i']);
   });
 });
 
@@ -288,6 +322,19 @@ describe('planEasy', () => {
     const task = planEasy(planner({ progress, errors: { 'letter:o': 1 } }), 'easy');
     expect(task).toMatchObject({ target: 'letter:a', source: 'easy' });
     expect(task !== null && 'options' in task ? task.options : []).toHaveLength(2);
+  });
+
+  it('ends a later session of the day with something else', () => {
+    const day = { date: TODAY, startBox: 3 as const, graded: 1, rose: false, dropped: false };
+    const both = progressOf(
+      masteredItem('letter:a', { box: 5, day }),
+      masteredItem('letter:o'),
+      item('letter:u', { box: 2 }),
+    );
+    expect(planEnding(planner({ progress: both }))?.target).toBe('letter:o');
+    // but with a mastered one, however often it was asked, before one in learning
+    const one = progressOf(masteredItem('letter:a', { day }), item('letter:u', { box: 2 }));
+    expect(planEnding(planner({ progress: one }))?.target).toBe('letter:a');
   });
 
   it('plans the ending task the same way', () => {
@@ -320,16 +367,18 @@ describe('planEasy', () => {
 });
 
 describe('task flags (G5)', () => {
-  it('marks a task scheduled when its item was due at the start or is new today', () => {
+  it('marks a task scheduled when its item was due at the start or is new', () => {
     const review = [{ item: 'letter:a' as const, source: 'review' as const }];
     const plain = tryCandidates(planner({}), review);
     expect(plain).toMatchObject({ id: 's1#0', index: 0, scheduled: false, isNew: false });
     const due = tryCandidates(planner({ scheduledAtStart: ['letter:a'] }), review);
     expect(due?.scheduled).toBe(true);
     const fresh = progressOf(...LEARNED, item('letter:a', { introducedAt: TODAY }));
-    const isNew = tryCandidates(planner({ progress: fresh }), [
-      { item: 'letter:a', source: 'new' },
-    ]);
-    expect(isNew).toMatchObject({ scheduled: true, isNew: true, introduces: null });
+    const practice = (tasks: SessionTaskEntry[]) =>
+      tryCandidates(planner({ progress: fresh, tasks }), [{ item: 'letter:a', source: 'new' }]);
+    const intro = past('letter:a', 'E1_INTRO_LETTER', 0, 'letter:a');
+    expect(practice([intro])).toMatchObject({ scheduled: true, isNew: true, introduces: null });
+    // met in an earlier session of the day: its first answer there has already decided the box
+    expect(practice([])).toMatchObject({ scheduled: false, isNew: false });
   });
 });

@@ -37,7 +37,7 @@ import {
   item,
   recentOf,
 } from './fixtures';
-import { glyphsOf, newTodayOf, taskInvariantViolations } from './invariants';
+import { glyphsOf, taskInvariantViolations } from './invariants';
 
 /** The program's own words would leave little room for those of the parent. */
 const ONLY_OWN = indexContent(
@@ -165,7 +165,6 @@ function violationsOfRun(
       params: PARAMS,
       knownGlyphs: glyphsOf(index, state.progress),
       previous: planned,
-      newToday: newTodayOf(state.progress, TODAY),
       kind,
       length,
     });

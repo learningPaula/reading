@@ -313,8 +313,9 @@ export function waitsForRecordings(
 
 /**
  * G6 / D5 checkpoint decision (§6.5). The first refusal wins: extra session, new material already
- * today, end of the adventure, brake, weak day, gate and words (new steps only), missing audio, no
- * room.
+ * today (new steps only, and not in the bootstrap: with one or two letters there is hardly anything to
+ * practise in the next session of the day), end of the adventure, brake, weak day, gate and words (new
+ * steps only), missing audio, no room.
  */
 export function decideNewMaterial(input: CheckpointInput): CheckpointResult {
   const { index, params, progress } = input;
@@ -340,7 +341,8 @@ export function decideNewMaterial(input: CheckpointInput): CheckpointResult {
   const withNewMaterial = input.todaySessions.filter(
     (s) => s.newStep !== null || s.continuedStep !== null,
   ).length;
-  if (withNewMaterial >= params.pacing.maxNewStepsPerDay) return none('alreadyToday');
+  const paced = !status.continuation && !gate.bootstrap;
+  if (paced && withNewMaterial >= params.pacing.maxNewStepsPerDay) return none('alreadyToday');
   const next = status.nextStep;
   if (next === null) return none('adventureComplete');
   if (box0Items > params.brake.maxBox0Items) return none('brake');

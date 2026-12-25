@@ -61,9 +61,11 @@ export const ENGINE_PHRASES: Readonly<Record<EnginePhraseKey, string>> = {
 /** Phrases that screens play, not the engine (G9: the session cannot go on without audio). */
 export const SCREEN_PHRASES: Readonly<Record<PhraseKey, string>> = {
   'phr:popros_rodzica': 'Poproś rodzica o pomoc.',
-  // Start and end of the day (SPEC §3.1, §3.4). The child's name comes from `rec:child_name`.
+  // Start and end of a session (SPEC §3.1, §3.4). The child's name comes from `rec:child_name`.
   'phr:czesc': 'Cześć!',
   'phr:poczytamy': 'Poczytamy?',
+  'phr:do_zobaczenia': 'Do zobaczenia!',
+  // The same when the parent wants one session a day; the second one answers ▶ after it.
   'phr:do_jutra': 'Do jutra!',
   'phr:dzis_juz_cwiczylismy': 'Dziś już ćwiczyliśmy. Wróć jutro!',
   // Back from the background (G25): the screen waits for a tap.

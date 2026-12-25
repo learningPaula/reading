@@ -177,8 +177,10 @@ describe('E8: read a sentence and find its picture', () => {
 
   it('stands in capitals on the day on which one of its small letters came', () => {
     const records = [...taughtUpTo('e-ogonek'), ...mastered('kot ryba pies pilka')];
-    const words = (...newToday: ItemId[]) =>
-      read('kot_je_rybe', viewWith(records, { newToday: new Set(newToday) })).words.join(' ');
+    const words = (id: ItemId) => {
+      const today = records.map((p) => (p.id === id ? { ...p, introducedAt: TODAY } : p));
+      return read('kot_je_rybe', viewWith(today)).words.join(' ');
+    };
     expect(words('small:y')).toBe('KOT JE RYBĘ.');
     expect(words('small:e')).toBe('KOT JE RYBĘ.'); // the shape under the tail of ę
     expect(words('small:m')).toBe('Kot je rybę.');

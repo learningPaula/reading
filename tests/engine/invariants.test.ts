@@ -20,7 +20,6 @@ function context(overrides: Partial<InvariantContext> = {}): InvariantContext {
     params: PARAMS,
     knownGlyphs: new Set(['A', 'O', 'U']),
     previous: [],
-    newToday: new Set<ItemId>(),
     kind: 'regular',
     length: 'normal',
     ...overrides,
@@ -80,8 +79,10 @@ describe('taskInvariantViolations', () => {
     const violations = taskInvariantViolations(
       task,
       context({
-        previous: [at(0, { target: 'letter:u' }), at(1, { target: 'letter:o' })],
-        newToday: new Set(['letter:a', 'letter:o']),
+        previous: [
+          at(0, { target: 'letter:u', introduces: 'letter:a' }),
+          at(1, { target: 'letter:o', introduces: 'letter:o' }),
+        ],
       }),
     );
     expect(violations).toEqual([
@@ -92,16 +93,16 @@ describe('taskInvariantViolations', () => {
     ]);
   });
 
-  it('reports a warm-up, easy, ending or fill task for an item introduced today', () => {
-    const newToday = new Set<ItemId>(['letter:a']);
+  it('reports a warm-up, easy, ending or fill task for an item introduced in the session', () => {
+    const previous = [at(0, { introduces: 'letter:a', options: [] })];
     for (const source of ['warmup', 'easy', 'ending', 'fill'] as const) {
-      const task = at(0, { source, options: [] });
-      expect(taskInvariantViolations(task, context({ newToday }))).toEqual([
-        `${source} task for a new item s1#0 E2_FIND_LETTER letter:a`,
+      const task = at(3, { source, options: [] });
+      expect(taskInvariantViolations(task, context({ previous }))).toEqual([
+        `${source} task for a new item s1#3 E2_FIND_LETTER letter:a`,
       ]);
     }
-    const review = at(0, { options: [] });
-    expect(taskInvariantViolations(review, context({ newToday }))).toEqual([]);
+    const review = at(3, { options: [] });
+    expect(taskInvariantViolations(review, context({ previous }))).toEqual([]);
   });
 
   it('reports duplicate options, no correct option and 3 options in an easy task', () => {

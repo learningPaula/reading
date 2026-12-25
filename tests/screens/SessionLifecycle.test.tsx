@@ -54,16 +54,25 @@ async function run(ms: number) {
 
 interface SetupOptions {
   playedToday?: boolean;
+  /** The parent has set one session a day. */
+  oneADay?: boolean;
   /** Which sounds exist: all, none, or decided per key at each question. */
   audio?: boolean | ((key: string) => boolean);
   map?: boolean;
 }
 
-async function setup({ playedToday = false, audio = true, map = false }: SetupOptions = {}) {
+async function setup({
+  playedToday = false,
+  oneADay = false,
+  audio = true,
+  map = false,
+}: SetupOptions = {}) {
   const exists = typeof audio === 'function' ? audio : () => audio;
   const repository = createMemoryRepository();
   await repository.open();
-  await repository.commit({ settings: { ...DEFAULT_SETTINGS, showMap: map } });
+  await repository.commit({
+    settings: { ...DEFAULT_SETTINGS, showMap: map, oneSessionADay: oneADay },
+  });
   let today = '2026-12-21';
   const deps: RunnerDeps = {
     repository,
@@ -137,15 +146,47 @@ describe('the session while the app is hidden, left or open overnight', () => {
     vi.useRealTimers();
   });
 
+  it('▶ starts the next session of the same day, and nothing says that it is over', async () => {
+    const { keys, repository } = await setup({ playedToday: true });
+    expect(screen.queryByTestId('start-notice')).toBeNull();
+    play();
+    await run(1500);
+    expect(screen.getByTestId('exercise')).toBeInTheDocument();
+    expect(keys()[0]).toBe('phr:czesc phr:poczytamy');
+    expect(await sessions(repository)).toEqual(['2026-12-21#1', '2026-12-21#2']);
+  });
+
+  it('the album opens from Start without a word; a double tap neither closes nor reopens it', async () => {
+    const { keys, repository } = await setup({ playedToday: true });
+    fireEvent.click(screen.getByTestId('open-album'));
+    await run(100);
+    fireEvent.click(screen.getByTestId('album-close'));
+    await run(300);
+    expect(screen.getByTestId('album-screen')).toBeInTheDocument();
+    expect(screen.getByTestId('sticker-0')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('album-close'));
+    // the second tap falls on what stands on Start in that place
+    fireEvent.click(screen.getByTestId('open-album'));
+    play();
+    await run(50);
+    expect(screen.getByTestId('start-screen')).toBeInTheDocument();
+    expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'idle');
+    expect(keys()).toEqual([]);
+    expect(await sessions(repository)).toEqual(['2026-12-21#1']);
+    await run(350);
+    play();
+    expect(screen.getByTestId('session-screen')).toBeInTheDocument();
+  });
+
   it('an app left open overnight on Start plays the new day’s session', async () => {
-    const { nextDay, keys, repository } = await setup({ playedToday: true });
+    const { nextDay, keys, repository } = await setup({ playedToday: true, oneADay: true });
     expect(screen.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
     play();
     expect(screen.getByTestId('album-screen')).toBeInTheDocument();
     expect(keys()).toEqual([DONE_PHRASE]);
     await run(1000);
     fireEvent.click(screen.getByTestId('album-close'));
-    await run(50);
+    await run(500);
     nextDay(); // the screen stayed on: no visibilitychange
     play();
     await run(50);
@@ -155,7 +196,7 @@ describe('the session while the app is hidden, left or open overnight', () => {
   });
 
   it('coming back on a new day removes the "done for today" notice', async () => {
-    const { nextDay } = await setup({ playedToday: true });
+    const { nextDay } = await setup({ playedToday: true, oneADay: true });
     setVisible('hidden');
     nextDay();
     setVisible('visible');
@@ -164,7 +205,7 @@ describe('the session while the app is hidden, left or open overnight', () => {
   });
 
   it('▶ tapped before today’s state is known still says that the day is done', async () => {
-    const { keys, repository, renderAgain } = await setup({ playedToday: true });
+    const { keys, repository, renderAgain } = await setup({ playedToday: true, oneADay: true });
     // Start read the day while the database was slow: the first tap comes before the answer
     const load = vi.spyOn(repository, 'loadSnapshot');
     load.mockRejectedValueOnce(new Error('busy'));
@@ -182,7 +223,7 @@ describe('the session while the app is hidden, left or open overnight', () => {
   });
 
   it('the album closes when the app is hidden: the next day starts from Start', async () => {
-    const { nextDay } = await setup({ playedToday: true });
+    const { nextDay } = await setup({ playedToday: true, oneADay: true });
     play();
     await run(1000);
     setVisible('hidden');
@@ -417,6 +458,7 @@ describe('the session while the app is hidden, left or open overnight', () => {
     let recorded = false;
     const { nextDay } = await setup({
       playedToday: true,
+      oneADay: true,
       audio: (key) => key !== 'ph:u' || recorded,
     });
     // today's session ran with A; the next step, U, has no sound yet
@@ -484,11 +526,10 @@ describe('the session while the app is hidden, left or open overnight', () => {
     expect(cut).toEqual([]);
   });
 
-  it('the reward waits for the child when the app is hidden', async () => {
-    const { keys } = await setup();
+  /** The first session is short: answers everything right. */
+  const playToReward = async () => {
     play();
     await run(1200);
-    // the first day is short: answer everything right
     for (let i = 0; i < 30 && screen.queryByTestId('reward-screen') === null; i++) {
       const exercise = screen.queryByTestId('exercise');
       if (exercise?.dataset.exercise === 'E1_INTRO_LETTER') {
@@ -502,6 +543,27 @@ describe('the session while the app is hidden, left or open overnight', () => {
       await run(1500);
     }
     expect(screen.getByTestId('reward-screen')).toBeInTheDocument();
+  };
+
+  it('a double tap that closes the reward does not start the next session', async () => {
+    const { keys, repository } = await setup();
+    await playToReward();
+    await run(3000);
+    expect(keys().at(-1)).toBe('phr:do_zobaczenia');
+    fireEvent.click(screen.getByTestId('reward-screen'));
+    play();
+    await run(50);
+    expect(screen.getByTestId('start-screen')).toBeInTheDocument();
+    expect(screen.getByTestId('open-album')).toContainElement(screen.getByTestId('sticker-0'));
+    expect(await sessions(repository)).toEqual(['2026-12-21#1']);
+    await run(350);
+    play();
+    expect(screen.getByTestId('session-screen')).toBeInTheDocument();
+  });
+
+  it('the reward waits for the child when the app is hidden', async () => {
+    const { keys } = await setup({ oneADay: true });
+    await playToReward();
     setVisible('hidden');
     const before = keys().length;
     await run(60_000);

@@ -47,12 +47,15 @@ export interface Candidate {
   cue?: WordId;
 }
 
-/** Items introduced today by the engine are "new today" (parent-known letters are not, Z4). */
+/**
+ * New is what this session introduced. A child may play many sessions a day: the next one practises a
+ * letter of the one before like any other.
+ */
 export function planningView(ctx: EngineContext, state: SessionState): PlanningView {
-  const newToday = new Set<ItemId>(
-    progressRecords(state.progress)
-      .filter((p) => p.introducedAt === state.date && p.introducedBy === 'engine')
-      .map((p) => p.id),
+  const newInSession = new Set<ItemId>(
+    state.tasks.flatMap(({ task, result }) =>
+      result === null || task.introduces === null ? [] : [task.introduces],
+    ),
   );
   return {
     index: ctx.index,
@@ -61,7 +64,7 @@ export function planningView(ctx: EngineContext, state: SessionState): PlanningV
     letterCase: ctx.letterCase,
     today: state.date,
     progress: state.progress,
-    newToday,
+    newInSession,
     confusions: confusions(state.attempts, state.date, ctx.params),
     e0Done: e0Status(state.sessions, ctx.params).done,
   };
@@ -100,7 +103,7 @@ export function appearances(state: SessionState, id: ItemId): number {
 
 /**
  * G15: an item can be the next target when it has not left the session, is below its appearance
- * cap (maxAppearancesNew for items new today) and has had at least `session.minGap` other tasks
+ * cap (maxAppearancesNew for new items) and has had at least `session.minGap` other tasks
  * since its last appearance (so never the same target twice in a row). Only the ending task
  * relaxes this (decision 37): `extraAppearances` more appearances and `minGap` 1.
  */
@@ -112,7 +115,7 @@ export function canAppear(
 ): boolean {
   const s = pl.ctx.params.session;
   if (pl.state.removed.includes(id)) return false;
-  const cap = pl.view.newToday.has(id) ? s.maxAppearancesNew : s.maxAppearances;
+  const cap = pl.view.newInSession.has(id) ? s.maxAppearancesNew : s.maxAppearances;
   if (appearances(pl.state, id) >= cap + extraAppearances) return false;
   const last = pl.state.tasks.findLastIndex(({ task }) => task.target === id);
   return last < 0 || pl.i - last - 1 >= minGap;
@@ -161,7 +164,7 @@ const UNCAPPED: ReadonlySet<ExerciseId> = new Set<ExerciseId>([
 function buildCandidate(pl: Planner, candidate: Candidate, exercise: ExerciseId): Task | null {
   const id = candidate.item;
   const introduces = candidate.introduces === true || pl.state.progress[id] === undefined;
-  const isNew = introduces || pl.view.newToday.has(id);
+  const isNew = introduces || pl.view.newInSession.has(id);
   return buildTask(
     {
       item: id,
@@ -231,11 +234,21 @@ export function isReviewed({ kind }: ItemProgress): boolean {
   return kind !== 'phoneme' && kind !== 'sentence';
 }
 
-/** Introduced letters, syllables and words that are not new today (warm-up, easy, fill). */
+/** Introduced letters, syllables and words that are not new in this session (warm-up, easy, fill). */
 export function settledItems(pl: Planner): ItemProgress[] {
   return progressRecords(pl.state.progress).filter(
-    (p) => isReviewed(p) && !pl.view.newToday.has(p.id),
+    (p) => isReviewed(p) && !pl.view.newInSession.has(p.id),
   );
+}
+
+/**
+ * Answers to the item in earlier sessions of the day. The easiest items are the same all day: without
+ * this every session of the day would begin and end alike.
+ */
+export function askedBefore({ state }: Planner, { id, day }: ItemProgress): number {
+  if (day?.date !== state.date) return 0;
+  const here = state.tasks.filter(({ task, result }) => task.target === id && result !== null);
+  return day.graded - here.filter(({ task }) => task.graded).length;
 }
 
 const isMastered = (pl: Planner, p: ItemProgress): boolean =>
@@ -243,8 +256,8 @@ const isMastered = (pl: Planner, p: ItemProgress): boolean =>
 
 /**
  * Easy task after an item left the session, or the ending task (SPEC §5.1): a letter or syllable
- * with no error in this session, mastered first, then the highest box, then the fewest
- * appearances; 2 options with no new-today option (E2 / E5).
+ * with no error in this session, mastered first, then the least asked in earlier sessions of the day,
+ * then the highest box, then the fewest appearances; 2 options with no new one (E2 / E5).
  */
 export function planEasy(
   pl: Planner,
@@ -263,6 +276,7 @@ export function planEasy(
     .sort(
       (a, b) =>
         Number(isMastered(pl, b)) - Number(isMastered(pl, a)) ||
+        askedBefore(pl, a) - askedBefore(pl, b) ||
         b.box - a.box ||
         appeared(a) - appeared(b),
     );
@@ -277,7 +291,7 @@ export function planEasy(
  * planEasy first. When no easy item qualifies, this last task may be one appearance over the G15
  * cap, and then also follow its item's last appearance after 1 other task instead of
  * `session.minGap`. Every other rule stays: no item that left the session, none with an error in
- * this session, never the previous task's target, 2 options and no new-today option.
+ * this session, never the previous task's target, 2 options and no new one.
  */
 export function planEnding(pl: Planner): Task | null {
   return planEasy(pl, 'ending') ?? planEasy(pl, 'ending', 1) ?? planEasy(pl, 'ending', 1, 1);
@@ -285,16 +299,18 @@ export function planEnding(pl: Planner): Task | null {
 
 /**
  * Warm-up (SPEC §5.1, G8, G15): mastered items first, the most overdue first; then the others,
- * the highest box first. 2 options with no new-today option. Null when nothing qualifies.
+ * the highest box first; in both those that earlier sessions of the day asked least go ahead.
+ * 2 options with no new one. Null when nothing qualifies.
  */
 export function planWarmup(pl: Planner): Task | null {
   const items = settledItems(pl).filter((p) => p.kind !== 'word' && canAppear(pl, p.id));
+  const asked = (a: ItemProgress, b: ItemProgress) => askedBefore(pl, a) - askedBefore(pl, b);
   const mastered = items
     .filter((p) => isMastered(pl, p))
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.box - a.box);
+    .sort((a, b) => asked(a, b) || a.dueDate.localeCompare(b.dueDate) || b.box - a.box);
   const others = items
     .filter((p) => !isMastered(pl, p))
-    .sort((a, b) => b.box - a.box || a.dueDate.localeCompare(b.dueDate));
+    .sort((a, b) => asked(a, b) || b.box - a.box || a.dueDate.localeCompare(b.dueDate));
   return tryCandidates(
     pl,
     [...mastered, ...others].map((p) => ({

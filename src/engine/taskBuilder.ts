@@ -67,14 +67,16 @@ const EASY_SOURCES: ReadonlySet<TaskSource> = new Set(['warmup', 'easy', 'ending
  */
 function textCases(item: ItemId, view: PlanningView, rng: Rng): readonly TextCase[] {
   if (isSmallId(item)) return ['lower'];
-  const { index, letterCase, newToday, params, progress } = view;
+  const { index, letterCase, params, progress, today } = view;
   const text = itemText(index, item);
   if (letterCase === 'upper' || text === null) return ['upper'];
   if (isLetterId(item) && smallOf(index, item) !== undefined) return ['upper'];
   if (!knowsSmall(progress, text)) return ['upper'];
-  if (isSentenceId(item) && [...asciiSlug(text)].some((x) => newToday.has(`small:${x}`))) {
-    return ['upper'];
-  }
+  const cameToday = (x: string): boolean => {
+    const small = progress[`small:${x}`];
+    return small?.introducedBy === 'engine' && small.introducedAt === today;
+  };
+  if (isSentenceId(item) && [...asciiSlug(text)].some(cameToday)) return ['upper'];
   return letterCase === 'both' && rng.next() < params.both.capitals
     ? ['upper']
     : ['lower', 'upper'];

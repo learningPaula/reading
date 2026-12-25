@@ -37,6 +37,7 @@ import type {
   SessionEndReason,
   SessionKind,
   SessionRecord,
+  SessionStartInput,
   SessionState,
   SmallId,
   Task,
@@ -107,6 +108,8 @@ export interface SessionHandle {
   readonly id: string;
   readonly kind: SessionKind;
   readonly date: LocalDate;
+  /** ▶ brings nothing more today once this one is finished (one session a day): „Do jutra!”. */
+  readonly lastToday: boolean;
   /** Active time stored with the session (the clock counts on from it, G25). */
   readonly activeMs: number;
   /** The map to show before the first task; null when resumed or switched off (SPEC §3.2). */
@@ -145,6 +148,8 @@ export async function todaySession(deps: RunnerDeps): Promise<TodaySession> {
 export interface StartInfo {
   /** What ▶ does today. */
   which: TodaySession;
+  /** Stickers for sessions in the album (0: nothing to look at yet). */
+  stickers: number;
   /** The next step of the program cannot start without new recordings (G9): the parent should know. */
   waitsForRecordings: boolean;
 }
@@ -158,6 +163,7 @@ export async function startInfo(deps: RunnerDeps): Promise<StartInfo> {
   const known = withKnownLetters(ctx, progressMapOf(progress), settings, today);
   return {
     which: sessionForToday(today, sessions, settings),
+    stickers: sessionStickers(sessions),
     waitsForRecordings: waitsForRecordings(index, known, audio, params),
   };
 }
@@ -185,8 +191,28 @@ function resumable(
  * The stored record of an abandoned session, closed now so that it no longer blocks a resume. It had
  * no reward: what it mastered is left for the next one to name.
  */
-function closed(record: SessionRecord, at: number): SessionRecord {
-  return { ...record, endedAt: at, endReason: record.endReason ?? 'noMaterial', mastered: [] };
+function replaced(record: SessionRecord, at: number): SessionRecord {
+  return { ...record, endedAt: at, endReason: 'replaced', mastered: [] };
+}
+
+/**
+ * What a new session carries of the past (SessionStartInput). Its state is written with every answer,
+ * so it must not grow with the months: of the tries the wrong ones, and no sessions that nothing reads
+ * any more, nor what the others decided. All of it stays in the store.
+ */
+export function remembered(
+  { attempts, sessions }: Pick<SessionStartInput, 'attempts' | 'sessions'>,
+  today: LocalDate,
+): Pick<SessionStartInput, 'attempts' | 'sessions'> {
+  return {
+    attempts: attempts.filter((a) => !a.correct),
+    sessions: sessions
+      .filter(
+        ({ date, e0, heard = [], mastered }) =>
+          date === today || e0.total > 0 || heard.length > 0 || mastered.length > 0,
+      )
+      .map((s) => ({ ...s, checkpoint: null })),
+  };
 }
 
 /**
@@ -206,18 +232,17 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
   const running = which === 'resume' ? resumable(ctx, snapshot, today) : null;
   let state: SessionState;
   let first: Changeset = {};
+  let { sessions } = snapshot;
   if (running !== null) {
     state = running;
   } else {
     let kind: SessionKind = which === 'extra' ? 'extra' : 'regular';
-    const sessions = [...snapshot.sessions];
     if (which === 'resume') {
-      const open = sessions.filter((s) => s.date === today && s.endedAt === null);
-      kind = open[0]?.kind ?? 'regular';
+      const isOpen = (s: SessionRecord) => s.date === today && s.endedAt === null;
       const at = deps.now();
-      const closing = open.map((r) => closed(r, at));
-      first = { closedSessions: closing };
-      for (const r of closing) sessions[sessions.findIndex((s) => s.id === r.id)] = r;
+      kind = sessions.find(isOpen)?.kind ?? 'regular';
+      first = { closedSessions: sessions.filter(isOpen).map((s) => replaced(s, at)) };
+      sessions = sessions.map((s) => (isOpen(s) ? replaced(s, at) : s));
     }
     // the small letters of a parent who went back to capitals wait in the store, untouched
     const before = progressMapOf(snapshot.progress.filter((p) => itemExists(ctx.index, p.id)));
@@ -235,19 +260,21 @@ export async function openSession(deps: RunnerDeps): Promise<SessionHandle | nul
       seed: deps.seed(),
       length: snapshot.settings.sessionLength,
       progress,
-      attempts: snapshot.attempts,
-      // what earlier checkpoints decided stays in their records: this state is written with every
-      // answer and must not grow with the months
-      sessions: sessions.map((s) => ({ ...s, checkpoint: null })),
+      ...remembered({ attempts: snapshot.attempts, sessions }, today),
     });
   }
   const stored = running !== null;
-  const prior = snapshot.attempts.filter((a) => a.sessionId === state.id);
-  const map = stored || !snapshot.settings.showMap ? null : adventureMap(ctx.index, state.progress);
+  const others = sessions.filter(({ id }) => id !== state.id);
+  const finished = [...others, sessionRecordOf(state, deps.now())];
   // another window can reset the progress or load a backup meanwhile: then nothing more is stored
   const commit = (changes: Changeset) =>
     deps.repository.commit({ ...changes, basedOn: snapshot.generation });
-  return createHandle(ctx, deps, commit, state, stored, first, prior, map);
+  return createHandle(ctx, deps, commit, state, stored, first, {
+    prior: snapshot.attempts.filter((a) => a.sessionId === state.id),
+    map: stored || !snapshot.settings.showMap ? null : adventureMap(ctx.index, state.progress),
+    sticker: sessionStickers(others),
+    lastToday: sessionForToday(today, finished, snapshot.settings) === 'doneForToday',
+  });
 }
 
 /**
@@ -315,6 +342,13 @@ function prizeOf(
   return [{ letter, small, prompt: letterPrizePrompt(letter, index) }];
 }
 
+/** What the opening of a session finds out about it once. */
+interface Opened extends Pick<SessionHandle, 'map' | 'lastToday'> {
+  /** Errors already made in the pending task before the session was interrupted. */
+  prior: readonly AttemptLog[];
+  sticker: number;
+}
+
 function createHandle(
   ctx: EngineContext,
   deps: RunnerDeps,
@@ -322,8 +356,7 @@ function createHandle(
   initial: SessionState,
   initiallyStored: boolean,
   first: Changeset,
-  prior: readonly AttemptLog[],
-  map: AdventureMap | null,
+  { prior, map, sticker, lastToday }: Opened,
 ) {
   let state = initial;
   let stored = initiallyStored;
@@ -344,6 +377,7 @@ function createHandle(
     id: state.id,
     kind: state.kind,
     date: state.date,
+    lastToday,
     activeMs: state.activeMs,
     map,
     async next(activeMs) {
@@ -382,7 +416,7 @@ function createHandle(
       });
       return answered.events;
     },
-    sticker: () => sessionStickers([...state.sessions, sessionRecordOf(state, 0)]) - 1,
+    sticker: () => sticker,
     newLetters: () => {
       const ids = newLetterIds();
       return ids.flatMap((id) => prizeOf(ctx, state.progress, id, ids));

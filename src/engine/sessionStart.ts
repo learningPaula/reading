@@ -16,8 +16,8 @@ import type {
 export type TodaySession = 'regular' | 'extra' | 'resume' | 'doneForToday';
 
 /**
- * The first matching rule decides: an unfinished session today -> resume; no regular session
- * today -> regular; the parent allowed an extra session for today and none ran -> extra;
+ * The first matching rule decides: an unfinished session today -> resume; no limit, or no regular
+ * session today -> regular; the parent allowed an extra session for today and none ran -> extra;
  * otherwise doneForToday. Unfinished sessions of earlier days are ignored.
  */
 export function sessionForToday(
@@ -27,7 +27,7 @@ export function sessionForToday(
 ): TodaySession {
   const todays = sessions.filter((s) => s.date === today);
   if (todays.some((s) => s.endedAt === null)) return 'resume';
-  if (!todays.some((s) => s.kind === 'regular')) return 'regular';
+  if (!settings.oneSessionADay || !todays.some((s) => s.kind === 'regular')) return 'regular';
   if (settings.extraSessionDate === today && !todays.some((s) => s.kind === 'extra')) {
     return 'extra';
   }

@@ -27,6 +27,8 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
   const [error, setError] = useState<string | null>(null);
   /** Read again after a reset. */
   const [version, setVersion] = useState(0);
+  /** The same for what ▶ does today: also after a change of the limit. */
+  const [today, setToday] = useState(0);
 
   useEffect(() => {
     if (deps === null) return;
@@ -54,10 +56,13 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
   if (deps === null || unreadable) return <p role="alert">{s.unavailable}</p>;
   if (settings === null) return null;
 
-  const change = (patch: Partial<Settings>) => {
+  const change = (patch: Partial<Settings>, onStored?: () => void) => {
     setSettings({ ...settings, ...patch });
     withLimit(updateSettings(deps.repository, patch)).then(
-      () => setError(null),
+      () => {
+        setError(null);
+        onStored?.();
+      },
       (reason: unknown) => setError(errorName(reason)),
     );
   };
@@ -130,7 +135,26 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
             </div>
             <p className={styles.hint}>{s.lengthHint}</p>
           </section>
-          <TodayPanel key={version} />
+          <section>
+            <h2>{s.limitTitle}</h2>
+            <div className={styles.choices}>
+              {(['none', 'one'] as const).map((limit) => (
+                <button
+                  key={limit}
+                  type="button"
+                  data-testid={`sessions-${limit}`}
+                  aria-pressed={settings.oneSessionADay === (limit === 'one')}
+                  onClick={() =>
+                    change({ oneSessionADay: limit === 'one' }, () => setToday((n) => n + 1))
+                  }
+                >
+                  {s.limits[limit]}
+                </button>
+              ))}
+            </div>
+            <p className={styles.hint}>{s.limitHint}</p>
+          </section>
+          <TodayPanel version={today} />
         </div>
         <div>
           <section>
@@ -220,6 +244,7 @@ export function SettingsPanel({ onOpenBackup }: { onOpenBackup: () => void }) {
           await withLimit(updateSettings(deps.repository, { extraSessionDate: null }));
           await withLimit(deps.repository.resetProgress());
           setVersion((v) => v + 1);
+          setToday((n) => n + 1);
         }}
       />
     </div>

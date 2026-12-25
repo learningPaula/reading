@@ -10,6 +10,10 @@
   --color-primary-dark: #d9661a;
   --color-surface: #ffffff;
   --color-focus: #2e5e8c;
+  /* the cover of the sticker album */
+  --color-album: #c98d5e;
+  --color-album-spine: #a86c3f;
+  --color-album-dark: #8f5a33;
   --tap-min: 96px;
   --gap: 24px;
   --font-reading: 'Andika', system-ui, sans-serif;

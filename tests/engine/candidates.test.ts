@@ -57,10 +57,18 @@ function history(source: TaskSource, ...targets: ItemId[]): SessionTaskEntry[] {
   });
 }
 
+/** The item was introduced in this session. */
+function met(item: ItemId): SessionTaskEntry[] {
+  return history('new', item).map(({ task, result }) => ({
+    task: { ...task, introduces: item },
+    result,
+  }));
+}
+
 const items = (candidates: readonly Candidate[]): ItemId[] => candidates.map((c) => c.item);
 
 describe('reviewCandidates (G15 review mix)', () => {
-  it('offers items due at the start, not new today, not yet graded today', () => {
+  it('offers items due at the start, not new, not yet graded today', () => {
     const progress = progressOf(
       item('letter:a', { box: 1 }),
       item('letter:o', {
@@ -70,12 +78,16 @@ describe('reviewCandidates (G15 review mix)', () => {
       item('letter:u', { box: 1 }),
       item('letter:i', { introducedAt: TODAY }),
     );
-    const pl = planner({
-      progress,
-      scheduledAtStart: ['letter:a', 'letter:o', 'letter:i'],
-    });
-    const due = reviewCandidates(pl).filter((c) => c.source === 'review');
-    expect(items(due)).toEqual(['letter:a']);
+    const scheduledAtStart: ItemId[] = ['letter:a', 'letter:o', 'letter:i'];
+    const due = (tasks: SessionTaskEntry[]) =>
+      items(
+        reviewCandidates(planner({ progress, scheduledAtStart, tasks })).filter(
+          (c) => c.source === 'review',
+        ),
+      );
+    expect(due(met('letter:i'))).toEqual(['letter:a']);
+    // met in an earlier session of the day that was left before any question about it
+    expect(due([])).toEqual(['letter:i', 'letter:a']);
   });
 
   it('gives turns to due learning items, gate items and due high ones; an empty turn passes on', () => {
@@ -129,9 +141,15 @@ describe('consolidateCandidates', () => {
       passingItem('letter:i'),
       item('letter:e', { introducedAt: TODAY }),
     );
-    const candidates = consolidateCandidates(planner({ progress }));
+    const candidates = consolidateCandidates(planner({ progress, tasks: met('letter:e') }));
     expect(items(candidates)).toEqual(['letter:u', 'letter:o']);
     expect(candidates.every((c) => c.source === 'consolidate')).toBe(true);
+    // the next session of the day practises the new letter like the others
+    expect(items(consolidateCandidates(planner({ progress })))).toEqual([
+      'letter:e',
+      'letter:u',
+      'letter:o',
+    ]);
   });
 });
 
@@ -246,7 +264,8 @@ describe('confusedCandidates (§5.3)', () => {
       wrong('letter:y', 'letter:e'),
       wrong('phon:k', 'phon:l'),
     ];
-    expect(items(confusedCandidates(planner({ progress, attempts })))).toEqual([
+    const tasks = met('letter:e');
+    expect(items(confusedCandidates(planner({ progress, attempts, tasks })))).toEqual([
       'letter:u',
       'letter:i',
       'letter:a',
@@ -267,6 +286,26 @@ describe('fillCandidates', () => {
       'letter:a',
       'letter:u',
       'letter:o',
+    ]);
+  });
+
+  it('in a later session of the day, first what the earlier ones asked least', () => {
+    const asked = (graded: number) => ({
+      day: { date: TODAY, startBox: 0 as const, graded, rose: false, dropped: false },
+    });
+    const progress = progressOf(
+      masteredItem('letter:a', asked(3)),
+      masteredItem('letter:o'),
+      masteredItem('letter:u', asked(1)),
+      item('letter:i', asked(2)),
+      item('letter:e', { box: 2 }),
+    );
+    expect(items(fillCandidates(planner({ progress })))).toEqual([
+      'letter:o',
+      'letter:u',
+      'letter:a',
+      'letter:e',
+      'letter:i',
     ]);
   });
 });

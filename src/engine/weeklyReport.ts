@@ -1,4 +1,4 @@
-import { finishedSlots } from './album';
+import { isFinished } from './album';
 import { addDays, mondayOf } from './dates';
 import { itemKindOf } from '../content/index';
 import { itemText } from './ids';
@@ -45,7 +45,7 @@ export interface WeeklyReport {
   to: LocalDate;
   /** Days with a finished session. */
   days: number;
-  /** Finished sessions, the extra ones included. */
+  /** Finished sessions, however many a day, the extra ones included. */
   sessions: number;
   /** First tries of everything but E0; right = without a hint, like everywhere else. */
   tries: { count: number; correct: number };
@@ -86,7 +86,7 @@ export function weeklyReport(
   const to = addDays(monday, 6);
   const inWeek = (date: LocalDate | null): boolean => date !== null && date >= monday && date <= to;
 
-  const finished = [...finishedSlots(sessions)].map((slot) => slot.slice(0, 10)).filter(inWeek);
+  const finished = sessions.filter((s) => isFinished(s) && inWeek(s.date)).map((s) => s.date);
   const named = (when: (p: ItemProgress) => LocalDate | null): NamedItems => {
     const texts = (items: readonly { id: ItemId }[]): string[] =>
       items.flatMap(({ id }) => {

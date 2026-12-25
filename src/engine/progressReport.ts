@@ -1,4 +1,4 @@
-import { finishedSlots, slotOf } from './album';
+import { isFinished } from './album';
 import { addDays, mondayOf } from './dates';
 import { itemText } from './ids';
 import { itemState } from './leitner';
@@ -46,7 +46,7 @@ export interface ProgressReport {
   complete: boolean;
 }
 
-/** The parent's table (SPEC §3.5). `attempts` in read order: oldest first. */
+/** The parent's table (SPEC §3.5). */
 export function progressReport(
   index: ContentIndex,
   progress: ProgressMap,
@@ -55,7 +55,9 @@ export function progressReport(
   params: EngineParams,
 ): ProgressReport {
   const first = new Map<ItemId, AttemptLog[]>();
-  for (const a of attempts) {
+  // read by session id, and after ten sessions in one day „#10” comes before „#2”
+  const byTime = [...attempts].sort((a, b) => a.at - b.at);
+  for (const a of byTime) {
     if (a.attemptNo !== 1) continue;
     const list = first.get(a.target);
     if (list === undefined) first.set(a.target, [a]);
@@ -98,16 +100,9 @@ const TIMED_SESSIONS = 5;
  * reward, breaks included: the median hides a single session left for an hour.
  */
 export function typicalSessionMinutes(sessions: readonly SessionRecord[]): number | null {
-  const finished = finishedSlots(sessions);
-  const byDay = new Map<string, SessionRecord>();
-  for (const s of sessions) {
-    if (s.kind !== 'regular' || !finished.has(slotOf(s))) continue;
-    const other = byDay.get(s.date);
-    // of a session that was replaced and the one that replaced it, the later one was played to the end
-    if (other === undefined || s.startedAt > other.startedAt) byDay.set(s.date, s);
-  }
-  const minutes = [...byDay.values()]
-    .sort((a, b) => (a.date < b.date ? -1 : 1))
+  const minutes = sessions
+    .filter((s) => s.kind === 'regular' && isFinished(s))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.startedAt - b.startedAt)
     .slice(-TIMED_SESSIONS)
     .map((s) => ((s.endedAt ?? s.startedAt) - s.startedAt) / 60_000)
     .sort((a, b) => a - b);
@@ -117,7 +112,7 @@ export function typicalSessionMinutes(sessions: readonly SessionRecord[]): numbe
 
 export interface CalendarDay {
   date: LocalDate;
-  /** Finished sessions that day (2 = with the extra one). */
+  /** Finished sessions that day. */
   sessions: number;
   /** A session was begun and left. */
   left: boolean;
@@ -130,14 +125,12 @@ export function sessionCalendar(
   today: LocalDate,
   weeks: number,
 ): CalendarDay[][] {
-  const finished = finishedSlots(sessions);
   const dates = new Map<LocalDate, { sessions: number; left: boolean }>();
-  for (const slot of new Set(sessions.map(slotOf))) {
-    const date = slot.slice(0, 10);
-    const day = dates.get(date) ?? { sessions: 0, left: false };
-    if (finished.has(slot)) day.sessions += 1;
-    else day.left = true;
-    dates.set(date, day);
+  for (const s of sessions) {
+    const day = dates.get(s.date) ?? { sessions: 0, left: false };
+    if (isFinished(s)) day.sessions += 1;
+    else if (s.endReason !== 'replaced') day.left = true;
+    dates.set(s.date, day);
   }
   const start = addDays(mondayOf(today), -7 * (weeks - 1));
   return Array.from({ length: weeks }, (_, w) =>

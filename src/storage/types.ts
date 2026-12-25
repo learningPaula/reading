@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   knownLetters: [],
   letterCase: 'lower',
   tracing: true,
+  oneSessionADay: false,
   extraSessionDate: null,
   childName: '',
   showMap: true,
@@ -41,6 +42,7 @@ export function normalizeSettings(stored: Partial<Settings> | undefined): Settin
     childName: typeof all.childName === 'string' ? all.childName : '',
     showMap: all.showMap !== false,
     tracing: all.tracing !== false,
+    oneSessionADay: all.oneSessionADay === true,
     extraSessionDate: typeof all.extraSessionDate === 'string' ? all.extraSessionDate : null,
     volume: Number.isFinite(all.volume) ? Math.max(0, Math.min(1, all.volume)) : 1,
     sessionLength: all.sessionLength === 'short' ? 'short' : 'normal',
@@ -94,7 +96,7 @@ export interface StoredSnapshot {
   progress: ItemProgress[];
   /** Attempts with date >= `from`, ordered by date, sessionId, taskIndex, attemptNo. */
   attempts: AttemptLog[];
-  /** Every session (small: one or two a day), ordered by id. */
+  /** Every session (small, a few a day), ordered by id: the tenth of a day before its second. */
   sessions: SessionRecord[];
   settings: Settings;
   sessionState: SessionState | null;

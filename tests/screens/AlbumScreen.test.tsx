@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AudioServicesContext, type AudioServices } from '../../src/audio/audioServices';
 import { AlbumScreen, PAGE_SIZE } from '../../src/screens/album/AlbumScreen';
@@ -10,7 +10,11 @@ import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { masteredItem, sessionRecord } from '../engine/fixtures';
 import { createTimedPlayer } from '../session/timedPlayer';
 
-async function open(sessions: number, mastered: readonly ItemId[] = ['letter:a', 'syl:ma']) {
+async function open(
+  sessions: number,
+  mastered: readonly ItemId[] = ['letter:a', 'syl:ma'],
+  dayDone = false,
+) {
   const repository = createMemoryRepository();
   await repository.open();
   for (let d = 0; d < sessions; d++) {
@@ -37,7 +41,7 @@ async function open(sessions: number, mastered: readonly ItemId[] = ['letter:a',
           seed: () => 1,
         }}
       >
-        <AlbumScreen onClose={onClose} />
+        <AlbumScreen dayDone={dayDone} onClose={onClose} />
       </RunnerDepsContext.Provider>
     </AudioServicesContext.Provider>,
   );
@@ -51,9 +55,15 @@ const stickers = () =>
   within(screen.getByRole('list', { name: 'Naklejki za sesje' })).queryAllByRole('img');
 
 describe('AlbumScreen', () => {
-  it('says that today is done; letters and stickers, without the words of the pictures', async () => {
-    const { keys } = await open(3);
+  it('opened by ▶ on a day that is done it says so; by its own button it is silent', async () => {
+    const { keys } = await open(3, [], true);
     expect(keys()).toEqual(['phr:dzis_juz_cwiczylismy']);
+    cleanup();
+    expect((await open(3)).keys()).toEqual([]);
+  });
+
+  it('shows letters and stickers, without the words of the pictures', async () => {
+    await open(3);
     expect(stickers()).toHaveLength(3);
     const letters = screen.getByRole('list', { name: 'Naklejki z literkami' });
     expect(within(letters).getAllByRole('img')).toHaveLength(1);

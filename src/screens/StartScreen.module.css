@@ -108,6 +108,27 @@
   fill: #ffffff;
 }
 
+/* The closed album of the reward. Out of the flow: it waits for the database and moves nothing. */
+.album {
+  position: absolute;
+  right: calc(var(--gap) + env(safe-area-inset-right));
+  bottom: calc(var(--gap) + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: clamp(108px, 11vw, 140px);
+  aspect-ratio: 3 / 4;
+  padding: 8px 8px 8px 22px;
+  border: none;
+  border-radius: 10px 22px 22px 10px;
+  background: linear-gradient(to right, var(--color-album-spine) 14px, var(--color-album) 14px);
+  box-shadow: 0 8px 0 var(--color-album-dark);
+}
+
+.cover {
+  width: 100%;
+  aspect-ratio: 1;
+}
+
 /* Opacity only: the button's box never moves, so it can be tapped at once. */
 @keyframes play-appear {
   from {

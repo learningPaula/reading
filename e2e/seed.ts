@@ -20,6 +20,7 @@ import type {
 import { addDays } from '../src/engine/dates';
 import { newProgress } from '../src/engine/leitner';
 import { localToday } from '../src/platform/clock';
+import type { Settings } from '../src/storage/types';
 
 /** Every key of the parent's recording list (phonemes, syllables, the name). */
 const RECORDED = recordingList(curriculum).allKeys;
@@ -114,6 +115,7 @@ function recordsFor(seeded: SeededTask) {
     sessions: [sessionRecordOf(withTask, null)],
     attempts: [],
     own: withoutPhotos(own),
+    settings: null,
   };
 }
 
@@ -138,6 +140,8 @@ export interface SeededHistory {
   own?: readonly PersonalWord[];
   /** Nothing waits for a review today, so a session begins with what is new. */
   reviewed?: boolean;
+  /** What the parent has changed. */
+  settings?: Partial<Settings>;
 }
 
 /** Records of a child who has been playing for a while. */
@@ -198,6 +202,7 @@ function historyFor(history: SeededHistory) {
     sessions: records,
     attempts,
     own: withoutPhotos(own),
+    settings: history.settings ?? null,
   };
 }
 
@@ -296,7 +301,15 @@ async function store(
         open.onsuccess = () => {
           const db = open.result;
           const tx = db.transaction(
-            ['recordings', 'progress', 'sessions', 'sessionState', 'attempts', 'personalWords'],
+            [
+              'recordings',
+              'progress',
+              'sessions',
+              'sessionState',
+              'attempts',
+              'personalWords',
+              'settings',
+            ],
             'readwrite',
           );
           for (const word of words) tx.objectStore('personalWords').put(word);
@@ -315,6 +328,9 @@ async function store(
             for (const a of records.attempts) tx.objectStore('attempts').put(a);
             if (records.sessionState !== null) {
               tx.objectStore('sessionState').put(records.sessionState, 'current');
+            }
+            if (records.settings !== null) {
+              tx.objectStore('settings').put(records.settings, 'settings');
             }
           }
           tx.oncomplete = () => {

@@ -366,8 +366,8 @@ describe('look-alikes in small letters (G12)', () => {
       ...small('ma'),
       ...['o', 'u', 'y'].map((x) => item(`small:${x}` as ItemId)),
     );
-    const newToday = new Set<ItemId>(['small:o', 'small:u', 'small:y']);
-    const view = viewOf(progress, { index, newToday });
+    const newInSession = new Set<ItemId>(['small:o', 'small:u', 'small:y']);
+    const view = viewOf(progress, { index, newInSession });
     for (const seed of SEEDS) {
       const { display } = build('syl:ma', 'E5_FIND_SYLLABLE', view, { optionCount: 4 }, seed);
       expect(display.filter((text) => /[ouy]/.test(text)).length).toBeLessThanOrEqual(1);

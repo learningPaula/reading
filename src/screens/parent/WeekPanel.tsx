@@ -133,6 +133,9 @@ function rowsOf(
   if (week.sessions > 0) {
     rows.push([s.rows.days, String(week.days) + earlier(String(before.days))]);
   }
+  if (week.sessions > week.days) {
+    rows.push([s.rows.sessions, String(week.sessions) + earlier(String(before.sessions))]);
+  }
   if (week.tries.count > 0) {
     const percent = s.percent(percentOf(week.tries), week.tries.count);
     const was = before.tries.count > 0 ? earlier(s.shortPercent(percentOf(before.tries))) : '';

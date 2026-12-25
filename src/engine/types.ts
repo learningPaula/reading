@@ -110,6 +110,10 @@ export interface EngineParams {
   brake: { maxBox0Items: number; kinds: readonly ItemKind[] };
   weakDay: { reviewsBeforeCheckpoint: number; minAnswers: number; minAccuracy: number };
   pacing: {
+    /**
+     * New steps in the sessions of one day; one that only went on with a started step counts too. The
+     * step itself may go on in every session, and before unlock.bootstrapLetters nothing is counted.
+     */
     maxNewStepsPerDay: number;
     /** Family syllables introduced in the session that starts a consonant step. */
     familyFirstSession: PerLength<number>;
@@ -351,7 +355,11 @@ export interface SessionRecord {
   startedAt: EpochMs;
   /** null while unfinished; a session counts as done only with endedAt (G25). */
   endedAt: EpochMs | null;
-  endReason: SessionEndReason | null;
+  /**
+   * `replaced`: it could not go on (changed content or letter case), so a new session took its place.
+   * It gives no sticker and is not counted.
+   */
+  endReason: SessionEndReason | 'replaced' | null;
   tasks: number;
   graded: number;
   correct: number;
@@ -380,7 +388,12 @@ export interface EngineSettings {
   letterCase: LetterCase;
   /** The child writes letters with a finger (E9). */
   tracing: boolean;
-  /** G16: replaces extraSessionToday; an extra session is allowed only when this equals today. */
+  /** SPEC §3.1: one session a day, and an extra one only when the parent allows it; else no limit. */
+  oneSessionADay: boolean;
+  /**
+   * G16: replaces extraSessionToday; with one session a day an extra one is allowed only when this
+   * equals today.
+   */
   extraSessionDate: LocalDate | null;
 }
 
@@ -435,13 +448,13 @@ export interface TaskBase {
   target: ItemId;
   /** false for E1, E9 and for an E4 without a question; such tasks never change a box. */
   graded: boolean;
-  /** Target introduced today (this task or earlier today). */
+  /** Target introduced in this session (by this task or an earlier one). */
   isNew: boolean;
   /** The item this task introduces (E1, first E4 of a syllable, first word / phoneme task), else null. */
   introduces: ItemId | null;
   /** Step whose new material this task belongs to (new-step block), else null. */
   step: StepId | null;
-  /** Leitner: target due today (dueDate <= today) or new when the session started. */
+  /** Leitner: target due when the session started (dueDate <= today), or new in it. */
   scheduled: boolean;
   source: TaskSource;
   /** Spoken automatically when the task appears. */
@@ -597,9 +610,12 @@ export interface SessionStartInput {
   seed: number;
   length: SessionLength;
   progress: ProgressMap;
-  /** At least the last session.confusionWindowDays days. */
+  /** At least the wrong ones of the last session.confusionWindowDays days; right ones are not read. */
   attempts: readonly AttemptLog[];
-  /** At least today's sessions and the last e0.doneSessions sessions that had E0 tasks. */
+  /**
+   * At least today's sessions, the last e0.doneSessions sessions that had E0 tasks, and those that said
+   * a word of the parent (`heard`) or mastered something (`unannounced`).
+   */
   sessions: readonly SessionRecord[];
 }
 
@@ -644,7 +660,7 @@ export interface SessionState {
   attempts: readonly AttemptLog[];
   /** Sessions before this one (input). */
   sessions: readonly SessionRecord[];
-  /** Items due (or new) at session start: their answers may raise the box. */
+  /** Items due at session start: their answers may raise the box. */
   scheduledAtStart: readonly ItemId[];
   tasks: readonly SessionTaskEntry[];
   /** Wrong taps per item in this session. */
@@ -741,8 +757,8 @@ export interface PlanningView {
   letterCase: LetterCase;
   today: LocalDate;
   progress: ProgressMap;
-  /** Items introduced today (never two of them among one task's options). */
-  newToday: ReadonlySet<ItemId>;
+  /** Items this session has introduced (never two of them among one task's options). */
+  newInSession: ReadonlySet<ItemId>;
   confusions: ReadonlyMap<ItemId, ReadonlyMap<ItemId, number>>;
   e0Done: boolean;
 }
@@ -755,8 +771,8 @@ export interface OptionRequest {
   /** 'lower': only items whose small shapes the child knows, and b and d look alike. */
   textCase: TextCase;
   /**
-   * No option may be introduced today: true when the target is new today or introduced by this
-   * very task, and for warm-up / easy / ending tasks (SPEC §5.1: success at the start, easy end).
+   * No option may be new in this session: true when the target is new or introduced by this very
+   * task, and for warm-up / easy / ending tasks (SPEC §5.1: success at the start, easy end).
    */
   noNewOptions: boolean;
   /** Total options wanted including the target (2-4); fewer when not enough valid candidates. */

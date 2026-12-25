@@ -1,7 +1,7 @@
 /**
  * The 30-day simulation (UWAGI "Etap 2, symulacja 30 dni"): the real curriculum and engine, a
- * seeded child, one regular session a day, every answer stored through the in-memory repository
- * and read back the next day. Deterministic: same options, same result.
+ * seeded child, one regular session a day or more, every answer stored through the in-memory
+ * repository and read back in the next session. Deterministic: same options, same result.
  */
 import { curriculum } from '../../src/content/curriculum';
 import { capitalsOnly, indexContent, itemKindOf, levelIndex } from '../../src/content/index';
@@ -35,6 +35,7 @@ import type {
   Task,
   WordId,
 } from '../../src/engine/types';
+import { remembered } from '../../src/session/runner';
 import { createMemoryRepository } from '../../src/storage/memoryRepository';
 import { progressMapOf } from '../../src/storage/types';
 import { answerAsChild } from './childModel';
@@ -45,6 +46,7 @@ import {
   firstWordViolations,
   gateViolations,
   mapViolations,
+  paceViolations,
   startedSteps,
   taskShapeViolations,
   weakDayViolations,
@@ -57,6 +59,8 @@ export const SIMULATION_DAYS = 30;
 /** Active time per task: 20 tasks take 500 s, so the time limit (G25) never ends a session. */
 export const TASK_MS = 25_000;
 const DAY_MS = 86_400_000;
+/** Between the starts of two sessions of one day. */
+const HOUR_MS = 3_600_000;
 const START_MS = Date.parse(`${SIMULATION_START}T09:00:00Z`);
 /** More tasks than any session can have: reaching it means nextTask never ended the session. */
 const MAX_TASKS = 100;
@@ -69,6 +73,8 @@ export interface SimulationOptions {
   length: SessionLength;
   seed: number;
   days?: number;
+  /** Sessions a day; 1 when left out. */
+  perDay?: number;
   params?: EngineParams;
   /** What the child knows on the first morning; nothing when left out. */
   known?: ProgressMap;
@@ -83,8 +89,11 @@ export interface SimulationOptions {
   ownFrom?: number;
 }
 
+/** One session: with `perDay` above 1 a day has several reports. */
 export interface DayReport {
   day: number;
+  /** 1 = the first one of the day. */
+  session: number;
   date: LocalDate;
   /** Items due when the session starts. */
   due: number;
@@ -93,7 +102,7 @@ export interface DayReport {
   tasks: number;
   graded: number;
   correct: number;
-  /** Steps started today (at most one: UWAGI). */
+  /** Steps started in the session (at most one a day: UWAGI). */
   stepsStarted: StepId[];
   continuedStep: StepId | null;
   introduced: readonly ItemId[];
@@ -180,7 +189,7 @@ function longestWait(
 
 export async function simulate(options: SimulationOptions): Promise<SimulationResult> {
   const params = options.params ?? DEFAULT_ENGINE_PARAMS;
-  const { letterCase = 'lower', tracing = true, own, ownFrom = 1 } = options;
+  const { letterCase = 'lower', tracing = true, own, ownFrom = 1, perDay = 1 } = options;
   const audio = { has: () => true, isRecorded: () => true };
   const contextOf = (content: ContentIndex): EngineContext => {
     const index = letterCase === 'upper' ? capitalsOnly(content) : content;
@@ -216,20 +225,23 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
   const watch: MapWatch = { land: 0, here: 0, won: new Set() };
   await repository.commit({ progress: progressRecords(options.known ?? {}) });
 
-  for (let day = 1; day <= (options.days ?? SIMULATION_DAYS); day++) {
+  for (let played = 0; played < (options.days ?? SIMULATION_DAYS) * perDay; played++) {
+    const day = Math.floor(played / perDay) + 1;
+    const session = (played % perDay) + 1;
     const ctx = day < ownFrom ? alone : withOwn;
     const { index } = ctx;
     const today = addDays(SIMULATION_START, day - 1);
-    const dayStart = START_MS + (day - 1) * DAY_MS;
+    const startedAt = START_MS + (day - 1) * DAY_MS + (session - 1) * HOUR_MS;
     const report = (found: readonly string[]) => {
-      for (const violation of found) violations.push(`day ${String(day)}: ${violation}`);
+      const when = `day ${String(day)}${perDay > 1 ? `, session ${String(session)}` : ''}`;
+      for (const violation of found) violations.push(`${when}: ${violation}`);
     };
     const snapshot = await repository.loadSnapshot(
       addDays(today, -params.session.confusionWindowDays),
     );
     const kind = sessionForToday(today, snapshot.sessions, snapshot.settings);
     if (kind !== 'regular') report([`sessionForToday gave ${kind}, expected regular`]);
-    const sessionId = `${today}#1`;
+    const sessionId = `${today}#${String(session)}`;
     const startProgress = progressMapOf(snapshot.progress);
     leitner.startSession(startProgress, today);
     report(mapViolations(adventureMap(index, startProgress), index, startProgress, watch));
@@ -237,12 +249,11 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
       id: sessionId,
       kind: 'regular',
       today,
-      now: dayStart,
-      seed: options.seed * 1000 + day,
+      now: startedAt,
+      seed: options.seed * 1000 + day + (session - 1) * 1_000_003,
       length: options.length,
       progress: startProgress,
-      attempts: snapshot.attempts,
-      sessions: snapshot.sessions,
+      ...remembered(snapshot, today),
     });
     const before = startedSteps(index, state.progress);
     await repository.commit({ session: sessionRecordOf(state, null), sessionState: state });
@@ -295,7 +306,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
       }
       planned.push(task);
 
-      const at = dayStart + task.index * TASK_MS;
+      const at = startedAt + task.index * TASK_MS;
       const { answer, attempts } = answerAsChild(task, options.p, child, {
         index,
         sessionId,
@@ -318,22 +329,25 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
       });
     }
 
-    const record = sessionRecordOf(state, dayStart + planned.length * TASK_MS);
+    if (planned.length === 0) report([`no task to show: ${String(state.end?.reason)}`]);
+    const record = sessionRecordOf(state, startedAt + planned.length * TASK_MS);
     await repository.commit({ session: record, sessionState: null });
     const stored = await repository.loadSnapshot(today);
     if (!sameProgress(progressMapOf(stored.progress), state.progress)) {
       report(['stored progress differs from the engine state (a change missing from "changed")']);
     }
-    if (sessionForToday(today, stored.sessions, stored.settings) !== 'doneForToday') {
-      report(['a finished session does not close the day']);
+    const limited = { ...stored.settings, oneSessionADay: true };
+    if (sessionForToday(today, stored.sessions, limited) !== 'doneForToday') {
+      report(['a finished session does not close the day of a parent who wants one']);
     }
     const started = [...startedSteps(index, state.progress)].filter((id) => !before.has(id));
-    if (started.length > params.pacing.maxNewStepsPerDay) {
-      report([`${String(started.length)} steps started: ${started.join(', ')}`]);
-    }
+    const earlier = snapshot.sessions.filter(({ date }) => date === today);
+    const letters = index.content.letters.filter(({ id }) => startProgress[id]).length;
+    report(paceViolations(started, letters, earlier, params));
     for (const id of started) stepDays.set(id, day);
     days.push({
       day,
+      session,
       date: today,
       due: snapshot.progress.filter((record) => record.dueDate <= today).length,
       longestWait: longestWait(snapshot.progress, today, params),
@@ -361,7 +375,7 @@ export function meetsProgressCriterion(index: ContentIndex, result: SimulationRe
 const percent = (correct: number, graded: number): string =>
   graded === 0 ? '-' : `${String(Math.round((100 * correct) / graded))}%`;
 
-/** The per-day summary printed by the simulation test (columns: README, "Symulacja 30 dni"). */
+/** The summary printed by the simulation test, a line per session (columns: README, "Symulacja 30 dni"). */
 export function formatDays(title: string, result: SimulationResult): string {
   const step = 13; // 'step:closed-1'
   const header = [
@@ -377,7 +391,7 @@ export function formatDays(title: string, result: SimulationResult): string {
   ].join('  ');
   const lines = result.days.map((d) =>
     [
-      String(d.day).padStart(3),
+      (String(d.day) + (d.session > 1 ? `#${String(d.session)}` : '')).padStart(3),
       d.date.padEnd(10),
       String(d.tasks).padStart(5),
       `${String(d.correct)}/${String(d.graded)}`.padStart(12),

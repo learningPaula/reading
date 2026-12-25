@@ -408,7 +408,7 @@ export function ctxOf(
   return { index: INDEX, params, audio, letterCase: 'lower', tracing: false };
 }
 
-/** A planning view over `progress` with all audio, nothing new today and no confusions. */
+/** A planning view over `progress` with all audio, nothing new and no confusions. */
 export function viewOf(progress: ProgressMap, overrides: Partial<PlanningView> = {}): PlanningView {
   return {
     index: INDEX,
@@ -417,7 +417,7 @@ export function viewOf(progress: ProgressMap, overrides: Partial<PlanningView> =
     letterCase: 'lower',
     today: TODAY,
     progress,
-    newToday: new Set<ItemId>(),
+    newInSession: new Set<ItemId>(),
     confusions: new Map<ItemId, ReadonlyMap<ItemId, number>>(),
     e0Done: false,
     ...overrides,

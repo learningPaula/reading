@@ -29,7 +29,7 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   brake: { maxBox0Items: 2, kinds: ['letter', 'small', 'syllable'] }, // R3: words not counted (decision 35)
   weakDay: { reviewsBeforeCheckpoint: 2, minAnswers: 5, minAccuracy: 0.6 },
   pacing: {
-    maxNewStepsPerDay: 1, // counts new AND continued steps
+    maxNewStepsPerDay: 1, // a day that went on with a step brings no new one
     familyFirstSession: { short: 2, normal: 3 },
     familyLaterSession: { short: 2, normal: 3 },
     letterlessPerSession: { short: 2, normal: 2 },

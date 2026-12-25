@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { holdParentLock, openParentPanel, passGate } from './helpers';
+import { seedHistory } from './seed';
 
 interface Box {
   x: number;
@@ -30,9 +31,8 @@ test('Start screen: mascot and a big play button, nothing scrolls', async ({ pag
   expect(overflow.y).toBeLessThanOrEqual(0);
 });
 
-test('▶ and the notice for the parent come later, and nothing on Start moves', async ({ page }) => {
-  // ▶ is rendered once the audio context exists, the notice once the database has answered, in
-  // either order. The page records every place where the mascot and ▶ have been.
+/** From now on every page records the places where the mascot and ▶ have been. */
+async function recordPlaces(page: Page): Promise<() => Promise<Record<string, string[]>>> {
   await page.addInitScript(() => {
     const places: Record<string, string[]> = { mascot: [], 'play-button': [] };
     const look = () => {
@@ -47,13 +47,32 @@ test('▶ and the notice for the parent come later, and nothing on Start moves',
     Object.assign(window, { look });
     new MutationObserver(look).observe(document, { childList: true, subtree: true });
   });
+  return () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      return (window as unknown as { look: () => Record<string, string[]> }).look();
+    });
+}
+
+// ▶ is rendered once the audio context exists, the rest once the database has answered, in either
+// order.
+test('▶ and the notice for the parent come later, and nothing on Start moves', async ({ page }) => {
+  const placesSoFar = await recordPlaces(page);
   await page.goto('./');
   await expect(page.getByTestId('play-button')).toBeVisible();
   await expect(page.getByTestId('start-recordings')).toBeVisible(); // a fresh app has no recordings
-  const places = await page.evaluate(async () => {
-    await document.fonts.ready;
-    return (window as unknown as { look: () => Record<string, string[]> }).look();
-  });
+  await expect(page.getByTestId('open-album')).toHaveCount(0); // nor a sticker
+  const places = await placesSoFar();
+  expect(places.mascot).toHaveLength(1);
+  expect(places['play-button']).toHaveLength(1);
+});
+
+test('the album comes with the first sticker, and nothing on Start moves', async ({ page }) => {
+  const placesSoFar = await recordPlaces(page);
+  await seedHistory(page, { sessions: 1, steps: 1, won: 0 });
+  await expect(page.getByTestId('play-button')).toBeVisible();
+  await expect(page.getByTestId('open-album').getByTestId('sticker-0')).toBeVisible();
+  const places = await placesSoFar();
   expect(places.mascot).toHaveLength(1);
   expect(places['play-button']).toHaveLength(1);
 });

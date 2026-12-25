@@ -105,6 +105,7 @@ export const settingsRecord: Settings = {
   sessionLength: 'short',
   knownLetters: ['letter:a'],
   letterCase: 'both',
+  oneSessionADay: true,
   extraSessionDate: '2026-12-10',
   childName: '',
   showMap: false,

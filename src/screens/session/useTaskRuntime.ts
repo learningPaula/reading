@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { playSfx, sfxDurationMs, type SfxKind } from '../../audio/sfx';
 import type { PlayableKey } from '../../audio/player';
 import type { TaskResult } from '../../engine/types';
+import { SETTLE_MS } from '../../platform/taps';
 import { useSessionUi } from './sessionUi';
 
 /** No answer for this long after the prompt ended: the prompt is repeated (SPEC §4, G25). */
@@ -20,11 +21,6 @@ export const PRAISE_BEFORE_MS = 1600;
 /** Between two sounds of the feedback: as long as the player waits between keys of one sequence. */
 const SOUND_GAP_MS = 120;
 const PRAISE_MAX_MS = 1000;
-/**
- * A tap this soon after a task appeared was meant for the previous one (a child taps fast):
- * nobody has heard the prompt yet, so it is no answer.
- */
-export const SETTLE_MS = 400;
 /**
  * Idle repeats in one task after which the session rests (about 2 minutes, with a sentence 5): nobody
  * is there. The wake lock would keep the screen on and the mascot talking all night, and the first tap in the

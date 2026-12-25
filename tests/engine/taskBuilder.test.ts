@@ -310,7 +310,7 @@ describe('buildTask: E4', () => {
     );
     const task = build(
       req('syl:lot', 'E4_BLEND', { source: 'new', isNew: true, introduces: 'syl:lot' }),
-      viewOf(progress, { newToday: new Set<ItemId>(['syl:tam']) }),
+      viewOf(progress, { newInSession: new Set<ItemId>(['syl:tam']) }),
     );
     if (task?.exercise !== 'E4_BLEND') throw new Error('no E4');
     expect(task.parts.map((p) => p.text)).toEqual(['LO', 'T']);

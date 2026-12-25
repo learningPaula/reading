@@ -37,11 +37,12 @@ import {
   viewOf,
 } from './fixtures';
 
-const settings = (extraSessionDate: LocalDate | null): EngineSettings => ({
+const settings = (extraSessionDate: LocalDate | null, oneSessionADay: boolean): EngineSettings => ({
   sessionLength: 'normal',
   knownLetters: [],
   letterCase: 'lower',
   tracing: true,
+  oneSessionADay,
   extraSessionDate,
 });
 
@@ -52,17 +53,32 @@ const rec = (
 ): SessionRecord =>
   sessionRecord({ kind, date, endedAt, endReason: endedAt === null ? null : 'complete' });
 
+const many = (n: number): SessionRecord[] =>
+  Array.from({ length: n }, (_, i) => rec('regular', i + 1));
+
 describe('sessionForToday (G16, G25)', () => {
   it.each([
     ['nothing yet', 'regular', [], null],
     ['an unfinished session today', 'resume', [rec('regular', null)], null],
     ['an unfinished session yesterday', 'regular', [rec('regular', null, YESTERDAY)], null],
     ['the regular session done', 'doneForToday', [rec('regular', 5)], null],
+    ['several done before the parent chose this', 'doneForToday', many(3), null],
     ['regular done, extra allowed today', 'extra', [rec('regular', 5)], TODAY],
     ['regular done, extra allowed yesterday', 'doneForToday', [rec('regular', 5)], YESTERDAY],
     ['the extra session done', 'doneForToday', [rec('regular', 5), rec('extra', 9)], TODAY],
-  ] as const)('%s -> %s', (_, expected, sessions, extra) => {
-    expect(sessionForToday(TODAY, sessions, settings(extra))).toBe(expected);
+  ] as const)('one session a day: %s -> %s', (_, expected, sessions, extra) => {
+    expect(sessionForToday(TODAY, sessions, settings(extra, true))).toBe(expected);
+  });
+
+  it.each([
+    ['nothing yet', 'regular', [], null],
+    ['one done', 'regular', [rec('regular', 5)], null],
+    ['twelve done', 'regular', many(12), null],
+    ['one done, the next one left unfinished', 'resume', [...many(1), rec('regular', null)], null],
+    ['an extra one allowed before the limit was lifted', 'regular', [rec('regular', 5)], TODAY],
+    ['that one left unfinished', 'resume', [rec('regular', 5), rec('extra', null)], TODAY],
+  ] as const)('no limit: %s -> %s', (_, expected, sessions, extra) => {
+    expect(sessionForToday(TODAY, sessions, settings(extra, false))).toBe(expected);
   });
 });
 

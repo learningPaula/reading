@@ -6,6 +6,11 @@ export const REST_MS = 300;
 export const CLICK_WAIT_MS = 80;
 /** A click that comes still later belongs to the touch that was answered without it. */
 const LATE_CLICK_MS = 700;
+/**
+ * A tap this soon after a screen or a task appeared was meant for the one before it: a child taps
+ * fast, and often twice. In a task it is no answer, as nobody has heard the prompt yet.
+ */
+export const SETTLE_MS = 400;
 
 /** A finger, a palm or a thumb on the glass. */
 export interface Contact {

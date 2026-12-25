@@ -89,6 +89,7 @@ describe('SettingsPanel', () => {
         volume: 0.5,
         knownLetters: ['letter:m'],
         letterCase: 'lower',
+        oneSessionADay: false,
         extraSessionDate: null,
       }),
     );
@@ -114,6 +115,30 @@ describe('SettingsPanel', () => {
     expect(choice('both')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('known-small:o')).toHaveAttribute('aria-pressed', 'true');
     await waitFor(async () => expect((await stored()).letterCase).toBe('both'));
+  });
+
+  it('no limit of sessions a day until the parent sets one', async () => {
+    const { stored } = await setup('settings', play);
+    const choice = (name: string) => screen.getByTestId(`sessions-${name}`);
+    expect(choice('none')).toHaveAttribute('aria-pressed', 'true');
+    expect(choice('one')).toHaveAttribute('aria-pressed', 'false');
+    // under it, what ▶ does today: with a limit this session was the last one
+    const status = await screen.findByTestId('today-status');
+    expect(status).toHaveAttribute('data-today', 'regular');
+    expect(status).toHaveTextContent('Ukończone: 1.');
+    fireEvent.change(screen.getByLabelText('Imię dziecka'), { target: { value: 'Ola' } });
+    fireEvent.click(choice('one'));
+    await waitFor(() =>
+      expect(screen.getByTestId('today-status')).toHaveAttribute('data-today', 'doneForToday'),
+    );
+    expect(screen.getByTestId('allow-extra')).toBeInTheDocument();
+    expect(await stored()).toMatchObject({ oneSessionADay: true, childName: 'Ola' });
+    fireEvent.click(choice('none'));
+    await waitFor(() =>
+      expect(screen.getByTestId('today-status')).toHaveAttribute('data-today', 'regular'),
+    );
+    expect(screen.queryByTestId('allow-extra')).toBeNull();
+    expect(await stored()).toMatchObject({ oneSessionADay: false, childName: 'Ola' });
   });
 
   it('a letter already in the program cannot be marked', async () => {
@@ -444,6 +469,7 @@ describe('settings store', () => {
       childName: null,
       showMap: null,
       tracing: null,
+      oneSessionADay: 'no',
       extraSessionDate: 5,
     } as unknown;
     expect(normalizeSettings(damaged as Parameters<typeof normalizeSettings>[0])).toMatchObject({
@@ -453,6 +479,7 @@ describe('settings store', () => {
       childName: '',
       showMap: true,
       tracing: true,
+      oneSessionADay: false,
       extraSessionDate: null,
     });
     expect(normalizeSettings({ volume: 7 }).volume).toBe(1);

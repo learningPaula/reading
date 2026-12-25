@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { playToReward } from './play';
+import { playToReward, SETTLE_MS } from './play';
 import { seedHistory } from './seed';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -37,12 +37,11 @@ test('a whole session from the middle of the program ends by itself with a stick
     expect(new Set(kinds.slice(i - 3, i + 1)).size, `${String(i)}: ${kinds.join(' ')}`).not.toBe(1);
   }
 
-  // the tenth sticker, then Start by itself, and ▶ opens the album that holds it
+  // the tenth sticker, then Start by itself, with the album that holds it
   await expect(page.getByTestId('sticker-9')).toBeVisible();
-  await expect(page.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday', {
-    timeout: 30_000,
-  });
-  await page.getByTestId('play-button').click();
+  await expect(page.getByTestId('start-screen')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(SETTLE_MS);
+  await page.getByTestId('open-album').click();
   await expect(page.getByTestId('album-screen')).toHaveAttribute('data-ready', 'true');
   await expect(page.getByTestId('sticker-9')).toBeVisible();
   expect(errors).toEqual([]);

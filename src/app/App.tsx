@@ -15,11 +15,13 @@ import styles from './App.module.css';
 import { RotateOverlay } from './RotateOverlay';
 
 type Screen =
-  | { name: 'start' }
+  /** `afterTap`: out of the reward or the album, where the child taps to go on. */
+  | { name: 'start'; afterTap?: boolean }
   /** `run` differs for every session opened, so a new one never reuses the old screen. */
   | { name: 'session'; run: number }
   | { name: 'reward'; handle: SessionHandle }
-  | { name: 'album' }
+  /** `dayDone`: opened by ▶, which has no more for today. */
+  | { name: 'album'; dayDone: boolean }
   | { name: 'gate'; tab: ParentTab }
   | { name: 'parent'; tab: ParentTab };
 
@@ -28,9 +30,10 @@ export const PARENT_AWAY_MS = 5 * 60_000;
 
 /**
  * Screens are plain state: no router and no URL paths (works on GitHub Pages without rewrites).
- * Start → session → reward → Start (SPEC §3); the parent lock opens the gate and the panel from Start and from
- * the session (the session is stored after every answer and resumes on the next ▶). When today is
- * done, ▶ opens the sticker album (SPEC §3.1).
+ * Start → session → reward → Start (SPEC §3), as many times a day as the child likes; the parent lock
+ * opens the gate and the panel from Start and from the session (the session is stored after every
+ * answer and resumes on the next ▶). The sticker album has its own button on Start, and with one
+ * session a day ▶ opens it too when that one is done (SPEC §3.1).
  */
 export function App() {
   const deps = useContext(RunnerDepsContext);
@@ -88,7 +91,7 @@ export function App() {
     if (deps === null) return; // only tests of the shell render the app without the runner
     // Yesterday's "done" does not count: the session screen then decides from the database.
     if (today?.which === 'doneForToday' && today.date === deps.today()) {
-      setScreen({ name: 'album' });
+      setScreen({ name: 'album', dayDone: true });
       return;
     }
     openSessionScreen();
@@ -98,11 +101,13 @@ export function App() {
     switch (outcome.kind) {
       case 'ended':
         setNotice(null);
+        // after the reward Start has the new sticker at once, not after the next read
+        setToday((info) => info && { ...info, stickers: outcome.handle.sticker() + 1 });
         setScreen({ name: 'reward', handle: outcome.handle });
         return;
       case 'doneForToday':
         setNotice('doneForToday');
-        setScreen({ name: 'album' });
+        setScreen({ name: 'album', dayDone: true });
         return;
       case 'newDay':
         setNotice(null);
@@ -132,6 +137,7 @@ export function App() {
     setScreen({ name: 'parent', tab });
   };
   const toStart = useCallback(() => setScreen({ name: 'start' }), []);
+  const childToStart = useCallback(() => setScreen({ name: 'start', afterTap: true }), []);
 
   const inParentArea = screen.name === 'parent';
   useEffect(() => {
@@ -151,6 +157,9 @@ export function App() {
         <StartScreen
           onOpenParent={openGate}
           onPlay={play}
+          onOpenAlbum={() => setScreen({ name: 'album', dayDone: false })}
+          stickers={today?.stickers}
+          afterTap={screen.afterTap}
           notice={notice}
           recordingsNeeded={today?.waitsForRecordings}
         />
@@ -158,8 +167,8 @@ export function App() {
       {screen.name === 'session' && (
         <SessionScreen key={screen.run} onEnd={sessionEnded} onOpenParent={openGate} />
       )}
-      {screen.name === 'reward' && <RewardScreen handle={screen.handle} onClose={toStart} />}
-      {screen.name === 'album' && <AlbumScreen onClose={toStart} />}
+      {screen.name === 'reward' && <RewardScreen handle={screen.handle} onClose={childToStart} />}
+      {screen.name === 'album' && <AlbumScreen dayDone={screen.dayDone} onClose={childToStart} />}
       {screen.name === 'gate' && (
         <ParentGate
           lockedUntil={gateLockedUntil}

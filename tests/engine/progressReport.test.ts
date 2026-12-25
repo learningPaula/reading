@@ -53,6 +53,16 @@ describe('progressReport', () => {
     expect(row(r, 'letter:u')?.tries).toEqual({ count: 0, correct: 0 });
   });
 
+  it('the last tries are the latest ones, also after ten sessions in one day', () => {
+    // the store reads by session id, and „#10” comes before „#2”
+    const session = (n: number, correct: boolean) =>
+      Array.from({ length: 10 }, (_, i) =>
+        attempt({ sessionId: `${TODAY}#${String(n)}`, at: n * 100 + i, correct }),
+      );
+    const r = report(progressOf(item('letter:a')), [...session(10, true), ...session(2, false)]);
+    expect(row(r, 'letter:a')?.tries).toEqual({ count: 10, correct: 10 });
+  });
+
   it('names the two most frequent confusions, in both rows of a pair', () => {
     const wrong = (chosen: 'letter:u' | 'letter:i' | 'letter:o', n: number) =>
       Array.from({ length: n }, () => attempt({ correct: false, chosen }));
@@ -103,22 +113,24 @@ describe('sessionCalendar', () => {
     expect(sessionCalendar([], '2027-01-11', 1)[0]?.[0]?.date).toBe('2027-01-11');
   });
 
-  it('counts finished sessions; a replaced one is not a second session', () => {
+  it('counts finished sessions, however many a day; a replaced one is none', () => {
     const [week] = sessionCalendar(
       [
         session('2027-01-11#1'),
-        session('2027-01-11#2', { kind: 'extra' }),
-        session('2027-01-12#1', { endReason: 'noMaterial' }),
+        session('2027-01-11#2'),
+        session('2027-01-11#3', { kind: 'extra' }),
+        session('2027-01-12#1', { endReason: 'replaced' }),
         session('2027-01-12#2'),
-        session('2027-01-13#1', { endedAt: null }),
+        session('2027-01-13#1'),
+        session('2027-01-13#2', { endedAt: null }),
       ],
       TODAY,
       1,
     );
     expect(week?.slice(0, 4).map((d) => [d.sessions, d.left])).toEqual([
-      [2, false],
+      [3, false],
       [1, false],
-      [0, true],
+      [1, true],
       [0, false],
     ]);
   });
@@ -135,9 +147,21 @@ describe('sessionCalendar', () => {
         lasting('2027-01-03#1', 90), // left open on the table
         lasting('2027-01-04#1', 6),
         lasting('2027-01-04#2', 2, { kind: 'extra' }),
-        lasting('2027-01-05#1', 8),
+        lasting('2027-01-05#1', 1, { endReason: 'replaced' }),
+        lasting('2027-01-05#2', 8),
         lasting('2027-01-06#1', 5),
       ]),
     ).toBe(7);
+  });
+
+  it('typical time: the last five sessions may all be of one day', () => {
+    const at = (n: number, minutes: number) =>
+      session(`2027-01-05#${String(n)}`, {
+        startedAt: n * 3_600_000,
+        endedAt: n * 3_600_000 + minutes * 60_000,
+      });
+    // read by id: „#10” before „#2”
+    const read = [at(1, 20), at(10, 9), at(2, 20), at(6, 5), at(7, 6), at(8, 7), at(9, 8)];
+    expect(typicalSessionMinutes(read)).toBe(7);
   });
 });

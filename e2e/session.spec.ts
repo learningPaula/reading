@@ -1,12 +1,15 @@
 import { expect, test } from '@playwright/test';
+import { openParentPanel } from './helpers';
 import { answerTask, playToReward, SETTLE_MS } from './play';
-import { openTask, seedApp, storedAttempts } from './seed';
+import { openTask, seedApp, seedHistory, storedAttempts } from './seed';
 
 // The tile the child should touch pulses forever, so Playwright would never see it "stable";
 // with reduced motion the pulse becomes a still outline (exercises.module.css).
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-test('a whole first session: greeting, tasks, reward, then the day is done', async ({ page }) => {
+test('a whole first session: greeting, tasks, reward, then ▶ has the next one', async ({
+  page,
+}) => {
   test.setTimeout(180_000);
   await seedApp(page);
   await page.getByTestId('play-button').click();
@@ -17,19 +20,57 @@ test('a whole first session: greeting, tasks, reward, then the day is done', asy
   expect(kinds[0]).toBe('E1_INTRO_LETTER');
   await expect(reward).toHaveAttribute('data-can-close', 'true', { timeout: 30_000 });
   await reward.click();
-  await expect(page.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
+  await expect(page.getByTestId('open-album').getByTestId('sticker-0')).toBeVisible();
 
-  // the day stays done after a restart
+  // the sticker is there after a restart; the house of the album leads back to Start
   await page.reload();
-  await expect(page.getByTestId('start-notice')).toHaveAttribute('data-notice', 'doneForToday');
-  await page.getByTestId('play-button').click();
-  // ▶ opens the album with the sticker of this session; the house leads back to Start
+  await page.getByTestId('open-album').click();
   await expect(page.getByTestId('album-screen')).toHaveAttribute('data-ready', 'true');
   await expect(page.getByTestId('sticker-0')).toBeVisible();
-  await expect(page.getByTestId('session-screen')).toHaveCount(0);
   await page.waitForTimeout(SETTLE_MS);
   await page.getByTestId('album-close').click();
   await expect(page.getByTestId('start-screen')).toBeVisible();
+  await expect(page.getByTestId('start-notice')).toHaveCount(0);
+
+  // the next session of the same day brings the next letter
+  await page.waitForTimeout(SETTLE_MS);
+  await page.getByTestId('play-button').click();
+  const next = page.locator('[data-testid="exercise"][data-exercise="E1_INTRO_LETTER"]');
+  await expect(next).toHaveAttribute('data-target', 'letter:u', { timeout: 20_000 });
+});
+
+test('one session a day, set by the parent: then ▶ opens the album until the parent changes it', async ({
+  page,
+}) => {
+  await seedHistory(page, { sessions: 3, steps: 3, won: 1, doneToday: true });
+  await expect(page.getByTestId('open-album')).toBeVisible();
+  await expect(page.getByTestId('start-notice')).toHaveCount(0);
+  await openParentPanel(page);
+  await page.getByRole('button', { name: 'Ustawienia' }).tap();
+  await page.getByTestId('sessions-one').tap();
+  await expect(page.getByTestId('today-status')).toHaveAttribute('data-today', 'doneForToday');
+  await page.getByRole('button', { name: 'Wróć' }).tap();
+  const notice = page.getByTestId('start-notice');
+  await expect(notice).toHaveAttribute('data-notice', 'doneForToday');
+
+  // the day stays done after a restart
+  await page.reload();
+  await expect(notice).toHaveAttribute('data-notice', 'doneForToday');
+  await page.getByTestId('play-button').click();
+  await expect(page.getByTestId('album-screen')).toHaveAttribute('data-ready', 'true');
+  await expect(page.getByTestId('sticker-2')).toBeVisible();
+  await expect(page.getByTestId('session-screen')).toHaveCount(0);
+  await page.waitForTimeout(SETTLE_MS);
+  await page.getByTestId('album-close').click();
+
+  await openParentPanel(page);
+  await page.getByRole('button', { name: 'Ustawienia' }).tap();
+  await page.getByTestId('sessions-none').tap();
+  await expect(page.getByTestId('today-status')).toHaveAttribute('data-today', 'regular');
+  await page.getByRole('button', { name: 'Wróć' }).tap();
+  await expect(notice).toHaveCount(0);
+  await page.getByTestId('play-button').click();
+  await expect(page.getByTestId('session-screen')).toBeVisible();
 });
 
 test('without recordings ▶ sends the child to the parent', async ({ page }) => {

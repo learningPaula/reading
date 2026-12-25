@@ -110,34 +110,34 @@ describe('chooseDistractors: pool', () => {
 
 describe('chooseDistractors: never two new at once (§4)', () => {
   const items = learned('letter:a', 'letter:o', 'letter:m', 'letter:l');
-  const newToday = new Set<ItemId>(['letter:m', 'letter:l']);
+  const newInSession = new Set<ItemId>(['letter:m', 'letter:l']);
 
-  it('offers no new-today option for a new target', () => {
-    const v = viewOf(progressOf(...items), { newToday });
+  it('offers no new option for a new target', () => {
+    const v = viewOf(progressOf(...items), { newInSession });
     for (const seed of SEEDS) {
       expect(pick(request('letter:m', { count: 4 }), v, seed)).not.toContain('letter:l');
     }
   });
 
-  it('offers no new-today option when noNewOptions is set (warm-up, easy, ending, intro)', () => {
-    const v = viewOf(progressOf(...items), { newToday });
+  it('offers no new option when noNewOptions is set (warm-up, easy, ending, intro)', () => {
+    const v = viewOf(progressOf(...items), { newInSession });
     for (const seed of SEEDS) {
       const ids = pick(request('letter:a', { count: 4, noNewOptions: true }), v, seed);
       expect(ids).toEqual(['letter:a', 'letter:o']);
     }
   });
 
-  it('allows one new-today option next to an old target', () => {
-    const v = viewOf(progressOf(...items), { newToday });
+  it('allows one new option next to an old target', () => {
+    const v = viewOf(progressOf(...items), { newInSession });
     for (const seed of SEEDS) {
       const ids = pick(request('letter:a', { count: 4 }), v, seed) ?? [];
       expect(ids).toHaveLength(3);
-      expect(ids.filter((id) => newToday.has(id))).toHaveLength(1);
+      expect(ids.filter((id) => newInSession.has(id))).toHaveLength(1);
     }
   });
 
   it('does not apply to E0, whose options are sounds', () => {
-    const v = viewOf({}, { newToday: new Set<ItemId>(['phon:k', 'phon:l', 'phon:m']) });
+    const v = viewOf({}, { newInSession: new Set<ItemId>(['phon:k', 'phon:l', 'phon:m']) });
     expect(pick(request('phon:k', { count: 3 }), v)).toHaveLength(3);
   });
 });
@@ -257,7 +257,7 @@ describe('chooseDistractors: ranking', () => {
   it('ignores confusions for new targets and when not asked', () => {
     const fresh = viewOf(progressOf(...letters), {
       confusions,
-      newToday: new Set<ItemId>(['letter:a']),
+      newInSession: new Set<ItemId>(['letter:a']),
     });
     const plain = viewOf(progressOf(...letters), { confusions });
     const partners = (v: PlanningView, preferConfused: boolean) =>
@@ -326,7 +326,7 @@ describe('chooseExtraTile (G29)', () => {
     }
   });
 
-  it('never picks a new-today, closed or excluded syllable', () => {
+  it('never picks a new, closed or excluded syllable', () => {
     const v = viewOf(
       progressOf(
         masteredItem('syl:ma'),
@@ -336,7 +336,7 @@ describe('chooseExtraTile (G29)', () => {
         masteredItem('syl:la'),
         mama(2),
       ),
-      { newToday: new Set<ItemId>(['syl:mo']) },
+      { newInSession: new Set<ItemId>(['syl:mo']) },
     );
     const exclude = new Set<ItemId>(['syl:mu']);
     for (const seed of SEEDS) {
@@ -475,11 +475,11 @@ describe('chooseE7Distractors (G13)', () => {
   });
 
   it('uses at most one word introduced today among the three pictures', () => {
-    const newToday = new Set<ItemId>(['word:lot', 'word:mata']);
-    const v = viewOf(progressOf(...withLot, item('word:lot')), { newToday });
+    const newInSession = new Set<ItemId>(['word:lot', 'word:mata']);
+    const v = viewOf(progressOf(...withLot, item('word:lot')), { newInSession });
     for (const seed of SEEDS) {
       const picked = chooseE7Distractors('word:lama', v, createRng(seed)) ?? [];
-      expect(picked.filter((id) => newToday.has(id)).length).toBeLessThanOrEqual(1);
+      expect(picked.filter((id) => newInSession.has(id)).length).toBeLessThanOrEqual(1);
     }
   });
 

@@ -19,6 +19,7 @@ import type {
   LetterId,
   LocalDate,
   ProgressMap,
+  StepId,
   Task,
   TaskOption,
   WordId,
@@ -29,6 +30,7 @@ import {
   displayViolations,
   firstWordViolations,
   gateViolations,
+  paceViolations,
   taskShapeViolations,
   weakDayViolations,
 } from './checks';
@@ -373,16 +375,20 @@ describe('taskShapeViolations (G15, options)', () => {
     ]);
   });
 
-  it('flags two new-today options (§4), except in E0, and an easy task with a new option', () => {
+  it('flags two options new in this session (§4), except in E0, and an easy task with one', () => {
+    const met = [e1('letter:m', 'M'), { ...e1('letter:a', 'A'), index: 1 }];
+    const task = e2(6, 'letter:m', ma);
+    expect(shape(task, met)).toEqual(['two new options letter:m,letter:a']);
+    // introduced in an earlier session of the day: no longer new
     const fresh = (id: ItemId) => record(id, { introducedAt: TODAY });
     const progress: ProgressMap = { 'letter:m': fresh('letter:m'), 'letter:a': fresh('letter:a') };
-    const task = e2(0, 'letter:m', ma);
-    expect(shape(task, [], progress)).toEqual(['two new-today options letter:m,letter:a']);
+    expect(shape(task, [], progress)).toEqual([]);
     // E0 options are sounds, both new on the first day
     const e0: E0Task = {
       ...task,
       exercise: 'E0_FIRST_SOUND_PIC',
       target: 'phon:k',
+      introduces: 'phon:k',
       display: [],
       options: [
         { item: 'phon:k', text: null, image: null, audio: 'ph:k' },
@@ -391,11 +397,40 @@ describe('taskShapeViolations (G15, options)', () => {
       cueWord: 'word:kot',
       image: '1F408',
     };
-    const sounds: ProgressMap = { 'phon:k': fresh('phon:k'), 'phon:l': fresh('phon:l') };
-    expect(shape(e0, [], sounds)).toEqual([]);
-    const warmup = e2(0, 'letter:m', ma, { source: 'warmup' });
-    expect(shape(warmup, [], { 'letter:a': fresh('letter:a') })).toEqual([
+    const other: E0Task = { ...e0, index: 0, target: 'phon:l', introduces: 'phon:l' };
+    expect(shape(e0, [other])).toEqual([]);
+    const warmup = e2(6, 'letter:m', ma, { source: 'warmup' });
+    expect(shape(warmup, [e1('letter:a', 'A')])).toEqual([
       'warmup task is not easy: letter:m,letter:a',
+    ]);
+    expect(shape(warmup, [], progress)).toEqual([]);
+  });
+});
+
+describe('paceViolations (one step a day, however many sessions)', () => {
+  const session = (newStep: StepId | null, continuedStep: StepId | null = null) => ({
+    newStep,
+    continuedStep,
+  });
+
+  it('passes one step a day, and the first three letters on one day', () => {
+    expect(paceViolations(['step:m'], 3, [], params)).toEqual([]);
+    expect(paceViolations(['step:m'], 3, [session(null)], params)).toEqual([]);
+    expect(paceViolations([], 9, [session('step:m')], params)).toEqual([]);
+    expect(paceViolations(['step:i'], 2, [session('step:a'), session('step:u')], params)).toEqual(
+      [],
+    );
+  });
+
+  it('flags two steps in one session, and a step after another or its rest on the same day', () => {
+    expect(paceViolations(['step:a', 'step:u'], 0, [], params)).toEqual([
+      'pace: started step:a, step:u in one session',
+    ]);
+    expect(paceViolations(['step:m'], 3, [session('step:i')], params)).toEqual([
+      'pace: started step:m on a day that had step:i',
+    ]);
+    expect(paceViolations(['step:l'], 7, [session(null, 'step:m')], params)).toEqual([
+      'pace: started step:l on a day that had step:m',
     ]);
   });
 });
@@ -569,12 +604,17 @@ describe('createLeitnerWatch (G5)', () => {
     expect(watchFrom().check({ ...task, scheduled: false }, 'correct', [], TODAY)).toEqual([
       `G5 letter:m@${TODAY}: task.scheduled is false, but it was due at the session start`,
     ]);
-    // first met in this session, or introduced earlier today: new today, so scheduled
+    // first met in this session, or only shown in an earlier one of the day: scheduled
     expect(watchFrom({}).check(task, 'correct', changed(0, 1), TODAY)).toEqual([]);
-    const today = {
+    const shown = { 'letter:m': record('letter:m', { introducedAt: TODAY }) };
+    expect(watchFrom(shown).check(task, 'correct', changed(0, 1), TODAY)).toEqual([]);
+    // answered there too: its next answer that counts is tomorrow's
+    const answered = {
       'letter:m': record('letter:m', { introducedAt: TODAY, dueDate: '2027-01-21' }),
     };
-    expect(watchFrom(today).check(task, 'correct', changed(0, 1), TODAY)).toEqual([]);
+    expect(watchFrom(answered).check(task, 'correct', [], TODAY)).toEqual([
+      `G5 letter:m@${TODAY}: task.scheduled is true, but it was not due at the session start`,
+    ]);
   });
 
   it('flags an answer on a day with no session start', () => {

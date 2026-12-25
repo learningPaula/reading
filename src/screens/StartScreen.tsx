@@ -6,9 +6,11 @@ import { strings } from '../content/strings.pl';
 import { enterFullscreen } from '../platform/display';
 import { tryLockLandscape } from '../platform/orientation';
 import { requestPersistentStorage } from '../platform/storage';
+import { SETTLE_MS } from '../platform/taps';
 import { usePwaStatus } from '../pwa/pwaStatus';
 import { MoonIcon, PlayIcon } from '../ui/icons';
 import { Mascot, type MascotMood } from '../ui/Mascot';
+import { Sticker } from '../ui/Sticker';
 import styles from './StartScreen.module.css';
 
 const HAPPY_MS = 1500;
@@ -25,6 +27,11 @@ interface StartScreenProps {
    * the app opens the session, or the album when today's session is done.
    */
   onPlay: () => void;
+  onOpenAlbum: () => void;
+  /** Stickers for sessions, once the database has told: with the first one the album appears. */
+  stickers?: number;
+  /** The child's own tap led here: the second one of a double tap must not go on from here. */
+  afterTap?: boolean;
   notice?: StartNotice;
   /** The next step waits for the parent's recordings; not shown next to a problem that ▶ met. */
   recordingsNeeded?: boolean;
@@ -33,6 +40,9 @@ interface StartScreenProps {
 export function StartScreen({
   onOpenParent,
   onPlay,
+  onOpenAlbum,
+  stickers = 0,
+  afterTap = false,
   notice = null,
   recordingsNeeded = false,
 }: StartScreenProps) {
@@ -82,7 +92,12 @@ export function StartScreen({
     return () => window.clearTimeout(timer);
   }, [mood]);
 
+  // Not Date.now(): Start stays open for days, and a clock set back meanwhile would turn ▶ off.
+  const [shownAt] = useState(() => performance.now());
+  const tooSoon = () => afterTap && performance.now() - shownAt < SETTLE_MS;
+
   const handlePlay = () => {
+    if (tooSoon()) return;
     // The visual reaction comes first and never waits for audio: resume() can take 100+ ms or
     // stall on iOS, and nothing failing below can stop it. A state update does not consume the
     // user activation, and React renders it only after this handler.
@@ -135,6 +150,19 @@ export function StartScreen({
           )}
         </div>
       </div>
+      {stickers > 0 && (
+        <button
+          type="button"
+          className={styles.album}
+          onClick={() => {
+            if (!tooSoon()) onOpenAlbum();
+          }}
+          aria-label={strings.album.title}
+          data-testid="open-album"
+        >
+          <Sticker n={stickers - 1} className={styles.cover} />
+        </button>
+      )}
     </main>
   );
 }

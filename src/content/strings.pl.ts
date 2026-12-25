@@ -86,14 +86,11 @@ export const strings = {
     typicalTime: (minutes: number) => `Sesja trwa zwykle ok. ${String(minutes)} min.`,
     calendarLegend: 'Zielony – sesja ukończona, pomarańczowy – przerwana.',
     weekdays: ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'],
-    day: (sessions: number, left: boolean) =>
-      sessions > 1
-        ? 'sesja i sesja dodatkowa'
-        : sessions === 1
-          ? 'sesja ukończona'
-          : left
-            ? 'sesja przerwana'
-            : 'bez sesji',
+    day: (sessions: number, left: boolean) => {
+      if (sessions === 0) return left ? 'sesja przerwana' : 'bez sesji';
+      const done = sessions === 1 ? 'sesja ukończona' : `ukończone sesje: ${String(sessions)}`;
+      return left ? `${done}, następna przerwana` : done;
+    },
     unavailable: 'Nie udało się odczytać postępu – sprawdź „Baza danych” w zakładce „O aplikacji”.',
     /** The weekly report (SPEC §11, "Po MVP"). */
     week: {
@@ -105,6 +102,7 @@ export const strings = {
       before: (value: string) => ` (tydzień wcześniej: ${value})`,
       rows: {
         days: 'Dni z sesją',
+        sessions: 'Ukończone sesje',
         right: 'Dobre odpowiedzi za pierwszym razem',
         introduced: 'Nowe',
         mastered: 'Opanowane',
@@ -155,6 +153,10 @@ export const strings = {
     },
     lengthHint:
       'Pierwsze dni są krótsze, bo materiału jest jeszcze mało. Ile naprawdę trwają sesje Twojego dziecka, pokazuje zakładka „Postęp”.',
+    limitTitle: 'Sesje w ciągu dnia',
+    limits: { none: 'Bez limitu', one: 'Jedna dziennie' },
+    limitHint:
+      'Bez limitu ▶ po każdej sesji zaczyna następną. Nowy krok programu (np. kolejna litera) przychodzi i tak najwyżej raz dziennie, tylko pierwsze trzy litery mogą przyjść jednego dnia. Następne sesje to ćwiczenie tego, co dziecko już zna, i nowe słowa. Przy jednej dziennie ▶ po sesji otwiera album z naklejkami.',
     soundTitle: 'Głośność głosu',
     volume: (percent: number) => `${String(percent)}%`,
     volumeHint: 'Głośność całego tabletu ustaw przyciskami na obudowie.',
@@ -268,6 +270,14 @@ export const strings = {
     aboutTitle: 'Autorzy i licencje',
     installTitle: 'Instalacja i sprawdzenie',
     today: {
+      /** Without a limit of sessions a day. */
+      unlimited: {
+        title: 'Dzisiejsze sesje',
+        none: 'Dziś jeszcze żadnej – dziecko zaczyna ją przyciskiem ▶.',
+        done: (sessions: number) => `Ukończone: ${String(sessions)}. ▶ zaczyna następną.`,
+        left: (sessions: number) =>
+          `Ukończone: ${String(sessions)}. Następna przerwana – ▶ wznowi ją od miejsca przerwania.`,
+      },
       title: 'Dzisiejsza sesja',
       states: {
         regular: 'Jeszcze się nie odbyła – dziecko zaczyna ją przyciskiem ▶.',
@@ -479,7 +489,7 @@ export const strings = {
     inWord: (word: string) => `jak w słowie ${word}`,
     laterTitle: (letters: string) => `Na później: ${letters}`,
     laterHint:
-      'Te dźwięki przydadzą się, gdy dziecko pozna wszystkie zwykłe litery, przy codziennej zabawie po mniej więcej trzech–czterech miesiącach. Kiedy przyjdzie ich pora, pojawią się na górze tej zakładki. Ó, RZ i CH brzmią jak U, Ż i H, więc nie trzeba ich nagrywać.',
+      'Te dźwięki przydadzą się, gdy dziecko pozna wszystkie zwykłe litery: przy jednej sesji dziennie po mniej więcej trzech–czterech miesiącach, przy dwóch po dwóch. Kiedy przyjdzie ich pora, pojawią się na górze tej zakładki. Ó, RZ i CH brzmią jak U, Ż i H, więc nie trzeba ich nagrywać.',
     status: {
       recorded: 'nagrane',
       generated: 'jest plik (głos syntezatora)',

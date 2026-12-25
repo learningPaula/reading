@@ -41,13 +41,15 @@ describe('weeklyReport', () => {
       sessions: [
         sessionRecord({ id: 'a', date: '2027-01-10' }), // Sunday of the week before
         sessionRecord({ id: 'b', date: '2027-01-11' }),
+        sessionRecord({ id: 'b2', date: '2027-01-11' }),
         sessionRecord({ id: 'c', date: '2027-01-11', kind: 'extra' }),
         sessionRecord({ id: 'd', date: '2027-01-14', endedAt: null }), // left
+        sessionRecord({ id: 'd2', date: '2027-01-15', endReason: 'replaced' }),
         sessionRecord({ id: 'e', date: '2027-01-17' }),
         sessionRecord({ id: 'f', date: '2027-01-18' }),
       ],
     });
-    expect(r).toMatchObject({ from: '2027-01-11', to: '2027-01-17', days: 2, sessions: 3 });
+    expect(r).toMatchObject({ from: '2027-01-11', to: '2027-01-17', days: 2, sessions: 4 });
   });
 
   it('counts first tries without a hint; the first sounds of pictures (E0) are not reading', () => {

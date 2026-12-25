@@ -7,6 +7,7 @@ import {
   isArrayBuffer,
   normalizeSettings,
   progressMapOf,
+  type Settings,
 } from '../../src/storage/types';
 import { attemptRecord, progressRecord } from './fixtures';
 
@@ -18,6 +19,13 @@ describe('storage types', () => {
       sessionLength: 'short',
       volume: 0.5,
     });
+  });
+
+  it('sets no limit of sessions a day, also on a tablet that had one before the setting came', () => {
+    const before: Partial<Settings> = { ...DEFAULT_SETTINGS };
+    delete before.oneSessionADay;
+    expect(normalizeSettings(before).oneSessionADay).toBe(false);
+    expect(normalizeSettings({ oneSessionADay: true }).oneSessionADay).toBe(true);
   });
 
   it('recognises an ArrayBuffer without instanceof; a Blob or a view is not one', () => {

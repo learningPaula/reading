@@ -16,7 +16,6 @@ import type {
   ContentIndex,
   EngineParams,
   ItemId,
-  LocalDate,
   ProgressMap,
   SessionKind,
   SessionLength,
@@ -30,10 +29,8 @@ export interface InvariantContext {
   params: EngineParams;
   /** What the child knew before the task (glyphsOf); what the task introduces is added here. */
   knownGlyphs: ReadonlySet<string>;
-  /** Tasks planned earlier in the same session, in order. */
+  /** Tasks planned earlier in the same session, in order. What they introduced is new. */
   previous: readonly Task[];
-  /** Items the engine introduced today before this task. */
-  newToday: ReadonlySet<ItemId>;
   /** An extra session only reviews (G16, D5). */
   kind: SessionKind;
   length: SessionLength;
@@ -100,15 +97,6 @@ export function spellingTaughtBy(index: ContentIndex, task: Task): string[] {
   return [...spelling, ...spelling.map((text) => text.toLowerCase())];
 }
 
-/** Items introduced today by the engine (parent-known letters are never new). */
-export function newTodayOf(progress: ProgressMap, today: LocalDate): Set<ItemId> {
-  const out = new Set<ItemId>();
-  for (const p of Object.values(progress)) {
-    if (p !== undefined && p.introducedAt === today && p.introducedBy === 'engine') out.add(p.id);
-  }
-  return out;
-}
-
 const EASY = new Set(['warmup', 'easy', 'ending']);
 
 /** Violations of one planned task; empty when the task is valid. */
@@ -116,6 +104,7 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
   const out: string[] = [];
   const at = `${task.id} ${task.exercise} ${task.target}`;
   const s = ctx.params.session;
+  const met = new Set(ctx.previous.map((t) => t.introduces));
   // 13.4 + G1/G2: every displayed text is decodable with the letters introduced so far
   const glyphs = new Set(ctx.knownGlyphs);
   if (task.exercise === 'E1_INTRO_LETTER') {
@@ -140,7 +129,7 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
   const same = ctx.previous.filter((t) => t.target === task.target);
   const read = same.filter((t) => t.source !== 'trace');
   const writes = task.source === 'trace';
-  const isNew = ctx.newToday.has(task.target) || task.introduces !== null;
+  const isNew = met.has(task.target) || task.introduces !== null;
   const max = (isNew ? s.maxAppearancesNew : s.maxAppearances) + (ending ? 1 : 0);
   if (!writes && read.length + 1 > max) {
     out.push(`appearances ${at}: ${read.length + 1} > ${max}`);
@@ -159,7 +148,7 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
   if (writes !== (task.exercise === 'E9_TRACE_LETTER')) out.push(`source ${task.source} ${at}`);
   // §4: at most one new item among the options (E0 options are sounds)
   const options = optionItems(task);
-  const fresh = options.filter((o) => ctx.newToday.has(o) || o === task.introduces);
+  const fresh = options.filter((o) => met.has(o) || o === task.introduces);
   if (task.exercise !== 'E0_FIRST_SOUND_PIC' && fresh.length > 1) {
     out.push(`two new options ${at}: ${options.join(',')}`);
   }
@@ -185,11 +174,11 @@ export function taskInvariantViolations(task: Task, ctx: InvariantContext): stri
   // SPEC §5.1: warm-up, easy and ending tasks are easy
   if (EASY.has(task.source)) {
     if (options.length > ctx.params.options.easy) out.push(`easy task with options ${at}`);
-    if (options.some((o) => o !== task.target && ctx.newToday.has(o))) {
+    if (options.some((o) => o !== task.target && met.has(o))) {
       out.push(`easy task with a new option ${at}`);
     }
   }
-  // Warm-up, easy, ending and fill tasks practise settled items: none introduced today
+  // Warm-up, easy, ending and fill tasks practise settled items: none introduced in this session
   if ((EASY.has(task.source) || task.source === 'fill') && (isNew || task.introduces !== null)) {
     out.push(`${task.source} task for a new item ${at}`);
   }

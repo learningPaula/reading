@@ -12,6 +12,7 @@ import { createActiveClock, type ActiveClock } from '../../session/activeClock';
 import { openSession, type SessionHandle } from '../../session/runner';
 import { withLimit } from '../../storage/withLimit';
 import { useRunnerDeps } from '../../session/runnerDeps';
+import { SETTLE_MS } from '../../platform/taps';
 import { screenWakeLock } from '../../platform/wakeLock';
 import { Mascot, type MascotMood } from '../../ui/Mascot';
 import { PlayIcon, SpeakerIcon } from '../../ui/icons';
@@ -20,7 +21,6 @@ import { AdventureMap } from './AdventureMap';
 import { Exercise } from './Exercise';
 import styles from './SessionScreen.module.css';
 import { SessionUiContext, type SessionUi } from './sessionUi';
-import { SETTLE_MS } from './useTaskRuntime';
 
 export type SessionOutcome =
   | { kind: 'ended'; reason: SessionEndReason; handle: SessionHandle }

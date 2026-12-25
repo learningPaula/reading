@@ -141,6 +141,7 @@ const synthetic: Migration = {
         knownLetters: old.knownLetters,
         letterCase: old.letterCase,
         tracing: old.tracing,
+        oneSessionADay: old.oneSessionADay,
         extraSessionDate: old.extraSessionDate,
         childName: old.childName,
         showMap: old.showMap,

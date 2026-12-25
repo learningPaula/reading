@@ -113,11 +113,33 @@ test('the island where the child is can be hit by a finger on a small tablet', a
   expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(96);
 });
 
+test('the album on Start is beside everything else on every tablet', async ({ page }) => {
+  // with the longest notice that ▶ leaves there: the database cannot be read
+  await seedHistory(page, { sessions: 3, steps: 3, won: 1 });
+  const placeOf = (id: string) => page.getByTestId(id).boundingBox();
+  for (const viewport of [...VIEWPORTS, { width: 960, height: 600 }]) {
+    await page.setViewportSize(viewport);
+    const label = `${String(viewport.width)}x${String(viewport.height)}`;
+    await page.reload();
+    await expect(page.getByTestId('open-album'), label).toBeVisible();
+    const before = [await placeOf('mascot'), await placeOf('play-button')];
+    await page.evaluate(() => {
+      IDBDatabase.prototype.transaction = () => {
+        throw new DOMException('broken in this test', 'QuotaExceededError');
+      };
+    });
+    await page.getByTestId('play-button').click();
+    await expect(page.getByTestId('start-notice'), label).toHaveAttribute('data-notice', 'failed');
+    expect([await placeOf('mascot'), await placeOf('play-button')], label).toEqual(before);
+    const shown = '[data-testid="mascot"], [data-testid="start-notice"]';
+    expect(await problems(page, shown), label).toEqual([]);
+  }
+});
+
 test('the album fits every tablet and opens at the newest page', async ({ page }) => {
   // every letter of the program, each with its small shape: „W w”, „DŻ dż”
-  await seedHistory(page, { sessions: 24, steps: 51, won: 62, doneToday: true });
-  await expect(page.getByTestId('start-notice')).toBeVisible();
-  await page.getByTestId('play-button').click();
+  await seedHistory(page, { sessions: 24, steps: 51, won: 62 });
+  await page.getByTestId('open-album').click();
   await expect(page.getByTestId('album-screen')).toHaveAttribute('data-ready', 'true');
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);

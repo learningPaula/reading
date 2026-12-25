@@ -9,7 +9,8 @@ import { indexContent } from '../../src/content/index';
 import type { AttemptLog, E0Task, E2Task, TaskResult } from '../../src/engine/types';
 import { ChoiceExercise } from '../../src/screens/session/ChoiceExercise';
 import { SessionUiContext, type SessionUi } from '../../src/screens/session/sessionUi';
-import { IDLE_MS, SETTLE_MS } from '../../src/screens/session/useTaskRuntime';
+import { SETTLE_MS } from '../../src/platform/taps';
+import { IDLE_MS } from '../../src/screens/session/useTaskRuntime';
 import { createTimedPlayer } from '../session/timedPlayer';
 
 const task: E2Task = {

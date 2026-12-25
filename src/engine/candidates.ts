@@ -6,6 +6,7 @@ import { itemState, progressRecords } from './leitner';
 import { wordsToHear } from './ownWords';
 import {
   appearances,
+  askedBefore,
   canAppear,
   isReviewed,
   sessionTasks,
@@ -41,7 +42,7 @@ export function requeueCandidates(pl: Planner): Candidate[] {
 }
 
 /**
- * Items still to review today: scheduled at the start, not new today, without a graded answer today.
+ * Items still to review today: scheduled at the start, not new, without a graded answer today.
  * `learning`: box below mastery.minBox, those just missed (box 0) first, then the most overdue.
  * `high`: the other boxes, the most overdue first.
  */
@@ -51,7 +52,7 @@ function dueItems(pl: Planner): { learning: ItemProgress[]; high: ItemProgress[]
     (p) =>
       isReviewed(p) &&
       pl.scheduled.has(p.id) &&
-      !pl.view.newToday.has(p.id) &&
+      !pl.view.newInSession.has(p.id) &&
       p.day?.date !== pl.state.date &&
       canAppear(pl, p.id),
   );
@@ -93,7 +94,7 @@ export function consolidateCandidates(pl: Planner): Candidate[] {
   const { index, params } = pl.ctx;
   const status = programStatus(index, pl.state.progress);
   return evaluateGate(index, pl.state.progress, status.currentLevel, params)
-    .items.filter((g) => !g.pass && !pl.view.newToday.has(g.id) && canAppear(pl, g.id))
+    .items.filter((g) => !g.pass && !pl.view.newInSession.has(g.id) && canAppear(pl, g.id))
     .sort((a, b) => a.firstAttempts - b.firstAttempts || a.accuracy - b.accuracy)
     .map((g) => ({ item: g.id, source: 'consolidate' }));
 }
@@ -126,7 +127,7 @@ export function e0Candidates(pl: Planner): Candidate[] {
 
 /**
  * New words and sentences: none in extra sessions, and none after a checkpoint that found a weak day
- * or the brake (G6: no new material that day, decision 27).
+ * or the brake (G6: no new material in that session, decision 27).
  */
 function mayReadNew({ ctx, state }: Planner): boolean {
   const { checkpoint } = state;
@@ -272,7 +273,7 @@ export function confusedCandidates(pl: Planner): Candidate[] {
     .filter(
       ({ id }) =>
         pl.state.progress[id] !== undefined &&
-        !pl.view.newToday.has(id) &&
+        !pl.view.newInSession.has(id) &&
         !isPhonemeId(id) &&
         canAppear(pl, id),
     )
@@ -280,15 +281,25 @@ export function confusedCandidates(pl: Planner): Candidate[] {
     .map(({ id }) => ({ item: id, source: 'confused' }));
 }
 
-/** Fill: mastered items in random order, then the least practised in this session. */
+/**
+ * Fill: mastered items in random order, then the least practised in this session; in both those that
+ * earlier sessions of the day asked least go ahead.
+ */
 export function fillCandidates(pl: Planner): Candidate[] {
   const { params } = pl.ctx;
   const items = settledItems(pl).filter((p) => canAppear(pl, p.id));
+  const asked = (a: ItemProgress, b: ItemProgress) => askedBefore(pl, a) - askedBefore(pl, b);
   const mastered = items.filter((p) => itemState(p, params) === 'mastered');
   const others = items
     .filter((p) => itemState(p, params) !== 'mastered')
-    .sort((a, b) => appearances(pl.state, a.id) - appearances(pl.state, b.id) || a.box - b.box);
-  return [...shuffle(mastered, pl.rng), ...others].map((p) => ({ item: p.id, source: 'fill' }));
+    .sort(
+      (a, b) =>
+        appearances(pl.state, a.id) - appearances(pl.state, b.id) || asked(a, b) || a.box - b.box,
+    );
+  return [...shuffle(mastered, pl.rng).sort(asked), ...others].map((p) => ({
+    item: p.id,
+    source: 'fill',
+  }));
 }
 
 /** New-material tasks at the end of the session so far; writing one of them is no task to read. */

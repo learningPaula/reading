@@ -5,6 +5,7 @@ import { applyAnswer, newProgress } from './leitner';
 import { gradeFromAttempts } from './stats';
 import type {
   AnswerResult,
+  CheckpointResult,
   EngineContext,
   EngineEvent,
   EpochMs,
@@ -131,6 +132,16 @@ export function answerTask(
 }
 
 /**
+ * The checkpoint as its record keeps it: of the gate only the items that held the next step back. All
+ * of them would be several kB in every record late in the program.
+ */
+function checkpointRecord(checkpoint: CheckpointResult | null): CheckpointResult | null {
+  if (checkpoint === null) return null;
+  const { gate } = checkpoint;
+  return { ...checkpoint, gate: { ...gate, items: gate.items.filter(({ pass }) => !pass) } };
+}
+
+/**
  * The session record so far (§11.6). The app upserts it with endedAt null after every answer, so
  * an interrupted session still counts its new step for the day, and with the end time once the
  * reward is shown (G25: only then the session counts as done).
@@ -172,7 +183,7 @@ export function sessionRecordOf(state: SessionState, endedAt: EpochMs | null): S
     introduced: answered.flatMap((e) => (e.task.introduces === null ? [] : [e.task.introduces])),
     heard: heardWords(answered),
     e0: { total: e0Total, correct: e0Correct },
-    checkpoint: state.checkpoint,
+    checkpoint: checkpointRecord(state.checkpoint),
     mastered: state.masteredInSession,
   };
 }

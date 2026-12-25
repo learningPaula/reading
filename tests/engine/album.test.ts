@@ -16,22 +16,24 @@ const session = (id: string, change: Partial<SessionRecord> = {}) =>
   });
 
 describe('sessionStickers', () => {
-  it('one for every finished session, also a first one that ran out of material', () => {
+  it('one for every finished session, however many a day, also one that ran out of material', () => {
     expect(sessionStickers([])).toBe(0);
     expect(
       sessionStickers([
         session('2027-01-01#1', { endReason: 'noMaterial' }),
         session('2027-01-02#1', { endReason: 'timeLimit' }),
-        session('2027-01-02#2', { kind: 'extra' }),
+        session('2027-01-02#2'),
+        session('2027-01-02#3', { kind: 'extra' }),
       ]),
-    ).toBe(3);
+    ).toBe(4);
   });
 
-  it('none for a session left unfinished, one for a day whose session was replaced', () => {
-    expect(sessionStickers([session('2027-01-01#1', { endedAt: null })])).toBe(0);
-    const replaced = session('2027-01-02#1', { endReason: 'noMaterial' });
-    expect(sessionStickers([replaced, session('2027-01-02#2')])).toBe(1);
-    expect(sessionStickers([replaced, session('2027-01-02#2', { endedAt: null })])).toBe(0);
+  it('none for a session left unfinished or replaced; they take none from the others of the day', () => {
+    const left = session('2027-01-02#3', { endedAt: null });
+    const replaced = session('2027-01-02#1', { endReason: 'replaced' });
+    expect(sessionStickers([left])).toBe(0);
+    expect(sessionStickers([replaced])).toBe(0);
+    expect(sessionStickers([replaced, session('2027-01-02#2'), left])).toBe(1);
   });
 
   it('does not count a damaged record from a backup', () => {

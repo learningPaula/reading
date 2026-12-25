@@ -26,7 +26,11 @@ import { tryLockLandscape } from '../../src/platform/orientation';
 import { requestPersistentStorage } from '../../src/platform/storage';
 
 const PLAY = { name: 'Zaczynamy!' };
-const PROPS = { onOpenParent: () => undefined, onPlay: () => undefined };
+const PROPS = {
+  onOpenParent: () => undefined,
+  onPlay: () => undefined,
+  onOpenAlbum: () => undefined,
+};
 
 describe('StartScreen', () => {
   beforeEach(() => {
@@ -94,7 +98,7 @@ describe('StartScreen', () => {
 
   it('then opens the session, and locks landscape once it is fullscreen', async () => {
     const onPlay = vi.fn();
-    render(<StartScreen onOpenParent={() => undefined} onPlay={onPlay} />);
+    render(<StartScreen {...PROPS} onPlay={onPlay} />);
     fireEvent.click(await screen.findByRole('button', PLAY));
     expect(onPlay).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(tryLockLandscape).toHaveBeenCalledTimes(1));
@@ -113,6 +117,52 @@ describe('StartScreen', () => {
     cleanup();
     render(<StartScreen {...PROPS} notice={notice} />);
     expect(screen.queryByTestId('start-recordings')).toBeNull();
+  });
+
+  it('the album has its own button once there is a sticker: the newest is on its cover', () => {
+    const onOpenAlbum = vi.fn();
+    const { rerender } = render(<StartScreen {...PROPS} onOpenAlbum={onOpenAlbum} />);
+    const album = () => screen.queryByRole('button', { name: 'Album z naklejkami' });
+    expect(album()).toBeNull(); // the database has not answered yet
+    rerender(<StartScreen {...PROPS} onOpenAlbum={onOpenAlbum} stickers={0} />);
+    expect(album()).toBeNull();
+    rerender(<StartScreen {...PROPS} onOpenAlbum={onOpenAlbum} stickers={3} />);
+    expect(album()).toContainElement(screen.getByTestId('sticker-2'));
+    fireEvent.click(screen.getByTestId('open-album'));
+    expect(onOpenAlbum).toHaveBeenCalledTimes(1);
+  });
+
+  it('after a tap brought the child here, the second one of a double tap does nothing', () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(isAudioPrepared).mockReturnValue(true);
+      const onPlay = vi.fn();
+      const onOpenAlbum = vi.fn();
+      const tapBoth = () => {
+        fireEvent.click(screen.getByRole('button', PLAY));
+        fireEvent.click(screen.getByTestId('open-album'));
+      };
+      const props = { ...PROPS, onPlay, onOpenAlbum, stickers: 1 };
+      render(<StartScreen {...props} afterTap />);
+      vi.advanceTimersByTime(399);
+      tapBoth();
+      expect(onPlay).not.toHaveBeenCalled();
+      expect(onOpenAlbum).not.toHaveBeenCalled();
+      expect(screen.getByTestId('mascot')).toHaveAttribute('data-mood', 'idle');
+      vi.advanceTimersByTime(1);
+      tapBoth();
+      expect(onPlay).toHaveBeenCalledTimes(1);
+      expect(onOpenAlbum).toHaveBeenCalledTimes(1);
+      cleanup();
+      // the first tap after the start of the app always counts
+      render(<StartScreen {...props} />);
+      tapBoth();
+      expect(onPlay).toHaveBeenCalledTimes(2);
+      expect(onOpenAlbum).toHaveBeenCalledTimes(2);
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
   });
 
   describe('▶ appears only once the audio context is prepared (SPEC §9: reaction < 100 ms)', () => {

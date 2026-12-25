@@ -80,11 +80,11 @@ export function tooSimilar(view: PlanningView, a: ItemId, b: ItemId, textCase: T
   );
 }
 
-/** Introduced today, or a syllable written with a small letter that was. */
-function isNewToday({ index, newToday }: PlanningView, id: ItemId, textCase: TextCase): boolean {
-  if (newToday.has(id)) return true;
+/** Introduced in this session, or a syllable written with a small letter that was. */
+function isNewHere({ index, newInSession }: PlanningView, id: ItemId, textCase: TextCase): boolean {
+  if (newInSession.has(id)) return true;
   if (textCase === 'upper' || !isSyllableId(id)) return false;
-  return [...asciiSlug(itemText(index, id) ?? '')].some((x) => newToday.has(`small:${x}`));
+  return [...asciiSlug(itemText(index, id) ?? '')].some((x) => newInSession.has(`small:${x}`));
 }
 
 /** The child can read the tile as the task writes it. */
@@ -101,7 +101,7 @@ function sharesPart(a: SyllableDef, b: SyllableDef): boolean {
  * Options for E0 / E2 / E3 / E5 and the E4 question, the target first; null when no valid
  * distractor exists (then the exercise is not planned, G8). Pool: introduced items of the
  * target's kind (E0: every recorded phoneme). No two options have the same text or sound, or are
- * similar before both are mastered (G12); at most one was introduced today, counting the target
+ * similar before both are mastered (G12); at most one is new in this session, counting the target
  * (§4; E0 exempt: its options are sounds). Ranking: confused partners when preferConfused (§5.3),
  * then similar items (now the best exercise), then syllables sharing a part, then random.
  */
@@ -129,7 +129,7 @@ export function chooseDistractors(
     return null;
   }
   const exempt = isPhonemeId(target);
-  const isNew = (id: ItemId): boolean => isNewToday(view, id, req.textCase);
+  const isNew = (id: ItemId): boolean => isNewHere(view, id, req.textCase);
   const noNew = !exempt && (req.noNewOptions || isNew(target));
   pool = pool.filter(
     (id) =>
@@ -189,7 +189,7 @@ export function placeCorrect<T>(
 
 /**
  * G29: the extra (wrong) E6 tile from word box e6ExtraTileFromBox on: an introduced open syllable
- * that is not new today, not excluded, and neither sounds nor looks like one of the word's parts;
+ * that is not new in this session, not excluded, and neither sounds nor looks like one of the word's parts;
  * syllables starting like one of them are preferred. None when the word's own parts already fill
  * e6MaxTiles.
  */
@@ -210,7 +210,7 @@ export function chooseExtraTile(
     (s) =>
       s.kind === 'open' &&
       view.progress[s.id] !== undefined &&
-      !isNewToday(view, s.id, textCase) &&
+      !isNewHere(view, s.id, textCase) &&
       !exclude.has(s.id) &&
       legible(view, s.id, textCase) &&
       !def.parts.some(
@@ -249,8 +249,8 @@ function beginAlike(a: WordDef, b: WordDef): number {
 /**
  * G13: the E7 picture distractors (options.e7 - 1 of them), or null when the word must skip E7
  * today. Candidates: available e7Eligible words with another picture and another stem than the
- * target and each other, no picture conflict (G14), not excluded, at most one of all options
- * introduced today (§4). Ranked by same first part (+2) and same first grapheme (+1). At least
+ * target and each other, no picture conflict (G14), not excluded, at most one of all options new in
+ * this session (§4). Ranked by same first part (+2) and same first grapheme (+1). At least
  * words.e7MinMatchingDistractors of them must match, but only when another e7Eligible word matches
  * the target and comes no later than its land (one of the parent: when the child can read it already);
  * a target that no such word matches (DOM, JAJO, HIPOPOTAM, ...) takes the best non-matching ones
@@ -265,7 +265,7 @@ export function chooseE7Distractors(
   const target = view.index.words.get(word);
   if (target?.e7Eligible !== true) return null;
   const count = view.params.options.e7 - 1;
-  const targetNew = view.newToday.has(word) || view.progress[word] === undefined;
+  const targetNew = view.newInSession.has(word) || view.progress[word] === undefined;
   const matchScore = (w: WordDef): number => beginAlike(w, target);
   const available = availableWords(view.index, view.progress, view.today, view.params);
   const candidates = available
@@ -280,7 +280,7 @@ export function chooseE7Distractors(
   for (const w of ranked) {
     if (picked.length === count) break;
     if (picked.some((p) => !apart(view, p, w))) continue;
-    if (view.newToday.has(w.id)) {
+    if (view.newInSession.has(w.id)) {
       if (newUsed) continue;
       newUsed = true;
     }
@@ -312,7 +312,7 @@ export interface WrongScene {
  * E8: `count` (1 or 2) wrong pictures of a sentence, or null when there are not enough. Somebody else
  * has the thing, or the same one has another, or both are other. The two of a task are drawn evenly
  * from these three kinds: the right picture is then no more often than any other the one that shares
- * something with both, and only reading finds it. The others are words the child has met before today,
+ * something with both, and only reading finds it. The others are words met before this session,
  * from the same place of other sentences, those that begin like the right one first (G13). A sentence
  * with one picture (TO JEST KOT.) has the distractors of E7.
  */
@@ -332,7 +332,7 @@ export function chooseScenes(
   const another = (place: 0 | 1, target: WordDef, taken: readonly WordDef[]) => {
     const ids = new Set(view.index.content.sentences.flatMap(({ scene }) => scene[place] ?? []));
     const words = [...ids]
-      .filter((id) => view.progress[id] && !view.newToday.has(id) && !exclude.has(id))
+      .filter((id) => view.progress[id] && !view.newInSession.has(id) && !exclude.has(id))
       .flatMap((id) => view.index.words.get(id) ?? [])
       .filter((w) => apart(view, target, w) && taken.every((t) => apart(view, t, w)));
     return shuffle(words, rng).sort((a, b) => beginAlike(b, target) - beginAlike(a, target))[0];

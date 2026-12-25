@@ -9,21 +9,13 @@ import type { ContentIndex, ItemId, LetterId, ProgressMap, SessionRecord, SmallI
  */
 
 const isClosed = (s: SessionRecord): boolean => typeof s.endedAt === 'number';
-export const slotOf = (s: SessionRecord): string => `${s.date} ${s.kind}`;
 
-/** Days and kinds whose session is over: nothing of them is open any more. */
-export function finishedSlots(sessions: readonly SessionRecord[]): Set<string> {
-  const slots = new Set(sessions.map(slotOf));
-  for (const s of sessions) if (!isClosed(s)) slots.delete(slotOf(s));
-  return slots;
-}
+/** Played to its end and rewarded; one that a new session replaced is closed too, but was neither. */
+export const isFinished = (s: SessionRecord): boolean => isClosed(s) && s.endReason !== 'replaced';
 
-/**
- * Stickers for sessions: one per day and kind (regular, extra). Counting records would give two on
- * a day when a session was replaced (it is closed too, with an ordinary end reason).
- */
+/** Stickers for sessions: one for every finished one, however many a day. */
 export function sessionStickers(sessions: readonly SessionRecord[]): number {
-  return finishedSlots(sessions).size;
+  return sessions.filter(isFinished).length;
 }
 
 /** The mastered ones in the order they were earned (the same day: as given). */

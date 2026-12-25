@@ -11,7 +11,7 @@ import {
   waitsForRecordings,
   wordsToMeet,
 } from '../../src/engine/program';
-import type { CheckpointInput, ItemProgress, ProgressMap } from '../../src/engine/types';
+import type { CheckpointInput, ItemId, ItemProgress, ProgressMap } from '../../src/engine/types';
 import { SOFT_I } from '../../src/content/graphemes';
 import { indexContent } from '../../src/content/index';
 import {
@@ -234,16 +234,36 @@ describe('decideNewMaterial (§6.5)', () => {
     });
   });
 
-  it('refuses a second new-material session on the same day (new or continued step)', () => {
-    for (const today of [
+  describe('when a session earlier today had new material', () => {
+    const today = [
       sessionRecord({ newStep: 'step:u' }),
       sessionRecord({ continuedStep: 'step:m', endedAt: null }),
-    ]) {
-      expect(decideNewMaterial(input({ todaySessions: [today] })).decision).toEqual({
-        kind: 'none',
-        reason: 'alreadyToday',
+    ];
+    const refused = { kind: 'none', reason: 'alreadyToday' };
+
+    it('refuses a new step, whether that one was new or continued', () => {
+      for (const session of today) {
+        expect(decideNewMaterial(input({ todaySessions: [session] })).decision).toEqual(refused);
+      }
+    });
+
+    it('goes on with a started family', () => {
+      const progress = withM(item('syl:ma'), item('syl:mo'), item('syl:mu'));
+      expect(decideNewMaterial(input({ progress, todaySessions: today })).decision).toEqual({
+        kind: 'continueStep',
+        step: 'step:m',
+        items: ['syl:mi', 'syl:me', 'syl:my'],
       });
-    }
+    });
+
+    it('brings the first three letters: with one or two there is hardly anything to practise', () => {
+      const met = (...ids: ItemId[]) => progressOf(...ids.map((id) => item(id)));
+      const after = (...ids: ItemId[]) =>
+        decideNewMaterial(input({ progress: met(...ids), todaySessions: today })).decision;
+      expect(after('letter:a')).toMatchObject({ kind: 'newStep', step: 'step:o' });
+      expect(after('letter:a', 'letter:o')).toMatchObject({ kind: 'newStep', step: 'step:u' });
+      expect(after('letter:a', 'letter:o', 'letter:u')).toEqual(refused);
+    });
   });
 
   it('refuses at the end of the adventure (M6)', () => {

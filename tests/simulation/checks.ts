@@ -23,6 +23,7 @@ import type {
   LevelId,
   LocalDate,
   ProgressMap,
+  SessionRecord,
   StepDef,
   StepId,
   Task,
@@ -241,15 +242,9 @@ function sceneViolations(
 export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
   const { params, previous } = ctx;
   const violations: string[] = [];
-  const newToday = (item: ItemId): boolean => {
-    const record = ctx.progress[item];
-    return (
-      item === task.introduces ||
-      (record !== undefined &&
-        record.introducedBy === 'engine' &&
-        record.introducedAt === ctx.today)
-    );
-  };
+  /** Introduced by this session, however many the day has. */
+  const isNew = (item: ItemId): boolean =>
+    item === task.introduces || previous.some((other) => other.introduces === item);
 
   const same = previous.filter((other) => other.target === task.target);
   // writing a letter (E9) takes no practice away from it
@@ -258,9 +253,8 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
   // the ending task may be one appearance over the cap and needs only 1 task between (decision 37)
   const ending = task.source === 'ending';
   const max =
-    (newToday(task.target) || task.introduces !== null
-      ? params.session.maxAppearancesNew
-      : params.session.maxAppearances) + (ending ? 1 : 0);
+    (isNew(task.target) ? params.session.maxAppearancesNew : params.session.maxAppearances) +
+    (ending ? 1 : 0);
   if (!writes && read.length + 1 > max) {
     violations.push(
       `G15 ${task.target}: appearance ${String(read.length + 1)} (max ${String(max)})`,
@@ -277,9 +271,9 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
 
   const items = choiceItems(task);
   if (new Set(items).size !== items.length) violations.push(`duplicate options ${items.join(',')}`);
-  const newOptions = items.filter(newToday).length;
+  const newOptions = items.filter(isNew).length;
   if (newOptions > 1 && task.exercise !== 'E0_FIRST_SOUND_PIC') {
-    violations.push(`two new-today options ${items.join(',')}`);
+    violations.push(`two new options ${items.join(',')}`);
   }
   const position = correctChoiceIndex(task);
   const run = previous.slice(-MAX_SAME_POSITION_IN_ROW);
@@ -298,7 +292,7 @@ export function taskShapeViolations(task: Task, ctx: ShapeContext): string[] {
   if (
     (task.source === 'warmup' || task.source === 'easy' || task.source === 'ending') &&
     (items.length > params.options.easy ||
-      items.some((item) => item !== task.target && newToday(item)))
+      items.some((item) => item !== task.target && isNew(item)))
   ) {
     violations.push(`${task.source} task is not easy: ${items.join(',')}`);
   }
@@ -392,6 +386,27 @@ export function startedSteps(index: ContentIndex, progress: ProgressMap): Set<St
       .filter((state) => state.started)
       .map((state) => state.step.id),
   );
+}
+
+/**
+ * One step a day, however many sessions it has: a session starts at most one, and none after another
+ * session of the day that started a step or went on with one. The first GATE_FREE_LETTERS letters may
+ * come faster. `letters`: introduced before the session; `earlier`: the sessions of the day so far.
+ */
+export function paceViolations(
+  started: readonly StepId[],
+  letters: number,
+  earlier: readonly Pick<SessionRecord, 'newStep' | 'continuedStep'>[],
+  params: EngineParams,
+): string[] {
+  const violations: string[] = [];
+  if (started.length > 1) violations.push(`pace: started ${started.join(', ')} in one session`);
+  const before = earlier.flatMap((s) => s.newStep ?? s.continuedStep ?? []);
+  const free = letters < GATE_FREE_LETTERS;
+  if (started.length > 0 && !free && before.length >= params.pacing.maxNewStepsPerDay) {
+    violations.push(`pace: started ${started.join(', ')} on a day that had ${before.join(', ')}`);
+  }
+  return violations;
 }
 
 /**
@@ -509,10 +524,10 @@ export interface LeitnerWatch {
 /**
  * G5 from the engine's boxChanged events: only the first graded answer of the day, right and
  * scheduled, may raise the box, by exactly `leitner.up`, once a day; a drop never goes below the
- * start-of-day box minus `leitner.down`; only the task's target changes. Scheduled means due at
- * the session start (due date today or earlier) or new today (no record at the start, or
- * introduced today by the program): worked out here from the progress the session started with,
- * so a wrong `task.scheduled` is reported instead of trusted.
+ * start-of-day box minus `leitner.down`; only the task's target changes. The day may have many
+ * sessions. Scheduled means due when the session started (due date today or earlier) or without a
+ * record then: worked out here from the progress the session started with, so a wrong
+ * `task.scheduled` is reported instead of trusted.
  */
 export function createLeitnerWatch(params: EngineParams): LeitnerWatch {
   const days = new Map<string, ItemDay>();
@@ -521,9 +536,7 @@ export function createLeitnerWatch(params: EngineParams): LeitnerWatch {
     startSession(progress, today) {
       const notScheduled = new Set<ItemId>();
       for (const record of Object.values(progress)) {
-        if (record === undefined || record.dueDate <= today) continue;
-        if (record.introducedBy === 'engine' && record.introducedAt === today) continue;
-        notScheduled.add(record.id);
+        if (record !== undefined && record.dueDate > today) notScheduled.add(record.id);
       }
       session = { today, notScheduled };
     },

@@ -7,6 +7,7 @@ import type { AudioAvailability, ItemId, LetterCase } from '../../src/engine/typ
 import {
   loadAlbum,
   openSession,
+  startInfo,
   todaySession,
   type AppContext,
   type RunnerDeps,
@@ -49,7 +50,7 @@ function setup(audio: AudioAvailability = allAudio) {
   };
 }
 
-async function playWhole(deps: RunnerDeps, tick: (ms: number) => number) {
+async function playWhole(deps: RunnerDeps, tick: (ms: number) => number, wrong = false) {
   const handle = await openSession(deps);
   if (handle === null) throw new Error('no session');
   const exercises: string[] = [];
@@ -65,12 +66,12 @@ async function playWhole(deps: RunnerDeps, tick: (ms: number) => number) {
     totals.push(step.total);
     const at = tick(4000);
     active += 4000;
-    await handle.answer(answerLikeScreen(step.task, handle.id, deps.today(), at));
+    await handle.answer(answerLikeScreen(step.task, handle.id, deps.today(), at, wrong));
   }
 }
 
 describe('session runner', () => {
-  it('plays a whole first session and closes the day', async () => {
+  it('plays a whole first session and closes it', async () => {
     const { deps, tick, repository } = setup();
     await repository.open();
     expect(await todaySession(deps)).toBe('regular');
@@ -78,13 +79,71 @@ describe('session runner', () => {
     const { exercises, reason } = await playWhole(deps, tick);
     expect(reason).toBe('noMaterial');
     expect(exercises[0]).toBe('E1_INTRO_LETTER');
-    expect(await todaySession(deps)).toBe('doneForToday');
-    expect(await openSession(deps)).toBeNull();
     const snapshot = await repository.loadSnapshot('2026-01-01');
     expect(snapshot.sessionState).toBeNull();
     expect(snapshot.sessions[0]?.endedAt).not.toBeNull();
     expect(snapshot.progress.length).toBeGreaterThan(0);
     expect(snapshot.attempts.length).toBeGreaterThan(0);
+  });
+
+  it('▶ always has another session, on the first day too (no limit)', async () => {
+    const { deps, tick, repository } = setup();
+    await repository.open();
+    const lengths: number[] = [];
+    for (let n = 1; n <= 11; n++) {
+      expect(await todaySession(deps)).toBe('regular');
+      const { handle, exercises, reason } = await playWhole(deps, tick);
+      expect(handle).toMatchObject({ kind: 'regular', id: `2026-12-21#${String(n)}` });
+      expect(handle.lastToday).toBe(false);
+      expect(handle.sticker()).toBe(n - 1);
+      expect(['complete', 'noMaterial']).toContain(reason);
+      lengths.push(exercises.length);
+    }
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(4);
+    expect(await loadAlbum(deps)).toMatchObject({ stickers: 11 });
+    // the first three letters came on one day, one a session; the fourth waits for tomorrow
+    const { progress, sessions } = await repository.loadSnapshot('2026-12-21');
+    const letters = progress.filter(({ kind }) => kind === 'letter').map(({ id }) => id);
+    expect(letters.sort()).toEqual(['letter:a', 'letter:i', 'letter:u']);
+    expect(sessions.filter((s) => s.newStep !== null)).toHaveLength(3);
+  });
+
+  it('one session a day, when the parent wants it: then the day is done', async () => {
+    const { deps, tick, repository, nextDay } = setup();
+    await repository.open();
+    await updateSettings(repository, { oneSessionADay: true });
+    expect(await todaySession(deps)).toBe('regular');
+    expect((await playWhole(deps, tick)).handle.lastToday).toBe(true);
+    expect(await todaySession(deps)).toBe('doneForToday');
+    expect(await openSession(deps)).toBeNull();
+    // the limit lifted, and set again after another session
+    await updateSettings(repository, { oneSessionADay: false });
+    expect(await todaySession(deps)).toBe('regular');
+    await playWhole(deps, tick);
+    await updateSettings(repository, { oneSessionADay: true });
+    expect(await openSession(deps)).toBeNull();
+    nextDay();
+    expect(await todaySession(deps)).toBe('regular');
+  });
+
+  it('one session a day: the one that replaces another is the last of the day too', async () => {
+    const { deps, repository } = setup();
+    await repository.open();
+    await updateSettings(repository, { oneSessionADay: true });
+    await (await openSession(deps))?.next(0);
+    expect((await openSession(deps))?.lastToday).toBe(true);
+    await repository.commit({ sessionState: null }); // e.g. changed content after an update
+    expect((await openSession(deps))?.lastToday).toBe(true);
+  });
+
+  it('Start knows what ▶ does and how many stickers there are', async () => {
+    const { deps, tick, repository } = setup();
+    await repository.open();
+    expect(await startInfo(deps)).toMatchObject({ which: 'regular', stickers: 0 });
+    await playWhole(deps, tick);
+    expect(await startInfo(deps)).toMatchObject({ which: 'regular', stickers: 1 });
+    await updateSettings(repository, { oneSessionADay: true });
+    expect(await startInfo(deps)).toMatchObject({ which: 'doneForToday', stickers: 1 });
   });
 
   it('a new day brings a new regular session', async () => {
@@ -322,8 +381,8 @@ describe('session runner', () => {
     expect(resumed?.kind === 'task' && resumed.hinted).toBe(true);
   });
 
-  it('a session that cannot be resumed keeps the day until its replacement is stored', async () => {
-    const { deps, repository } = setup();
+  it('a session that cannot be resumed is open until its replacement is stored', async () => {
+    const { deps, tick, repository } = setup();
     await repository.open();
     const first = await openSession(deps);
     await first?.next(0);
@@ -333,10 +392,14 @@ describe('session runner', () => {
     expect(await todaySession(deps)).toBe('resume');
     await second?.next(0);
     const { sessions } = await repository.loadSnapshot('2026-12-21');
-    expect(sessions.map((s) => [s.id, s.endedAt === null])).toEqual([
-      ['2026-12-21#1', false],
-      ['2026-12-21#2', true],
+    expect(sessions.map((s) => [s.id, s.endedAt === null, s.endReason])).toEqual([
+      ['2026-12-21#1', false, 'replaced'],
+      ['2026-12-21#2', true, null],
     ]);
+    // it was no session of its own: one sticker, not two
+    const { handle } = await playWhole(deps, tick);
+    expect(handle.sticker()).toBe(0);
+    expect((await loadAlbum(deps)).stickers).toBe(1);
   });
 
   it('without the audio for any task nothing is stored and the day stays open (G9)', async () => {
@@ -373,28 +436,41 @@ describe('session runner', () => {
     expect(await openSession(deps)).not.toBeNull();
   });
 
-  it('a running session does not carry what the days before it decided', async () => {
+  it('a running session carries only what the engine still reads of the past', async () => {
     const { deps, tick, repository, setDay } = setup();
-    for (let day = 0; day < 4; day++) {
+    for (let day = 0; day < 6; day++) {
       setDay(day);
-      await playWhole(deps, tick);
+      for (let n = 0; n < 3; n++) await playWhole(deps, tick, day === 2);
     }
-    setDay(4);
+    setDay(6);
+    await playWhole(deps, tick);
     const handle = await openSession(deps);
     await handle?.next(0);
-    const { sessions, sessionState } = await repository.loadSnapshot('2026-01-01');
-    // the records keep it (the panel shows it), the state written with every answer does not
+    const { sessions, sessionState, attempts } = await repository.loadSnapshot('2026-01-01');
+    // written with every answer, it must not grow with the sessions: 19 of them so far
+    const carried = sessionState?.sessions ?? [];
     expect(sessions.some((s) => s.checkpoint !== null)).toBe(true);
-    expect(sessionState?.sessions).toHaveLength(4);
-    expect(sessionState?.sessions.every((s) => s.checkpoint === null)).toBe(true);
+    expect(carried.every((s) => s.checkpoint === null)).toBe(true);
+    const left = sessions.filter(
+      ({ id }) => id !== handle?.id && !carried.some((s) => s.id === id),
+    );
+    expect(left.length).toBeGreaterThan(5);
+    for (const s of left) {
+      expect(s).toMatchObject({ e0: { total: 0 }, heard: [], mastered: [] });
+      expect(s.date).not.toBe(deps.today());
+    }
+    // of the tries the wrong ones: they tell which letters are mixed up
+    expect(attempts.some((a) => a.correct)).toBe(true);
+    expect(sessionState?.attempts).toEqual(attempts.filter((a) => !a.correct));
+    expect(sessionState?.attempts.length).toBeGreaterThan(10);
   });
 
   it('an extra session runs when the parent allowed it today', async () => {
     const { deps, tick, repository } = setup();
     await repository.open();
+    await updateSettings(repository, { oneSessionADay: true });
     await playWhole(deps, tick);
-    const { settings } = await repository.loadSnapshot('2026-12-21');
-    await repository.commit({ settings: { ...settings, extraSessionDate: '2026-12-21' } });
+    await updateSettings(repository, { extraSessionDate: '2026-12-21' });
     expect(await todaySession(deps)).toBe('extra');
     const { handle, reason } = await playWhole(deps, tick);
     expect(handle.kind).toBe('extra');
@@ -509,15 +585,14 @@ describe('capitals only, or small letters too (Z5)', () => {
       expect(now).toMatchObject({ introducedAt });
       expect(now?.masteredAt).not.toBeNull();
     }
-    const { sessions } = await repository.loadSnapshot(SIMULATION_START);
-    expect(sessions.map(({ kind, endedAt }) => [kind, endedAt !== null])).toEqual([
-      ['regular', true],
-      ['regular', true],
-      ['regular', false],
-    ]);
-    // the same setting again: the session goes on
     await third.handle.finish();
-    expect(await openSession(deps)).toBeNull();
+    const { sessions } = await repository.loadSnapshot(SIMULATION_START);
+    expect(sessions.map(({ kind, endReason }) => [kind, endReason])).toEqual([
+      ['regular', 'replaced'],
+      ['regular', 'replaced'],
+      ['regular', 'complete'],
+    ]);
+    expect((await loadAlbum(deps)).stickers).toBe(1);
   });
 
   it('a change that does not touch the letters keeps the session', async () => {

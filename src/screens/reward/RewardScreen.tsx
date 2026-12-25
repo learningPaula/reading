@@ -37,8 +37,9 @@ function PrizeSticker({ prize, className }: { prize: Prize; className?: string }
 /**
  * The reward (SPEC §3.4): the mascot hands over the sticker of this session, which flies into the
  * album, then one for every letter mastered („Znasz już literkę” with the letter's sound), then
- * „Do jutra!”. Showing it closes the session: from now on it counts for today (G25). Hiding the
- * app stops the show; it starts again when the child is back, so the reward never passes unseen.
+ * „Do zobaczenia!”, or „Do jutra!” with the moon when ▶ has no more for today. Showing it closes the
+ * session: it is stored as finished (G25). Hiding the app stops the show; it starts again when the
+ * child is back, so the reward never passes unseen.
  */
 export function RewardScreen({ handle, onClose }: RewardScreenProps) {
   const { player } = useAudioServices();
@@ -101,7 +102,7 @@ export function RewardScreen({ handle, onClose }: RewardScreenProps) {
         if (gone()) return;
       }
       setAt(prizes.length);
-      await player.play('phr:do_jutra');
+      await player.play(handle.lastToday ? 'phr:do_jutra' : 'phr:do_zobaczenia');
       if (gone()) return;
       setCanClose(true);
       timer = window.setTimeout(() => closeRef.current(), CLOSE_AFTER_MS);
@@ -148,7 +149,7 @@ export function RewardScreen({ handle, onClose }: RewardScreenProps) {
               <PrizeSticker prize={prize} className={styles.big} />
             </div>
           )}
-          {bye && (
+          {bye && handle.lastToday && (
             <span className={styles.moon} role="img" aria-label={strings.reward.untilTomorrow}>
               <MoonIcon />
             </span>
