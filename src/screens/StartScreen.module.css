@@ -51,7 +51,7 @@
   gap: 10px;
   flex: none;
   width: max-content;
-  max-width: 42ch; /* beside the album on every tablet */
+  max-width: 432px; /* beside the album on every tablet; not in ch, which Linux rounds up */
   margin: 0;
   padding: 8px 16px;
   border-radius: 16px;
